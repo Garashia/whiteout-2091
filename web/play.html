@@ -1,32 +1,196 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 / WHITEOUT 2091</title>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 / WHITEOUT 2091</title>
+<meta name="description" content="2091年のオープンワールド札幌を散策。3Dインテリアルマッピング、地下歩行空間チ・カ・ホ、明治・大正建築、リアルタイム書き換え可能なネオ札幌超電導駅＆乗車可能な4線近未来列車。">
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}
-body{margin:0;background:#10152d;color:white;font: bold 13px system-ui;overflow:hidden;--c:#89fff3}
-canvas{position:absolute;width:100%;height:100%;display:block}
-header,nav,footer,#pad,#run,#atlas{position:absolute}
-header,nav{top:max(18px,env(safe-area-inset-top))}
-header{left:18px;text-shadow:1px 2px 4px #000;border-left:3px solid var(--c);padding:4px 12px;background:linear-gradient(90deg,#070f28ec,transparent)}
-b{font-size:21px;letter-spacing:3px}small{display:block;color:var(--c);font: bold 10px monospace;letter-spacing:2px;margin:3px 0}
-nav{right:16px;display:flex;gap:7px}button{background:#0c193ce0;border:1px solid #b7f4ff88;color:#fff;padding:11px;font:inherit;border-radius:10px;cursor:pointer}
-button:active,.active{color:#001732;background:var(--c)}footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#07112dc9;padding:8px 13px;border-radius:5px;font:12px monospace;white-space:nowrap}
-#pad,#run{bottom:max(44px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center}
-#pad{left:24px;width:108px;height:108px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
-i{border:2px solid #affffc;background:#7ceef879;width:42px;height:42px;border-radius:50%}
-#run{right:25px;width:79px;height:79px;color:var(--c);font: bold 14px monospace;letter-spacing:1px}
-#run.active{background:#197089}
-#atlas{inset:0;background:#060d23ed;overflow:auto;touch-action:pan-y;text-align:center;padding:6vh 12px}
-#atlas[hidden]{display:none}#atlas button{margin:6px;padding:14px}#spots{max-width:460px;margin:auto;display:grid;grid-template-columns:1fr 1fr}
+body{margin:0;background:#091128;color:#fff;font:700 13px system-ui,-apple-system,sans-serif;overflow:hidden;--c:#62fbff;--bg:#071128dc;--bd:#9ff4ff6e}
+body[data-time="morning"]{--c:#00e5ff;--bg:#0a1936d8;--bd:#bfefff99}
+canvas#city{position:absolute;inset:0;width:100%;height:100%;display:block}
+header,nav,footer,#pad,#run,#radarWrap,#enter,#atlas,#stationEditor{position:absolute}
+header,nav{top:max(14px,env(safe-area-inset-top))}
+header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);backdrop-filter:blur(6px);border-radius:0 8px 8px 0}
+h1{margin:0;font-size:20px;letter-spacing:2.2px;line-height:1.2}
+small{display:block;color:var(--c);font:700 10px ui-monospace,monospace;letter-spacing:1.6px;margin:2px 0}
+nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:64vw}
+button{background:var(--bg);border:1px solid var(--bd);color:#fff;padding:8px 11px;font:inherit;border-radius:9px;cursor:pointer;backdrop-filter:blur(6px);transition:background .15s,transform .1s}
+button:hover{background:#132a57eb}
+button:active,.active{color:#03152d;background:var(--c);transform:scale(.97)}
+#editBtn{border-color:#ffd76ecc;color:#ffe69e}
+#radarWrap{left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 68px);width:134px;height:134px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:#061024cc;box-shadow:0 6px 20px #0008;cursor:pointer}
+#radarWrap span{position:absolute;bottom:4px;right:7px;font:700 9px monospace;color:var(--c);text-shadow:0 1px 3px #000;pointer-events:none}
+#radar{width:100%;height:100%;display:block}
+#enter{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);left:50%;transform:translateX(-50%);background:#10294ef0;border:1.5px solid #ffd76e;color:#ffeaa8;padding:10px 18px;border-radius:99px;box-shadow:0 4px 18px #000a;white-space:nowrap;z-index:8}
+#enter[hidden]{display:none}
+footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid #9ff4ff33;padding:7px 14px;border-radius:7px;font:11.5px ui-monospace,monospace;white-space:nowrap;backdrop-filter:blur(6px)}
+#pad,#run{bottom:max(42px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center}
+#pad{left:22px;width:104px;height:104px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
+#pad i{border:2px solid #affffc;background:#7ceef879;width:40px;height:40px;border-radius:50%}
+#run{right:22px;width:76px;height:76px;color:var(--c);font:700 14px monospace;letter-spacing:1px}
+#run.active{background:#197089;color:#fff}
+
+/* Open-World Blueprint Atlas Modal */
+#atlas{inset:0;background:#050c21f2;overflow:auto;touch-action:pan-y;padding:max(18px,3.2vh) 16px;z-index:20;backdrop-filter:blur(10px)}
+#atlas[hidden]{display:none}
+.atlas-box{max-width:1120px;margin:0 auto}
+.atlas-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;border-bottom:1px solid #8ceeff33;padding-bottom:10px}
+.atlas-head h2{margin:2px 0 0;font-size:19px;letter-spacing:2px}
+.atlas-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;align-items:start}
+.map-card{background:#08132ee6;border:1px solid #8ceeff4d;border-radius:12px;padding:10px}
+#blueprint{width:100%;height:auto;aspect-ratio:552/504;display:block;border-radius:8px;cursor:crosshair;background:#071024}
+.legend{display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;font:600 11px system-ui;color:#cde7ff}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.sec-title{margin:0 0 7px;font-size:12px;letter-spacing:1.4px;color:var(--c)}
+.sec-title.gold{color:#ffd76e;margin-top:14px}
+#spots,#interiors{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#spots button,#interiors button{text-align:left;padding:9px 10px;display:flex;flex-direction:column;gap:2px}
+#spots strong,#interiors strong{font-size:12.5px;letter-spacing:.3px}
+#spots small,#interiors small{color:#a8d4f0;letter-spacing:.4px;margin:0;font-family:system-ui,sans-serif;font-size:10px}
+.ptag{display:inline-block;align-self:flex-start;font:700 9px monospace;color:#04162e;background:var(--c);padding:1px 6px;border-radius:4px;margin-bottom:2px}
+.ptag.itag{background:#ffd76e}
+
+/* Live Editable Neo Sapporo Station Drawer */
+#stationEditor{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(380px,94vw);background:#061026f2;border:1px solid #ffd76e88;border-radius:14px;padding:12px 14px;overflow-y:auto;z-index:18;backdrop-filter:blur(12px);box-shadow:0 10px 36px #000b;touch-action:pan-y;font-weight:600}
+#stationEditor[hidden]{display:none}
+#stationEditor *{user-select:text;touch-action:pan-y}
+.ed-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ffd76e44;padding-bottom:8px;margin-bottom:10px}
+.ed-head h3{margin:0;font-size:15px;color:#ffe69e;letter-spacing:1.2px}
+.ed-presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
+.ed-presets button{padding:5px 8px;font-size:11px;border-radius:7px}
+.ed-sec{margin:10px 0 6px;font:700 11px monospace;color:var(--c);letter-spacing:1.4px;text-transform:uppercase}
+.ed-row{display:flex;flex-direction:column;gap:3px;margin-bottom:7px;font-size:11.5px;color:#cfe7ff}
+.ed-row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:7px}
+.ed-row label,.ed-row-2 label{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#bdd8f5}
+#stationEditor input[type="text"],#stationEditor select,#stationEditor textarea{width:100%;background:#0c1b3b;border:1px solid #7fe8ff55;color:#fff;padding:6px 8px;border-radius:7px;font:600 12px system-ui,sans-serif}
+#stationEditor input[type="color"]{width:100%;height:30px;padding:1px;border:1px solid #7fe8ff55;border-radius:6px;background:#0c1b3b;cursor:pointer}
+#stationEditor input[type="range"]{width:100%;accent-color:var(--c)}
+#stationEditor textarea{min-height:118px;font:11px ui-monospace,monospace;resize:vertical}
+.tr-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
+.tr-tab{padding:6px 4px;font-size:11px;border-radius:7px}
+.ed-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.ed-actions button{flex:1;padding:8px 6px;font-size:11.5px}
+#edMsg{margin-top:6px;font:600 11px monospace;color:#7effc4;min-height:14px}
+
 @media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
-@media(max-width:480px){nav{gap:4px;right:9px}button{padding:10px 8px}header{left:9px;padding-left:7px}b{font-size:17px}small{letter-spacing:1px}}
-@media(max-width:530px){nav{top:88px}button{font-size:12px}} #atlas *{touch-action:pan-y} </style>
+@media(max-width:860px){.atlas-grid{grid-template-columns:1fr}nav{max-width:58vw}}
+@media(max-width:560px){
+  nav{top:76px;right:10px;max-width:95vw}
+  button{padding:7px 8px;font-size:11.5px}
+  header{left:10px;padding:4px 10px}
+  h1{font-size:16px}
+  #radarWrap{top:128px;left:10px;width:104px;height:104px}
+  #spots,#interiors{grid-template-columns:1fr}
+  footer{font-size:10px;padding:6px 10px}
+}
+#atlas *{touch-action:pan-y}
+</style></head><body>
 <canvas id="city"></canvas>
-<header><small>WHITEOUT / 2091</small><b id="zone"></b><small id="pos"></small></header>
-<nav><button id="view">一人称</button><button id="map">街区移動</button><button id="quality">自動</button><button id="pause">Ⅱ</button></nav>
-<div id="pad"><i></i></div><button id="run">RUN</button><footer id="hint">左で移動　右で視点　RUN 疾走</footer>
-<section id="atlas" hidden><small>SAPPORO / TRANSIT</small><h2>行き先を選択</h2><div id="spots"></div><button id="back">街に戻る</button></section>
+<header><small>SAPPORO OPEN WORLD / 2091</small><h1 id="zone">ネオ札幌超電導駅</h1><small id="pos"></small></header>
+<div id="radarWrap" title="広域都市ブループリントを開く (M)"><canvas id="radar" width="144" height="144"></canvas><span>CAROL X-RAY</span></div>
+<nav>
+  <button id="editBtn" title="ネオ札幌駅・列車をリアルタイム編集 (N)">🛠️ 駅・列車編集</button>
+  <button id="time" title="朝 / 夜を切替 (T)">🌙 夜</button>
+  <button id="season" title="春 / 夏 / 秋 / 冬を切替 (G)">❄️ 冬</button>
+  <button id="view">一人称</button>
+  <button id="map">都市図</button>
+  <button id="quality">自動</button>
+  <button id="pause">Ⅱ</button>
+</nav>
+<button id="enter" hidden>🛗 リフト [E]</button>
+<div id="pad"><i></i></div><button id="run">RUN</button>
+<footer id="hint">左で移動　右で視点　RUN 疾走</footer>
+
+<aside id="stationEditor" hidden>
+  <div class="ed-head">
+    <h3>🛠️ ネオ札幌駅・列車ライブ編集</h3>
+    <button id="edClose" style="padding:4px 9px;font-size:12px">×</button>
+  </div>
+  <div class="ed-sec">ワンクリック・プリセット</div>
+  <div class="ed-presets" id="edPresets"></div>
+
+  <div class="ed-sec">駅ビル・コンコース設定</div>
+  <div class="ed-row"><label>駅名（日本語・LED表示）</label><input id="edTitleJa" type="text" maxlength="24"></div>
+  <div class="ed-row"><label>駅正面ネオン（英字）</label><input id="edTitleEn" type="text" maxlength="36"></div>
+  <div class="ed-row"><label>併設駅ビル名</label><input id="edMall" type="text" maxlength="24"></div>
+  <div class="ed-row"><label>電光掲示板テロップ</label><input id="edNotice" type="text" maxlength="96"></div>
+  <div class="ed-row-2">
+    <div class="ed-row"><label>主ネオン色</label><input id="edAccent" type="color"></div>
+    <div class="ed-row"><label>副ネオン色</label><input id="edSubAccent" type="color"></div>
+  </div>
+  <div class="ed-row"><label>改札レーン数 <span id="edGatesVal">9</span></label><input id="edGates" type="range" min="5" max="13" step="1"></div>
+  <div class="ed-row"><label>1F店舗・キオスク数 <span id="edShopsVal">4</span></label><input id="edShops" type="range" min="2" max="6" step="1"></div>
+  <div class="ed-row"><label>ホーム大屋根アーチ数 <span id="edRibsVal">7</span></label><input id="edRibs" type="range" min="4" max="10" step="1"></div>
+
+  <div class="ed-sec">4線 近未来列車・ダイヤ編集</div>
+  <div class="tr-tabs">
+    <button class="tr-tab active">1番線</button>
+    <button class="tr-tab">2番線</button>
+    <button class="tr-tab">3番線</button>
+    <button class="tr-tab">4番線</button>
+  </div>
+  <div class="ed-row-2">
+    <div class="ed-row"><label>列車愛称</label><input id="trName" type="text" maxlength="28"></div>
+    <div class="ed-row"><label>行先表示</label><input id="trDest" type="text" maxlength="24"></div>
+  </div>
+  <div class="ed-row-2">
+    <div class="ed-row"><label>編成両数 <span id="trCarsVal">6</span></label><input id="trCars" type="range" min="2" max="10" step="1"></div>
+    <div class="ed-row"><label>先頭ノーズ形状</label>
+      <select id="trNose">
+        <option value="wedge">超電導ウェッジ</option>
+        <option value="stream">流線エアロ</option>
+        <option value="cyber">重装サイバー</option>
+      </select>
+    </div>
+  </div>
+  <div class="ed-row"><label>巡航速度 <span id="trSpeedVal">281 km/h</span></label><input id="trSpeed" type="range" min="20" max="200" step="2"></div>
+  <div class="ed-row"><label>停車秒数 (0=ノンストップ通過) <span id="trDwellVal">11秒</span></label><input id="trDwell" type="range" min="0" max="25" step="1"></div>
+  <div class="ed-row-2">
+    <div class="ed-row"><label>車体カラー</label><input id="trBodyCol" type="color"></div>
+    <div class="ed-row"><label>発光ライン色</label><input id="trGlowCol" type="color"></div>
+  </div>
+
+  <details style="margin-top:8px">
+    <summary style="cursor:pointer;color:#9ffbff;font-size:11.5px;font-weight:700">📄 JSON 設計図を直接書き換え / 読込</summary>
+    <textarea id="edJson" spellcheck="false" style="margin-top:6px"></textarea>
+    <div class="ed-actions">
+      <button id="edApplyJson" style="border-color:#62fbff">JSON反映</button>
+      <button id="edReset">初期値に戻す</button>
+    </div>
+  </details>
+  <div id="edMsg"></div>
+  <div class="ed-actions">
+    <button id="edGoStation" style="background:#13325c;border-color:#ffd76e;color:#ffe69e">🚄 3Fホームへ移動して見る</button>
+  </div>
+</aside>
+
+<section id="atlas" hidden>
+  <div class="atlas-box">
+    <div class="atlas-head">
+      <div><small>CAROL ENGINE • SAPPORO 2091 SEAMLESS OPEN WORLD</small><h2>広域都市ブループリント ＆ 立体フロア移動</h2></div>
+      <button id="back">散策に戻る (ESC)</button>
+    </div>
+    <div class="atlas-grid">
+      <div class="map-card">
+        <canvas id="blueprint" width="552" height="504"></canvas>
+        <div class="legend">
+          <span><b style="background:#ff9b4e"></b>明治赤煉瓦</span>
+          <span><b style="background:#ffe29a"></b>大正石造館</span>
+          <span><b style="background:#6cf7ff"></b>ガラス摩天楼</span>
+          <span><b style="background:#2effd5"></b>近未来構造</span>
+          <span><b style="background:#00e5ff"></b>チカホ階段</span>
+          <span><b style="border:2px solid #ffd66b;background:transparent"></b>屋内/展望</span>
+        </div>
+      </div>
+      <div>
+        <h3 class="sec-title">🗺️ 屋外街区ランドマーク（徒歩でそのまま入館可）</h3>
+        <div id="spots"></div>
+        <h3 class="sec-title gold">🏛️ 地下・駅ビル・ホーム・展望階（同一オープンワールド内）</h3>
+        <div id="interiors"></div>
+      </div>
+    </div>
+  </div>
+</section>
 <script type="module">
 import('./city.js').then(m=>m.start()).catch(e=>{
  console.error(e);
  document.querySelector('footer').innerHTML='<a style="color:white" href="./classic.html">3D 起動失敗 ・ 2D版を開く</a>';
 });
-</script></html>
+</script></body></html>

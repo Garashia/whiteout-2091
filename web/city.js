@@ -1,250 +1,1645 @@
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import {clamp} from './engine.js';
-export function start(){
-const $=id=>document.getElementById(id),canvas=$('city');
-const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false});
-const scene=new T.Scene(),camera=new T.PerspectiveCamera(72,1,.09,210);
-const fog=0x536499;
-scene.background=new T.Color(fog);
-scene.fog=new T.FogExp2(fog,.013);
-const rnd=n=>{let a=Math.sin(n*123.75+5)*45783;return a-Math.floor(a)};
-const color=['#21efff','#ff2879','#ffb329','#9580ff'];
-// Four wraparound facades in one atlas. Reflections sample the same signs.
-const art=document.createElement('canvas');art.width=2048;art.height=1024;
-const c=art.getContext('2d');
-for(let i=0;i<4;i++){
- c.save();c.translate(i*512,0);
- c.fillStyle='#0b1026';c.fillRect(0,0,512,1024);
- for(let j=0;j<16;j++)for(let k=0;k<19;k++){
-  const v=rnd(j*21+k+i*400);
-  c.fillStyle=v>.86?['#ffc788','#7bcfff','#d2a4ff'][j%3]:v>.58?'#2e4776':'#151f3e';
-  c.fillRect(j*32+4,k*45+7,24,24);
-  c.fillStyle='#070e23';c.fillRect(j*32+5,k*45+14,24,3);
- }
- c.fillStyle='#11182f';c.fillRect(0,853,512,171);
- c.fillStyle=color[i];c.shadowBlur=18;c.shadowColor=color[i];
- for(let x=0;x<512;x+=48)c.fillRect(x+4,944,41,67);
- c.fillRect(0,845,512,6);c.fillRect(0,926,512,4);
- c.font='900 45px sans-serif';c.textAlign='center';
- c.fillText(['SAPPORO  /  01','極 夜 商 店 街','NORTH  •  2091','雪 国 電 鉄'][i],256,906);
- c.fillRect(35,396,100,425);c.fillStyle='#101028';c.fillRect(40,401,90,415);
- c.font='900 74px sans-serif';c.fillStyle='#fff';
- [...['電脳驛','薄野夜市','北極光','雪ノ都'][i]].forEach((s,n)=>c.fillText(s,85,500+n*93));
- c.shadowBlur=0;c.fillStyle=color[i];c.fillRect(470,0,5,836);
- c.fillStyle='#c5e6ff';c.fillRect(0,0,512,11);c.fillRect(0,839,512,6);c.restore()
-}
-const tex=new T.CanvasTexture(art);tex.colorSpace=T.SRGBColorSpace;
-const cube=new T.BoxGeometry(),unit=new T.Object3D(),white=new T.Color();
-function batch(geo,mat,count){
- const mesh=new T.InstancedMesh(geo,mat,count);mesh.frustumCulled=false;scene.add(mesh);return mesh
-}
-const blocks=batch(cube,new T.MeshBasicMaterial({map:tex}),289);
-blocks.geometry=cube.clone();
-const uv=blocks.geometry.attributes.uv;
-for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.25);
-blocks.geometry.setAttribute('variant',new T.InstancedBufferAttribute(new Float32Array(289),1));
-blocks.material.onBeforeCompile=s=>{s.vertexShader='attribute float variant;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\n vMapUv.x+=variant*.25;')};
-const trim=batch(cube,new T.MeshBasicMaterial(),4000);
-const trees=batch(new T.ConeGeometry(2,6,7),new T.MeshBasicMaterial(),4500);
-function put(m,x,y,z,w,h,d,col){
- unit.position.set(x,y,z);unit.scale.set(w,h,d);unit.updateMatrix();
- m.setMatrixAt(m.count,unit.matrix);
- if(col!==undefined)m.setColorAt(m.count,white.set(col));m.count++
-}
-let last='',quality=0,light=false;
-function rebuild(a,b){
- let key=[a,b,light].join();if(last===key)return;last=key;
- blocks.count=trees.count=trim.count=0;
- let R=light?3:5;
- for(let i=a-R;i<=a+R;i++)for(let j=b-R;j<=b+R;j++){
-  let x=i*40+20,z=j*40+20,v=(i+j*3+400)%4;
-  if(Math.abs(i)>32||Math.abs(j)>32||j<-25||i<-9||j===-3){
-   for(let k=0;k<10;k++){
-    let u=x+rnd(k+z)*21-10,p=z+rnd(k+x)*21-10,s=.4+rnd(k+x+z);
-    put(trees,u,2*s,p,s,s,s,0x203950);put(trees,u,2.7*s,p,s*.93,s*.93,s*.93,0xd8ecff)
-   }continue
+import {clamp, GameLoop, Sound} from './engine.js';
+import {
+  CELL, MAP_SIZE, STYLE, ZONE, SEASONS, TIMES, PLACES,
+  districtName, getCell, isWalkable, buildCityDataTextureBuffer
+} from './map.js';
+import {
+  CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS,
+  getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, stepOpenWorldPlayer, isClearHorizontal
+} from './interiors.js';
+import {
+  loadStationConfig, saveStationConfig, resetStationConfig,
+  STATION_PRESETS, StationSignBoards, NeoTrainFleet, PLATFORM_Y
+} from './station.js';
+import {CityRadar} from './radar.js';
+
+export function start() {
+  const $ = id => document.getElementById(id);
+  const canvas = $('city');
+  const renderer = new T.WebGLRenderer({canvas, alpha: false, antialias: false, powerPreference: 'high-performance'});
+
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(70, 1, 0.1, 2400);
+  const sound = new Sound();
+
+  let timeIdx = 0;   // 0 = 夜 (Night), 1 = 朝 (Morning)
+  let seasonIdx = 0; // 0 = 冬, 1 = 春, 2 = 夏, 3 = 秋
+  let quality = 0;   // 0 = 自動, 1 = 軽量, 2 = 高画質
+  let light = false;
+
+  scene.background = new T.Color(TIMES[0].sky);
+  scene.fog = new T.FogExp2(TIMES[0].fog, TIMES[0].fogDensity);
+
+  const hemiLight = new T.HemisphereLight(0x9fc8ff, 0x1a2648, 0.55);
+  const dirLight = new T.DirectionalLight(0xffdfc8, 0.45);
+  dirLight.position.set(30, 65, -140);
+  scene.add(hemiLight, dirLight);
+
+  const rnd = n => {
+    const a = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return a - Math.floor(a);
+  };
+
+  // ---------------------------------------------------------------------------
+  // 1. 8-COLUMN ARCHITECTURAL FACADE ATLAS (4096 x 1024)
+  //    Provides masonry, signage, neon logos & facade framing around 3D Interior-Mapped windows
+  // ---------------------------------------------------------------------------
+  const art = document.createElement('canvas');
+  art.width = 4096;
+  art.height = 1024;
+  const c = art.getContext('2d');
+
+  function drawAtlas() {
+    for (let i = 0; i < 8; i++) {
+      c.save();
+      c.translate(i * 512, 0);
+
+      if (i === STYLE.GLASS_CURTAIN) {
+        const grd = c.createLinearGradient(0, 0, 512, 1024);
+        grd.addColorStop(0, '#1c4468');
+        grd.addColorStop(0.5, '#153452');
+        grd.addColorStop(1, '#0f253d');
+        c.fillStyle = grd;
+        c.fillRect(0, 0, 512, 1024);
+        for (let row = 0; row < 20; row++) {
+          const y = 24 + row * 42;
+          c.fillStyle = '#0c1d31';
+          c.fillRect(0, y - 5, 512, 6);
+          for (let col = 0; col < 16; col++) {
+            const v = rnd(col * 19 + row * 31 + 90);
+            c.fillStyle = v > 0.72 ? '#aef6ff' : v > 0.46 ? '#ffe0a6' : v > 0.22 ? '#2b6791' : '#173a59';
+            c.fillRect(col * 32 + 3, y + 2, 26, 33);
+          }
+        }
+        c.fillStyle = '#112236';
+        c.fillRect(0, 868, 512, 156);
+        for (let col = 0; col < 8; col++) {
+          c.fillStyle = col % 2 === 0 ? '#ffd894' : '#9cf3ff';
+          c.fillRect(col * 64 + 6, 886, 52, 128);
+          c.fillStyle = '#1a3550';
+          c.fillRect(col * 64 + 30, 886, 4, 128);
+        }
+        c.fillStyle = '#7bf8ff';
+        c.fillRect(0, 0, 512, 10);
+        c.fillRect(0, 866, 512, 5);
+      } else if (i === STYLE.JR_MONOLITH) {
+        c.fillStyle = '#26344d';
+        c.fillRect(0, 0, 512, 1024);
+        for (let col = 0; col < 32; col++) {
+          c.fillStyle = col % 2 === 0 ? '#8ea4c2' : '#7389a8';
+          c.fillRect(col * 16, 20, 6, 855);
+          for (let row = 0; row < 22; row++) {
+            const v = rnd(col * 13 + row * 37 + 210);
+            c.fillStyle = v > 0.76 ? '#ffe5b0' : v > 0.48 ? '#7fd8ff' : '#162338';
+            c.fillRect(col * 16 + 7, 26 + row * 38, 8, 29);
+          }
+        }
+        c.fillStyle = '#192438';
+        c.fillRect(0, 290, 512, 26);
+        c.fillRect(0, 875, 512, 149);
+        c.fillStyle = '#4ef5ff';
+        c.fillRect(0, 14, 512, 7);
+        c.font = '900 38px sans-serif';
+        c.textAlign = 'center';
+        c.fillText('JR SAPPORO • 2091', 256, 926);
+        for (let x = 16; x < 500; x += 64) {
+          c.fillStyle = '#cdeeff';
+          c.fillRect(x, 946, 46, 68);
+        }
+      } else if (i === STYLE.MEIJI_BRICK) {
+        c.fillStyle = '#7e2f28';
+        c.fillRect(0, 0, 512, 1024);
+        for (let y = 0; y < 1024; y += 16) {
+          c.fillStyle = y % 32 === 0 ? '#8e382f' : '#6c2620';
+          c.fillRect(0, y, 512, 13);
+        }
+        c.fillStyle = '#dedbd2';
+        c.fillRect(0, 0, 512, 24);
+        c.fillRect(0, 330, 512, 18);
+        c.fillRect(0, 670, 512, 20);
+        c.fillRect(0, 960, 512, 64);
+        for (let y = 30; y < 950; y += 44) {
+          c.fillRect(0, y, 22, 26);
+          c.fillRect(490, y, 22, 26);
+        }
+        for (let row = 0; row < 3; row++) {
+          const wy = [96, 415, 742][row];
+          const wh = row === 1 ? 185 : 165;
+          for (let col = 0; col < 6; col++) {
+            const wx = 44 + col * 74;
+            c.fillStyle = '#e3dfd6';
+            c.beginPath();
+            c.arc(wx + 24, wy + 24, 28, Math.PI, 0);
+            c.fillRect(wx - 4, wy + 24, 56, wh - 18);
+            c.fill();
+            c.fillStyle = (row + col) % 5 === 0 ? '#ffbe66' : '#ffd996';
+            c.beginPath();
+            c.arc(wx + 24, wy + 26, 21, Math.PI, 0);
+            c.fillRect(wx + 3, wy + 26, 42, wh - 28);
+            c.fill();
+            c.fillStyle = '#ebe8df';
+            c.fillRect(wx + 22, wy + 6, 4, wh - 8);
+            c.fillRect(wx + 3, wy + 72, 42, 4);
+            c.fillRect(wx + 3, wy + 120, 42, 4);
+          }
+        }
+      } else if (i === STYLE.TAISHO_STONE) {
+        c.fillStyle = '#cfc9bc';
+        c.fillRect(0, 0, 512, 1024);
+        for (let y = 0; y < 1024; y += 28) {
+          c.fillStyle = y % 56 === 0 ? '#dcd7cb' : '#c2bcb0';
+          c.fillRect(0, y, 512, 25);
+        }
+        c.fillStyle = '#3f8f7b';
+        c.fillRect(0, 0, 512, 26);
+        c.fillRect(0, 320, 512, 12);
+        c.fillStyle = '#eae6dc';
+        for (let col = 0; col <= 6; col++) c.fillRect(col * 82 + 6, 26, 14, 960);
+        for (let row = 0; row < 3; row++) {
+          const wy = [88, 390, 710][row];
+          for (let col = 0; col < 6; col++) {
+            const wx = 26 + col * 82;
+            c.fillStyle = '#293c52';
+            c.fillRect(wx, wy, 48, 175);
+            c.fillStyle = col % 2 === 0 ? '#ffe1a3' : '#9cf4ff';
+            c.fillRect(wx + 5, wy + 6, 38, 162);
+            c.fillStyle = '#cfd4dc';
+            c.fillRect(wx + 22, wy + 6, 4, 162);
+            c.fillRect(wx + 5, wy + 82, 38, 4);
+          }
+        }
+      } else if (i === STYLE.NEO_ARCOLOGY) {
+        c.fillStyle = '#0e172c';
+        c.fillRect(0, 0, 512, 1024);
+        for (let row = 0; row < 24; row++) {
+          for (let col = 0; col < 16; col++) {
+            const v = rnd(col * 41 + row * 17 + 500);
+            c.fillStyle = v > 0.78 ? '#3af8ff' : v > 0.62 ? '#ff3c93' : '#1b2c4f';
+            c.fillRect(col * 32 + 5, row * 36 + 18, 22, 16);
+          }
+        }
+        c.strokeStyle = '#263a63';
+        c.lineWidth = 18;
+        c.beginPath();
+        c.moveTo(0, 0); c.lineTo(512, 512); c.lineTo(0, 1024);
+        c.moveTo(512, 0); c.lineTo(0, 512); c.lineTo(512, 1024);
+        c.stroke();
+        c.fillStyle = '#2cf8ff';
+        c.shadowBlur = 16;
+        c.shadowColor = '#2cf8ff';
+        c.fillRect(26, 0, 8, 1024);
+        c.fillRect(478, 0, 8, 1024);
+        c.fillRect(0, 498, 512, 10);
+        c.fillRect(0, 12, 512, 10);
+        c.font = '900 42px sans-serif';
+        c.textAlign = 'center';
+        c.fillStyle = '#ff4498';
+        c.shadowColor = '#ff4498';
+        c.fillText('NEO SAPPORO // 2091', 256, 480);
+        c.shadowBlur = 0;
+      } else if (i === STYLE.STATION_TECH) {
+        c.fillStyle = '#14203b';
+        c.fillRect(0, 0, 512, 1024);
+        for (let y = 40; y < 860; y += 64) {
+          c.fillStyle = '#24375e';
+          c.fillRect(0, y, 512, 14);
+          c.fillStyle = '#82f3ff';
+          c.fillRect(12, y + 20, 488, 28);
+          for (let x = 20; x < 500; x += 48) {
+            c.fillStyle = '#14203b';
+            c.fillRect(x, y + 18, 6, 32);
+          }
+        }
+        c.fillStyle = '#3cf7ff';
+        c.shadowBlur = 14;
+        c.shadowColor = '#3cf7ff';
+        c.fillRect(0, 885, 512, 8);
+        c.font = '900 40px sans-serif';
+        c.textAlign = 'center';
+        c.fillText('札幌中央超電導駅 • MAGLEV', 256, 945);
+        c.shadowBlur = 0;
+      } else {
+        const accent = i === 0 ? '#24f2ff' : '#ff2e88';
+        const sub = i === 0 ? '#ffbc3b' : '#42f6ff';
+        c.fillStyle = '#0c1229';
+        c.fillRect(0, 0, 512, 1024);
+        for (let j = 0; j < 16; j++) {
+          for (let k = 0; k < 19; k++) {
+            const v = rnd(j * 23 + k + i * 330);
+            c.fillStyle = v > 0.83 ? ['#ffd28e', '#7ee6ff', '#ff86c8'][(j + i) % 3] : v > 0.52 ? '#2b4473' : '#152040';
+            c.fillRect(j * 32 + 4, k * 44 + 12, 24, 25);
+          }
+        }
+        c.fillStyle = '#101830';
+        c.fillRect(0, 852, 512, 172);
+        c.fillStyle = accent;
+        c.shadowBlur = 18;
+        c.shadowColor = accent;
+        for (let x = 0; x < 512; x += 52) c.fillRect(x + 5, 942, 42, 68);
+        c.fillRect(0, 846, 512, 6);
+        c.font = '900 44px sans-serif';
+        c.textAlign = 'center';
+        c.fillText(i === 0 ? 'EKIMAE  •  2091' : '薄 野 電 脳 歓 楽 街', 256, 906);
+        c.fillStyle = sub;
+        c.shadowColor = sub;
+        c.fillRect(34, 340, 96, 470);
+        c.fillStyle = '#0e122b';
+        c.fillRect(40, 346, 84, 458);
+        c.font = '900 68px sans-serif';
+        c.fillStyle = '#ffffff';
+        [...(i === 0 ? '北都電信' : '極夜不夜')].forEach((ch, n) => c.fillText(ch, 82, 430 + n * 102));
+        c.shadowBlur = 0;
+        c.fillStyle = accent;
+        c.fillRect(474, 0, 6, 840);
+        c.fillStyle = '#ccf0ff';
+        c.fillRect(0, 0, 512, 10);
+      }
+      c.restore();
+    }
   }
-  if(i===6){put(trim,x,.015,z,24,.03,40,0x2e678e);continue}
-  let h=22+((i*7+j*5+400)%4)*8;
-  blocks.geometry.attributes.variant.setX(blocks.count,v);
-  put(blocks,x,h/2,z,24,h,24);
-  put(trim,x,h,z,24.4,.5,24.4,0xc7ddff);put(trim,x,h+2,z,12,4,11,0x233357);
-  put(trim,x,.14,z,27,.28,27,0xbcd4ef);
-  put(trim,x,4,z,25,.28,25,color[v]);
-  put(trim,x+12.8,3,z-12.8,.13,6,.13,0x193457);
-  put(trim,x+12.8,6,z-12.8,.35,.25,2,0xaffaff);
-  if(j===-5){put(trim,x,7,z+16,40,1.2,3,0x15244b);put(trim,x,7,z+17.55,40,.16,.1,0xff498b)}
- }
- blocks.geometry.attributes.variant.needsUpdate=true;
- for(let m of [blocks,trim,trees]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
-}
-const ground=new T.Mesh(new T.PlaneGeometry(380,380),new T.ShaderMaterial({
- uniforms:{atlas:{value:tex},trace:{value:true}},
- vertexShader:`varying vec3 P;
- void main(){P=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`,
- fragmentShader:`uniform sampler2D atlas;uniform bool trace;varying vec3 P;
- float hash(vec2 p){return fract(sin(dot(p,vec2(41.3,73.1)))*21713.7);}
- vec3 bounce(vec3 d){
-  vec2 cell=floor(P.xz/40.),s=sign(d.xz),inv=s/max(abs(d.xz),vec2(.0001));
-  for(int n=0;n<6;n++){
-   vec2 o=cell*40.+20.-P.xz;
-   vec2 nearT=o*inv-12.*abs(inv),farT=o*inv+12.*abs(inv);
-   float t=max(nearT.x,nearT.y);
-   if(t>0.&&t<min(farT.x,farT.y)&&cell.x>=-9.&&cell.y>=-25.&&cell.y!=-3.&&cell.x!=6.){
-    vec2 hit=d.xz*t-o;
-    float u=nearT.x>nearT.y?s.x*hit.y:-s.y*hit.x;
-    float h=22.+8.*mod(cell.x*7.+cell.y*5.,4.);
-    if(d.y*t<h)return texture2D(atlas,vec2((mod(cell.x+cell.y*3.,4.)+.5+u/24.)*.25,d.y*t/h),-1.).rgb*exp(-t*.018);
-   }
-   vec2 stepT=(o+s*20.)*inv;
-   if(stepT.x<stepT.y)cell.x+=s.x;else cell.y+=s.y;
-  }return vec3(.07,.12,.24);
- }
- void main(){
- vec2 q=abs(mod(P.xz+20.,40.)-20.);
- float a=min(q.x,q.y),b=max(q.x,q.y),grain=hash(floor(P.xz*28.));
- vec3 V=normalize(P-cameraPosition);
- vec3 base=vec3(.014,.024,.058)+grain*.018;
- if((a<.09&&mod(b,5.)<3.&&b>7.)||(b>5.&&b<7.&&a<4.&&mod(a,1.)<.55))base+=vec3(.34);
- if(a>5.7+grain*.8||P.x<-360.||P.z<-1000.||floor(P.z/40.)==-3.)base=vec3(.43,.58,.83)+grain*.14;
- if(trace&&a<6.4){
- vec3 d=reflect(V,vec3(0.,1.,0.));d.xz+=(grain-.5)*.036;d.y+=.04*hash(floor(P.xz*vec2(70.,12.)));
- base+=bounce(d)*(.27+.38*grain);}
- gl_FragColor=vec4(mix(base,vec3(.087,.127,.319),1.-exp(-.000169*dot(P-cameraPosition,P-cameraPosition))),1.);
- }`}));
-ground.rotation.x=-Math.PI/2;scene.add(ground);
-const moon=new T.Mesh(new T.SphereGeometry(10,32,16),new T.MeshBasicMaterial({color:0xffdec9,fog:false}));
-scene.add(moon);
-const flakes=new Float32Array(6000*3);
-for(let i=0;i<flakes.length;i++)flakes[i]=Math.random()*42-21;
-const snow=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({size:.067,transparent:true,opacity:.8,depthWrite:false}));
-snow.geometry.setAttribute('position',new T.BufferAttribute(flakes,3));snow.frustumCulled=false;scene.add(snow);
-const player=new T.Group();scene.add(player);
-function part(w,h,d,x,y,z,col){
- let m=new T.Mesh(cube,new T.MeshBasicMaterial({color:col}));m.scale.set(w,h,d);m.position.set(x,y,z);player.add(m);return m
-}
-part(.65,.88,.45,0,1,0,0xf44727);part(.54,.55,.52,0,1.64,0,0xffad30);
-part(.48,.56,.2,0,1,.29,0x15213b);part(.4,.08,.05,0,1,.41,0x45ffff);
-const legs=[-1,1].map(s=>part(.24,.66,.28,s*.17,.34,0,0x111831));
-const target=new T.WebGLRenderTarget(1,1),post=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1);
-const fx={img:{value:target.texture},px:{value:new T.Vector2()},sun:{value:new T.Vector2()},lite:{value:false}};
-post.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:fx,
- vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
- fragmentShader:`varying vec2 v;uniform vec2 px,sun;uniform sampler2D img;uniform bool lite;
- void main(){
- vec3 col=texture2D(img,v).rgb;
- if(!lite){
- vec3 glow=vec3(0.);
- for(int i=1;i<=12;i++){
- float a=float(i)*2.4;
- vec2 p=v+vec2(cos(a),sin(a))*(1.+float(i))*px;
- glow+=max(texture2D(img,p).rgb-.36,0.);
- }
- col+=glow*.13;
- if(sun.x>=0.&&sun.x<=1.&&sun.y>=0.&&sun.y<=1.){
- for(int i=1;i<=12;i++){
- vec3 ray=texture2D(img,mix(v,sun,float(i)*.078)).rgb;
- col+=max(ray-.53,0.)*.048;
- }}
- col.r+=.07*(texture2D(img,v+(v-.5)*.009).r-col.r);
- }
- col*=1.17-.74*dot(v-.5,v-.5);
- gl_FragColor=vec4(col,1.);
- #include <colorspace_fragment>
- }`})));
-const edge=32,places=[['薄野電脳街',0,0],['狸小路',-2,-1],['大通雪庭',0,-2],['北環駅',1,-5],['豊影運河',6,1],['東雲港',12,2],['白石工廠',0,12],['藻岩樹海',-14,-7],['北の雪原',0,-31]];
-let x=0,z=3,yaw=-.075,pitch=.13,third=false,paused=false,run=false,stick=null,look=null,dx=0,dy=0;
-const keys=new Set();
-function resize(){
- let s=Math.min(1.5,devicePixelRatio,Math.sqrt((light?240000:quality===2?1600000:780000)/(innerWidth*innerHeight)));
- let w=Math.round(innerWidth*s),h=Math.round(innerHeight*s);
- renderer.setSize(w,h,false);target.setSize(w,h);fx.px.value.set(1/w,1/h);
- camera.aspect=w/h;camera.updateProjectionMatrix()
-}
-function detail(l){
- light=l;fx.lite.value=l;ground.material.uniforms.trace.value=!l;
- snow.geometry.setDrawRange(0,l?1700:6000);resize();
- $('quality').textContent=['自動'+(l?'・軽':''),'軽量','高画質'][quality]
-}
-$('quality').onclick=()=>{quality=(quality+1)%3;detail(quality===1)};
-$('view').onclick=()=>{third=!third;$('view').textContent=third?'三人称':'一人称'};
-addEventListener('resize',resize);detail(false);
-function reset(){
- keys.clear();run=false;stick=look=null;dx=dy=0;$('pad').firstChild.style.transform='';$('run').classList.remove('active')
-}
-function menu(open){reset();$('atlas').hidden=!open}
-$('map').onclick=()=>menu(true);$('back').onclick=()=>menu(false);
-$('pause').onclick=()=>{paused=!paused;reset();$('pause').textContent=paused?'▶':'Ⅱ'};
-for(let [name,i,j] of places){
- let b=document.createElement('button');b.textContent=name;
- b.onclick=()=>{x=i*40;z=j*40;yaw=-.075;pitch=.13;menu(false)};$('spots').append(b)
-}
-addEventListener('keydown',e=>{
- if(e.code==='KeyM'&&!e.repeat)menu($('atlas').hidden);
- if(e.code==='Escape')menu(false);keys.add(e.code)
-});
-addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',reset);
-if(!navigator.maxTouchPoints)$('hint').textContent='WASD 移動　ドラッグ 視点　Shift 疾走　M 街区移動';
-$('run').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);run=true;e.target.classList.add('active')};
-$('run').onlostpointercapture=()=>{run=false;$('run').classList.remove('active')};
-canvas.onpointerdown=e=>{
- canvas.setPointerCapture(e.pointerId);
- if(e.clientX<innerWidth/2&&e.pointerType!=='mouse')stick=e;else look=e
-};
-canvas.onpointermove=e=>{
- if(e.pointerId===stick?.pointerId){
-  let u=e.clientX-stick.clientX,v=e.clientY-stick.clientY,s=Math.max(40,Math.hypot(u,v));
-  dx=u/s;dy=v/s;$('pad').firstChild.style.transform='translate('+dx*32+'px,'+dy*32+'px)'
- }
- if(e.pointerId===look?.pointerId){
-  yaw-=(e.clientX-look.clientX)*.005;pitch=clamp(pitch-(e.clientY-look.clientY)*.004,-1,1.35);look=e
- }
-};
-canvas.onlostpointercapture=e=>{
- if(e.pointerId===stick?.pointerId){stick=null;dx=dy=0;$('pad').firstChild.style.transform=''}
- if(e.pointerId===look?.pointerId)look=null
-};
-function clear(u,v){
- const gap=a=>Math.abs(a-Math.round(a/40)*40);
- return Math.max(Math.abs(u),Math.abs(v))<=1280&&(gap(u)<7.4||gap(v)<7.4||u<-360||v<-1000||Math.floor(v/40)===-3)
-}
-let prev=0,slow=0,phase=0;
-const sun=new T.Vector3();
-function loop(now){
- requestAnimationFrame(loop);
- let elapsed=now-prev;
- if(paused||!$('atlas').hidden||document.hidden){prev=now;return}
- if(elapsed<(light?31:14))return;prev=now;
- if(!quality&&!light){slow=elapsed>36?slow+1:Math.max(0,slow-1);if(slow>15)detail(true)}
- let dt=Math.min(.08,elapsed/1000);
- const held=(a,b)=>Number(keys.has(a)||keys.has(b));
- let u=dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),v=dy+held('KeyS','ArrowDown')-held('KeyW','ArrowUp');
- let step=dt*(run||held('ShiftLeft','ShiftRight')?12:5)/Math.max(1,Math.hypot(u,v)),sn=Math.sin(yaw),cs=Math.cos(yaw);
- let xx=x+(u*cs+v*sn)*step,zz=z+(v*cs-u*sn)*step;
- if(clear(xx,z))x=xx;if(clear(x,zz))z=zz;
- rebuild(Math.floor(x/40),Math.floor(z/40));ground.position.set(x,0,z);
- player.position.set(x,0,z);player.rotation.y=yaw;
- phase+=step*Math.hypot(u,v)*2;legs[0].rotation.x=Math.sin(phase)*.54;legs[1].rotation.x=-legs[0].rotation.x;
- let dist=third?4:0;
- while(dist>0&&!clear(x+sn*dist,z+cs*dist))dist-=.25;
- player.visible=dist>1;
- camera.position.set(x+sn*dist,1.78+dist*.29,z+cs*dist);
- camera.rotation.set(pitch-(third ? .25 : 0),yaw,0,'YXZ');camera.updateMatrixWorld();
- moon.position.copy(camera.position);moon.position.add(new T.Vector3(3,40,-130));
- sun.copy(moon.position).project(camera);fx.sun.value.set(sun.z>1?-1:sun.x*.5+.5,sun.y*.5+.5);
- snow.position.copy(camera.position);
- for(let i=0;i<snow.geometry.drawRange.count*3;i+=3){
- flakes[i]+=dt*1.7;flakes[i+1]-=dt*(3+i%5);
- if(flakes[i]>21)flakes[i]-=42;if(flakes[i+1]<-21)flakes[i+1]+=42
- }
- snow.geometry.attributes.position.needsUpdate=true;
- const a=Math.round(x/40),b=Math.round(z/40);
- let nearest=places.reduce((p,q)=>Math.hypot(a-p[1],b-p[2])<=Math.hypot(a-q[1],b-q[2])?p:q);
- if($('zone').textContent!==nearest[0])$('zone').textContent=nearest[0];
- let label=(b<0?'N':'S')+Math.abs(b)+' / '+(a<0?'W':'E')+Math.abs(a)+'   −12°C';
- if($('pos').textContent!==label)$('pos').textContent=label;
- renderer.setRenderTarget(target);renderer.render(scene,camera);
- renderer.setRenderTarget(null);renderer.render(post,flat)
-}
-requestAnimationFrame(loop)
+  drawAtlas();
+
+  const tex = new T.CanvasTexture(art);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.wrapS = T.RepeatWrapping;
+  tex.wrapT = T.ClampToEdgeWrapping;
+
+  const cityData = buildCityDataTextureBuffer();
+  const cityMapTex = new T.DataTexture(cityData, MAP_SIZE, MAP_SIZE, T.RGBAFormat, T.UnsignedByteType);
+  cityMapTex.magFilter = T.NearestFilter;
+  cityMapTex.minFilter = T.NearestFilter;
+  cityMapTex.needsUpdate = true;
+
+  // ---------------------------------------------------------------------------
+  // 2. INSTANCED BATCHES WITH REAL-TIME GPU 3D INTERIOR MAPPING SHADER
+  // ---------------------------------------------------------------------------
+  const cube = new T.BoxGeometry(1, 1, 1);
+  const unit = new T.Object3D();
+  const tmpColor = new T.Color();
+
+  const shaderUniforms = {
+    uNight: {value: 1.0},
+    uLite: {value: 0.0},
+    uSkyTop: {value: new T.Color(0x091128)},
+    uSkyHorizon: {value: new T.Color(0x274178)}
+  };
+
+  function batch(geo, mat, count) {
+    const mesh = new T.InstancedMesh(geo, mat, count);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
+  }
+
+  const MAX_BLOCKS = 2600;
+  const blockGeo = cube.clone();
+  const uv = blockGeo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.125);
+  blockGeo.setAttribute('variant', new T.InstancedBufferAttribute(new Float32Array(MAX_BLOCKS), 1));
+
+  // Analytical ray-box 3D Interior Mapping (インテリアルマッピング)
+  const blockMat = new T.MeshLambertMaterial({map: tex});
+  blockMat.onBeforeCompile = s => {
+    s.uniforms.uNight = shaderUniforms.uNight;
+    s.uniforms.uLite = shaderUniforms.uLite;
+    s.uniforms.uSkyTop = shaderUniforms.uSkyTop;
+    s.uniforms.uSkyHorizon = shaderUniforms.uSkyHorizon;
+
+    s.vertexShader = `
+      attribute float variant;
+      varying float vStyle;
+      varying vec3 vWPos;
+      varying vec3 vONorm;
+      varying vec3 vBSize;
+      varying vec3 vMetricPos;
+      varying vec3 vSeed;
+    ` + s.vertexShader
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        vStyle = variant;
+        float bHeight = length(instanceMatrix[1].xyz);
+        vSeed = instanceMatrix[3].xyz;
+        float uy = vMapUv.y;
+        if (bHeight > 32.0 && variant < 4.5 && uy > 0.17 && uy < 0.88) {
+          float rep = max(1.0, floor(bHeight / 26.0));
+          uy = 0.17 + fract((uy - 0.17) / 0.71 * rep) * 0.71;
+        }
+        vMapUv = vec2(vMapUv.x + variant * 0.125, uy);`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vBSize = vec3(
+          length(instanceMatrix[0].xyz),
+          length(instanceMatrix[1].xyz),
+          length(instanceMatrix[2].xyz)
+        );
+        vMetricPos = (transformed + 0.5) * vBSize;
+        vONorm = objectNormal;
+        vWPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
+
+    s.fragmentShader = `
+      uniform float uNight;
+      uniform float uLite;
+      uniform vec3 uSkyTop;
+      uniform vec3 uSkyHorizon;
+      varying float vStyle;
+      varying vec3 vWPos;
+      varying vec3 vONorm;
+      varying vec3 vBSize;
+      varying vec3 vMetricPos;
+      varying vec3 vSeed;
+
+      float imHash(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.yzx + 33.33);
+        return fract((p.x + p.y) * p.z);
+      }
+
+      vec3 traceInteriorRoom(vec3 P0, vec3 D, vec3 norm, vec3 cellSize, float style, bool isLobby) {
+        vec3 roomIdx = floor(P0 / cellSize);
+        vec3 fPos = fract(P0 / cellSize);
+        vec3 rD = D / cellSize;
+        vec3 sD = vec3(rD.x >= 0.0 ? 1.0 : -1.0, rD.y >= 0.0 ? 1.0 : -1.0, rD.z >= 0.0 ? 1.0 : -1.0);
+        vec3 safeD = sD * max(abs(rD), vec3(0.0002));
+        vec3 wall = max(sD, vec3(0.0));
+        vec3 tW = (wall - fPos) / safeD;
+        float tHit = min(tW.x, min(tW.y, tW.z));
+        vec3 hit = clamp(fPos + safeD * tHit, 0.0, 1.0);
+
+        float isXFace = step(0.5, abs(norm.x));
+        float hSeed = imHash(roomIdx + vSeed * 0.071);
+        float hTone = imHash(roomIdx * 1.7 + vec3(3.1, 7.7, 1.9));
+        float hFurn = imHash(roomIdx * 2.3 + vec3(9.4, 2.2, 5.5));
+
+        // Room illumination probability & color temperature per architectural style
+        float litChance = isLobby ? 0.94 : (style > 4.5 ? 0.72 : (style < 1.5 ? 0.76 : 0.60));
+        float isLit = step(1.0 - litChance, hSeed);
+        // Subtle gradient in room brightness even among lit rooms
+        float litLevel = isLit * (0.48 + 0.52 * hFurn);
+        // At morning, daylight softly fills rooms; at night, lit offices glow dramatically
+        float lightPower = mix(0.26 + 0.24 * isLit, 0.05 + 1.18 * litLevel, uNight);
+
+        vec3 warmLamp = vec3(1.00, 0.78, 0.48);
+        vec3 coolOffice = vec3(0.76, 0.91, 1.00);
+        vec3 cyanLab = vec3(0.32, 0.95, 1.00);
+        vec3 magentaClub = vec3(1.00, 0.34, 0.68);
+        vec3 roomTint = mix(coolOffice, warmLamp, smoothstep(0.35, 0.85, hTone));
+        if (style > 4.5) roomTint = mix(warmLamp, vec3(1.0, 0.88, 0.66), hTone); // Heritage amber chandelier
+        else if (abs(style - 1.0) < 0.4 && hTone > 0.62) roomTint = magentaClub;
+        else if (abs(style - 4.0) < 0.4 && hTone > 0.52) roomTint = cyanLab;
+        else if (isLobby) roomTint = mix(warmLamp, vec3(0.86, 0.97, 1.0), step(0.45, hTone));
+
+        // Distinguish ceiling, floor, back wall, and side partition walls
+        float tBack = mix(tW.z, tW.x, isXFace);
+        float tSide = mix(tW.x, tW.z, isXFace);
+        float hitYWall = step(tW.y, min(tBack, tSide));
+        float hitBack = (1.0 - hitYWall) * step(tBack, tSide);
+
+        float bu = mix(hit.x, hit.z, isXFace);
+        float bd = mix(hit.z, hit.x, isXFace);
+        // Ambient occlusion near room corners & ceiling/floor seams
+        float depthFactor = mix(1.0 - hit.z, 1.0 - hit.x, isXFace);
+        float aoY = smoothstep(0.0, 0.18, hit.y) * (1.0 - smoothstep(0.82, 1.0, hit.y));
+        float aoU = smoothstep(0.0, 0.14, bu) * (1.0 - smoothstep(0.86, 1.0, bu));
+
+        vec3 baseCol = vec3(0.24, 0.28, 0.36);
+        if (hitYWall > 0.5) {
+          if (safeD.y > 0.0) {
+            // CEILING with recessed glowing office light panels / heritage chandelier!
+            vec2 lp = abs(vec2(bu, bd) - 0.5);
+            float panel = style > 4.5
+              ? (1.0 - smoothstep(0.08, 0.24, length(vec2(bu, bd) - 0.5)))
+              : step(lp.x, 0.26) * step(lp.y, 0.14);
+            baseCol = vec3(0.32, 0.35, 0.42) + roomTint * panel * (1.25 * isLit + 0.15);
+          } else {
+            // FLOOR (dark carpet / warm wood parquet / polished lobby stone)
+            float plank = fract(bu * 6.0) * 0.06;
+            baseCol = (style > 4.5 ? vec3(0.26, 0.16, 0.12) : vec3(0.11, 0.14, 0.20)) + plank;
+            baseCol *= 0.65 + 0.35 * aoU;
+          }
+        } else if (hitBack > 0.5) {
+          // BACK WALL with inner corridor door, art frame or whiteboard silhouette
+          vec3 wallTint = style > 4.5 ? vec3(0.42, 0.33, 0.26) : vec3(0.28, 0.33, 0.42);
+          float innerDoor = step(abs(bu - 0.5), 0.16) * step(hit.y, 0.72);
+          float board = step(abs(bu - 0.5), 0.28) * step(0.42, hit.y) * step(hit.y, 0.76);
+          baseCol = wallTint * (0.68 + 0.32 * aoY * aoU);
+          if (hFurn > 0.55) baseCol = mix(baseCol, wallTint * 0.42, innerDoor);
+          else if (hFurn < 0.35) baseCol = mix(baseCol, mix(vec3(0.85, 0.92, 0.98), roomTint, 0.35), board * 0.65);
+          // Subtle soft glow near top wall wash
+          baseCol += roomTint * smoothstep(0.62, 1.0, hit.y) * 0.25 * isLit;
+        } else {
+          // SIDE PARTITION WALLS with subtle wainscoting / shelves
+          vec3 sideTint = style > 4.5 ? vec3(0.36, 0.28, 0.22) : vec3(0.22, 0.26, 0.34);
+          float dado = step(hit.y, 0.28);
+          baseCol = sideTint * mix(1.0, 0.62, dado) * (0.65 + 0.35 * aoY);
+        }
+
+        // Depth falloff inside room so deeper back walls feel genuinely distant
+        float dNorm = clamp(mix(norm.z > 0.0 ? 1.0 - hit.z : hit.z, norm.x > 0.0 ? 1.0 - hit.x : hit.x, isXFace), 0.0, 1.0);
+        vec3 col = baseCol * roomTint * lightPower * mix(1.08, 0.62, dNorm * 0.7);
+
+        // Mid-room furniture plane (depth = 0.48) — skipped in lightweight mode!
+        if (uLite < 0.5) {
+          float d0 = mix(norm.z > 0.0 ? 1.0 - fPos.z : fPos.z, norm.x > 0.0 ? 1.0 - fPos.x : fPos.x, isXFace);
+          float dRay = mix(-norm.z * safeD.z, -norm.x * safeD.x, isXFace);
+          if (dRay > 0.001) {
+            float tMid = (0.48 - d0) / dRay;
+            if (tMid > 0.0 && tMid < tHit) {
+              vec3 mp = fPos + safeD * tMid;
+              float mu = mix(mp.x, mp.z, isXFace);
+              float mv = mp.y;
+              if (hFurn > 0.22 && mv < 0.28 && abs(mu - 0.5) < 0.34) {
+                col = mix(col, vec3(0.05, 0.07, 0.11) + roomTint * 0.08 * isLit, 0.85); // Desk / Table
+              }
+              if (hFurn > 0.35 && isLit > 0.5 && mv > 0.29 && mv < 0.46 && abs(mu - 0.5) < 0.17) {
+                col = mix(col, mix(vec3(0.45, 0.88, 1.0), roomTint, 0.35) * 1.15, 0.88); // Glowing monitor / holo screen
+              }
+              if (hSeed > 0.66 && mu < 0.14 && mv < 0.82) {
+                col *= 0.22; // Interior column / bookshelf
+              }
+              if (hFurn > 0.72 && mu > 0.86 && mv < 0.68) {
+                col *= 0.30; // Filing cabinet / planter silhouette
+              }
+            }
+          }
+          // Partial Venetian blinds / curtain on ~25% of rooms
+          float winV = fPos.y;
+          if (hFurn < 0.25 && winV > 0.58) {
+            float slat = 0.55 + 0.45 * sin(winV * 70.0);
+            col = mix(col, vec3(0.28, 0.34, 0.44) * (0.28 + 0.72 * litLevel * uNight) * slat, 0.78);
+          }
+        }
+        return col;
+      }
+    ` + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      float isVertFace = step(abs(vONorm.y), 0.5);
+      float isSolidTower = step(3.5, min(vBSize.x, vBSize.z));
+
+      if (isVertFace * isSolidTower > 0.5) {
+        bool isLobby = vMetricPos.y < 7.4;
+        float rW = vStyle > 4.5 ? 4.2 : (abs(vStyle - 3.0) < 0.4 ? 3.8 : 4.4);
+        float rH = isLobby ? 7.4 : (vStyle > 4.5 ? 4.6 : 3.8);
+        float rD = 4.6;
+        vec3 cellSize = vec3(rW, rH, rD);
+        vec3 P0 = vMetricPos - vONorm * 0.004;
+        vec3 fPos = fract(P0 / cellSize);
+        float winU = mix(fPos.x, fPos.z, step(0.5, abs(vONorm.x)));
+        float winV = fPos.y;
+
+        // Window aperture mask & architectural frame per style
+        float inGlass = 0.0;
+        vec3 frameTint = vec3(0.0);
+        if (abs(vStyle - 2.0) < 0.4) {
+          // Glass Curtain Wall: sleek thin mullions & narrow floor slab spandrel
+          inGlass = step(0.055, winU) * step(winU, 0.945) * step(0.09, winV) * step(winV, 0.94);
+          frameTint = vec3(0.09, 0.14, 0.22);
+        } else if (abs(vStyle - 3.0) < 0.4) {
+          // JR Monolith: crisp vertical architectural louvers + dark spandrels
+          inGlass = step(0.14, winU) * step(winU, 0.86) * step(0.15, winV) * step(winV, 0.90);
+          frameTint = vec3(0.46, 0.54, 0.65);
+        } else if (abs(vStyle - 7.0) < 0.4) {
+          // Station Tech: wide horizontal panoramic glass bands
+          inGlass = step(0.05, winU) * step(winU, 0.95) * step(0.18, winV) * step(winV, 0.86);
+        } else if (abs(vStyle - 4.0) < 0.4) {
+          // Neo-Arcology: deep recessed holo-bays inside diagonal exo-truss frame
+          float diag = min(abs(winU - winV), abs(winU - (1.0 - winV)));
+          inGlass = step(0.11, winU) * step(winU, 0.89) * step(0.14, winV) * step(winV, 0.88) * step(0.075, diag);
+        } else if (vStyle > 4.5) {
+          // Meiji Brick & Taisho Stone: classical arched multi-pane windows!
+          float inRect = step(0.20, winU) * step(winU, 0.80) * step(0.14, winV) * step(winV, 0.64);
+          float inArch = step(length(vec2(winU - 0.5, (winV - 0.64) * 1.25)), 0.30) * step(0.62, winV);
+          float muntin = step(0.032, abs(winU - 0.5)) * step(0.032, abs(winV - 0.44));
+          inGlass = max(inRect, inArch) * muntin;
+        } else {
+          // Cyber Cyan & Susukino Magenta: keep lower sign/storefront band intact, interior-map upper windows!
+          float upperBand = step(6.2, vMetricPos.y);
+          float notVertSign = step(0.24, fract(vMapUv.x * 8.0));
+          inGlass = upperBand * notVertSign * step(0.10, winU) * step(winU, 0.90) * step(0.16, winV) * step(winV, 0.88);
+        }
+
+        if (inGlass > 0.5) {
+          vec3 D = normalize(vWPos - cameraPosition);
+          vec3 roomCol = traceInteriorRoom(P0, D, vONorm, cellSize, vStyle, isLobby);
+
+          // Exterior Fresnel Sky & Horizon Glass Reflection
+          vec3 V = -D;
+          vec3 N = normalize(vONorm);
+          vec3 R = reflect(-V, N);
+          float fres = pow(1.0 - clamp(abs(dot(V, N)), 0.0, 1.0), 2.4);
+          vec3 skyR = mix(uSkyHorizon, uSkyTop, clamp(R.y * 0.72 + 0.32, 0.0, 1.0));
+          float glassRefStr = abs(vStyle - 2.0) < 0.4 ? 0.58 : (abs(vStyle - 3.0) < 0.4 ? 0.38 : 0.24);
+          vec3 combined = mix(roomCol, skyR, clamp(0.12 + fres * 0.68, 0.0, 0.82) * glassRefStr);
+
+          // Replace window texel cleanly with 3D ray-cast interior room + glass reflection!
+          diffuseColor.rgb = combined * 0.22;
+          totalEmissiveRadiance += combined * 0.94;
+        } else {
+          // Preserve masonry/atlas signs/neon trim outside window glass
+          if (abs(vStyle - 2.0) < 0.4 || abs(vStyle - 3.0) < 0.4) {
+            diffuseColor.rgb = mix(diffuseColor.rgb, frameTint, 0.55);
+          }
+          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+          float glowM = smoothstep(0.45, 0.78, lum + sat * 0.5);
+          totalEmissiveRadiance += diffuseColor.rgb * glowM * mix(0.18, 1.25, uNight);
+        }
+      } else {
+        // Horizontal roofs & thin hollow landmark walls keep crisp atlas texture
+        float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+        float glowM = smoothstep(0.45, 0.78, lum + sat * 0.48);
+        totalEmissiveRadiance += diffuseColor.rgb * glowM * mix(0.18, 1.2, uNight);
+      }`);
+  };
+  const blocks = batch(blockGeo, blockMat, MAX_BLOCKS);
+
+  function makeGlowLambert() {
+    const m = new T.MeshLambertMaterial({color: 0xffffff});
+    m.onBeforeCompile = s => {
+      s.uniforms.uNight = shaderUniforms.uNight;
+      s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+         float cMax = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+         float cMin = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+         float neon = smoothstep(0.32, 0.65, (cMax - cMin) + max(0.0, cMax - 0.78));
+         totalEmissiveRadiance += diffuseColor.rgb * neon * mix(0.35, 1.25, uNight);`
+      );
+    };
+    return m;
+  }
+
+  const trim = batch(cube, makeGlowLambert(), 12000);
+  const pyramidGeo = new T.ConeGeometry(0.7071, 1, 4);
+  pyramidGeo.rotateY(Math.PI * 0.25);
+  const pitchedRoofs = batch(pyramidGeo, makeGlowLambert(), 800);
+  const octGeo = new T.CylinderGeometry(0.72, 1.0, 1, 8);
+  const domes = batch(octGeo, makeGlowLambert(), 800);
+  const ringGeo = new T.TorusGeometry(1, 0.08, 6, 20);
+  ringGeo.rotateX(Math.PI * 0.5);
+  const holoRings = batch(ringGeo, new T.MeshBasicMaterial({color: 0xffffff}), 650);
+
+  const pines = batch(new T.ConeGeometry(2.1, 5.8, 7), new T.MeshLambertMaterial({color: 0xffffff}), 4200);
+  const canopies = batch(new T.DodecahedronGeometry(2.2, 1), makeGlowLambert(), 3600);
+
+  function put(m, x, y, z, w, h, d, col, rx = 0, ry = 0, rz = 0) {
+    if (m.count >= m.instanceMatrix.count) return;
+    unit.position.set(x, y, z);
+    unit.rotation.set(rx, ry, rz);
+    unit.scale.set(w, h, d);
+    unit.updateMatrix();
+    m.setMatrixAt(m.count, unit.matrix);
+    if (col !== undefined) m.setColorAt(m.count, tmpColor.set(col));
+    m.count++;
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. WESTERN MOUNTAIN RANGE HORIZON
+  // ---------------------------------------------------------------------------
+  const mtnGeo = new T.BufferGeometry();
+  const mtnVerts = [], mtnHeights = [];
+  const SEG = 96, R_MTN = 1480;
+  for (let k = 0; k < SEG; k++) {
+    const a0 = (0.38 + (k / SEG) * 1.20) * Math.PI;
+    const a1 = (0.38 + ((k + 1) / SEG) * 1.20) * Math.PI;
+    const profile = a => {
+      const env = Math.sin(clamp((a - 0.38 * Math.PI) / (1.20 * Math.PI), 0, 1) * Math.PI);
+      const moiwa = Math.exp(-Math.pow((a - 0.72 * Math.PI) * 3.5, 2)) * 165;
+      const maruyama = Math.exp(-Math.pow((a - 0.98 * Math.PI) * 5.0, 2)) * 115;
+      const teine = Math.exp(-Math.pow((a - 1.28 * Math.PI) * 3.2, 2)) * 235;
+      const ridge = (Math.sin(a * 17) * 18 + Math.cos(a * 31) * 11 + 55) * env;
+      return Math.max(0, (moiwa + maruyama + teine) * env + ridge);
+    };
+    const h0 = profile(a0), h1 = profile(a1);
+    const x0 = Math.cos(a0) * R_MTN, z0 = Math.sin(a0) * R_MTN;
+    const x1 = Math.cos(a1) * R_MTN, z1 = Math.sin(a1) * R_MTN;
+    mtnVerts.push(x0, -8, z0, x1, -8, z1, x0, h0, z0);
+    mtnHeights.push(0, 0, h0 / 260);
+    mtnVerts.push(x1, -8, z1, x1, h1, z1, x0, h0, z0);
+    mtnHeights.push(0, h1 / 260, h0 / 260);
+  }
+  mtnGeo.setAttribute('position', new T.Float32BufferAttribute(mtnVerts, 3));
+  mtnGeo.setAttribute('aElev', new T.Float32BufferAttribute(mtnHeights, 1));
+  const mtnUniforms = {
+    uBaseCol: {value: new T.Color(0x1b3358)},
+    uSnowCol: {value: new T.Color(0xdceeff)},
+    uHorizonCol: {value: new T.Color(0x274178)},
+    uSnowLine: {value: 0.25}
+  };
+  const mountains = new T.Mesh(mtnGeo, new T.ShaderMaterial({
+    uniforms: mtnUniforms,
+    side: T.DoubleSide,
+    fog: false,
+    vertexShader: `attribute float aElev; varying float vE;
+      void main(){ vE = aElev; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uBaseCol, uSnowCol, uHorizonCol; uniform float uSnowLine; varying float vE;
+      void main(){
+        float snowM = smoothstep(uSnowLine, uSnowLine + 0.24, vE);
+        vec3 c = mix(uBaseCol, uSnowCol, snowM);
+        c = mix(uHorizonCol, c, smoothstep(0.0, 0.35, vE) * 0.72 + 0.16);
+        gl_FragColor = vec4(c, 1.0);
+      }`
+  }));
+  scene.add(mountains);
+
+  // ---------------------------------------------------------------------------
+  // 4. MOVING 2091 MAGLEV BULLET TRAINS & SUSUKINO CYBER-STREETCARS
+  // ---------------------------------------------------------------------------
+  const transitGroup = new T.Group();
+  scene.add(transitGroup);
+
+  function makeTrain(cars, w, h, carLen, bodyCol, glowCol) {
+    const g = new T.Group();
+    for (let cIdx = 0; cIdx < cars; cIdx++) {
+      const ox = (cIdx - (cars - 1) * 0.5) * (carLen + 0.7);
+      const body = new T.Mesh(cube, new T.MeshLambertMaterial({color: bodyCol}));
+      body.scale.set(carLen, h, w);
+      body.position.set(ox, h * 0.5, 0);
+      const stripe = new T.Mesh(cube, new T.MeshBasicMaterial({color: glowCol}));
+      stripe.scale.set(carLen + 0.1, h * 0.24, w + 0.12);
+      stripe.position.set(ox, h * 0.58, 0);
+      g.add(body, stripe);
+    }
+    transitGroup.add(g);
+    return g;
+  }
+
+  let stationCfg = loadStationConfig();
+  rebuildOpenWorld(stationCfg);
+  const signBoards = new StationSignBoards(T, scene);
+  const trainFleet = new NeoTrainFleet(T, scene, stationCfg);
+  signBoards.update(stationCfg, trainFleet.status, true);
+
+  const trams = [
+    makeTrain(2, 2.5, 2.9, 8.2, 0x182b4d, 0x4bfaff),
+    makeTrain(2, 2.5, 2.9, 8.2, 0x2a1c47, 0xff4996),
+    makeTrain(2, 2.5, 2.9, 8.2, 0x18383f, 0xffc44d)
+  ];
+  trams[0].rotation.y = Math.PI * 0.5;
+  trams[1].rotation.y = Math.PI * 0.5;
+
+  // ---------------------------------------------------------------------------
+  // 5. STREAMING SEAMLESS OPEN-WORLD CITY + HOLLOW LANDMARKS & CHIKAHO B1F
+  // ---------------------------------------------------------------------------
+  let lastKey = '';
+
+  function rebuild(ci, cj) {
+    const key = [ci, cj, light, seasonIdx, timeIdx].join(':');
+    if (lastKey === key) return;
+    lastKey = key;
+    const openWorld = getOpenWorld();
+
+    blocks.count = trim.count = pitchedRoofs.count = domes.count = holoRings.count = pines.count = canopies.count = 0;
+    const season = SEASONS[seasonIdx];
+    const isWinter = season.id === 'winter';
+    const isNight = TIMES[timeIdx].id === 'night';
+    const R = light ? 4 : 7;
+    const maxDist = (R + 1.4) * CELL;
+    const pwx = ci * CELL + 22, pwz = cj * CELL + 22;
+
+    // Stream regular exterior city blocks & streetscape details
+    for (let i = ci - R; i <= ci + R; i++) {
+      for (let j = cj - R; j <= cj + R; j++) {
+        const cell = getCell(i, j);
+        const cx = cell.cx, cz = cell.cz;
+
+        for (const b of cell.buildings) {
+          if (blocks.count >= MAX_BLOCKS) break;
+          blocks.geometry.attributes.variant.setX(blocks.count, b.style);
+          put(blocks, b.x, b.y0 + b.h * 0.5, b.z, b.w, b.h, b.d);
+
+          if (b.y0 === 0) {
+            put(trim, b.x, 0.14, b.z, b.w + 2.2, 0.28, b.d + 2.2, isWinter ? 0xd9ebff : 0x3f4f6b);
+          }
+          put(trim, b.x, b.y0 + b.h + 0.16, b.z, b.w + 0.28, 0.34, b.d + 0.28, isWinter ? 0xe8f5ff : 0x263858);
+
+          if (b.style !== STYLE.MEIJI_BRICK && b.style !== STYLE.TAISHO_STONE) {
+            put(trim, b.x, b.y0 + Math.min(5.2, b.h * 0.4), b.z, b.w + 0.35, 0.28, b.d + 0.35, b.accent);
+          }
+
+          if (b.sign && b.h > 26) {
+            const side = b.x >= cx ? -1 : 1;
+            const sx = b.x + side * (b.w * 0.5 + 0.9);
+            const sh = Math.min(22, b.h * 0.45);
+            put(trim, sx, b.y0 + b.h * 0.58, b.z + b.d * 0.25, 0.55, sh, 2.2, b.accent);
+          }
+
+          const topY = b.y0 + b.h;
+          if (b.roofType === 'stepped') {
+            put(trim, b.x, topY + 2.2, b.z, b.w * 0.62, 4.4, b.d * 0.62, 0x243659);
+            put(trim, b.x, topY + 4.5, b.z, b.w * 0.64, 0.35, b.d * 0.64, b.accent);
+          } else if (b.roofType === 'spire') {
+            put(trim, b.x + b.w * 0.15, topY + 2.5, b.z - b.d * 0.15, b.w * 0.4, 5, b.d * 0.4, 0x1d2d4e);
+            put(trim, b.x + b.w * 0.15, topY + 13, b.z - b.d * 0.15, 0.45, 18, 0.45, 0x9ab8d9);
+            put(trim, b.x + b.w * 0.15, topY + 22.2, b.z - b.d * 0.15, 0.9, 0.9, 0.9, 0xff3366);
+          } else if (b.roofType === 'mast') {
+            for (let seg = 0; seg < 6; seg++) {
+              const wSeg = 4.6 - seg * 0.55;
+              put(trim, b.x, topY + 2.2 + seg * 4.2, b.z, wSeg, 4.0, wSeg, seg % 2 === 0 ? 0xee2e3d : 0xf4f8ff);
+            }
+            put(trim, b.x, topY + 31, b.z, 0.5, 10, 0.5, 0xff3355);
+          } else if (b.roofType === 'holoRing') {
+            put(domes, b.x, topY + 2.5, b.z, b.w * 0.32, 5, b.d * 0.32, 0x1e3257);
+            put(holoRings, b.x, topY + 7.2, b.z, b.w * 0.46, b.w * 0.46, 1, b.accent);
+            put(holoRings, b.x, topY + 10.4, b.z, b.w * 0.32, b.w * 0.32, 1, 0xff4496);
+          } else if (b.roofType === 'slant') {
+            put(pitchedRoofs, b.x, topY + 3.8, b.z, b.w, 7.6, b.d, 0x2a4672);
+          } else if (b.roofType === 'helipad') {
+            put(trim, b.x, topY + 0.8, b.z, b.w * 0.55, 1.2, b.d * 0.55, 0x1e2c4a);
+            put(holoRings, b.x, topY + 1.5, b.z, b.w * 0.22, b.w * 0.22, 1, 0x4bfaff);
+          }
+        }
+
+        if (cell.landmark === 'akarenga_forecourt') {
+          for (const gz of [-9, -3.5, 3.5, 9]) {
+            put(trim, cx + 14, 1.8, cz + gz, 1.5, 3.6, 1.5, 0x8a342c);
+            put(trim, cx + 14, 3.8, cz + gz, 1.8, 0.45, 1.8, 0xe6e2d8);
+          }
+        } else if (cell.landmark === 'akapla_avenue' && isWinter) {
+          for (let s = -16; s <= 16; s += 5.3) {
+            const hBank = 1.1 + rnd(i * 17 + s) * 0.65;
+            put(domes, cx + s, hBank * 0.45, cz - 6.7, 3.2, hBank, 2.0, 0xeaf6ff);
+            put(domes, cx + s, hBank * 0.45, cz + 6.7, 3.2, hBank, 2.0, 0xeaf6ff);
+          }
+        } else if (cell.landmark === 'brewery_east') {
+          put(pitchedRoofs, cx - 4, 19 + 4.2, cz, 25, 8.4, 29, isWinter ? 0xd9ecff : 0x3b4459);
+        } else if (cell.landmark === 'hokudai_hall' || cell.landmark === 'odori_archive') {
+          const b0 = cell.buildings[0];
+          if (b0) put(pitchedRoofs, b0.x, b0.h + 4.0, b0.z, b0.w + 1.2, 8.0, b0.d + 1.2, 0x3e9b82);
+        } else if (cell.landmark === 'quantum_pit') {
+          put(trim, cx, 0.35, cz, 30.5, 0.7, 30.5, 0x26344f);
+          put(trim, cx, 0.74, cz, 27.5, 0.12, 27.5, 0x060b18);
+          for (const gOff of [-8, 0, 8]) {
+            put(trim, cx + gOff, 0.9, cz, 1.2, 0.8, 27, 0x7c5a43);
+            put(trim, cx, 0.9, cz + gOff, 27, 0.8, 1.2, 0x7c5a43);
+          }
+          put(holoRings, cx, 1.2, cz, 8.5, 8.5, 1, 0x3cf8ff);
+          put(holoRings, cx, 2.4, cz, 5.2, 5.2, 1, 0xff9f38);
+          put(trim, cx - 9, 17, cz + 8, 2.1, 34, 2.1, 0xe83548);
+          put(trim, cx - 3, 39, cz + 1, 1.3, 30, 1.3, 0xf2f6ff, 0.58, 0.65, -0.45);
+          put(trim, cx + 2, 51, cz - 5, 0.9, 0.9, 0.9, 0xff2b55);
+          put(trim, cx + 9, 13, cz - 7, 1.8, 26, 1.8, 0xffae2b);
+          put(trim, cx + 15, 29, cz - 3, 1.1, 24, 1.1, 0xffc44d, -0.35, 0.2, -0.62);
+        } else if (cell.landmark === 'odori_dept_cube') {
+          put(trim, cx - 8, 52, cz - 8, 8.5, 8.5, 8.5, 0xf4f8ff);
+          put(trim, cx - 8, 52, cz - 8, 8.9, 3.8, 8.9, 0xff336b);
+        } else if (cell.landmark === 'odori_fountain') {
+          put(domes, cx, 0.45, cz, 6.2, 0.9, 6.2, 0x3b5378);
+          put(holoRings, cx, 0.95, cz, 5.4, 5.4, 1, 0x5bfaff);
+          put(domes, cx, 2.6, cz, 1.4, 4.4, 1.4, isWinter ? 0xdff5ff : 0x72fbff);
+        }
+
+        if (cell.zone === ZONE.CANAL) {
+          put(trim, cx - 10.2, 0.3, cz, 0.9, 0.6, 30, 0x45f8ff);
+          put(trim, cx + 10.2, 0.3, cz, 0.9, 0.6, 30, 0x45f8ff);
+          put(trim, cx, 0.18, cz - 18.2, 22, 0.36, 7.6, 0x2c3e5e);
+          put(trim, cx, 0.18, cz + 18.2, 22, 0.36, 7.6, 0x2c3e5e);
+        }
+
+        for (let tIdx = 0; tIdx < cell.trees.length; tIdx++) {
+          const tr = cell.trees[tIdx], s = tr.s;
+          if (tr.deciduous) {
+            const trunkCol = (tr.led && isNight) ? (tIdx % 2 === 0 ? 0x3a88ff : 0x9e4bff) : 0x3b2f2f;
+            put(trim, tr.x, 1.9 * s, tr.z, 0.48 * s, 3.8 * s, 0.48 * s, trunkCol);
+            if (isWinter) {
+              const ledCol = isNight && tr.led ? ((i + tIdx) % 3 === 1 ? 0xb44cff : 0x3b9eff) : 0xcfe4fa;
+              const cs = (tr.led && isNight ? 1.05 : 0.78) * s;
+              put(canopies, tr.x, 4.4 * s, tr.z, cs, cs * 1.15, cs, ledCol);
+              if (tr.led && isNight) put(canopies, tr.x + 0.6 * s, 5.4 * s, tr.z - 0.4 * s, cs * 0.65, cs * 0.65, cs * 0.65, 0x76d4ff);
+            } else {
+              const cCol = (i + j + tIdx) % 3 === 0 ? season.deciduousB : season.deciduousA;
+              put(canopies, tr.x, 4.6 * s, tr.z, 1.25 * s, 1.32 * s, 1.25 * s, cCol);
+              if (tr.led && isNight) put(trim, tr.x, 3.2 * s, tr.z, 0.75 * s, 0.35 * s, 0.75 * s, 0x55d8ff);
+            }
+          } else {
+            put(pines, tr.x, 2.3 * s, tr.z, s, s, s, season.foliageA);
+            put(pines, tr.x, 3.4 * s, tr.z, s * 0.88, s * 0.88, s * 0.88, season.foliageB);
+          }
+        }
+      }
+    }
+
+    // Stream seamless open-world hollow landmarks, Chikaho underground, stairs & sky-decks!
+    for (const b of openWorld.blocks) {
+      if (Math.abs(b.x - pwx) > maxDist || Math.abs(b.z - pwz) > maxDist) continue;
+      if (blocks.count >= MAX_BLOCKS) break;
+      blocks.geometry.attributes.variant.setX(blocks.count, b.style);
+      put(blocks, b.x, b.y, b.z, b.w, b.h, b.d);
+    }
+    for (const trm of openWorld.trims) {
+      if (Math.abs(trm.x - pwx) > maxDist + 40 || Math.abs(trm.z - pwz) > maxDist + 120) continue;
+      put(trim, trm.x, trm.y, trm.z, trm.w, trm.h, trm.d, trm.col, trm.rx || 0, trm.ry || 0, trm.rz || 0);
+    }
+    for (const rf of openWorld.roofs) {
+      if (Math.abs(rf.x - pwx) > maxDist + 40 || Math.abs(rf.z - pwz) > maxDist + 40) continue;
+      put(pitchedRoofs, rf.x, rf.y, rf.z, rf.w, rf.h, rf.d, isWinter ? 0xdbeeff : rf.col);
+    }
+    for (const dm of openWorld.domes) {
+      if (Math.abs(dm.x - pwx) > maxDist + 40 || Math.abs(dm.z - pwz) > maxDist + 40) continue;
+      put(domes, dm.x, dm.y, dm.z, dm.w, dm.h, dm.d, dm.col);
+    }
+    for (const rg of openWorld.rings) {
+      if (Math.abs(rg.x - pwx) > maxDist + 40 || Math.abs(rg.z - pwz) > maxDist + 40) continue;
+      put(holoRings, rg.x, rg.y, rg.z, rg.r, rg.r, 1, rg.col);
+    }
+    for (const tr of openWorld.trees) {
+      if (Math.abs(tr.x - pwx) > maxDist || Math.abs(tr.z - pwz) > maxDist) continue;
+      const cCol = isWinter ? 0x69d8ff : season.deciduousA;
+      put(trim, tr.x, tr.y + 1.1 * tr.s, tr.z, 0.35 * tr.s, 2.2 * tr.s, 0.35 * tr.s, 0x45322e);
+      put(canopies, tr.x, tr.y + 2.6 * tr.s, tr.z, 0.85 * tr.s, 0.9 * tr.s, 0.85 * tr.s, cCol);
+    }
+
+    blocks.geometry.attributes.variant.needsUpdate = true;
+    for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, pines, canopies]) {
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. WET-PAVEMENT, AKAPLA MIRROR & CHIKAHO STAIRWELL CUTOUT GROUND SHADER
+  // ---------------------------------------------------------------------------
+  const holeVecs = CHIKAHO_HOLE_RECTS.map(h => new T.Vector4(h[0], h[1], h[2], h[3]));
+  const groundUniforms = {
+    atlas: {value: tex},
+    cityMap: {value: cityMapTex},
+    trace: {value: true},
+    uHoles: {value: holeVecs},
+    uTime: {value: 0},
+    uNight: {value: 1.0},
+    uRefBoost: {value: 1.0},
+    uTreeLed: {value: 1.0},
+    uCurbSnow: {value: 1.0},
+    uFogCol: {value: new T.Color(TIMES[0].fog)},
+    uFogDens: {value: TIMES[0].fogDensity},
+    uSkyCol: {value: new T.Color(TIMES[0].horizon)},
+    uParkCol: {value: new T.Color(0.76, 0.85, 0.96)}
+  };
+
+  const ground = new T.Mesh(new T.PlaneGeometry(760, 760), new T.ShaderMaterial({
+    uniforms: groundUniforms,
+    vertexShader: `varying vec3 P;
+      void main(){
+        P = (modelMatrix * vec4(position, 1.0)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
+      }`,
+    fragmentShader: `
+      uniform sampler2D atlas, cityMap;
+      uniform bool trace;
+      uniform vec4 uHoles[3];
+      uniform float uTime, uNight, uRefBoost, uTreeLed, uCurbSnow, uFogDens;
+      uniform vec3 uFogCol, uSkyCol, uParkCol;
+      varying vec3 P;
+
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 73.1))) * 21713.7); }
+
+      vec4 cellInfo(vec2 c){
+        vec2 uv = (c + 32.5) / 64.0;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 7.0/255.0);
+        return texture2D(cityMap, uv);
+      }
+
+      vec3 bounce(vec3 d){
+        vec2 cell = floor(P.xz / 44.0);
+        vec2 s = sign(d.xz);
+        vec2 inv = s / max(abs(d.xz), vec2(0.0001));
+        for (int n = 0; n < 7; n++) {
+          vec4 info = cellInfo(cell);
+          float h = info.r * 255.0;
+          float style = floor(info.g * 255.0 + 0.5);
+          float hw = max(7.0, info.b * 255.0 / 8.0);
+          vec2 o = cell * 44.0 + 22.0 - P.xz;
+          if (h > 1.0) {
+            vec2 nearT = o * inv - hw * abs(inv);
+            vec2 farT  = o * inv + hw * abs(inv);
+            float t = max(nearT.x, nearT.y);
+            if (t > 0.0 && t < min(farT.x, farT.y)) {
+              float hitY = d.y * t;
+              if (hitY < h) {
+                vec2 hit = d.xz * t - o;
+                float u = nearT.x > nearT.y ? s.x * hit.y : -s.y * hit.x;
+                float uy = clamp(hitY / h, 0.02, 0.98);
+                if (h > 32.0 && style < 4.5 && uy > 0.17 && uy < 0.88) {
+                  uy = 0.17 + fract((uy - 0.17) / 0.71 * floor(h / 26.0)) * 0.71;
+                }
+                vec3 texC = texture2D(atlas, vec2((style + clamp(0.5 + u / (hw * 2.0), 0.02, 0.98)) * 0.125, uy)).rgb;
+                return texC * mix(0.65, 1.32, uNight) * exp(-t * 0.011);
+              }
+            }
+          }
+          vec2 stepT = (o + s * 22.0) * inv;
+          if (stepT.x < stepT.y) cell.x += s.x; else cell.y += s.y;
+        }
+        return uSkyCol * mix(0.75, 0.35, uNight);
+      }
+
+      void main(){
+        // Cut real open stairwell holes through the street median into Chikaho B1F!
+        if (P.x > uHoles[0].x && P.x < uHoles[0].z && P.z > uHoles[0].y && P.z < uHoles[0].w) discard;
+        if (P.x > uHoles[1].x && P.x < uHoles[1].z && P.z > uHoles[1].y && P.z < uHoles[1].w) discard;
+        if (P.x > uHoles[2].x && P.x < uHoles[2].z && P.z > uHoles[2].y && P.z < uHoles[2].w) discard;
+
+        vec2 cell = floor(P.xz / 44.0);
+        vec4 info = cellInfo(cell);
+        float zone = floor(info.a * 255.0 + 0.5);
+        vec2 local = P.xz - (cell * 44.0 + 22.0);
+        vec2 q = abs(local);
+        float a = min(22.0 - q.x, 22.0 - q.y);
+        float b = max(22.0 - q.x, 22.0 - q.y);
+        float grain = hash(floor(P.xz * 24.0));
+        vec3 V = normalize(P - cameraPosition);
+
+        vec3 base = mix(vec3(0.18, 0.21, 0.27), vec3(0.018, 0.028, 0.064), uNight) + grain * 0.018;
+        float wetness = 0.38 + 0.36 * grain;
+
+        if ((a < 0.12 && mod(b, 5.5) < 3.0 && b > 7.5) || (b > 5.5 && b < 7.8 && a < 4.5 && mod(a, 1.1) < 0.56)) {
+          base += vec3(mix(0.42, 0.28, uNight));
+        }
+
+        if (a > 6.4) {
+          if (abs(zone - 1.0) < 0.4) {
+            if (abs(local.y) < 6.4) {
+              base = mix(vec3(0.14, 0.17, 0.24), vec3(0.012, 0.022, 0.055), uNight);
+              wetness = 0.92;
+            } else if (uCurbSnow > 0.5 && abs(local.y) < 9.8) {
+              base = vec3(0.84, 0.92, 1.0) + grain * 0.08;
+              wetness = 0.04;
+            } else {
+              base = mix(vec3(0.36, 0.31, 0.30), vec3(0.06, 0.07, 0.13), uNight);
+              wetness = 0.45;
+            }
+          } else if (abs(zone - 3.0) < 0.4 && abs(local.x) < 9.6 && abs(local.y) < 14.5) {
+            float ripple = sin(P.z * 2.4 + uTime * 3.2) * 0.03;
+            base = mix(vec3(0.10, 0.30, 0.48), vec3(0.02, 0.07, 0.16), uNight) + ripple;
+            wetness = 0.95;
+          } else if (abs(zone - 2.0) < 0.4 || abs(zone - 7.0) < 0.4) {
+            bool path = abs(local.y) < 3.2 || abs(local.x) < 2.6;
+            base = path ? mix(vec3(0.55, 0.56, 0.60), vec3(0.08, 0.11, 0.20), uNight) : uParkCol * mix(1.0, 0.42, uNight) + grain * 0.05;
+            wetness = path ? 0.42 : 0.06;
+          } else if (abs(zone - 4.0) < 0.4 || abs(zone - 5.0) < 0.4) {
+            float tileG = step(0.92, fract(P.x * 0.5)) + step(0.92, fract(P.z * 0.5));
+            base = mix(vec3(0.42, 0.46, 0.54), vec3(0.04, 0.06, 0.13), uNight) + tileG * 0.03;
+            wetness = 0.62;
+          } else {
+            base = uCurbSnow > 0.5
+              ? mix(vec3(0.78, 0.86, 0.96), vec3(0.36, 0.49, 0.74), uNight) + grain * 0.08
+              : mix(vec3(0.44, 0.46, 0.51), vec3(0.07, 0.09, 0.17), uNight) + grain * 0.04;
+            wetness = uCurbSnow > 0.5 ? 0.08 : 0.26;
+          }
+        }
+
+        if (trace && wetness > 0.12) {
+          vec3 d = reflect(V, vec3(0.0, 1.0, 0.0));
+          float rough = wetness > 0.85 ? 0.008 : 0.032;
+          if (abs(zone - 3.0) < 0.4) d.xz += vec2(sin(P.z * 3.5 + uTime * 3.0), cos(P.x * 3.0 - uTime * 2.4)) * 0.025;
+          d.xz += (grain - 0.5) * rough;
+          d.y = max(0.015, d.y + rough * hash(floor(P.xz * vec2(60.0, 14.0))));
+          vec3 refl = bounce(d);
+
+          if (abs(zone - 1.0) < 0.4 && uTreeLed > 0.2 && abs(local.y) < 7.0) {
+            float treeWave = pow(0.5 + 0.5 * cos(P.x * 0.72), 3.0);
+            float edgeGlow = smoothstep(1.2, 6.2, abs(local.y));
+            vec3 ledC = mix(vec3(0.18, 0.56, 1.0), vec3(0.68, 0.24, 1.0), 0.5 + 0.5 * sin(P.x * 0.23));
+            refl += ledC * treeWave * edgeGlow * 1.45 * uTreeLed;
+          }
+          base = mix(base, base * 0.4 + refl * uRefBoost, wetness * 0.78);
+        }
+
+        float dist2 = dot(P - cameraPosition, P - cameraPosition);
+        float fogF = 1.0 - exp(-uFogDens * uFogDens * dist2);
+        gl_FragColor = vec4(mix(base, uFogCol, clamp(fogF, 0.0, 1.0)), 1.0);
+      }`
+  }));
+  ground.rotation.x = -Math.PI * 0.5;
+  scene.add(ground);
+
+  const sunOrb = new T.Mesh(new T.SphereGeometry(14, 24, 16), new T.MeshBasicMaterial({color: 0xffdec9, fog: false}));
+  scene.add(sunOrb);
+
+  const MAX_FLAKES = 5500;
+  const flakes = new Float32Array(MAX_FLAKES * 3);
+  for (let i = 0; i < flakes.length; i++) flakes[i] = Math.random() * 48 - 24;
+  const weatherMat = new T.PointsMaterial({size: 0.075, color: 0xf2fbff, transparent: true, opacity: 0.84, depthWrite: false});
+  const weather = new T.Points(new T.BufferGeometry(), weatherMat);
+  weather.geometry.setAttribute('position', new T.BufferAttribute(flakes, 3));
+  weather.frustumCulled = false;
+  scene.add(weather);
+
+  const player = new T.Group();
+  scene.add(player);
+  function part(w, h, d, px, py, pz, col) {
+    const m = new T.Mesh(cube, new T.MeshLambertMaterial({color: col}));
+    m.scale.set(w, h, d);
+    m.position.set(px, py, pz);
+    player.add(m);
+    return m;
+  }
+  part(0.64, 0.88, 0.44, 0, 1.0, 0, 0xf24432);
+  part(0.52, 0.54, 0.50, 0, 1.64, 0, 0xffb338);
+  part(0.48, 0.56, 0.22, 0, 1.0, 0.28, 0x15223e);
+  part(0.40, 0.09, 0.06, 0, 1.04, 0.41, 0x4dfaff);
+  const legs = [-1, 1].map(s => part(0.24, 0.66, 0.28, s * 0.17, 0.34, 0, 0x121a34));
+
+  const target = new T.WebGLRenderTarget(1, 1);
+  const post = new T.Scene();
+  const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const fx = {
+    img: {value: target.texture},
+    px: {value: new T.Vector2()},
+    sun: {value: new T.Vector2()},
+    lite: {value: false},
+    night: {value: 1.0}
+  };
+  post.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: fx,
+    vertexShader: `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img; uniform bool lite; uniform float night;
+      void main(){
+        vec3 col = texture2D(img, v).rgb;
+        if (!lite) {
+          vec3 glow = vec3(0.0);
+          float thresh = mix(0.68, 0.38, night);
+          for (int i = 1; i <= 12; i++) {
+            float a = float(i) * 2.4;
+            vec2 p = v + vec2(cos(a), sin(a)) * (1.0 + float(i)) * px;
+            glow += max(texture2D(img, p).rgb - thresh, 0.0);
+          }
+          col += glow * mix(0.065, 0.13, night);
+          if (sun.x >= 0.0 && sun.x <= 1.0 && sun.y >= 0.0 && sun.y <= 1.0) {
+            for (int i = 1; i <= 10; i++) {
+              vec3 ray = texture2D(img, mix(v, sun, float(i) * 0.085)).rgb;
+              col += max(ray - 0.55, 0.0) * 0.044;
+            }
+          }
+          col.r += 0.045 * night * (texture2D(img, v + (v - 0.5) * 0.006).r - col.r);
+        }
+        col *= 1.14 - 0.62 * dot(v - 0.5, v - 0.5);
+        gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }`
+  })));
+
+  // ---------------------------------------------------------------------------
+  // 7. TIME (朝/夜) & SEASON (春/夏/秋/冬) ENVIRONMENT CONTROLLER
+  // ---------------------------------------------------------------------------
+  function applyEnvironment() {
+    const tm = TIMES[timeIdx];
+    const sn = SEASONS[seasonIdx];
+    const isNight = tm.id === 'night';
+
+    scene.background.setHex(tm.sky);
+    scene.fog.color.setHex(tm.fog);
+    scene.fog.density = tm.fogDensity;
+
+    shaderUniforms.uNight.value = isNight ? 1.0 : 0.0;
+    shaderUniforms.uSkyTop.value.setHex(tm.sky);
+    shaderUniforms.uSkyHorizon.value.setHex(tm.horizon);
+
+    hemiLight.color.setHex(isNight ? 0x8bb0ff : 0xe6f4ff);
+    hemiLight.groundColor.setHex(isNight ? 0x222c52 : 0x5c6f8a);
+    hemiLight.intensity = isNight ? 0.58 : 1.18;
+
+    dirLight.color.setHex(tm.sunColor);
+    dirLight.intensity = isNight ? 0.44 : 1.45;
+    dirLight.position.set(tm.sunDir[0] * 140, tm.sunDir[1] * 140, tm.sunDir[2] * 140);
+
+    sunOrb.material.color.setHex(tm.sunColor);
+
+    groundUniforms.uNight.value = isNight ? 1.0 : 0.0;
+    groundUniforms.uRefBoost.value = tm.reflectionBoost;
+    groundUniforms.uTreeLed.value = tm.treeLed;
+    groundUniforms.uCurbSnow.value = sn.curbSnow;
+    groundUniforms.uFogCol.value.setHex(tm.fog);
+    groundUniforms.uFogDens.value = tm.fogDensity;
+    groundUniforms.uSkyCol.value.setHex(tm.horizon);
+    groundUniforms.uParkCol.value.setRGB(sn.parkGround[0], sn.parkGround[1], sn.parkGround[2]);
+
+    mtnUniforms.uBaseCol.value.setHex(isNight ? 0x142547 : (sn.id === 'summer' ? 0x2e6163 : 0x3b587d));
+    mtnUniforms.uSnowCol.value.setHex(isNight ? 0x8fb6e8 : 0xfff8f2);
+    mtnUniforms.uHorizonCol.value.setHex(tm.fog);
+    mtnUniforms.uSnowLine.value = 1.0 - sn.mtnSnow;
+
+    weatherMat.color.setHex(isNight ? sn.particleColor : sn.particleDay);
+    weatherMat.size = sn.particleSize;
+    fx.night.value = isNight ? 1.0 : 0.0;
+
+    if ($('time')) $('time').textContent = (isNight ? '🌙 ' : '☀️ ') + tm.label;
+    if ($('season')) $('season').textContent = ['❄️ ', '🌸 ', '🌿 ', '🍁 '][seasonIdx] + sn.label;
+    document.body.dataset.time = tm.id;
+    document.body.dataset.season = sn.id;
+    lastKey = '';
+  }
+
+  // ---------------------------------------------------------------------------
+  // 8. UNIFIED OPEN-WORLD STATE, GLASS SKY-ELEVATORS, JUMPING & CAROL RADAR
+  // ---------------------------------------------------------------------------
+  const state = {
+    x: PLACES[0].x,
+    y: 0,
+    z: PLACES[0].z,
+    vy: 0,
+    liftTargetY: null,
+    ridingTrain: null
+  };
+  let yaw = PLACES[0].yaw, pitch = PLACES[0].pitch;
+  let third = false, paused = false, run = false, stick = null, look = null, dx = 0, dy = 0;
+  let simTime = 0, phase = 0, slow = 0, jumpQueued = false;
+  let activeLift = null;
+  const keys = new Set();
+
+  function teleportTo(tx, tz, tyaw, tpitch, ty = 0) {
+    state.x = tx;
+    state.y = ty;
+    state.z = tz;
+    state.vy = 0;
+    state.liftTargetY = null;
+    state.ridingTrain = null;
+    if (tyaw !== null && tyaw !== undefined) yaw = tyaw;
+    if (tpitch !== null && tpitch !== undefined) pitch = tpitch;
+    sound.unlock();
+    sound.tone(440, 0.14, 'triangle', 880);
+    radar?.ping(state.x, state.z, stationCfg.accent);
+    menu(false);
+  }
+
+  function triggerLift() {
+    if (state.ridingTrain) {
+      teleportTo(0, -269, 0.0, 0.05, PLATFORM_Y + 0.02);
+      return;
+    }
+    if (state.liftTargetY !== null || !activeLift) return;
+    state.liftTargetY = activeLift.targetY;
+    state.x = activeLift.x;
+    state.z = activeLift.z;
+    state.vy = 0;
+    sound.unlock();
+    sound.tone(activeLift.atTop ? 580 : 320, 0.35, 'triangle', activeLift.atTop ? 260 : 780);
+  }
+
+  const radar = ($('radar') && $('blueprint'))
+    ? new CityRadar($('radar'), $('blueprint'), teleportTo)
+    : null;
+  radar?.setStationConfig(stationCfg);
+  radar?.setLiveTrains(trainFleet.trains);
+
+  function applyStationConfig(nextCfg) {
+    stationCfg = saveStationConfig(nextCfg);
+    rebuildOpenWorld(stationCfg);
+    trainFleet.rebuild(stationCfg);
+    signBoards.update(stationCfg, trainFleet.status, true);
+    radar?.setStationConfig(stationCfg);
+    radar?.setLiveTrains(trainFleet.trains);
+    lastKey = '';
+    const ci = Math.floor(state.x / CELL), cj = Math.floor(state.z / CELL);
+    rebuild(ci, cj);
+    syncEditorUI();
+  }
+
+  // ---- Live Editable Neo Sapporo Station Drawer (#stationEditor) ----
+  let editTrackIdx = 0;
+  function syncEditorUI() {
+    if (!$('stationEditor')) return;
+    const setVal = (id, v) => { const el = $(id); if (el && el !== document.activeElement) el.value = v; };
+    setVal('edTitleJa', stationCfg.stationTitleJa);
+    setVal('edTitleEn', stationCfg.stationName);
+    setVal('edMall', stationCfg.mallName);
+    setVal('edNotice', stationCfg.notice);
+    setVal('edAccent', stationCfg.accent);
+    setVal('edSubAccent', stationCfg.subAccent);
+    setVal('edGates', stationCfg.gateCount);
+    setVal('edShops', stationCfg.shopCount);
+    setVal('edRibs', stationCfg.archRibs);
+    const lbls = {edGatesVal: stationCfg.gateCount, edShopsVal: stationCfg.shopCount, edRibsVal: stationCfg.archRibs};
+    for (const [k, v] of Object.entries(lbls)) if ($(k)) $(k).textContent = String(v);
+
+    const tr = stationCfg.trains[editTrackIdx];
+    if (tr) {
+      setVal('trName', tr.name);
+      setVal('trDest', tr.dest);
+      setVal('trCars', tr.cars);
+      setVal('trSpeed', tr.speed);
+      setVal('trDwell', tr.dwell);
+      setVal('trNose', tr.nose);
+      setVal('trBodyCol', tr.bodyColor);
+      setVal('trGlowCol', tr.glowColor);
+      if ($('trCarsVal')) $('trCarsVal').textContent = String(tr.cars);
+      if ($('trSpeedVal')) $('trSpeedVal').textContent = String(Math.round(tr.speed * 3.6)) + ' km/h';
+      if ($('trDwellVal')) $('trDwellVal').textContent = tr.dwell === 0 ? '通過' : `${tr.dwell}秒`;
+    }
+    if ($('edJson') && $('edJson') !== document.activeElement) {
+      $('edJson').value = JSON.stringify(stationCfg, null, 2);
+    }
+    document.querySelectorAll('.tr-tab').forEach((btn, i) => btn.classList.toggle('active', i === editTrackIdx));
+  }
+
+  function setupEditor() {
+    const drawer = $('stationEditor');
+    if (!drawer) return;
+    const toggleEd = open => {
+      resetInput();
+      drawer.hidden = open !== undefined ? !open : !drawer.hidden;
+      if (!drawer.hidden) syncEditorUI();
+    };
+    if ($('editBtn')) $('editBtn').onclick = () => { sound.unlock(); toggleEd(); };
+    if ($('edClose')) $('edClose').onclick = () => toggleEd(false);
+    // Keep typing inside editor inputs completely isolated from player WASD/hotkeys
+    drawer.addEventListener('keydown', e => e.stopPropagation());
+    drawer.addEventListener('keyup', e => e.stopPropagation());
+
+    const presetWrap = $('edPresets');
+    if (presetWrap) {
+      for (const pr of STATION_PRESETS) {
+        const b = document.createElement('button');
+        b.textContent = pr.label;
+        b.onclick = () => {
+          sound.unlock(); sound.tone(520, 0.1, 'triangle', 760);
+          applyStationConfig(structuredClone(pr.config));
+        };
+        presetWrap.append(b);
+      }
+    }
+
+    const bindStation = (id, key, parse = v => v) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const next = structuredClone(stationCfg);
+        next[key] = parse(el.value);
+        applyStationConfig(next);
+      });
+    };
+    bindStation('edTitleJa', 'stationTitleJa');
+    bindStation('edTitleEn', 'stationName');
+    bindStation('edMall', 'mallName');
+    bindStation('edNotice', 'notice');
+    bindStation('edAccent', 'accent');
+    bindStation('edSubAccent', 'subAccent');
+    bindStation('edGates', 'gateCount', Number);
+    bindStation('edShops', 'shopCount', Number);
+    bindStation('edRibs', 'archRibs', Number);
+
+    document.querySelectorAll('.tr-tab').forEach((btn, i) => {
+      btn.onclick = () => { editTrackIdx = i; syncEditorUI(); };
+    });
+
+    const bindTrain = (id, key, parse = v => v) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const next = structuredClone(stationCfg);
+        next.trains[editTrackIdx][key] = parse(el.value);
+        applyStationConfig(next);
+      });
+    };
+    bindTrain('trName', 'name');
+    bindTrain('trDest', 'dest');
+    bindTrain('trCars', 'cars', Number);
+    bindTrain('trSpeed', 'speed', Number);
+    bindTrain('trDwell', 'dwell', Number);
+    bindTrain('trNose', 'nose');
+    bindTrain('trBodyCol', 'bodyColor');
+    bindTrain('trGlowCol', 'glowColor');
+
+    if ($('edApplyJson')) {
+      $('edApplyJson').onclick = () => {
+        try {
+          const parsed = JSON.parse($('edJson').value);
+          applyStationConfig(parsed);
+          if ($('edMsg')) $('edMsg').textContent = '✓ JSON設計図を反映しました';
+        } catch (err) {
+          if ($('edMsg')) $('edMsg').textContent = '⚠ JSONエラー: ' + err.message;
+        }
+      };
+    }
+    if ($('edReset')) {
+      $('edReset').onclick = () => {
+        applyStationConfig(resetStationConfig());
+        if ($('edMsg')) $('edMsg').textContent = '↺ 初期構成に戻しました';
+      };
+    }
+    if ($('edGoStation')) {
+      $('edGoStation').onclick = () => {
+        toggleEd(false);
+        teleportTo(0, -269, 0.0, 0.05, PLATFORM_Y + 0.02);
+      };
+    }
+    syncEditorUI();
+  }
+  setupEditor();
+
+  if ($('radarWrap')) $('radarWrap').onclick = () => menu(true);
+  if ($('enter')) $('enter').onclick = triggerLift;
+
+  function resize() {
+    const budget = light ? 260000 : quality === 2 ? 1650000 : 860000;
+    const s = Math.min(1.5, devicePixelRatio, Math.sqrt(budget / Math.max(1, innerWidth * innerHeight)));
+    const w = Math.max(2, Math.round(innerWidth * s));
+    const h = Math.max(2, Math.round(innerHeight * s));
+    renderer.setSize(w, h, false);
+    target.setSize(w, h);
+    fx.px.value.set(1 / w, 1 / h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
+  function detail(l) {
+    light = l;
+    fx.lite.value = l;
+    shaderUniforms.uLite.value = l ? 1.0 : 0.0;
+    groundUniforms.trace.value = !l;
+    weather.geometry.setDrawRange(0, l ? 1500 : MAX_FLAKES);
+    resize();
+    $('quality').textContent = ['自動' + (l ? '・軽' : ''), '軽量', '高画質'][quality];
+    lastKey = '';
+  }
+
+  $('quality').onclick = () => {
+    sound.unlock();
+    quality = (quality + 1) % 3;
+    detail(quality === 1);
+    sound.tone(520, 0.07, 'sine', 640);
+  };
+
+  $('view').onclick = () => {
+    sound.unlock();
+    third = !third;
+    $('view').textContent = third ? '三人称' : '一人称';
+    sound.tone(480, 0.06, 'sine', third ? 600 : 420);
+  };
+
+  if ($('time')) {
+    $('time').onclick = () => {
+      sound.unlock();
+      timeIdx = (timeIdx + 1) % TIMES.length;
+      applyEnvironment();
+      sound.tone(timeIdx === 1 ? 528 : 396, 0.14, 'sine', timeIdx === 1 ? 792 : 264);
+    };
+  }
+
+  if ($('season')) {
+    $('season').onclick = () => {
+      sound.unlock();
+      seasonIdx = (seasonIdx + 1) % SEASONS.length;
+      applyEnvironment();
+      const notes = [440, 587, 659, 523];
+      sound.tone(notes[seasonIdx], 0.13, 'triangle', notes[seasonIdx] * 1.25);
+    };
+  }
+
+  addEventListener('resize', resize);
+  applyEnvironment();
+  detail(false);
+
+  function resetInput() {
+    keys.clear();
+    run = false;
+    jumpQueued = false;
+    stick = look = null;
+    dx = dy = 0;
+    $('pad').firstChild.style.transform = '';
+    $('run').classList.remove('active');
+  }
+
+  function menu(open) {
+    resetInput();
+    $('atlas').hidden = !open;
+    if (open && $('stationEditor')) $('stationEditor').hidden = true;
+  }
+
+  $('map').onclick = () => { sound.unlock(); sound.tone(490, 0.08, 'sine', 660); menu(true); };
+  $('back').onclick = () => menu(false);
+  $('pause').onclick = () => {
+    paused = !paused;
+    resetInput();
+    $('pause').textContent = paused ? '▶' : 'Ⅱ';
+  };
+
+  for (const p of PLACES) {
+    const b = document.createElement('button');
+    b.innerHTML = `<span class="ptag">${p.tag}</span><strong>${p.name}</strong><small>${p.sub}</small>`;
+    b.onclick = () => teleportTo(p.x, p.z, p.yaw, p.pitch, p.y || 0);
+    $('spots').append(b);
+  }
+
+  if ($('interiors')) {
+    for (const sp of OPEN_INTERIOR_SPOTS) {
+      const b = document.createElement('button');
+      b.innerHTML = `<span class="ptag itag">${sp.tag}</span><strong>🏛️ ${sp.short}</strong><small>${sp.sub}</small>`;
+      b.onclick = () => teleportTo(sp.x, sp.z, sp.yaw, sp.pitch, sp.y);
+      $('interiors').append(b);
+    }
+  }
+
+  addEventListener('keydown', e => {
+    sound.unlock();
+    if (e.code === 'KeyM' && !e.repeat) menu($('atlas').hidden);
+    if (e.code === 'KeyN' && !e.repeat && $('stationEditor')) {
+      resetInput();
+      $('stationEditor').hidden = !$('stationEditor').hidden;
+      if (!$('stationEditor').hidden) { $('atlas').hidden = true; syncEditorUI(); }
+    }
+    if (e.code === 'KeyT' && !e.repeat && $('time')) $('time').click();
+    if (e.code === 'KeyG' && !e.repeat && $('season')) $('season').click();
+    if (e.code === 'Space' && !e.repeat && $('atlas').hidden) { e.preventDefault(); jumpQueued = true; }
+    if (e.code === 'KeyE' && !e.repeat && $('atlas').hidden) triggerLift();
+    if (e.code === 'Escape') { menu(false); if ($('stationEditor')) $('stationEditor').hidden = true; }
+    keys.add(e.code);
+  });
+  addEventListener('keyup', e => keys.delete(e.code));
+  addEventListener('blur', resetInput);
+
+  if (!navigator.maxTouchPoints) {
+    $('hint').textContent = 'WASD 移動　Space ジャンプ　E リフト/降車　N 駅・列車編集　T 朝/夜　G 四季　M 都市図';
+  }
+
+  $('run').onpointerdown = e => {
+    sound.unlock();
+    e.target.setPointerCapture(e.pointerId);
+    run = true;
+    e.target.classList.add('active');
+  };
+  $('run').onlostpointercapture = () => { run = false; $('run').classList.remove('active'); };
+
+  canvas.onpointerdown = e => {
+    sound.unlock();
+    canvas.setPointerCapture(e.pointerId);
+    if (e.clientX < innerWidth * 0.5 && e.pointerType !== 'mouse') stick = e;
+    else look = e;
+  };
+  canvas.onpointermove = e => {
+    if (e.pointerId === stick?.pointerId) {
+      const u = e.clientX - stick.clientX, v = e.clientY - stick.clientY;
+      const s = Math.max(40, Math.hypot(u, v));
+      dx = u / s; dy = v / s;
+      $('pad').firstChild.style.transform = `translate(${dx * 32}px,${dy * 32}px)`;
+    }
+    if (e.pointerId === look?.pointerId) {
+      yaw -= (e.clientX - look.clientX) * 0.005;
+      pitch = clamp(pitch - (e.clientY - look.clientY) * 0.004, -1.15, 1.35);
+      look = e;
+    }
+  };
+  canvas.onlostpointercapture = e => {
+    if (e.pointerId === stick?.pointerId) { stick = null; dx = dy = 0; $('pad').firstChild.style.transform = ''; }
+    if (e.pointerId === look?.pointerId) look = null;
+  };
+
+  // ---------------------------------------------------------------------------
+  // 9. CAROL ENGINE FIXED-TIMESTEP GAME LOOP
+  // ---------------------------------------------------------------------------
+  const sunProj = new T.Vector3();
+  let lastDraw = performance.now();
+
+  function update(dt) {
+    if (paused || document.hidden) return;
+    simTime += dt;
+
+    // Keep all 4 futuristic trains & live LED departure boards animating even while atlas/editor is open!
+    trainFleet.update(dt, simTime, $('atlas').hidden ? state : null);
+    signBoards.update(stationCfg, trainFleet.status, false);
+
+    if (!$('atlas').hidden) {
+      radar?.update(dt, state.x, state.y, state.z, timeIdx === 1, seasonIdx);
+      return;
+    }
+
+    const held = (a, b) => Number(keys.has(a) || keys.has(b));
+    const u = dx + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    const v = dy + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
+    const maxSpd = (run || held('ShiftLeft', 'ShiftRight')) ? 15.8 : 6.4;
+    const step = (dt * maxSpd) / Math.max(1, Math.hypot(u, v));
+    const sn = Math.sin(yaw), cs = Math.cos(yaw);
+
+    const mx = (u * cs + v * sn) * step;
+    const mz = (v * cs - u * sn) * step;
+    stepOpenWorldPlayer(state, mx, mz, dt, jumpQueued);
+    jumpQueued = false;
+
+    activeLift = findNearbyLift(state.x, state.y, state.z);
+    if ($('enter')) {
+      if (state.ridingTrain) {
+        $('enter').hidden = false;
+        $('enter').textContent = `🚄 乗車中: ${state.ridingTrain.name} (${state.ridingTrain.speedKmh} km/h) • ホームへ戻る [E]`;
+      } else if (state.liftTargetY !== null) {
+        $('enter').hidden = false;
+        $('enter').textContent = `🛗 移動中… ${Math.round(state.y)}m`;
+      } else if (activeLift) {
+        $('enter').hidden = false;
+        $('enter').textContent = `🛗 ${activeLift.atTop ? activeLift.bottomLabel : activeLift.topLabel} [E]`;
+      } else {
+        $('enter').hidden = true;
+      }
+    }
+
+    phase += step * Math.hypot(u, v) * 2.0;
+    legs[0].rotation.x = Math.sin(phase) * 0.55;
+    legs[1].rotation.x = -legs[0].rotation.x;
+
+    // Ekimae-dori Streetcars run cleanly at x = ±5.4 flanking the Chikaho stairwell portals!
+    trams[0].position.set(-5.4, 0.05, ((simTime * 13) % 720) - 340);
+    trams[1].position.set(5.4, 0.05, 340 - ((simTime * 12 + 280) % 720));
+    trams[2].position.set(((simTime * 14) % 660) - 360, 0.05, 3 * CELL + 2.5);
+
+    const season = SEASONS[seasonIdx];
+    const count3 = weather.geometry.drawRange.count * 3;
+    for (let i = 0; i < count3; i += 3) {
+      flakes[i] += dt * (season.windSpeed + Math.sin(simTime * 1.4 + i) * 0.55);
+      flakes[i + 1] -= dt * (season.fallSpeed + (i % 5) * (season.fallSpeed >= 0 ? 0.45 : -0.12));
+      if (flakes[i] > 24) flakes[i] -= 48;
+      if (flakes[i] < -24) flakes[i] += 48;
+      if (flakes[i + 1] < -24) flakes[i + 1] += 48;
+      if (flakes[i + 1] > 24) flakes[i + 1] -= 48;
+    }
+    weather.geometry.attributes.position.needsUpdate = true;
+
+    radar?.update(dt, state.x, state.y, state.z, timeIdx === 1, seasonIdx);
+  }
+
+  function render() {
+    const now = performance.now();
+    const frameMs = now - lastDraw;
+    lastDraw = now;
+
+    if (document.hidden) return;
+    if (!$('atlas').hidden) {
+      radar?.drawAtlas(state.x, state.y, state.z, yaw, simTime);
+      return;
+    }
+    if (paused) return;
+
+    if (!quality && !light) {
+      slow = frameMs > 38 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 18) detail(true);
+    }
+
+    const ci = Math.floor(state.x / CELL), cj = Math.floor(state.z / CELL);
+    rebuild(ci, cj);
+
+    const locZone = queryLocationZone(state.x, state.y, state.z);
+    const tm = TIMES[timeIdx];
+    const isUnderground = state.y < -1.5;
+
+    // Smooth atmospheric fog adaptation for underground Chikaho & high-altitude sky-decks
+    const fogScale = isUnderground ? 0.52 : (state.y > 50 ? 0.62 : 1.0);
+    scene.fog.density = tm.fogDensity * fogScale;
+    groundUniforms.uFogDens.value = tm.fogDensity * fogScale;
+    ground.visible = !isUnderground || state.y > -5.9;
+    ground.position.set(state.x, 0, state.z);
+    groundUniforms.uTime.value = simTime;
+    mountains.position.set(state.x * 0.25, state.y * 0.08, state.z * 0.25);
+
+    player.position.set(state.x, state.y, state.z);
+    player.rotation.y = yaw;
+
+    const sn = Math.sin(yaw), cs = Math.cos(yaw);
+    let dist = third ? (locZone ? 3.2 : 4.5) : 0;
+    while (dist > 0 && !isClearHorizontal(state.x + sn * dist, state.y, state.z + cs * dist, 0.35)) dist -= 0.25;
+    player.visible = dist > 1.0;
+
+    camera.position.set(state.x + sn * dist, state.y + 1.80 + dist * 0.28, state.z + cs * dist);
+    camera.rotation.set(pitch - (third ? 0.24 : 0), yaw, 0, 'YXZ');
+    camera.updateMatrixWorld();
+
+    sunOrb.position.set(
+      camera.position.x + tm.sunDir[0] * 420,
+      camera.position.y + tm.sunDir[1] * 420,
+      camera.position.z + tm.sunDir[2] * 420
+    );
+    sunProj.copy(sunOrb.position).project(camera);
+    fx.sun.value.set(sunProj.z > 1 ? -1 : sunProj.x * 0.5 + 0.5, sunProj.y * 0.5 + 0.5);
+
+    // Keep weather falling outside stairwells / windows when underground or indoors
+    if (isUnderground) {
+      weather.position.set(state.x, 12, state.z);
+    } else if (locZone && locZone.isIndoors) {
+      weather.position.set(state.x, state.y + 28, state.z - 22);
+    } else {
+      weather.position.copy(camera.position);
+    }
+
+    const season = SEASONS[seasonIdx];
+    const temp = timeIdx === 1 ? season.tempDay : season.tempNight;
+    let zoneLabel = locZone ? locZone.name : districtName(ci, cj);
+    if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
+    else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
+    else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
+    else if (locZone?.id === 'station_mezzanine') zoneLabel = `${stationCfg.stationTitleJa} • 2F/${stationCfg.mallName}`;
+    if ($('zone').textContent !== zoneLabel) $('zone').textContent = zoneLabel;
+
+    const ns = cj <= -1 ? `北${Math.abs(cj)}条` : cj === 0 ? '大通' : `南${cj}条`;
+    const ew = ci <= 0 ? `西${Math.abs(ci) + 1}丁目` : `東${ci}丁目`;
+    const altText = state.ridingTrain
+      ? `${state.ridingTrain.speedKmh}km/h → ${state.ridingTrain.dest}`
+      : (Math.abs(state.y) > 0.6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : (locZone ? locZone.floorTag : '地上'));
+    const posLabel = `${ns}${ew}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
+    if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
+
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(post, flat);
+
+    radar?.drawMini(state.x, state.y, state.z, yaw);
+  }
+
+  const gameLoop = new GameLoop(update, render, 60);
+  gameLoop.start();
 }
