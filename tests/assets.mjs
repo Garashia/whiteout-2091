@@ -44,7 +44,7 @@ function inspect(name) {
   assert(painted.length, name + ': no textured material');
   for (const m of painted) {
     texture(m.pbrMetallicRoughness.baseColorTexture);
-    if (name === 'courier' && ['MioFace','MioStrands'].includes(m.name)) continue;
+    if (name === 'courier' && ['MioFace','MioEyes','MioStrands'].includes(m.name)) continue;
     texture(m.emissiveTexture);
     if (name !== 'tram') texture(m.pbrMetallicRoughness.metallicRoughnessTexture);
     if (name === 'courier') texture(m.normalTexture);
@@ -141,9 +141,20 @@ assert.equal(courier.get('RelayTorso').parent, 'RelayPelvis');
 assert.equal(courier.get('RelayHead').parent, 'RelayTorso');
 near(courier.get('RelayHead').max[1], 1.805, .015);
 near(courier.get('RelayCrown').max[1], 1.846, .025);
-for (const piece of ['RelayCrown','RelayPony']) assert.equal(courier.get(piece).parent, 'RelayHead');
+for (const piece of ['RelayCrown','RelayPony','RelayEyes']) assert.equal(courier.get(piece).parent, 'RelayHead');
 for (const piece of ['RelayScarf','RelayTailL','RelayTailR']) assert.equal(courier.get(piece).parent, 'RelayTorso');
-for (const name of ['MioFace','MioStrands']) {
+for (const [part,keys] of [['Head',['ThreeQuarter','LookUp','LookDown','Smile']], ['Eyes',['Blink']]]) {
+  const mesh = courier.get('Relay'+part).mesh;
+  const prim = mesh.primitives[0];
+  for (const key of keys) {
+    const i = mesh.extras.targetNames.indexOf(key);
+    assert(i >= 0, 'Missing ' + key);
+    const delta = courier.doc.accessors[prim.targets[i].POSITION];
+    assert.equal(delta.count, courier.doc.accessors[prim.attributes.POSITION].count);
+    assert([...delta.min, ...delta.max].some(v => Math.abs(v) > .0001), key);
+  }
+}
+for (const name of ['MioFace','MioEyes','MioStrands']) {
   assert(courier.doc.materials.find(m => m.name===name)?.pbrMetallicRoughness.baseColorTexture);
 }
 for (const s of ['L', 'R']) {

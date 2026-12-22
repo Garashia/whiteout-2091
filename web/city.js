@@ -1226,10 +1226,18 @@ export function start() {
   let yaw = PLACES[0].yaw, pitch = PLACES[0].pitch;
   let third = true, paused = false, run = false, stick = null, look = null, dx = 0, dy = 0;
   let facing = yaw;
-  let portrait = false, orbit = 0, zoom = 0;
+  let portrait = false, orbit = 0, zoom = 0, elevation = 0;
+  const angles = [['目線', .048], ['俯瞰', .31], ['仰角', -.31]];
+  $('elevation').onclick = () => {
+    elevation = (elevation + 1) % angles.length;
+    $('elevation').textContent = angles[elevation][0];
+  };
   function setPortrait(on) {
     portrait = on && !state.ridingTrain;
-    if (portrait) { orbit = .39; zoom = .093; }
+    if (portrait) {
+      orbit = .39; zoom = .093; elevation = 0;
+      $('elevation').textContent = angles[0][0];
+    }
     $('portrait').setAttribute('aria-pressed', String(portrait));
     $('portrait').textContent = portrait ? '戻る' : '人物';
     document.body.toggleAttribute('data-portrait',portrait);
@@ -1791,7 +1799,9 @@ export function start() {
           safe=Math.max(.5,d-.12);break;
         }
       }
-      camera.position.set(state.x+tx*safe,state.y+h+.072*safe,state.z+tz*safe);
+      // Clamp the low camera above ground as we pull back to a full shot.
+      const eyeHeight=Math.max(.15,h+angles[elevation][1]*safe);
+      camera.position.set(state.x+tx*safe,state.y+eyeHeight,state.z+tz*safe);
       camera.lookAt(state.x,state.y+h,state.z);
     }
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);

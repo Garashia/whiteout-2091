@@ -57,15 +57,26 @@ try {
       const tap=id=>document.getElementById(id).click();
       tap('portrait');t.render();
       check(document.body.hasAttribute('data-portrait'),'Portrait camera');
-      let blink=false;
+      check(getComputedStyle(document.getElementById('pad')).display==='none','Portrait controls');
+      const head=get('Head'), eyes=get('Eyes');
+      check(head.morphTargetInfluences[head.morphTargetDictionary.ThreeQuarter]>.01,'Oblique jaw');
+      check(eyes.material.name==='MioEyes','Eyeline');
+      for(const [key,opposite] of [['LookDown','LookUp'],['LookUp','LookDown']]){
+        tap('elevation'); t.render();
+        check(head.morphTargetInfluences[head.morphTargetDictionary[key]]>.1 &&
+          head.morphTargetInfluences[head.morphTargetDictionary[opposite]]===0,key);
+      }
+      let blink=false, partial=false;
       const start=get('Scarf').rotation.x;
       t.keys.add('KeyW');
       for(let i=0;i<290;i++){
         t.update(1/60);
-        if(get('Head').material.map.offset.x>.4)blink=true;
+        const closure=eyes.morphTargetInfluences[eyes.morphTargetDictionary.Blink];
+        if(closure>.98)blink=true;
+        if(closure>.1 && closure<.9)partial=true;
       }
       t.keys.clear();
-      check(blink&&get('Scarf').rotation.x!==start,'Eyes and scarf motion');
+      check(blink&&partial&&get('Scarf').rotation.x!==start,'Eyes and scarf motion');
       check(!document.body.hasAttribute('data-portrait')&&t.state.y< -4,'Camera exit and stair descent');
       tap('view');t.render();check(!t.player.visible,'First-person view');
       tap('season');tap('debugBtn');t.render();

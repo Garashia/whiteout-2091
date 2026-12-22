@@ -12,6 +12,8 @@ Explore a fictional Sapporo at street level. Follow the illuminated winter trees
 
 Press **C** or tap **人物** to bring the camera around to Mio. Drag sideways to orbit, up for a close-up or down for the [full outfit](docs/screenshots/outfit.jpg). Toggle again or start walking to return to play. The camera stays inside the carriage when riding a train.
 
+In [portrait mode](docs/screenshots/mio-mobile.png), tap **目線** to cycle through high, low and eye-level views. See the [360° turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4) and [five-angle comparison](docs/screenshots/angles.jpg).
+
 ## A first walk
 
 Start in third person outside the station. Drag the camera around the courier to see the hair and scarf move. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.

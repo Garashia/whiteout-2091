@@ -132,6 +132,7 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 .ed-actions button{flex:1;padding:8px 6px;font-size:11.5px}
 #edMsg{margin-top:6px;font:600 11px monospace;color:#7effc4;min-height:14px}
 
+body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrait] #pad,body[data-portrait] #run,body[data-portrait] #radarWrap{display:none}
 @media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
 @media(max-width:860px){.atlas-grid{grid-template-columns:1fr}nav{max-width:62vw}}
 @media(max-width:560px){
@@ -144,7 +145,6 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
   footer{display:none}
   #enter{max-width:88vw;white-space:normal;bottom:158px}
   #radarWrap{top:152px;width:78px;height:78px}
-  body[data-portrait] #radarWrap{display:none}
 }
 #atlas *{touch-action:pan-y}
 #gallery,#gallery *{touch-action:pan-y}
@@ -177,6 +177,7 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
   <button id="time" title="朝 / 夜を切替 (T)">🌙 夜</button>
   <button id="season" title="春 / 夏 / 秋 / 冬を切替 (G)">❄️ 冬</button>
   <button id="view">三人称</button>
+  <button id="elevation" title="人物カメラの高さを切り替えます">目線</button>
   <button id="portrait" aria-pressed="false" title="人物カメラ（C） 横ドラッグで回転・縦ドラッグでズーム">人物</button>
   <button id="map">都市図</button>
   <button id="quality">自動</button>

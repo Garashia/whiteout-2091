@@ -11,13 +11,22 @@
 | [architecture.blend](editable/architecture.blend) | 駅正面、時計の針、天窓、チ・カ・ホの出入口6か所、店舗と袖看板、積雪、電飾付きの冬木 | [architecture.py](architecture.py)、[district_atlas.py](district_atlas.py)、[winter_tree.py](winter_tree.py) |
 | [street.blend](editable/street.blend) | 矢羽根付きの街灯、縦型信号機、自販機、バス停 | [street.py](street.py)、[street_texture.py](street_texture.py) |
 | [tram.blend](editable/tram.blend) | 連接式の路面電車、台車、運転席のガラス、行先表示、発光ライン | [tram.py](tram.py)、[tram_texture.py](tram_texture.py) |
-| [courier.blend](editable/courier.blend) | オリジナルの成人の配達員、防寒着、顔、髪、マフラー | [courier.py](courier.py) · [portrait.py](portrait.py) |
+| [courier.blend](editable/courier.blend) | オリジナルの成人の配達員、防寒着、顔、髪、マフラー | [courier.py](courier.py) · [portrait.py](portrait.py) · [face.py](face.py) |
 
 街区はプログラムで生成し、Blender モデルを組み合わせています。[district.js](../web/district.js) がプレイヤーの近くに同じ形状を繰り返し配置し、照明、接地影、冬の装飾を管理します。配達員の動きは [courier.js](../web/courier.js)、輪郭線と陰影は [toon.js](../web/toon.js) で制御します。動きはゲーム内で確認してください。乗車できる駅の列車は [station.js](../web/station.js) で生成し、路面電車のモデルは市街地の路線に使っています。
 
 ## ミオの編集
 
-[衣装](../docs/screenshots/outfit.jpg)と[顔](../docs/screenshots/mio.jpg)を別々に調整できます。顔のテクスチャは左半分が開いた目、右半分が閉じた目です。髪束の制御点はミリメートル単位の位置、幅方向の半径、厚み方向の半径で指定します。ポニーテール、マフラー、左右のコートの裾は独立した支点で揺れます。18個のメッシュで合計33,542三角形、画像6枚を内蔵しています。スキニングや布の物理シミュレーションを使わず、動きに応じて各パーツの角度を変えています。
+![同じカメラと照明で撮影。上段が新版、下段が旧版](../docs/screenshots/angles.jpg)
+
+上段が新版、下段が旧版です。左から正面、35度、65度、90度、反対側の40度です。[一周動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)はゲームの GLB、シェーダー、待機モーションを使った確認用の映像です。[街中の表示](../docs/screenshots/mio.jpg)にはゲームの背景とポストエフェクトが加わります。
+
+- [face.py](face.py) の `PROFILE` は顎先を高さゼロとし、高さ、半幅、正面の奥行き、最大幅の位置の奥行き、後頭部の奥行きをミリメートルで指定します。`depth` は目の周り、頬、鼻筋、唇の起伏を決めます。目と眉もこの曲面に沿います。
+- Blender では `RelayHead` の `ThreeQuarter`、`LookUp`、`LookDown` を個別に動かすと角度補正が確認できます。ゲームでは頭を基準にカメラ方向から連続的に合成します。`Smile` は口角を上げる独立したキーです。`RelayEyes` の `Blink` でまぶたを閉じ、ゲームのシェーダーが虹彩のつぶれを防ぎます。
+- [portrait.py](portrait.py) の `swept_cap` は頭頂から結び目まで続く面を作ります。`hair_uv` が髪の位置から共通のグラデーションを引き、前髪と横髪のハイライトをつなぎます。毛流れに沿った筋は `locks` で調整します。
+- [衣装](../docs/screenshots/outfit.jpg)の生成は [courier.py](courier.py) が担当します。`neckline` の断面が首からV襟までつながり、最後の列で胸元の中央のくぼみを指定します。[coat-motion.js](../web/coat-motion.js) は接地時の腰の上下速度の変化から襟元の肌と生地、縁取り、留め具を動かします。変位は上下それぞれ最大3.35 mmで、端末の「視差効果を減らす」設定でこの揺れを止められます。
+
+ミオの GLB は19メッシュ、48,680三角形、内蔵画像7枚です。顔の設計には[正面と側面の整合、目尻と口角の奥行きに関する講座](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html)と、[『グランブルーファンタジー リリンク』の多方向の設定画と角度補正の制作例](https://magazine.cygames.co.jp/ja/archives/41937337)を参考にしました。
 
 制作手法の参考にしたのは、[頭・髪・胴体を分割する制作例](https://note.com/tripoaijp/n/n34160927b806)、[制御点でアニメの髪を表現する研究](https://arxiv.org/abs/2509.21114)、[MToonの陰影と輪郭線](https://vrm.dev/univrm/shaders/shader_mtoon/)です。モデルとテクスチャの生成には、このリポジトリの Python スクリプトと Blender を使います。外部の生成サービスや学習済みモデルは不要です。
 
@@ -54,4 +63,4 @@ python3 -m http.server 8080
 
 ## 検証
 
-Node.js 24 で `node tests/assets.mjs`、`node tests/chikaho.mjs`、`node tests/boarding.mjs` を実行します。別途 Playwright、Chromium、Three.js 0.160.0 がある場合は `node tests/scene.mjs` でスマホ幅のブラウザと、GLB を読み込めない状況を確認できます。Chromium の場所は必要に応じて `CHROMIUM_PATH` で指定します。
+Node.js 24 で `node tests/assets.mjs`、`node tests/coat-motion.mjs`、`node tests/chikaho.mjs`、`node tests/boarding.mjs` を実行します。別途 Playwright、Chromium、Three.js 0.160.0 がある場合は `node tests/scene.mjs` でスマホ幅のブラウザと、GLB を読み込めない状況を確認できます。Chromium の場所は必要に応じて `CHROMIUM_PATH` で指定します。

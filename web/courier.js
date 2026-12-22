@@ -1,3 +1,4 @@
+import {createCoatMotion} from './coat-motion.js';
 import {toon} from './toon.js';
 
 export function createCourier(T, player, load) {
@@ -14,7 +15,7 @@ export function createCourier(T, player, load) {
       hip:joint('Hip'+id), knee:joint('Knee'+id), ankle:joint('Ankle'+id),
       arm:joint('Arm'+id), elbow:joint('Elbow'+id)
     }));
-    rig = {torso, sides, hips:joint('Pelvis'), head:joint('Head'),
+    rig = {torso, sides, coatMotion:createCoatMotion(torso), eyes:joint('Eyes'), hips:joint('Pelvis'), head:joint('Head'),
       pony:joint('Pony'), scarf:joint('Scarf'), tails:[joint('TailL'),joint('TailR')]};
     toon(scene,T,true);
     player.add(scene);
@@ -47,10 +48,15 @@ export function createCourier(T, player, load) {
     head.rotation.x = -.68 * torso.rotation.x + .02 * Math.sin(time * 1.4);
     head.rotation.y = .08 * rotate + .075 * Math.sin(time * .89) * (1 - move);
 
-    // Both eyelid paintings share a texture, so a blink changes only the UV offset.
+    // Shut quickly, hold, then reopen. Idle glances use the same world-side
+    // light on both irises and stop when the courier starts moving.
     const beat = time % 7.8;
-    head.material.map.offset.x = (beat > 2.94 && beat < 3.06) ||
-      (beat > 6.41 && beat < 6.55) || (beat > 6.75 && beat < 6.84) ? .5 : 0;
+    const blink = Math.min(Math.abs(beat-3), Math.abs(beat-6.48), Math.abs(beat-6.8));
+    const closed = unit((.108-blink) / .079);
+    const {eyes} = rig;
+    eyes.morphTargetInfluences[eyes.morphTargetDictionary.Blink] = closed*closed*(3-2*closed);
+    eyes.material.userData.gaze.set((1-move)*.009*Math.tanh(3*Math.sin(time*1.08)), .005*breath);
+    head.morphTargetInfluences[head.morphTargetDictionary.Smile] = (1-move)*(.47+.22*breath);
     const flutter = Math.sin(time*3.2) * .04;
     pony.rotation.x = -.075 - .18*move - .26*sprint + .13*air + .058*rotate + flutter;
     pony.rotation.z = -.11*sway + .04*Math.cos(time*1.8);
@@ -84,5 +90,6 @@ export function createCourier(T, player, load) {
       support = Math.max(support, reach);
     }
     hips.position.y = Math.max(.824, support) * (1 - air) + .905 * air;
+    rig.coatMotion(dt, hips.position.y, move, grounded);
   };
 }

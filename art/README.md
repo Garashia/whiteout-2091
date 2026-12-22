@@ -11,13 +11,22 @@ Download a Blender file from [editable](editable/). The images are packed into e
 | [architecture.blend](editable/architecture.blend) | Station frontage, clock hands, skylights, six Chikaho entrances, shops, projecting signs, snow and lit winter trees | [architecture.py](architecture.py), [district_atlas.py](district_atlas.py), [winter_tree.py](winter_tree.py) |
 | [street.blend](editable/street.blend) | Curved street lamps with snow markers, vertical traffic signals, vending machines and bus shelters | [street.py](street.py), [street_texture.py](street_texture.py) |
 | [tram.blend](editable/tram.blend) | Articulated streetcar, bogies, cab glass, illuminated destination and route lights | [tram.py](tram.py), [tram_texture.py](tram_texture.py) |
-| [courier.blend](editable/courier.blend) | Original adult courier, winter clothing, face, hair and scarf | [courier.py](courier.py) · [portrait.py](portrait.py) |
+| [courier.blend](editable/courier.blend) | Original adult courier, winter clothing, face, hair and scarf | [courier.py](courier.py) · [portrait.py](portrait.py) · [face.py](face.py) |
 
 The game combines textured Blender models with procedural city blocks. [district.js](../web/district.js) places repeated meshes near the player, manages lights and contact shadows, and selects winter details. [courier.js](../web/courier.js) animates the courier and [toon.js](../web/toon.js) applies the ink contours and shading. The browser handles the animation, so a still pose in Blender is expected. The boardable station trains are generated in [station.js](../web/station.js). The tram model is for the separate street routes.
 
 ## Editing Mio
 
-The [outfit](../docs/screenshots/outfit.jpg) and [face](../docs/screenshots/mio.jpg) have separate generators. The left half of the face texture shows open eyes and the right half supplies the blink. Each lock of hair follows a sequence of points in millimetres with width and depth radii. The ponytail, scarf and each coat panel rotate on independent pivots. The GLB contains 18 meshes, 33,542 triangles and six packed images. The runtime drives rigid parts with joint rotations, without skinning or cloth simulation.
+![Matching camera and lighting, revised head above the previous version](../docs/screenshots/angles.jpg)
+
+The revised head is on top, with the previous version below. The cameras are at 0°, 35°, 65°, 90° and −40°. The [turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4) uses the game GLB, shaders and idle motion. The [in-game portrait](../docs/screenshots/mio.jpg) also includes the city and post-processing.
+
+- In [face.py](face.py), each `PROFILE` row gives the height above the chin, half-width, front depth, depth at maximum width and back depth in millimetres. The `depth` function sculpts the eye sockets, cheeks, nose and lips. The eyelids and brows follow the same surface.
+- In Blender, preview `ThreeQuarter`, `LookUp` and `LookDown` on `RelayHead`. The game blends them continuously using the camera direction in head space. The independent `Smile` key raises the mouth corners. The `Blink` key on `RelayEyes` closes the lids. The browser shader keeps the irises from stretching during the blink.
+- In [portrait.py](portrait.py), `swept_cap` creates a continuous surface from the crown to the tie. The fringe and side locks use the same position-based gradient in `hair_uv`. Edit `locks` to change the painted fibres.
+- [courier.py](courier.py) builds the [outfit](../docs/screenshots/outfit.jpg). The `neckline` sections run from the V opening to the neck. The last column specifies the depth of the central hollow. Changes in vertical hip velocity during ground contact drive the neckline, jacket, braid and clasp in [coat-motion.js](../web/coat-motion.js). Travel is limited to 3.35 mm in either direction. The effect is disabled under reduced motion.
+
+Mio's GLB contains 19 meshes, 48,680 triangles and seven embedded images. The redesign draws on an [artist’s notes about profile, outer eyelids and lip corners](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html) and [Cygames’ account of multi-view character sheets and camera-driven adjustments in Granblue Fantasy: Relink](https://magazine.cygames.co.jp/ja/archives/41937337).
 
 Design references include [building the body, head and hair separately](https://note.com/tripoaijp/n/n34160927b806), [control points for anime hair](https://arxiv.org/abs/2509.21114) and [MToon shading and outlines](https://vrm.dev/univrm/shaders/shader_mtoon/). The geometry and textures come from the Python sources here. The build requires no hosted generation service or model weights.
 
@@ -54,4 +63,4 @@ Open [localhost:8080](http://localhost:8080/), reload and check the station, win
 
 ## Checks
 
-Run `node tests/assets.mjs`, `node tests/chikaho.mjs` and `node tests/boarding.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.
+Run `node tests/assets.mjs`, `node tests/coat-motion.mjs`, `node tests/chikaho.mjs` and `node tests/boarding.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.

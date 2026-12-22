@@ -8,7 +8,7 @@ Requires NumPy and Pillow. Units are metres. Local forward is +Y.
 import sys
 import tempfile
 from pathlib import Path
-from math import pi, sin, cos, copysign
+from math import pi, sin, cos, copysign, exp
 
 import bpy
 import numpy as np
@@ -66,6 +66,19 @@ def create_material():
         if i == SKIN:
             intensity = 1 - .14*np.exp(-y/24)
         shade = rgb * intensity[:, :, None]
+        if i == SKIN:
+            # Painted occlusion beneath the jaw and against the collar.
+            shade -= (1-np.clip((v-.32)/.12,0,1))[:,:,None] * (4,37,31)
+            shade -= np.clip((v-.52)/.24,0,1)[:,:,None] * (9,38,29)
+            # Right side of the same tile follows the inset at the neckline.
+            # The soft centre shadow fades into the collarbone under the scarf.
+            s = (u-.58)/.35
+            warmth = .9*np.exp(-((v-.30)/.17)**2) + .72*np.abs(s)**7
+            hollow = np.exp(-(s/(.117+.36*(1-v)))**2) * np.clip((v-.49)*3.5,0,1)
+            light = np.exp(-((abs(s)-.57)/.34)**2 - ((v-.66)/.25)**2)
+            inset = rgb - warmth[:,:,None]*(32,68,58) - hollow[:,:,None]*(48,93,77)
+            inset += light[:,:,None]*(4,13,14)
+            shade[u>.18] = inset[u>.18]
         if i in (NAVY, DENIM, BOOT, TAIL, LINING):
             shade += (np.maximum(0, v - .55)**1.5)[:, :, None] * (6, 50, 90)
         albedo = Image.fromarray(shade.clip(0, 255).astype('uint8'))
@@ -176,7 +189,7 @@ class Joint:
         self.mesh.materials.append(MATERIAL)
         self.mesh.update()
 
-    def loft(self, rows, tile, n=16, power=1., fold=0, wave=0):
+    def loft(self, rows, tile, n=16, power=1., fold=0, wave=0, neckline=False):
         """Rounded cross-sections (z, x, y, rx, ry). Ring seams face forward."""
         contour = []
         for i in range(n):
@@ -190,7 +203,11 @@ class Joint:
                 scale = 1 + fold * (.54 * sin(6 * t + .78 * j) + .42 * cos(9 * t - j))
                 height = z + wave * sin(2 * t + j * .62)
                 ring.append(len(self.vertices))
-                self.vertices.append(Vector((x + a * rx * scale, y + b * ry * scale, height)))
+                depth = y + b * ry * scale
+                if neckline and b > 0 and 1.30 < z < 1.45:
+                    # Recess the inner facing behind the two lapels.
+                    depth -= .026 * max(0, 1-(a*rx/.096)**2)
+                self.vertices.append(Vector((x + a * rx * scale, depth, height)))
             if rings:
                 for i in range(n):
                     f = (i + 1) % n
@@ -286,6 +303,53 @@ def star_pin(part, x, y, z, r):
     gem(part,x,y-.005,z,r*.42)
 
 
+def neckline(part):
+    """One curved surface from the tunic opening up through the neck."""
+    # Height, half-width, front depth, sternum inset. The last four
+    # sections roll around the neck inside the scarf.
+    rows = [(1.306,.004,.153,.003), (1.322,.015,.157,.007),
+            (1.342,.027,.154,.009), (1.360,.037,.147,.007),
+            (1.378,.046,.135,.004), (1.397,.055,.121,.0015),
+            (1.418,.064,.106,0), (1.441,.069,.088,0),
+            (1.46,.063,.071,0), (1.479,.050,.057,0),
+            (1.531,.037,.051,0), (1.573,.041,.060,0)]
+    border = []
+    n = 16
+    for j,(z,width,front,dip) in enumerate(rows):
+        ring = []
+        for i in range(n+1):
+            t = 2*i/n-1
+            x = t * width
+            wrap = min(1,max(0,(z-1.434)/.045))
+            depth = front - .006*t*t - dip * exp(-(x/.010)**2)
+            depth += wrap * (.01+(front-.01)*(1-t*t)**.5-depth)
+            ring.append(Vector((x,depth,z)))
+        if j < 9:
+            border.append(ring[-1])
+        for i in range(1,12):
+            # Exclude the endpoints shared with the front neck arc.
+            a = pi*i/12
+            ring.append(Vector((width*cos(a),.01-width*sin(a),z)))
+        base = len(part.vertices)
+        part.vertices.extend(ring)
+        if not j:
+            continue
+        for i in range(len(ring)):
+            a,b = base+i, base+(i+1)%len(ring)
+            ids = [a-len(ring),a,b,b-len(ring)]
+            if i < n and j < 9:
+                uv = [(.206+.76*k/n, (part.vertices[q].z-1.306)/.184)
+                      for k,q in zip((i,i,i+1,i+1),ids)]
+            else:
+                uv = [(.06+.05*(k//2),max(0,(part.vertices[q].z-1.41)/.163))
+                      for k,q in enumerate(ids)]
+            part.face(ids,SKIN,uv)
+    for side in (-1,1):
+        # The bound edge overlaps the panel so the inset stays closed in profile.
+        part.cord(NAVY,.011,[(side*(x+.003),y,z) for x,y,z in border],8)
+        part.cord(GOLD,.0028,[(side*(x+.004),y+.010,z) for x,y,z in border])
+
+
 def build():
     hips = Joint('RelayPelvis', (0, 0, .905))
     profile(hips, DENIM, 0, [(.802, .003, .076, .055), (.846, -.012, .147, .101),
@@ -302,19 +366,18 @@ def build():
                             (1.309, .02, .157, .123), (1.342, .018, .163, .129),
                             (1.391, .012, .168, .114), (1.424, 0, .181, .095),
                             (1.455, -.004, .145, .083), (1.469, .003, .098, .068)],
-            n=28, power=.91, fold=.024, wave=.004)
-    profile(body, SKIN, 0, [(1.41, .004, .084, .078), (1.479, .012, .055, .056),
-                            (1.531, .017, .040, .043), (1.573, .017, .043, .048)],n=20)
+            n=28, power=.91, fold=.024, wave=.004, neckline=True)
+    neckline(body)
     profile(body, IVORY, 0, [(1.211, .005, .149, .112), (1.231, .006, .155, .116),
                             (1.271, .014, .154, .121), (1.317, .023, .167, .139),
                             (1.358, .014, .177, .139), (1.412, 0, .18, .115),
                             (1.437, 0, .174, .099), (1.461, -.006, .133, .076),
-                            (1.469, .003, .084, .068)], n=32, fold=.03, wave=.008)
+                            (1.469, .003, .084, .068)], n=32, fold=.03, wave=.008, neckline=True)
     band(body,NAVY,0,.006,1.224,.164,.125,.039,28)
     band(body,GOLD,0,.005,1.231,.166,.127,.007,28)
     # Central front seam and lapels taper from the shoulders to the middle clasp.
-    body.cord(NAVY,.021,[(0,.12,1.226),(0,.147,1.292),(0,.161,1.342),
-                          (0,.147,1.38),(0,.114,1.411)],10)
+    body.cord(NAVY,.021,[(0,.12,1.226),(0,.147,1.292),(0,.149,1.306)],10)
+    gem(body,0,.166,1.291,.033,True)
     for s in (-1,1):
         path = [(s*.018,.122,1.222),(s*.04,.14,1.292),(s*.061,.151,1.337),
                 (s*.087,.123,1.387),(s*.132,.087,1.44),(s*.128,.028,1.46)]
@@ -359,16 +422,15 @@ def build():
     body.cord(GOLD,.004,[(0,-.131,1.04),(.052,-.144,.976),(.101,-.13,.957),
                           (.14,-.108,.969),(.165,-.09,1.014)])
     # Folded high scarf, loop, knot and an icy brooch.
-    profile(body,RUBY,0,[(1.398,.002,.097,.133),(1.427,.006,.133,.139),
+    profile(body,RUBY,0,[(1.431,.002,.097,.119),(1.448,.006,.133,.133),
                          (1.461,.01,.134,.113),(1.479,.01,.107,.098)],
             n=24, wave=.016, fold=.042)
     profile(body,CRIMSON,0,[(1.435,.01,.135,.133),(1.455,.008,.139,.131),
                             (1.474,.009,.12,.109),(1.483,.01,.115,.108),
                             (1.496,.01,.106,.098),(1.502,.01,.087,.086)],
             n=26, wave=.007, fold=.047)
-    body.cord(CRIMSON,.02,[(.107,.068,1.459),(.059,.129,1.436),(0,.143,1.423),
-                              (-.083,.123,1.407),(-.128,.082,1.438)],10)
-    gem(body,0,.168,1.397,.047,True)
+    body.cord(CRIMSON,.018,[(.107,.068,1.468),(.059,.126,1.461),(0,.142,1.449),
+                              (-.083,.117,1.433),(-.128,.082,1.45)],10)
     body.case(RUBY,-.123,-.092,1.453,.078,.101,.085,.019,16)
     body.case(GOLD,-.129,-.139,1.455,.058,.018,.044,n=8)
     body.cord(GOLD,.009,[(-.048,-.133,1.032),(0,-.15,.991),(.048,-.133,1.032)])
