@@ -73,4 +73,8 @@ From the repository root, run `python3 -m http.server 8080` and visit [localhost
 
 Edit [web/city.js](web/city.js) for the 3D scene, [web/play.html](web/play.html) for its interface and [web/game.js](web/game.js) for Classic. Run `python3 export.py` from the root to refresh both HTML entry points. This is separate from the [Blender asset build](art/README.md).
 
+## Check the map
+
+Run `python3 tools/map_qa.py --out reports` with Python 3.10+ and Node.js 22.12+. Open `reports/index.html` to inspect routes or read `reports/summary.json` from a script. The [map tools](tools/README.md) also inspect city objects and test station prop changes offline.
+
 Built with [Carol](https://github.com/Garashia/carol-engine) runtime helpers. [MIT-0 license](LICENSE)

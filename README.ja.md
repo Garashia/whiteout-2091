@@ -73,4 +73,8 @@
 
 3Dシーンは [web/city.js](web/city.js)、操作画面は [web/play.html](web/play.html)、2D版は [web/game.js](web/game.js) で編集します。リポジトリ直下で `python3 export.py` を実行すると、両方のHTMLが更新されます。[Blenderモデルの生成](art/README.ja.md)は別の手順です。
 
+## マップを検査する
+
+Python 3.10 以上と Node.js 22.12 以上で `python3 tools/map_qa.py --out reports` を実行します。`reports/index.html` で経路を確認でき、AIからは `reports/summary.json` を読めます。[マップ検査とオブジェクト管理](tools/README.md#マップ検査とオブジェクト管理)では街の部品検索や駅の追加備品の配置テストもできます。
+
 [Carol](https://github.com/Garashia/carol-engine) のランタイムを利用しています。[MIT-0ライセンス](LICENSE)
