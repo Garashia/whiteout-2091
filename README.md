@@ -12,7 +12,9 @@ Explore a fictional Sapporo at street level. Follow the illuminated winter trees
 
 Press **C** or tap **人物** to bring the camera around to Mio. Drag sideways to orbit, up for a close-up or down for the [full outfit](docs/screenshots/outfit.jpg). Toggle again or start walking to return to play. The camera stays inside the carriage when riding a train.
 
-[Open the portrait camera](https://garashia.github.io/whiteout-2091/?camera=portrait) and tap **目線** to cycle through high, low and eye-level views. See the [phone layout](docs/screenshots/mio-mobile.png) or the [six-second turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4). The [face](docs/screenshots/angles.jpg) and [jacket](docs/screenshots/tailoring.jpg) comparisons show the new model above the previous version at five matching angles.
+[Full-length view](https://garashia.github.io/whiteout-2091/?camera=full) · [Portrait](https://garashia.github.io/whiteout-2091/?camera=portrait) · [Phone layout](docs/screenshots/mio-mobile.png) · [Six-second turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)
+
+Tap **目線** to cycle through high, low and eye-level views. The [four-angle comparison](docs/screenshots/stance.jpg) shows the current model above the previous one. Watch how the sleeves frame the coat and how the hem moves with each step in the clip.
 
 Winter snow deepens over one minute. Look for drifts at the curb, wet wheel tracks and snow on roofs and street fixtures. The last 12 [boot prints](docs/screenshots/snow.jpg) fade over 22 seconds. Powder settles on hair and shoulders over 24 seconds outdoors and melts within six seconds under cover. The shader leaves walking heights and collision geometry unchanged.
 

@@ -2077,7 +2077,14 @@ export function start() {
     third=false;
     $('view').textContent='一人称';
   }
-  if (query.get('camera')==='portrait') setPortrait(true);
+  const startView = query.get('camera');
+  if (startView === 'portrait' || startView === 'full') {
+    setPortrait(true);
+    if (startView === 'full') {
+      orbit = 0;
+      zoom = 1;
+    }
+  }
   const gameLoop = new GameLoop(update, render, 60);
   gameLoop.start();
 }

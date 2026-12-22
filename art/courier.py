@@ -296,19 +296,21 @@ def star_pin(part, x, y, z, r):
 # and back have independent profiles to keep the shoulders over the hips.
 #                 height, half-width, front, back
 COAT = np.array([(1180, 121,  94,  88), (1202,132, 103,  95),
-                 (1225, 141, 110, 104), (1252,148, 120, 111),
-                 (1280, 154, 136, 115), (1304,160, 146, 117),
-                 (1328, 166, 149, 119), (1346,170, 147, 120),
-                 (1368, 174, 140, 120), (1392,178, 125, 115),
-                 (1418, 181, 107, 107), (1435,177,  96,  98),
-                 (1450, 160,  86,  88), (1461,133,  78,  77),
-                 (1470, 101,  71,  69), (1478, 73,  64,  62)]) / 1000
+                 (1225, 141, 114, 104), (1235,148, 135, 108),
+                 (1245, 159, 164, 111), (1258,171, 182, 113),
+                 (1274, 181, 192, 115), (1292,189, 197, 116),
+                 (1313, 194, 201, 118), (1334,196, 202, 120),
+                 (1356, 193, 199, 120), (1376,187, 191, 118),
+                 (1396, 181, 176, 114), (1418,180, 146, 107),
+                 (1435, 177, 111,  98), (1450,160,  89,  88),
+                 (1461, 133,  78,  77), (1470,101,  71,  69),
+                 (1478,  73,  64,  62)]) / 1000
 
 
-def section(z):
+def section(z,knots=COAT):
     """Cubic Hermite profile, including nonuniform sample spacing."""
-    i = min(len(COAT)-2,max(0,np.searchsorted(COAT[:,0],z)-1))
-    a,b,c,d = COAT[max(0,i-1)],COAT[i],COAT[i+1],COAT[min(i+2,len(COAT)-1)]
+    i = min(len(knots)-2,max(0,np.searchsorted(knots[:,0],z)-1))
+    a,b,c,d = knots[max(0,i-1)],knots[i],knots[i+1],knots[min(i+2,len(knots)-1)]
     h = c[0]-b[0]
     t = (z-b[0])/h
     m = h*(c-b)/(c[0]-b[0])
@@ -317,10 +319,9 @@ def section(z):
 
 
 def fit(x,z,width,front):
-    # The fabric bridges the sternum in a single continuous arc. A small
-    # amount of fullness to either side eases out at the ribs and clavicles.
-    ease = .103*exp(-((z-1.333)/.057)**2)
-    return front * max(0,1-(x/width)**2)**.5 * (1+ease*(1-exp(-(x/.057)**2)))
+    ease=.292*exp(-((z-1.319)/.096)**4)
+    t=x/width
+    return front*max(0,1-t*t)**.5*(1+ease*(1-exp(-(x/.056)**2)))
 
 
 def opening(z):
@@ -329,7 +330,7 @@ def opening(z):
 
 def neckline(part,levels):
     """Fit the inset to the same section as the lapels, then roll into the neck."""
-    n=14
+    n=20
     rows=[(z,opening(z)+.0025,None) for z in levels if 1.321<=z<=1.451]
     rows.extend([(1.463,.060,.063),(1.479,.050,.057),(1.531,.037,.051),(1.573,.041,.060)])
     for j,(z,r,neck) in enumerate(rows):
@@ -340,7 +341,7 @@ def neckline(part,levels):
             t=2*i/n-1
             x=t*r
             if neck is None:
-                hollow=.004*exp(-((z-1.346)/.038)**2-(x/.014)**2)
+                hollow=.007*exp(-((z-1.354)/.041)**2-(x/.016)**2)
                 y=fit(x,z,width,front)-.0022-hollow
             else:
                 y=.01+(neck-.01)*max(0,1-t*t)**.5
@@ -366,10 +367,10 @@ def neckline(part,levels):
 
 def clasp(part):
     """A shallow icy brooch on a curved base, with a flush bezel."""
-    center=1.307
-    tiers=[(.017,.022,.002),(.014,.019,.0045),(.008,.015,.006),(.002,.008,.0067)]
+    center=1.305
+    tiers=[(.017,.022,.003),(.014,.019,.006),(.008,.015,.009),(.002,.008,.011)]
     rings=[]
-    for j,(rx,rz,lift) in enumerate(tiers):
+    for rx,rz,lift in tiers:
         ring=[]
         for i in range(8):
             t=i*pi/4
@@ -377,8 +378,6 @@ def clasp(part):
             z=center+rz*cos(t)/(abs(sin(t))+abs(cos(t)))
             width,front,_=section(z)
             y=fit(x,z,width,front)+lift
-            if j:
-                y=max(y,.149+lift*.45)
             ring.append(len(part.vertices))
             part.vertices.append(Vector((x,y,z)))
         rings.append(ring)
@@ -394,8 +393,8 @@ def jacket(part):
     # Each half runs from the bound front opening around the flank to the
     # back seam. Gold braid is woven directly into the cloth, not a raised
     # cord. Both colours thus follow the same silhouette and normals.
-    levels=[1.181,1.194,1.202,1.209,1.215,1.221,1.226,1.231,1.235,1.244,
-            1.255,1.267,1.279,1.291,1.302,1.312,1.321,1.331,1.341,1.352,
+    levels=[1.181,1.194,1.202,1.209,1.215,1.221,1.226,1.231,1.235,1.239,1.244,1.249,
+            1.255,1.261,1.267,1.273,1.279,1.285,1.291,1.297,1.302,1.307,1.312,1.317,1.321,1.331,1.341,1.352,
             1.363,1.374,1.385,1.396,1.407,1.418,1.428,1.437,1.445,1.451,
             1.457,1.463,1.469,1.474,1.478]
     seams={}
@@ -515,57 +514,146 @@ def cowl(part):
         point.z+=.125*point.x+.005*point.y
 
 
+# From pelvis to waist in rest space. Positive Y is anterior. Both the
+# trouser rise and the wrapped tunic sample this outline. Units here are mm.
+#             height, half-width, front, back
+RISE = np.array([(784,154, 90,114), (817,187,104,144), (845,201,112,158),
+                 (870,207,114,166), (894,208,114,167), (916,205,113,162),
+                 (938,199,111,154), (961,189,109,142), (985,176,105,129),
+                 (1010,159,101,113), (1035,143,96,101), (1055,135,91,95),
+                 (1078,128,88,90), (1100,122,86,87)]) / 1000
+
+
+def wrap_point(a,z,allowance):
+    width,front,back=section(z,RISE)
+    u,v=sin(a),cos(a)
+    # Allow for the two trouser legs by carrying depth toward the side seam.
+    depth=(front+back)/2
+    return Vector(((width+allowance)*u, (front-back)/2 +
+                   (depth+allowance)*v*(1+.34*u*u), z))
+
+
+def peplum(part):
+    # An asymmetric curved hem, high over the hip joints, longer at the
+    # front and back. The gold welt and dark facing share the panel normals.
+    count=56
+    rows=[(0,NAVY),(.012,NAVY),(.042,GOLD),(.067,NAVY),(.112,NAVY),
+          (.17,LINING),(.24,LINING),(.31,LINING),(.38,LINING),
+          (.45,LINING),(.52,LINING),(.59,LINING),(.66,LINING),
+          (.73,LINING),(.8,LINING),(.87,LINING),(.94,LINING),(1,LINING)]
+    def seam(a,t):
+        z0=.839+.094*sin(a)**2-.028*sin(a)*cos(a)-.012*(1-cos(a))
+        z=z0*(1-t)+1.055*t
+        return wrap_point(a,z,.008+.008*(1-t)**3)
+    for j,(t,tile) in enumerate(rows):
+        ring=[]
+        for i in range(count):
+            ring.append(len(part.vertices))
+            part.vertices.append(seam(2*pi*i/count,t))
+        if j:
+            for i in range(count):
+                k=(i+1)%count
+                u=(i%14)/14
+                v=rows[j-1][0]
+                mat=tile
+                if j>4 and i%28 in (5,6,7,20,21,22):
+                    mat=NAVY
+                part.face([prev[k],prev[i],ring[i],ring[k]],mat,
+                          [(u+1/14,v),(u,v),(u,t),(u+1/14,t)])
+        prev=ring
+    # The two darts turn outwards following the hips.
+    for sign in (-1,1):
+        coords=[seam(sign*(.88-.47*t),t) for t,_ in rows[4:-1]]
+        part.cord(GOLD,.0026,coords)
+    hem_end=len(part.vertices)
+    # Leave room for the torso to bend while the diagonal belt rides the hips.
+    for j,(offset,tile) in enumerate([(-.029,LEATHER),(-.024,GOLD),
+            (-.016,LEATHER),(-.006,RUBY),(.008,CRIMSON),(.021,LEATHER),
+            (.025,GOLD),(.028,LEATHER)]):
+        ring=[]
+        for i in range(count):
+            a=2*pi*i/count
+            z=1.042+.029*sin(a)-.011*cos(a)+offset
+            ring.append(len(part.vertices))
+            part.vertices.append(wrap_point(a,z,.009))
+        if j:
+            for i in range(count):
+                k=(i+1)%count
+                part.face([prev[k],prev[i],ring[i],ring[k]],tile,
+                          [(1,0),(0,0),(0,1),(1,1)])
+        prev=ring
+    part.case(GOLD,0,.117,1.032,.076,.014,.058,n=12)
+    part.case(NAVY,0,.125,1.032,.068,.01,.049,n=12)
+    gem(part,0,.13,1.032,.024,True)
+    # Pair of fasteners at the roots of the long coat tails.
+    for side in (-1,1):
+        part.case(LEATHER,side*.081,-.117,1.001,.063,.052,.058,.014)
+        part.case(GOLD,side*.081,-.14,1.002,.053,.016,.017)
+    return hem_end
+
+
+def skirt_keys(part,start,end):
+    """Lift just the cloth over the advancing leg. Include the gold piping."""
+    part.obj.shape_key_add(name='Basis')
+    for side,name in [(-1,'StrideL'),(1,'StrideR')]:
+        key=part.obj.shape_key_add(name=name)
+        for i in range(start,end):
+            x,y,z=part.vertices[i]
+            # Project across the centre seam so the lift has a smooth falloff.
+            half=min(1,max(0,.5+side*x/.167))
+            front=min(1,max(0,(y+.035)/.117))
+            lift=half*half*(3-2*half)*front*front*(3-2*front)
+            lift*=min(1,max(0,(.993-z)/.151))**1.45
+            key.data[i].co+=Vector((.011*side,.057,.077))*lift
+
+
+def shoulder_cap(arm,s):
+    # Roll over the deltoid and slope the cuff away from the neckline.
+    first=len(arm.vertices)
+    profile(arm,NAVY,s*.184,[(1.335,-.004,.073,.078),(1.355,-.005,.077,.081),
+         (1.379,-.004,.077,.082),(1.400,-.004,.074,.081),
+         (1.418,-.005,.069,.075),(1.435,-.005,.058,.066),
+         (1.448,-.004,.044,.051),(1.457,-.004,.028,.034),
+         (1.461,-.004,.011,.015)],n=28)
+    band(arm,GOLD,s*.184,-.004,1.347,.077,.081,.009,28)
+    for v in arm.vertices[first:]:
+        f=min(1,max(0,(v.z-1.35)/.11))
+        v.z+=(s*v.x-.184)*(.37-.71*f)
+        v.x-=s*.020*f
+    for side in (-1,1):
+        arm.cord(GOLD,.0034,[(s*.145,side*.048,1.443),
+            (s*.177,side*.063,1.432),(s*.207,side*.071,1.413),
+            (s*.233,side*.057,1.386)])
+
+
 def build():
     hips = Joint('RelayPelvis', (0, 0, .905))
-    profile(hips, DENIM, 0, [(.802, .003, .076, .055), (.846, -.012, .147, .101),
-                             (.902, -.013, .167, .111), (.966, -.008, .161, .11),
-                             (1.025, 0, .136, .098), (1.084, 0, .117, .083)], n=24)
+    # Smooth crown beneath the tunic. The lower cap sits between the legs.
+    profile(hips,DENIM,0,[(.774,-.009,.045,.043),(.788,-.016,.119,.085)]+
+        [(z,(front-back)/2,width,(front+back)/2)
+         for z,width,front,back in RISE[1:]],n=40,power=.92)
+    start=len(hips.vertices)
+    end=peplum(hips)
     hips.finish()
+    skirt_keys(hips,start,end)
     body = Joint('RelayTorso', (0, 0, 1.008), hips)
     # Insulated tunic, fitted waist, cropped capelet with two-tone sleeves.
-    profile(body, NAVY, 0, [(.918, -.009, .18, .132), (.95, -.012, .176, .126),
-                            (1.008, 0, .157, .113), (1.053, 0, .144, .104),
-                            (1.099, 0, .122, .093), (1.129, .004, .116, .085),
-                            (1.148, .005, .123, .091), (1.162, .004, .119, .087),
-                            (1.187, .005, .124, .090), (1.204,.004,.126,.091)],
-            n=32, power=.96, fold=.014, wave=.003)
+    profile(body,NAVY,0,[(1.006,-.006,.133,.094),(1.041,-.003,.133,.093),
+            (1.063,0,.131,.093),(1.081,0,.128,.092),(1.105,0,.123,.09),
+            (1.125,.001,.120,.088),(1.145,.002,.119,.086),
+            (1.163,.004,.120,.087),(1.187,.005,.124,.090),
+            (1.204,.004,.126,.091)],n=36,power=.97,fold=.009,wave=.002)
     jacket(body)
     for s in (-1,1):
         body.cord(GOLD,.0038,[(s*.045,.098,1.215),(s*.027,.092,1.162),
-                               (s*.051,.088,1.074),(s*.083,.102,.989)])
+                               (s*.051,.088,1.074),(s*.064,.09,1.045)])
         for k in range(3):
             band(body,GOLD,s*(.034+k*.004),.098,1.114+k*.031,.006,.009,.012,8)
     shoulder_crest(body)
-    # Broad fitted belt with ruby sash and left-hand pouch.
-    band(body, LEATHER, 0, 0, 1.04, .163,.121,.075,28)
-    for z in [1.007,1.074]:
-        band(body, GOLD,0,0,z,.165,.122,.008,28)
-    band(body, CRIMSON,0,0,1.034,.167,.123,.025,28)
-    body.case(GOLD,0,.121,1.041,.095,.017,.071,n=12)
-    body.case(NAVY,0,.131,1.041,.083,.012,.059,n=12)
-    gem(body,0,.138,1.041,.033,True)
-    # Cold-weather split tunic with a gold hem and short lap panels.
-    profile(body, LINING, 0, [(.862,-.004,.194,.149),(.889,-.007,.191,.149),
-                              (.947,-.009,.186,.137), (1.009,0,.16,.119)],
-            n=28,wave=.007,power=.84)
-    band(body,NAVY,0,-.005,.871,.205,.158,.04,28)
-    band(body,GOLD,0,-.005,.866,.207,.16,.011,28)
-    for side in [-1,1]:
-        body.cord(GOLD,.004,[(side*.14,.108,.865),(side*.092,.124,.95),
-                               (side*.047,.116,1.008)])
-        body.cord(LEATHER,.019,[(side*.132,.109,.894),(side*.083,.127,.956),
-                                (side*.037,.11,1.008)])
-    body.case(LEATHER,.161,-.037,.975,.074,.102,.128)
-    body.case(GOLD,.161,-.042,.997,.078,.102,.033)
-    body.case(RUBY,.161,-.045,1.01,.08,.105,.043)
-    body.cord(GOLD,.004,[(0,-.131,1.04),(.052,-.144,.976),(.101,-.13,.957),
-                          (.14,-.108,.969),(.165,-.09,1.014)])
     # Two nested shawl folds slope in opposite directions across the neck.
     cowl(body)
     body.case(RUBY,-.123,-.092,1.453,.078,.101,.085,.019,16)
     body.case(GOLD,-.129,-.139,1.455,.058,.018,.044,n=8)
-    body.cord(GOLD,.009,[(-.048,-.133,1.032),(0,-.15,.991),(.048,-.133,1.032)])
-    gem(body,0,-.159,.994,.036)
     body.finish()
 
     scarf = Joint('RelayScarf', (-.123,-.095,1.453),body)
@@ -587,12 +675,12 @@ def build():
                            (s*.201,-.366,.433+dz,.073,-s*.04),
                            (s*.166,-.333,.538+dz,.111,-s*.021),
                            (s*.149,-.31,.621+dz,.115,s*.02),
-                           (s*.147,-.283,.721+dz*.58,.121,s*.02),
-                           (s*.129,-.235,.819+dz*.3,.12,s*.016),
+                           (s*.143,-.283,.721+dz*.58,.076,s*.02),
+                           (s*.118,-.235,.819+dz*.3,.074,s*.016),
                            (s*.112,-.19,.91,.094,s*.012),
                            (s*.082,-.13,.99,.073,s*.026)],GOLD)
         ribbon(tail,NAVY,[(s*.285,-.277,.476+dz,.002,0),(s*.229,-.267,.582+dz,.078,.008),
-                           (s*.205,-.241,.718+dz*.4,.106,s*.016),(s*.17,-.16,.868,.099,s*.019),
+                           (s*.161,-.241,.718+dz*.4,.061,s*.016),(s*.123,-.16,.868,.074,s*.019),
                            (s*.119,-.091,.989,.055,0)],GOLD)
         gem(tail,s*.236,-.391,.321+dz,.026)
         tail.finish()
@@ -601,21 +689,15 @@ def build():
         arm.loft([(1.096,s*.226,-.015,.047,.049),(1.13,s*.226,-.013,.052,.056),
                   (1.153,s*.224,-.013,.048,.051),(1.17,s*.222,-.013,.057,.063),
                   (1.19,s*.217,-.012,.052,.056),(1.234,s*.211,-.009,.063,.066),
-                  (1.306,s*.20,-.006,.066,.069),(1.381,s*.184,-.004,.072,.079),
-                  (1.423,s*.17,-.003,.063,.069),(1.448,s*.163,0,.045,.049)],
+                  (1.306,s*.20,-.006,.065,.068),(1.381,s*.184,-.004,.057,.061),
+                  (1.408,s*.17,-.003,.046,.046),(1.422,s*.163,0,.023,.028)],
                  IVORY,20,fold=.036,wave=.009)
-        profile(arm,NAVY,s*.186,[(1.35,-.004,.081,.084),(1.377,-.005,.084,.087),
-                                 (1.419,-.006,.078,.082),(1.447,-.005,.065,.067),
-                                 (1.464,-.004,.041,.045)],n=20)
-        band(arm,GOLD,s*.186,-.004,1.362,.085,.089,.012,18)
-        band(arm,NAVY,s*.209,-.008,1.267,.071,.077,.061,18)
-        band(arm,GOLD,s*.209,-.008,1.246,.072,.078,.009,18)
-        band(arm,CRIMSON,s*.209,-.008,1.275,.073,.079,.018,18)
-        gem(arm,s*.206,-.086,1.272,.039)
-        gem(arm,s*.206,.072,1.272,.039,True)
-        for side in [-1,1]:
-            arm.cord(GOLD,.005,[(s*.157,side*.053,1.448),
-                                (s*.202,side*.082,1.421),(s*.242,side*.059,1.389)])
+        shoulder_cap(arm,s)
+        if s>0:
+            band(arm,NAVY,s*.209,-.008,1.281,.071,.077,.054,20)
+            band(arm,GOLD,s*.209,-.008,1.258,.072,.078,.006,20)
+            band(arm,CRIMSON,s*.209,-.008,1.289,.073,.079,.012,20)
+            gem(arm,s*.206,.072,1.281,.023,True)
         arm.finish()
 
         x = s*.229
@@ -632,7 +714,7 @@ def build():
         band(fore,GOLD,x,.01,.852,.052,.057,.013,16)
         band(fore,CRIMSON,x,.01,.869,.055,.059,.021,16)
         for side in [-1,1]:
-            gem(fore,x,side*.06+.006,.921,.038,side>0)
+            gem(fore,x,side*.06+.006,.921,.023,side>0)
         profile(fore,BLACK,x,[(.755,.017,.021,.039),(.776,.019,.029,.043),
                               (.809,.013,.031,.039),(.83,.012,.024,.031),
                               (.86,.012,.03,.032)],n=16,power=.88)
@@ -647,21 +729,24 @@ def build():
                    (.792,x-s*.017,.054,.014,.015),(.808,x,.036,.019,.017)],BLACK,10)
         fore.finish()
 
-        x = .084*s
+        x = .093*s
         thigh = Joint('RelayHip'+suffix,(x,0,.905),hips)
-        profile(thigh,DENIM,x,[(.468,.021,.042,.042),(.502,.014,.053,.059),
-                               (.533,.01,.059,.063),(.578,.006,.06,.071),
-                               (.64,.01,.065,.079),(.717,.01,.078,.091),
-                               (.79,0,.085,.104),(.845,-.006,.088,.106),
-                               (.898,-.01,.083,.101),(.934,-.006,.074,.088),
-                               (.962,0,.053,.063)],n=22,power=.93,fold=.014)
-        thigh.cord(LINING,.006,[(s*.136,.039,.539),(s*.148,.031,.656),
-                                 (s*.167,.025,.747),(s*.171,.016,.829),
-                                 (s*.166,.004,.904)])
+        leg=[(.468,.093,.021,.042,.042),(.502,.093,.014,.053,.059),
+             (.535,.093,.01,.059,.064),(.578,.092,.007,.064,.073),
+             (.618,.091,.008,.072,.082),(.662,.091,.008,.08,.089),
+             (.698,.091,.007,.087,.095),(.728,.092,.004,.092,.102),
+             (.755,.094,-.001,.096,.107),(.779,.095,-.009,.099,.115),
+             (.801,.097,-.015,.101,.121),(.825,.099,-.02,.103,.128),
+             (.854,.101,-.024,.105,.132),(.879,.102,-.024,.106,.130),
+             (.899,.102,-.021,.104,.126),(.922,.101,-.016,.098,.117),
+             (.945,.099,-.009,.083,.096),(.966,.096,0,.057,.073)]
+        thigh.loft([(z,s*cx,y,w,d) for z,cx,y,w,d in leg],DENIM,28,
+                   power=.97,fold=.004)
+        thigh.cord(LINING,.003,[(s*(cx+w),y,z) for z,cx,y,w,d in leg[2:14]])
         if s>0:
-            band(thigh,LEATHER,x,.009,.73,.084,.098,.039,20)
-            band(thigh,GOLD,x,.009,.738,.085,.099,.007,20)
-            gem(thigh,x,.108,.733,.03,True)
+            band(thigh,LEATHER,x,.005,.723,.095,.105,.03,24)
+            band(thigh,GOLD,x,.005,.732,.096,.106,.005,24)
+            gem(thigh,x,.112,.726,.017,True)
         thigh.finish()
 
         shin = Joint('RelayKnee'+suffix,(x,.014,.51),thigh)
@@ -683,7 +768,7 @@ def build():
         for side in [-1,1]:
             shin.cord(GOLD,.004,[(x,-.016+side*.055,.182),(x,-.017+side*.058,.251),
                                   (x,-.012+side*.076,.34),(x,side*.074,.419)])
-            gem(shin,x,.004+side*.089,.448,.049,side>0)
+            gem(shin,x,.004+side*.089,.448,.028,side>0)
         shin.finish()
 
         boot = Joint('RelayAnkle'+suffix,(x,-.012,.103),shin)

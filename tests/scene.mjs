@@ -72,6 +72,10 @@ try {
           head.morphTargetInfluences[head.morphTargetDictionary[opposite]]===0,key);
       }
       let blink=false, partial=false;
+      const pelvis=get('Pelvis');
+      const hem=side=>pelvis.morphTargetInfluences[pelvis.morphTargetDictionary['Stride'+side]];
+      check(hem('L')===0 && hem('R')===0,'Hem must rest while standing');
+      let left=false, right=false;
       const start=get('Scarf').rotation.x;
       t.keys.add('KeyW');
       for(let i=0;i<290;i++){
@@ -79,9 +83,12 @@ try {
         const closure=eyes.morphTargetInfluences[eyes.morphTargetDictionary.Blink];
         if(closure>.98)blink=true;
         if(closure>.1 && closure<.9)partial=true;
+        left ||= hem('L')>.4 && hem('R')===0;
+        right ||= hem('R')>.4 && hem('L')===0;
       }
       t.keys.clear();
       check(blink&&partial&&get('Scarf').rotation.x!==start,'Eyes and scarf motion');
+      check(left && right,'Hem follows each leg independently');
       check(!document.body.hasAttribute('data-portrait')&&t.state.y< -4,'Camera exit and stair descent');
       check(t.portraitTarget()===null,'Dispose portrait buffer when walking');
       tap('view');t.render();check(!t.player.visible,'First-person view');

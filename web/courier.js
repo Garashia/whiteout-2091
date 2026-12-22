@@ -12,7 +12,7 @@ export function createCourier(T, player, load, snow = null) {
     };
     const torso = joint('Torso');
     const sides = ['L','R'].map(id => ({
-      hip:joint('Hip'+id), knee:joint('Knee'+id), ankle:joint('Ankle'+id),
+      hem:'Stride'+id, hip:joint('Hip'+id), knee:joint('Knee'+id), ankle:joint('Ankle'+id),
       arm:joint('Arm'+id), elbow:joint('Elbow'+id)
     }));
     rig = {torso, sides, coatMotion:createCoatMotion(torso), eyes:joint('Eyes'), hips:joint('Pelvis'), head:joint('Head'),
@@ -37,14 +37,15 @@ export function createCourier(T, player, load, snow = null) {
     time += dt;
     cycle += dt * (7 + Math.min(4, speed * .9) + sprint * 4.4) * move * (1 - air);
     const stride = move * (1 - air);
+    const rest = (1 - move) * (1 - air);
     const sway = Math.sin(cycle);
     const breath = Math.sin(2.6 * time);
     const rotate = Math.cos(cycle) * stride;
-    hips.rotation.y = .085 * rotate;
+    hips.rotation.y = .085 * rotate + .048 * rest;
     hips.position.x = .019 * sway * stride;
-    torso.rotation.y = -.19 * rotate;
+    torso.rotation.y = -.19 * rotate - .096 * rest;
     torso.rotation.x = -.012 - .011 * breath - .08 * move - .115 * sprint;
-    torso.rotation.z = -.042 * sway * stride;
+    torso.rotation.z = -.042 * sway * stride + .034 * rest;
     head.rotation.x = -.68 * torso.rotation.x + .02 * Math.sin(time * 1.4);
     head.rotation.y = .08 * rotate + .075 * Math.sin(time * .89) * (1 - move);
 
@@ -79,11 +80,19 @@ export function createCourier(T, player, load, snow = null) {
       const knee = -.07 - stride * (.13 + lift * (.86 + sprint * .56)) - air * (.81 - sign * .19);
       const foot = -.12 * stride * (1 - swing) - air * .26;
       side.hip.rotation.x = thigh;
+      // Allow an older cached GLB without skirt shape keys to keep walking.
+      const hem = hips.morphTargetDictionary?.[side.hem];
+      if (hem !== undefined) {
+        hips.morphTargetInfluences[hem] = unit((thigh - .034) / .72);
+      }
       side.knee.rotation.x = knee;
       side.ankle.rotation.x = foot - thigh - knee;
-      side.arm.rotation.x = -.11 - swing * stride * (.39 + sprint * .32) - air * .15 * sign;
-      side.arm.rotation.z = sign * (.032 + .09 * stride + air * .5);
-      side.elbow.rotation.x = .23 + .017 * breath + stride * (.28 + .58 * sprint - .2 * swing) + air * .36;
+      // Leave room for the curved coat and let the hands settle at
+      // different heights. Fade into the existing stride as speed rises.
+      side.ankle.rotation.y = -sign * (.16 + .056 * sign) * rest;
+      side.arm.rotation.x = -.11 + sign * .038 * rest - swing * stride * (.39 + sprint * .32) - air * .15 * sign;
+      side.arm.rotation.z = sign * (.136 + .018 * stride + (.004 + sign * .019) * rest + air * .43);
+      side.elbow.rotation.x = .23 + (i ? .185 : -.045) * rest + .017 * breath + stride * (.28 + .58 * sprint - .2 * swing) + air * .36;
       const reach = .395 * Math.cos(thigh) - .014 * Math.sin(thigh)
                   + .407 * Math.cos(thigh + knee) + .026 * Math.sin(thigh + knee)
                   + .103 * Math.cos(foot) - .19 * Math.sin(foot);

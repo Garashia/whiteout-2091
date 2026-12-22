@@ -19,17 +19,18 @@
 
 ![同じカメラと照明で撮影。上段が新版、下段が旧版](../docs/screenshots/angles.jpg)
 
-上段が新版、下段が旧版です。左から正面、35度、65度、90度、反対側の40度です。[一周動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)はゲームの GLB、シェーダー、待機モーションを使った確認用の映像です。[街中の表示](../docs/screenshots/mio.jpg)にはゲームの背景とポストエフェクトが加わります。
+前回の顔の改修前後を比較した画像です。上段が改修後です。左から正面、35度、65度、90度、反対側の40度です。[一周動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)は現行の GLB、シェーダー、待機・歩行モーションを使った確認用の映像です。[街中の表示](../docs/screenshots/mio.jpg)にはゲームの背景とポストエフェクトが加わります。
 
 - [face.py](face.py) の `PROFILE` は顎先を高さゼロとし、高さ、半幅、正面の奥行き、最大幅の位置の奥行き、後頭部の奥行きをミリメートルで指定します。`depth` は目の周り、頬、鼻筋、唇の起伏を決めます。目と眉もこの曲面に沿います。
 - Blender では `RelayHead` の `ThreeQuarter`、`LookUp`、`LookDown` を個別に動かすと角度補正が確認できます。ゲームでは頭を基準にカメラ方向から連続的に合成します。`Smile` は口角を上げる独立したキーです。`RelayEyes` の `Blink` でまぶたを閉じ、ゲームのシェーダーが虹彩のつぶれを防ぎます。
 - [portrait.py](portrait.py) の `swept_cap` は頭頂から結び目まで続く面を作ります。`hair_uv` が髪の位置から共通のグラデーションを引き、前髪と横髪のハイライトをつなぎます。毛流れに沿った筋は `locks` で調整します。
 - 前髪の形を変えたらミオを再生成してください。[face.py](face.py) の `fringe_occlusion` は、顔と目の対象頂点から前髪に向けて7本ずつ短いレイを飛ばし、影を頂点カラーに焼き込みます。Blender での名前は `Fringe shade`、GLB では `COLOR_0` です。
-- [上着](../docs/screenshots/tailoring.jpg)は [courier.py](courier.py) の `COAT` で形を指定し、`jacket` で35段の断面に補間します。金糸は生地と同じ面に織り込み、襟の内側と生地の丸みは共通の `fit` で決めます。胸元の中央のくぼみは `neckline` 内の `hollow` で調整できます。[coat-motion.js](../web/coat-motion.js) は接地時の腰の上下速度の変化から襟元の肌と生地、縁取り、留め具を動かします。変位は上下それぞれ最大3.35 mmで、端末の「視差効果を減らす」設定でこの揺れを止められます。
+- [上着](../docs/screenshots/tailoring.jpg)は [courier.py](courier.py) の `COAT` で形を指定し、`jacket` で43段の断面に補間します。金糸は生地と同じ面に織り込み、襟の内側と生地の丸みは共通の `fit` で決めます。胸元の中央のくぼみは `neckline` 内の `hollow` で調整できます。[coat-motion.js](../web/coat-motion.js) は接地時の腰の上下速度の変化から襟元の肌と生地、縁取り、留め具を動かします。変位は上下それぞれ最大3.35 mmで、端末の「視差効果を減らす」設定でこの揺れを止められます。
+- [全身の比較](../docs/screenshots/stance.jpg)は正面、35度、90度、背面の順です。上段が現行版です。服の下部は `RISE` の断面と `peplum` で調整できます。Blender で `RelayPelvis` の `StrideL` と `StrideR` を動かすと、歩幅に応じた裾の変化を確認できます。ゲームでは [courier.js](../web/courier.js) が脚ごとにキーの重みを決めます。
 
 [人物カメラ](https://garashia.github.io/whiteout-2091/?camera=portrait)では、[city.js](../web/city.js) が専用のレンダーテクスチャにミオを描き、対応環境で最大4倍の MSAA を使って輪郭を滑らかにします。画質設定に応じて約82万、110万、145万画素を上限とし、ぼかした街の映像と合成します。通常視点に戻ると専用バッファを解放します。人物と背景の奥行き情報を共有していないため、この視点では手前の雪や小物がミオの後ろに見える場合があります。
 
-ミオの GLB は19メッシュ、三角形63,444枚、内蔵画像7枚です。顔の設計には[正面と側面の整合、目尻と口角の奥行きに関する講座](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html)と、[『グランブルーファンタジー リリンク』の多方向の設定画と角度補正の制作例](https://magazine.cygames.co.jp/ja/archives/41937337)を参考にしました。
+ミオの GLB は19メッシュ、三角形69,644枚、内蔵画像7枚です。顔の設計には[正面と側面の整合、目尻と口角の奥行きに関する講座](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html)と、[『グランブルーファンタジー リリンク』の多方向の設定画と角度補正の制作例](https://magazine.cygames.co.jp/ja/archives/41937337)を参考にしました。
 
 制作手法の参考にしたのは、[頭・髪・胴体を分割する制作例](https://note.com/tripoaijp/n/n34160927b806)、[制御点でアニメの髪を表現する研究](https://arxiv.org/abs/2509.21114)、[MToonの陰影と輪郭線](https://vrm.dev/univrm/shaders/shader_mtoon/)です。モデルとテクスチャの生成には、このリポジトリの Python スクリプトと Blender を使います。外部の生成サービスや学習済みモデルは不要です。
 

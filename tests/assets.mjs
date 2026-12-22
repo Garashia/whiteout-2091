@@ -155,11 +155,13 @@ assert(car.mesh.primitives.some(p => tram.doc.materials[p.material].name === 'Ro
 const courier = inspect('courier');
 assert.equal(courier.get('RelayTorso').parent, 'RelayPelvis');
 assert.equal(courier.get('RelayHead').parent, 'RelayTorso');
+const hip = courier.get('RelayPelvis');
+near(hip.max[0]-hip.min[0], .426, .015);
 near(courier.get('RelayHead').max[1], 1.805, .015);
 near(courier.get('RelayCrown').max[1], 1.846, .025);
 for (const piece of ['RelayCrown','RelayPony','RelayEyes']) assert.equal(courier.get(piece).parent, 'RelayHead');
 for (const piece of ['RelayScarf','RelayTailL','RelayTailR']) assert.equal(courier.get(piece).parent, 'RelayTorso');
-for (const [part,keys] of [['Head',['ThreeQuarter','LookUp','LookDown','Smile']], ['Eyes',['Blink']]]) {
+for (const [part,keys] of [['Head',['ThreeQuarter','LookUp','LookDown','Smile']], ['Eyes',['Blink']], ['Pelvis',['StrideL','StrideR']]]) {
   const mesh = courier.get('Relay'+part).mesh;
   const prim = mesh.primitives[0];
   for (const key of keys) {
