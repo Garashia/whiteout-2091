@@ -14,6 +14,8 @@ Press **C** or tap **人物** to bring the camera around to Mio. Drag sideways t
 
 In [portrait mode](docs/screenshots/mio-mobile.png), tap **目線** to cycle through high, low and eye-level views. See the [360° turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4) and [five-angle comparison](docs/screenshots/angles.jpg).
 
+Winter snow deepens over one minute. Look for drifts at the curb, wet wheel tracks and snow on roofs and street fixtures. The last 12 [boot prints](docs/screenshots/snow.jpg) fade over 22 seconds. Powder settles on hair and shoulders over 24 seconds outdoors and melts within six seconds under cover. The shader leaves walking heights and collision geometry unchanged.
+
 ## A first walk
 
 Start in third person outside the station. Drag the camera around the courier to see the hair and scarf move. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.

@@ -1,0 +1,132 @@
+// Metre-scale, stationary accumulation. The street, the courier and the trail
+// have different time scales but all stop when the simulation pauses.
+const PRINTS = 12;
+export function createSnow() {
+  const depth = {value:.65}, coat = {value:0}, night = {value:1}, lite = {value:false};
+  // xz, angle, remaining strength. A vec4 array requires no extra sampler.
+  const trail = {value:new Float32Array(4*PRINTS)};
+  let next = 0, distance = 0;
+  function season(winter, dark) {
+    night.value = Number(dark);
+    if (!winter) {
+      depth.value = coat.value = next = distance = 0;
+      trail.value.fill(0);
+    } else if (!depth.value) depth.value = .65;
+  }
+  function update(dt, outside, state, lastX, lastZ) {
+    if (!depth.value || !(dt>0)) return;
+    depth.value = Math.min(1,depth.value+dt*.35/60);
+    coat.value = Math.max(0, Math.min(1,coat.value+dt*(outside ? 1/24 : -1/6)));
+    const a=trail.value;
+    for(let i=3;i<a.length;i+=4)a[i]=Math.max(0,a[i]-dt/22);
+    const dx=state.x-lastX, dz=state.z-lastZ, step=Math.hypot(dx,dz);
+    if (!outside || Math.abs(state.y)>.055 || Math.abs(state.vy)>.05 || step>1.5) {
+      distance=0;
+      return;
+    }
+    distance+=step;
+    const stride=Math.min(1.35,.51+.043*step/dt);
+    if (step<.00001 || distance<stride) return;
+    distance%=stride;
+    const side=next%2 ? .086 : -.086;
+    const i=next*4;
+    a[i]=state.x+side*dz/step;
+    a[i+1]=state.z-side*dx/step;
+    a[i+2]=Math.atan2(dx,dz);
+    a[i+3]=1;
+    next=(next+1)%PRINTS;
+  }
+  return {depth, coat, night, lite, trail, season, update};
+}
+
+export const footprintShader = `
+  uniform vec4 uBoot[${PRINTS}];
+  float pressedSnow(vec2 p) {
+    float pressure=0.;
+    for(int i=0; i<${PRINTS}; i++) {
+      vec4 boot=uBoot[i];
+      vec2 d=p-boot.xy;
+      if (boot.w<=0. || dot(d,d)>.045) continue;
+      vec2 dir=vec2(sin(boot.z),cos(boot.z));
+      vec2 q=vec2(dot(d,vec2(dir.y,-dir.x)),dot(d,dir));
+      vec2 sole=vec2(q.x,q.y-.055)/vec2(.075,.106);
+      vec2 heel=vec2(q.x,q.y+.091)/vec2(.061,.053);
+      float sd=min(length(sole),length(heel));
+      float tread=.84+.16*smoothstep(-.3,.5,cos(q.y*178.));
+      float mark=(1.-smoothstep(.72,1.09,sd))*tread;
+      pressure=max(pressure,mark*boot.w);
+    }
+    return pressure;
+  }
+`;
+
+// The material still handles lights, emissive windows, environment and fog.
+// Add snow just before output, under the same fog and colour transform.
+const surface = `
+  varying vec4 vSnowSurface;
+  uniform float uSettled, uSnowNight;
+  uniform bool uSnowLite;
+  float snowHash(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float snowNoise(vec2 p){
+    vec2 cell=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(snowHash(cell),snowHash(cell+vec2(1,0)),f.x),
+               mix(snowHash(cell+vec2(0,1)),snowHash(cell+vec2(1)),f.x),f.y);
+  }
+  vec3 snowCover(vec3 color) {
+    float up=vSnowSurface.w;
+    if (uSettled<=0. || up<.135) return color;
+    // Long wind streaks and short ripples remain fixed across chunk rebuilds.
+    vec2 p=vSnowSurface.xz+vSnowSurface.y*vec2(.73,.39);
+    float gust=snowNoise(p*vec2(.54,1.32));
+    float ridge=0.;
+    float sparkle=0.;
+    vec3 eye=cameraPosition-vSnowSurface.xyz;
+    if (!uSnowLite && dot(eye,eye)<8100.) {
+      float nearFade=1.-smoothstep(625.,8100.,dot(eye,eye));
+      ridge=(snowNoise(p*vec2(3.7,8.1))-.5)*nearFade;
+      sparkle=smoothstep(.965,1.,snowHash(floor(p*61.)))*nearFade;
+    }
+    float load=uSettled+.38*(gust-.5)+.19*ridge;
+    float slope=smoothstep(.14,.69,up);
+    float amount=smoothstep(.11,.78,load-.54*(1.-slope))*smoothstep(.135,.30,up);
+    vec3 ice=mix(vec3(.51,.68,.84),vec3(.092,.164,.315),uSnowNight);
+    vec3 frost=mix(vec3(1.,.976,.955),vec3(.47,.69,.923),uSnowNight);
+    vec3 tint=mix(ice,frost,clamp(.12+.52*up+.24*gust+.21*ridge,0.,1.));
+    return mix(color,tint+.17*sparkle,amount*.956);
+  }
+`;
+
+// For batches that mix exterior and interior geometry the caller supplies an
+// instanced float. For props, a local height cutoff protects sheltered seats,
+// stairwells and advertising under awnings. Glass is never opted in.
+export function snowSurface(material, snow, {mixed=false, minHeight=-100}={}) {
+  const compile=material.onBeforeCompile;
+  const key=material.customProgramCacheKey();
+  material.customProgramCacheKey=()=>key+'-snow-'+mixed+'-'+minHeight;
+  material.onBeforeCompile=function(shader,renderer) {
+    compile.call(this,shader,renderer);
+    Object.assign(shader.uniforms, {
+      uSettled:snow.depth, uSnowNight:snow.night, uSnowLite:snow.lite
+    });
+    shader.vertexShader='varying vec4 vSnowSurface;\n'+
+      (mixed?'attribute float snowExposure;\n':'')+
+      shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        vec4 snowWorld=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          snowWorld=instanceMatrix*snowWorld;
+        #endif
+        float skyward=inverseTransformDirection(transformedNormal,viewMatrix).y;
+        vSnowSurface=vec4((modelMatrix*snowWorld).xyz,
+          skyward*${mixed?'snowExposure':'step('+minHeight.toFixed(3)+',position.y)'});
+      `);
+    shader.fragmentShader=surface+shader.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight=snowCover(outgoingLight);\n#include <opaque_fragment>');
+  };
+  return material;
+}

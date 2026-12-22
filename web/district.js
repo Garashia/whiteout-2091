@@ -1,3 +1,4 @@
+import {snowSurface} from './snow.js';
 // Blender libraries. All placements use the game's right-handed, metre-scale frame.
 import {CELL, STYLE, ZONE, getCell} from './map.js';
 import {CHIKAHO_HOLES} from './interiors.js';
@@ -38,7 +39,7 @@ function warn(name,error) {
   warnings.add(name);
 }
 
-export function installDistrict(T,scene,player,trams) {
+export function installDistrict(T,scene,player,trams,snow) {
   // A missing optional loader or an individual failed transfer keeps the game playable.
   const module=import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
   const statuses={};
@@ -58,7 +59,7 @@ export function installDistrict(T,scene,player,trams) {
       throw error;
     }
   }
-  const animate=createCourier(T,player,load);
+  const animate=createCourier(T,player,load,snow);
   load('tram').then(({scene:car})=>{
     trams.forEach((group,i)=>{
       const model=car.clone();
@@ -126,11 +127,23 @@ export function installDistrict(T,scene,player,trams) {
     const hand=new T.Mesh(new T.BoxGeometry(.14,size,.1).translate(0,size/2,.08),rim);
     clock.add(hand);hands.push(hand);
   }
+  // Only exposed tops collect snow. Share variants across repeated fixtures
+  // and leave the original atlas material on every indoor or glass component.
+  const frost = new Map();
+  const ledge = {Portal:3.32, Skylight:.18, Vendor:1.65, Lamp:6, Signal:5,
+                 Shelter:2.94, Drift:-1, Berm:-1, Concourse:9.15};
+  function exteriorMaterial(material,name){
+    const minHeight = name.startsWith('Shop') ? 3.52 : name.startsWith('Blade') ? 7.69 : ledge[name];
+    if(minHeight===undefined || material.transparent)return material;
+    const key=material.uuid+':'+minHeight;
+    if(!frost.has(key))frost.set(key,snowSurface(material.clone(),snow,{minHeight}));
+    return frost.get(key);
+  }
   function mount(model,name,capacity) {
     const src=model.getObjectByName(name);
     if(!src?.isMesh) throw Error('Missing mesh '+name);
     const geo=src.geometry.clone().applyMatrix4(src.matrixWorld);
-    const batch=new T.InstancedMesh(geo,src.material,capacity);
+    const batch=new T.InstancedMesh(geo,exteriorMaterial(src.material,name),capacity);
     batch.name=name;batch.count=0;
     batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
     batches.set(name,batch);scene.add(batch);
@@ -157,8 +170,10 @@ export function installDistrict(T,scene,player,trams) {
           clock.add(obj);if(id!=='StarClock')hands.push(obj);
         }
         const canopy=model.getObjectByName('Concourse');
+        canopy.material=exteriorMaterial(canopy.material,'Concourse');
         canopy.position.set(0,0,-617);scene.add(canopy);
       }
+      for(const material of frost.values())mats.add(material);
       libraries.set(name,mats);
       generation++;
     }catch(e){status(name,'fallback');warn(name,e)}

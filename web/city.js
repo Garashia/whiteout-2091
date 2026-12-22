@@ -1,3 +1,4 @@
+import {createSnow, snowSurface, footprintShader} from './snow.js';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {clamp, GameLoop, Sound} from './engine.js';
 import {
@@ -24,6 +25,7 @@ export function start() {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(70, 1, 0.12, 4600);
   const sound = new Sound();
+  const snow = createSnow();
 
   let timeIdx = 0;   // 0 = 夜 (Night), 1 = 朝 (Morning)
   let seasonIdx = 0; // 0 = 冬, 1 = 春, 2 = 夏, 3 = 秋
@@ -571,7 +573,7 @@ export function start() {
     return m;
   }
 
-  const trim = batch(cube, makeGlowLambert(), 16000);
+  const trim = batch(cube.clone(), makeGlowLambert(), 16000);
   const pyramidGeo = new T.ConeGeometry(0.7071, 1, 4);
   pyramidGeo.rotateY(Math.PI * 0.25);
   const pitchedRoofs = batch(pyramidGeo, makeGlowLambert(), 900);
@@ -584,6 +586,16 @@ export function start() {
   const pines = batch(new T.ConeGeometry(2.6, 7.6, 7), new T.MeshLambertMaterial({color: 0xffffff}), 4200);
   const canopies = batch(new T.DodecahedronGeometry(2.8, 1), makeGlowLambert(), 3600);
 
+  // Building caps and trees point at the sky. The shared city batches also
+  // contain interior floors, so mark just the outdoor instances during streaming.
+  for (const m of [blocks, trim]) {
+    const mask = new T.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count), 1);
+    m.geometry.setAttribute('snowExposure',mask);
+    snowSurface(m.material,snow,{mixed:true});
+  }
+  for(const m of [pitchedRoofs,domes,pines,canopies])snowSurface(m.material,snow);
+  let exterior = true;
+
   function put(m, x, y, z, w, h, d, col, rx = 0, ry = 0, rz = 0) {
     if (m.count >= m.instanceMatrix.count) return;
     unit.position.set(x, y, z);
@@ -591,6 +603,7 @@ export function start() {
     unit.scale.set(w, h, d);
     unit.updateMatrix();
     m.setMatrixAt(m.count, unit.matrix);
+    m.geometry.attributes.snowExposure?.setX(m.count, exterior ? 1 : 0);
     if (col !== undefined) m.setColorAt(m.count, tmpColor.set(col));
     m.count++;
   }
@@ -701,6 +714,7 @@ export function start() {
     const pwx = ci * CELL + CELL * 0.5, pwz = cj * CELL + CELL * 0.5;
 
     district.startTrees();
+    exterior = true;
     // Stream regular exterior 1:1 city blocks & streetscape details
     for (let i = ci - R; i <= ci + R; i++) {
       for (let j = cj - R; j <= cj + R; j++) {
@@ -716,7 +730,7 @@ export function start() {
           if (b.y0 === 0) {
             put(trim, b.x, 0.16, b.z, b.w + 3.2, 0.32, b.d + 3.2, isWinter ? 0x8da6c3 : 0x3f4f6b);
           }
-          put(trim, b.x, b.y0 + b.h + 0.22, b.z, b.w + 0.45, 0.44, b.d + 0.45, isWinter ? 0xe8f5ff : 0x263858);
+          put(trim, b.x, b.y0 + b.h + 0.22, b.z, b.w + 0.45, 0.44, b.d + 0.45, 0x263858);
 
           if (b.style !== STYLE.MEIJI_BRICK && b.style !== STYLE.TAISHO_STONE) {
             put(trim, b.x, b.y0 + Math.min(6.4, b.h * 0.4), b.z, b.w + 0.5, 0.34, b.d + 0.5, b.accent);
@@ -767,7 +781,7 @@ export function start() {
             put(domes, cx + s, hBank * 0.45, cz + 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
           }
         } else if (cell.landmark === 'brewery_east') {
-          put(pitchedRoofs, cx - 10, 25 + 5.2, cz, 64, 10.4, 72, isWinter ? 0xd9ecff : 0x3b4459);
+          put(pitchedRoofs, cx - 10, 25 + 5.2, cz, 64, 10.4, 72, 0x3b4459);
         } else if (cell.landmark === 'hokudai_hall' || cell.landmark === 'odori_archive') {
           const b0 = cell.buildings[0];
           if (b0) put(pitchedRoofs, b0.x, b0.h + 5.0, b0.z, b0.w + 1.8, 10.0, b0.d + 1.8, 0x3e9b82);
@@ -827,6 +841,7 @@ export function start() {
     }
 
     // Stream seamless open-world hollow landmarks, Chikaho underground, stairs & sky-decks!
+    exterior = false;
     for (const b of openWorld.blocks) {
       if (Math.abs(b.x - pwx) > maxDist + 140 || Math.abs(b.z - pwz) > maxDist + 140) continue;
       if (blocks.count >= MAX_BLOCKS) break;
@@ -840,7 +855,7 @@ export function start() {
     }
     for (const rf of openWorld.roofs) {
       if (Math.abs(rf.x - pwx) > maxDist + 120 || Math.abs(rf.z - pwz) > maxDist + 120) continue;
-      put(pitchedRoofs, rf.x, rf.y, rf.z, rf.w, rf.h, rf.d, isWinter ? 0xdbeeff : rf.col);
+      put(pitchedRoofs, rf.x, rf.y, rf.z, rf.w, rf.h, rf.d, rf.col);
     }
     for (const dm of openWorld.domes) {
       if (Math.abs(dm.x - pwx) > maxDist + 120 || Math.abs(dm.z - pwz) > maxDist + 120) continue;
@@ -861,6 +876,8 @@ export function start() {
     blocks.geometry.attributes.variant.needsUpdate = true;
     for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, pines, canopies]) {
       m.instanceMatrix.needsUpdate = true;
+      const exposure=m.geometry.attributes.snowExposure;
+      if(exposure)exposure.needsUpdate=true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   }
@@ -882,6 +899,43 @@ export function start() {
     uRefBoost: {value: 1.0},
     uTreeLed: {value: 1.0},
     uCurbSnow: {value: 1.0},
+    uSnowDepth: snow.depth,
+    uBoot: snow.trail,
+    // Periodic height, slope and grain. Build once so the mobile shader
+    // can shade windblown snow with a single mipmapped texture lookup.
+    uSnowField: {value: (() => {
+      const n = 128, data = new Uint8Array(n * n * 4);
+      const height = new Float32Array(n * n);
+      const noise = Float32Array.from(height, (_, i) => rnd(i + 7423));
+      const at = (x, y) => (x & (n - 1)) + (y & (n - 1)) * n;
+      const fade = t => t * t * (3 - 2 * t);
+      let weight = 0;
+      for (let size = 16; size >= 1; size /= 2) {
+        const amplitude = Math.sqrt(size);
+        weight += amplitude;
+        for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+          const i = x - x % size, j = y - y % size;
+          const u = fade((x - i) / size), v = fade((y - j) / size);
+          const a = noise[at(i,j)] * (1-u) + noise[at(i+size,j)] * u;
+          const b = noise[at(i,j+size)] * (1-u) + noise[at(i+size,j+size)] * u;
+          height[at(x,y)] += (a * (1-v) + b * v) * amplitude;
+        }
+      }
+      const slope = d => 255 * clamp(.5 + d * 1.9 / weight, 0, 1);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const i = at(x,y);
+        data[4*i] = 255 * height[i] / weight;
+        data[4*i+1] = slope(height[at(x-1,y)] - height[at(x+1,y)]);
+        data[4*i+2] = slope(height[at(x,y-1)] - height[at(x,y+1)]);
+        data[4*i+3] = 255 * noise[i];
+      }
+      const field = new T.DataTexture(data, n, n);
+      field.wrapS = field.wrapT = T.RepeatWrapping;
+      field.magFilter = T.LinearFilter;
+      field.minFilter = T.LinearMipmapLinearFilter;
+      field.generateMipmaps = field.needsUpdate = true;
+      return field;
+    })()},
     uFogCol: {value: new T.Color(TIMES[0].fog)},
     uFogDens: {value: TIMES[0].fogDensity},
     uSkyCol: {value: new T.Color(TIMES[0].horizon)},
@@ -896,7 +950,9 @@ export function start() {
         gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
       }`,
     fragmentShader: `
-      uniform sampler2D atlas, cityMap;
+      uniform sampler2D atlas, cityMap, uSnowField;
+      uniform float uSnowDepth;
+      ${footprintShader}
       uniform bool trace;
       uniform vec4 uHoles[6];
       uniform vec3 uWalker;
@@ -969,6 +1025,7 @@ export function start() {
         // Default: 18.0m 4-Lane Asphalt Carriageway (a < 9.0m)
         vec3 base = mix(vec3(0.18, 0.21, 0.27), vec3(0.018, 0.028, 0.064), uNight) + grain * 0.018;
         float wetness = 0.34 + 0.12 * grain + .1*slush;
+        bool exposed = false;
 
         if (a < 9.0) {
           // Centerline, 4-lane divider / tram rail bands, and 5m pedestrian zebra crosswalks
@@ -980,27 +1037,24 @@ export function start() {
           if (rail<.093 && (abs(P.z-364.2)<1.0 || (P.z>-585. && P.z<784.))) {
             base = rail<.046?vec3(.24,.27,.34):vec3(.009,.015,.023);
             wetness=.8;
+            exposed = true;
           } else if (centerDash || laneLine || zebra) {
             base += vec3(mix(0.44, 0.30, uNight));
+            exposed = true;
           }
         } else if (a < 16.5) {
           // 7.5m Pedestrian Sidewalk (9.0m .. 16.5m from street center — hosts all 6 Chikaho entrances!)
           vec2 tile=fract(P.xz*vec2(1.25,.8));
           float tileGrid = 1.-smoothstep(.0,.014,min(tile.x,tile.y));
           vec3 walkPave = mix(vec3(0.48, 0.52, 0.58), vec3(0.034, 0.057, 0.105), uNight) - tileGrid * 0.03 + (grain-.5)*.016;
-          if (uCurbSnow > 0.5 && (a < 9.65 || a > 15.8)) {
-            // Plowed roadside snow berm along curb edge while heated sidewalk center stays walkable!
-            base = mix(vec3(0.84, 0.91, 0.99), vec3(0.42, 0.56, 0.82), uNight) + grain * 0.06;
-            wetness = 0.06;
-          } else {
-            base = walkPave;
-            wetness = 0.13 + slush*.14;
-            // Granite curb stone (9.0..9.38m)
-            if (a < 9.38) base = mix(vec3(0.62, 0.65, 0.70), vec3(0.14, 0.18, 0.28), uNight);
-            // Yellow tactile paving guide strip (点字誘導ブロック) along sidewalk at a ≈ 10.1m!
-            if (abs(a - 10.1) < 0.17 && b > 16.5) {
-              base = mix(vec3(0.92, 0.74, 0.14), vec3(0.58, 0.44, 0.08), uNight * 0.55) * (.73+.27*step(.32,fract(a*14.)));
-            }
+          base = walkPave;
+          wetness = 0.13 + slush*.14;
+          // Granite curb stone (9.0..9.38m)
+          if (a < 9.38) base = mix(vec3(0.62, 0.65, 0.70), vec3(0.14, 0.18, 0.28), uNight);
+          // Yellow tactile paving guide strip (点字誘導ブロック) along sidewalk at a ≈ 10.1m!
+          if (abs(a - 10.1) < 0.17 && b > 16.5) {
+            base = mix(vec3(0.92, 0.74, 0.14), vec3(0.58, 0.44, 0.08), uNight * 0.55) * (.73+.27*step(.32,fract(a*14.)));
+            exposed = true;
           }
         } else {
           // 87m × 87m Block Plot Interior (a >= 16.5m)
@@ -1032,6 +1086,62 @@ export function start() {
               ? mix(vec3(0.78, 0.86, 0.96), vec3(0.36, 0.49, 0.74), uNight) + grain * 0.08
               : mix(vec3(0.44, 0.46, 0.51), vec3(0.07, 0.09, 0.17), uNight) + grain * 0.04;
             wetness = uCurbSnow > 0.5 ? 0.08 : 0.26;
+          }
+        }
+
+        if (uCurbSnow > 0.5 && uSnowDepth > 0.0) {
+          // Fixed world coordinates keep the drifts in place as the ground plane streams.
+          vec2 wind = vec2(P.x + .39*P.z, P.z - .39*P.x);
+          vec4 field = texture2D(uSnowField, wind * vec2(.039,.064)) - .5;
+          if (trace) field += .52 * (texture2D(uSnowField, P.xz * .227) - .5);
+          float drift = field.r + .12*field.a;
+          float slope = dot(field.gb, vec2(.31,-.62)) + .16*field.a;
+          float depth = uSnowDepth;
+          float cover = 0.0;
+          float shade = .56 + .52*field.r + slope;
+
+          if (a < 9.0) {
+            // Two wet wheel paths per lane. Cross both sets through junctions.
+            vec2 across = 60.0 - q;
+            vec2 lane = 2.25 + 4.5 * step(vec2(4.5), across);
+            vec2 grooves = abs(abs(across - lane + .24*field.r) - .79);
+            float wheel = min(grooves.x, grooves.y) + .066*field.a;
+            float tread = 1.0 - smoothstep(.11,.39,wheel);
+            float compaction = 1.0 - smoothstep(.28,.94,wheel);
+            cover = depth * clamp(.37 + .28*depth + 1.35*drift - .35*compaction - .43*tread, .025, .82);
+            shade -= .32*compaction + .22*(1.-smoothstep(8.,9.,a));
+            wetness += .22*tread;
+          } else if (a < 16.5) {
+            // A thawed, scuffed walking lane with wind-packed snow at its margins.
+            float worn = 1.0 - smoothstep(.36,2.55,abs(a - 12.8 + .88*field.r));
+            cover = clamp(.23 + .94*depth + 1.42*drift - .65*worn, 0., 1.);
+            shade -= .31*worn;
+            wetness += .18*worn;
+          } else if (wetness < .85) {
+            // Leave the canal and the mirror surface of Akapla open.
+            cover = wetness < .1 ? 1.0 : clamp(.70*depth + 1.35*drift, 0., .88);
+          }
+
+          if (a < 17.5 && wetness < .85) {
+            // Asymmetric light and blue lee sides along both ploughed edges.
+            float curb = a < 12.8 ? a - 9.27 : 16.34 - a;
+            float face = curb + 1.25*drift;
+            float bank = 1.0 - smoothstep(.22, .61 + .97*depth, abs(face));
+            if (a < 12.8) bank *= smoothstep(2.3,3.5,abs(b - 19.4));
+            float sun = q.x > q.y ? -sign(local.x) : sign(local.y);
+            cover = mix(cover, 1.0, bank);
+            shade += bank * (.1 + face * sun * (a < 12.8 ? 1.45 : -1.45));
+          }
+          if (!exposed && cover > 0.) {
+            vec3 blue = mix(vec3(.40,.56,.76), vec3(.085,.16,.32), uNight);
+            vec3 crest = mix(vec3(.98,.98,1.), vec3(.52,.69,.94), uNight);
+            vec3 snowCol = mix(blue, crest, clamp(shade,0.,1.)) + (grain-.5)*.064;
+            base = mix(base, snowCol, cover);
+            wetness = mix(wetness, .055, cover);
+            // Evaluate only around the player, never on signs, water or rails.
+            if (distance(P.xz,uWalker.xz)<(trace?16.:6.)) {
+              base *= 1. - vec3(.67,.59,.45) * pressedSnow(P.xz) * smoothstep(.015,.55,cover);
+            }
           }
         }
 
@@ -1102,7 +1212,7 @@ export function start() {
   part(0.40, 0.09, 0.06, 0, 1.04, 0.41, 0x4dfaff);
   const legs = [-1, 1].map(s => part(0.24, 0.66, 0.28, s * 0.17, 0.34, 0, 0x121a34));
 
-  const district = installDistrict(T, scene, player, trams);
+  const district = installDistrict(T, scene, player, trams, snow);
 
   const target = new T.WebGLRenderTarget(1, 1);
   const post = new T.Scene();
@@ -1191,6 +1301,7 @@ export function start() {
     groundUniforms.uRefBoost.value = tm.reflectionBoost;
     groundUniforms.uTreeLed.value = tm.treeLed;
     groundUniforms.uCurbSnow.value = sn.curbSnow;
+    snow.season(sn.id==='winter',isNight);
     groundUniforms.uFogCol.value.setHex(tm.fog);
     groundUniforms.uFogDens.value = tm.fogDensity;
     groundUniforms.uSkyCol.value.setHex(tm.horizon);
@@ -1475,6 +1586,7 @@ export function start() {
   function detail(l) {
     light = l;
     fx.lite.value = l;
+    snow.lite.value = l;
     shaderUniforms.uLite.value = l ? 1.0 : 0.0;
     groundUniforms.trace.value = !l;
     weather.geometry.setDrawRange(0, l ? 1500 : MAX_FLAKES);
@@ -1656,6 +1768,13 @@ export function start() {
   const sunProj = new T.Vector3();
   let lastDraw = performance.now();
 
+  function outdoors(zone) {
+    if (state.ridingTrain || state.y < -1.5 || zone?.isIndoors) return false;
+    if(state.y>3.65)return true;
+    return !CHIKAHO_HOLE_RECTS.some(([x0,z0,x1,z1])=>
+      state.x>x0 && state.x<x1 && state.z>z0 && state.z<z1);
+  }
+
   function update(dt) {
     if (paused || document.hidden) return;
     simTime += dt;
@@ -1690,6 +1809,7 @@ export function start() {
       facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-16*dt));
     }
     district.animate(dt,speed,Math.abs(state.vy)<.05);
+    if (snow.depth.value) snow.update(dt,outdoors(queryLocationZone(state.x,state.y,state.z)),state,oldX,oldZ);
     jumpQueued = false;
 
     activeLift = findNearbyLift(state.x, state.y, state.z);
@@ -1818,16 +1938,8 @@ export function start() {
     fx.sun.value.set(sunProj.z > 1 ? -1 : sunProj.x * 0.5 + 0.5, sunProj.y * 0.5 + 0.5);
 
     // Keep weather falling outside stairwells / windows when underground or indoors
-    const underRoof=CHIKAHO_HOLE_RECTS.some(([x0,z0,x1,z1])=>
-      state.x>x0 && state.x<x1 && state.z>z0 && state.z<z1);
-    weather.visible=!underRoof && !isUnderground && !state.ridingTrain;
-    if (isUnderground) {
-      weather.position.set(state.x, 12, state.z);
-    } else if (locZone && locZone.isIndoors) {
-      weather.position.set(state.x, state.y + 28, state.z - 22);
-    } else {
-      weather.position.copy(camera.position);
-    }
+    weather.visible=outdoors(locZone);
+    weather.position.copy(camera.position);
 
     const season = SEASONS[seasonIdx];
     const temp = timeIdx === 1 ? season.tempDay : season.tempNight;

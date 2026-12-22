@@ -1,7 +1,7 @@
 import {createCoatMotion} from './coat-motion.js';
 import {toon} from './toon.js';
 
-export function createCourier(T, player, load) {
+export function createCourier(T, player, load, snow = null) {
   const fallback = player.children.slice();
   let rig, cycle = 0, time = 0, move = 0, sprint = 0, air = 0;
   load('courier').then(({scene}) => {
@@ -17,7 +17,7 @@ export function createCourier(T, player, load) {
     }));
     rig = {torso, sides, coatMotion:createCoatMotion(torso), eyes:joint('Eyes'), hips:joint('Pelvis'), head:joint('Head'),
       pony:joint('Pony'), scarf:joint('Scarf'), tails:[joint('TailL'),joint('TailR')]};
-    toon(scene,T,true);
+    toon(scene,T,true,snow);
     player.add(scene);
     for (const part of fallback) part.visible = false;
   }).catch(error => {
