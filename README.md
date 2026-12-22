@@ -2,7 +2,7 @@
 
 [Play 3D](https://garashia.github.io/whiteout-2091/) · [Classic 2D](https://garashia.github.io/whiteout-2091/classic.html) · [Blender sources](art/README.md) · [日本語](README.ja.md)
 
-![The station plaza in fictional Sapporo](docs/screenshots/station.jpg)
+![The station plaza in fictional Sapporo](docs/screenshots/terminal.jpg)
 
 Explore a fictional Sapporo at street level. Follow the illuminated winter trees to the station, take the stairs into the Chikaho underground walkway, or catch the last light above Odori Park. There are no missions or time limits.
 
@@ -20,7 +20,30 @@ Winter snow deepens over one minute. Look for drifts at the curb, wet wheel trac
 
 Start in third person outside the station. Drag the camera around the courier to see the hair and scarf move. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.
 
-Open **都市図** for 10 outdoor destinations and 7 indoor, underground or observation stops. Choose **ネオ札幌駅・3F 1・2番線ホーム**. Wait for a train to stop and the doors to open, then walk through the matching platform gate. The camera switches to first person on board. Walk out at an open door or use **ホームへ戻る** to return immediately. The [streetcars](docs/screenshots/tram.jpg) in [Susukino](docs/screenshots/susukino.jpg) are moving scenery.
+Open **都市図** for 10 outdoor landmarks and 15 more destinations, including the station, arcade and tram. The four shortcuts at the top fit a phone screen.
+
+### From the shops to the trains
+
+Start on [Kita-1 East](https://garashia.github.io/whiteout-2091/?spot=arcade_east) by the soba counter and bookshop. Two 140 m shopping streets have 24 interiors and three cross passages. The 12 inner shops also open onto the central walkway. Explore the displays and seating on foot. Purchases and restaurant orders are not simulated.
+
+![East shopping street beneath the city](docs/screenshots/arcade.jpg)
+
+Follow the central walkway north. At the far end, the [stairs on the right](https://garashia.github.io/whiteout-2091/?spot=station_link) lead into the station. At the [central gates](https://garashia.github.io/whiteout-2091/?spot=station_gates), look left for ticket machines and right for the [staffed counters and information desk](docs/screenshots/tickets.jpg). Pass under the departure board, turn left and climb the west stairs to 2F. The first flight on the right serves [tracks 1 and 2](https://garashia.github.io/whiteout-2091/?spot=station_platform). The next serves [3 and 4](https://garashia.github.io/whiteout-2091/?spot=station_platform_b).
+
+![Live departures and the central gates](docs/screenshots/gates.jpg)
+
+Two 236 m island platforms serve the four tracks on 3F. Walk through an open platform gate and the matching carriage door. The camera switches to first person on board. Walk out through an open door or use **ホームへ戻る** to return immediately. The entrance gates allow free passage. Counters and machines are scenery.
+
+[South plaza](https://garashia.github.io/whiteout-2091/?spot=station_south) · [Station link photo](docs/screenshots/link.jpg) · [Platform photo](docs/screenshots/platform.jpg)
+
+### Streetcar loop
+
+Watch a departure from [Ekimae-dori Kita](https://garashia.github.io/whiteout-2091/?spot=tram_station) towards [Susukino](docs/screenshots/susukino.jpg). Three streetcars run in both directions around a fictional double-track loop, stopping for six seconds at each of ten stops. Look for the pink route and moving dots on the map. Car bodies push pedestrians clear. View-dependent [cabin interiors](docs/screenshots/cabin.jpg) are visible through the windows. Streetcar boarding and traffic signal control are not implemented.
+
+![Streetcar beside a glass windbreak at the first stop](docs/screenshots/tram.jpg)
+
+The map and timetable are fictional. Design references include [JR Hokkaido’s station renovation plan](https://www.jrhokkaido.co.jp/CM/Info/press/pdf/20260520_KO_sapporostation_renewal.pdf) for adjacent service windows and [Sapporo’s tram stop design](https://www.city.sapporo.jp/s363/131349.html) for glazing and timber benches.
+
 
 ## Controls for 3D
 
@@ -42,7 +65,7 @@ Station settings and debug notes use browser storage. Export comments as JSON fr
 
 ## Run locally
 
-From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture, tram and courier. If a model fails to load, the affected details may be simplified or absent. If the 3D renderer cannot start, the page shows five in-game screenshots and links to Classic 2D.
+From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture, tram and courier. If a model fails to load, the affected details may be simplified or absent. If the 3D renderer cannot start, the page shows nine in-game screenshots and links to Classic 2D.
 
 [Classic 2D](classic.html) is a self-contained overhead Canvas game. Save the HTML file to play it offline. It uses its own controls and renderer.
 

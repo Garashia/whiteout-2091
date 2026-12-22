@@ -23,14 +23,6 @@ function loadSavedDebugData() {
   }
 }
 
-function saveDebugData(data) {
-  try {
-    localStorage.setItem(DEBUG_STORAGE_KEY, JSON.stringify(data));
-  } catch (_) {
-    // Ignore storage quota errors in restricted environments
-  }
-}
-
 function escapeHtml(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -231,7 +223,7 @@ export class DebugInspector {
       item.title = item.defaultTitle;
       item.intent = item.defaultIntent;
       item.issue = item.defaultIssue;
-      item.status = item.isCustom ? 'custom' : 'documented';
+      item.status = item.defaultStatus;
       item.edited = Boolean(item.isCustom);
     }
     return item;
@@ -253,6 +245,8 @@ export class DebugInspector {
       defaultTitle: raw.title,
       defaultIntent: raw.intent,
       defaultIssue: raw.issue,
+      defaultStatus: raw.isCustom && !['issue','ok','documented','edited'].includes(raw.status)
+        ? 'issue' : raw.status || 'documented',
       title: raw.title,
       intent: raw.intent,
       issue: raw.issue,
@@ -338,7 +332,7 @@ export class DebugInspector {
       h: 1.4,
       d: 120,
       intent: '実物の札幌駅前通（幅員36m級）に合わせ、中央18mを4車線＋路面電車軌道のアスファルト車道、その外側左右7.5mずつ（|x|=9.0〜16.5m）を点字誘導ブロック付きの歩行者専用歩道として厳密に分離。地下街チ・カ・ホ出入口6箇所はすべてこの歩道帯上に配置。',
-      issue: '問題点: 交差点の信号機サイクルによる歩行者・路面電車の赤信号停止制御は省略しており、路面電車はプレイヤーと非衝突で定速巡回する。'
+      issue: '問題点: 交差点の信号機サイクルによる歩行者・路面電車の赤信号停止制御は省略しており、市電は電停で停車し、カーブで減速する。'
     });
 
     // 4. Dynamic 4-track futuristic Maglev/Shinkansen trains (real-time positions updated in update())
@@ -363,11 +357,11 @@ export class DebugInspector {
       });
     }
 
-    // 5. Dynamic Sapporo Streetcars / Cyber-Trams (3 loops in roadway tram lanes)
+    // 5. Dynamic Sapporo Streetcars / Cyber-Trams (three cars, inner and outer loop)
     const tramSpecs = [
-      {idx: 0, title: '札幌市電2091 駅前通・南行ループ編成（全長14.2m×幅2.55m）', area: '札幌駅前通・中央街区', x: -4.2, z: -180},
-      {idx: 1, title: '札幌市電2091 駅前通・北行ループ編成（全長14.2m×幅2.55m）', area: '札幌駅前通・中央街区', x: 4.2, z: 120},
-      {idx: 2, title: '札幌市電2091 薄野南4条・東西トランジット編成（全長14.2m×幅2.55m）', area: '薄野電脳歓楽街', x: -60, z: 364.2}
+      {idx:0,title:'札幌市電2091 環状線 内回り 01',area:'環状線',x:3,z:-420},
+      {idx:1,title:'札幌市電2091 環状線 外回り 02',area:'環状線',x:-3,z:300},
+      {idx:2,title:'札幌市電2091 環状線 内回り 03',area:'環状線',x:180,z:357}
     ];
     for (const ts of tramSpecs) {
       this._register({
@@ -384,8 +378,8 @@ export class DebugInspector {
         w: ts.idx === 2 ? 14.2 : 2.55,
         h: 3.35,
         d: ts.idx === 2 ? 2.55 : 14.2,
-        intent: `札幌の路面電車（M100形〜ポラリス系の連接電停文化）を2091年仕様の2車体連接サイバートラム（全長14.2m・車幅2.55m）として車道内軌道レーン（中心から±4.2m）に配置。歩道（±9.0〜16.5m）やチ・カ・ホ出入口と一切干渉せず車道を走行する。`,
-        issue: `問題点: 路面電車は景観アニメーション用のため、3F超電導リニア列車と異なりドア開による車内乗車機能は未対応（接触しても押し出されない安全設計）。`
+        intent: '架空の全10電停。内外回りの複線を3編成が走行。曲線でも車体の向きに合わせて接触を判定し、歩行者を車外へ押し出す。',
+        issue: '車内は窓越しの視差表現。市電への乗車は未対応。乗車可能な列車は駅3階に発着。'
       });
     }
 
@@ -617,6 +611,16 @@ export class DebugInspector {
     }, 2400);
   }
 
+  _saveChanges(message) {
+    try {
+      localStorage.setItem(DEBUG_STORAGE_KEY, JSON.stringify(this.saved));
+    } catch (_) {
+      this._showToast('ブラウザに保存できませんでした。変更を残すには再読み込み前にJSONを出力してください。');
+      return;
+    }
+    this._showToast(message);
+  }
+
   saveCurrentEdit() {
     const item = this.byId.get(this.selectedId);
     if (!item) return;
@@ -644,12 +648,11 @@ export class DebugInspector {
       this.saved.overrides[item.id] = {title, intent, issue, status};
     }
 
-    saveDebugData(this.saved);
     this._rebuildAreaDropdown();
     this._updateStatsText();
     this.renderAuditList();
     this._pinSignature = '';
-    this._showToast('✓ コメント（意図・問題点）を保存しました');
+    this._saveChanges('✓ コメント（意図・問題点）を保存しました');
   }
 
   resetCurrentEdit() {
@@ -657,21 +660,19 @@ export class DebugInspector {
     if (!item) return;
     if (item.isCustom) {
       this.saved.customPins = this.saved.customPins.filter(p => p.id !== item.id);
-      saveDebugData(this.saved);
       this.selectedId = null;
       this.rebuildCatalog();
-      this._showToast('カスタムピンを削除しました');
+      this._saveChanges('カスタムピンを削除しました');
       return;
     }
     delete this.saved.overrides[item.id];
-    saveDebugData(this.saved);
     this._applyOverride(item);
     this._populateEditor(item);
     this._rebuildAreaDropdown();
     this._updateStatsText();
     this.renderAuditList();
     this._pinSignature = '';
-    this._showToast('↺ 初期記載コメントに戻しました');
+    this._saveChanges('↺ 初期記載コメントに戻しました');
   }
 
   addCustomPinAtPlayer() {
@@ -698,11 +699,10 @@ export class DebugInspector {
       status: 'issue'
     };
     this.saved.customPins.push(pin);
-    saveDebugData(this.saved);
     this.rebuildCatalog();
     this.select(id, true);
     this.intentInputEl?.focus();
-    this._showToast('＋ 目の前に新規3Dコメントピンを作成しました');
+    this._saveChanges('＋ 目の前に新規3Dコメントピンを作成しました');
   }
 
   teleportToSelected() {
@@ -871,6 +871,10 @@ export class DebugInspector {
         it.x = pos.x;
         it.y = pos.y + 1.675;
         it.z = pos.z;
+        const a=(tm.mesh || tm).rotation.y;
+        const c=Math.abs(Math.cos(a)),s=Math.abs(Math.sin(a));
+        it.w=c*14.2+s*2.7;
+        it.d=s*14.2+c*2.7;
       }
     }
   }

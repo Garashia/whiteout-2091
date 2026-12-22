@@ -1,3 +1,4 @@
+import {installTramInterior} from './tram-cabin.js';
 import {snowSurface} from './snow.js';
 // Blender libraries. All placements use the game's right-handed, metre-scale frame.
 import {CELL, STYLE, ZONE, getCell} from './map.js';
@@ -61,6 +62,7 @@ export function installDistrict(T,scene,player,trams,snow) {
   }
   const animate=createCourier(T,player,load,snow);
   load('tram').then(({scene:car})=>{
+    installTramInterior(T,car);
     trams.forEach((group,i)=>{
       const model=car.clone();
       model.traverse(o=>{
@@ -242,6 +244,7 @@ export function installDistrict(T,scene,player,trams,snow) {
       if(winter&&cell.zone!==ZONE.FOREST)for(const s of [-1,1]){
         for(const t of [26,39,72,91]){
           const u=i*CELL+9.3*s,v=j*CELL+t;
+          if(v<-616 && v>-806 && u>-120 && u<226)continue;
           if(near(u,v,light?48:95))set('Berm',u,0,v,0,.82,1.35);
         }
       }

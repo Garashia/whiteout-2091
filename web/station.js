@@ -1,3 +1,4 @@
+import {passage,gatePositions} from './terminal-concourse.js';
 // 1:1 Human Life-Size Editable Neo Sapporo Station & 24.5m Rideable Futuristic Trains
 // Concourse width = 236m, Platform length = 236m, Train car = 24.5m x 3.38m x 3.75m,
 // JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
@@ -21,7 +22,7 @@ export const DEFAULT_STATION_CONFIG = Object.freeze({
   stationName: 'NEO SAPPORO CENTRAL',
   stationTitleJa: 'ネオ札幌超電導駅',
   mallName: 'STELLAR 2091',
-  notice: '超電導リニア全線平常運転 • 1両24.5m実寸編成・ドア開時にそのまま乗車可能',
+  notice: '乗車位置はホームの号車表示をご確認ください。   Please stand behind the yellow line.',
   accent: '#3ef8ff',
   subAccent: '#ff3f96',
   gateCount: 9,
@@ -233,10 +234,9 @@ export function generateNeoStation(cfg, api) {
   const area = '札幌中央超電導駅';
 
   // ---- A. 1F Grand Central Concourse (x ∈ [-118, +118], z ∈ [-804, -618], y = 0.08m, 9.0m ceiling) ----
-  addSlab(0, -711, 236, 186, 0.08);
-  box(0, 0.04, -711, 236, 0.08, 186, 0x1a2640);
+  addSlabWithHole(-118,118,-804,-618,.08,[passage]);
   box(-10, 0.09, -660, 0.45, 0.02, 82, accent);
-  box(10, 0.09, -660, 0.45, 0.02, 82, accent);
+
   box(64, 0.09, -660, 128, 0.02, 0.45, subAccent);
 
   // South Glass-Curtain Entrance Facade (z = -618) with wide 38m central pedestrian portal
@@ -269,12 +269,9 @@ export function generateNeoStation(cfg, api) {
     }
   }
 
-  // Central Holo-Information Core & Life-Size Waiting Benches (seat height = 0.45m!)
-  dome(0, 1.1, -650, 3.4, 2.2, 3.4, 0x162848, true);
-  ring(0, 3.1, -650, 3.8, accent);
-  ring(0, 4.4, -650, 2.6, subAccent);
+  // Keep the axis through the central gates clear.
   label(0, -650, `${cfg.stationTitleJa} 1F中央コンコース`, cfg.accent, -1, 7.5);
-  note('station.concourse_1f', `1F 中央コンコース・ホロ総合案内所（幅236m×天井高9m）`, area,
+  note('station.concourse_1f', `1F 中央コンコース・総合案内所（幅236m×天井高9m）`, area,
     0, 4.5, -660, 120, 9, 84,
     `南北自由通路（西コンコース・東コンコース統合）を実寸天井高9mの大空間として構築。ライブ編集可能なLED総合発車標と連動。`,
     `問題点: 朝のラッシュ時間帯でもNPC乗客群衆は未配置のため大空間が静謐に見える。`);
@@ -296,18 +293,16 @@ export function generateNeoStation(cfg, api) {
     `問題点: 切符購入UIインタラクションは未実装で、改札はタッチレスフリー通過仕様。`);
 
   // Life-Size Walkable IC Ticket Gates (z = -676, console height 1.02m, aisle width ~1.8m-2.4m)
-  const gateSpan = Math.min(54, cfg.gateCount * 4.2);
-  for (let g = 0; g < cfg.gateCount; g++) {
-    const t = cfg.gateCount === 1 ? 0.5 : g / (cfg.gateCount - 1);
-    const gx = (t - 0.5) * gateSpan;
-    if (Math.abs(gx) < 1.5) continue;
+  const gates = gatePositions(cfg.gateCount);
+  const gateSpan=gates.at(-1)-gates[0];
+  for (const [g,gx] of gates.entries()) {
     box(gx, 0.52, -676, 0.36, 1.04, 2.1, 0x1b2e52, true);
     box(gx, 1.06, -676, 0.42, 0.08, 2.2, g % 2 === 0 ? accent : subAccent);
   }
-  label(0, -676, `超電導IC改札 (${cfg.gateCount}基)`, cfg.subAccent, -1, 7.5);
+  label(0, -676, `超電導IC改札 (${cfg.gateCount}レーン)`, cfg.subAccent, -1, 7.5);
   note('station.ticket_gates', `等身大ウォークスルーIC改札ゲート群（高さ1.06m×奥行2.1m）`, area,
     0, 0.6, -676, gateSpan + 4, 1.5, 4,
-    `実際のJR自動改札機と同寸（高さ1.06m・筐体幅36cm・通路幅確保）で設計。駅編集ドロワーから基数を5〜13基にリアルタイム変更可能。`,
+    `実際のJR自動改札機と同寸（高さ1.06m・筐体幅36cm・通路幅確保）で設計。駅編集ドロワーからレーン数を5〜13にリアルタイム変更可能。`,
     `問題点: フラップ扉の開閉ギミックは省略し、常時ウォークスルー可能な光ゲートとしている。`);
 
   // Life-Size Concourse Shops & Cafes (height 4.2m)
@@ -330,17 +325,14 @@ export function generateNeoStation(cfg, api) {
       `問題点: 店舗ボックス内部への立ち入りや商品購入メニューはまだ無く、外装とインテリアルマッピング表現のみ。`);
   }
 
-  // Twin Life-Size 1F -> 2F Escalators (y = 0.08 -> 9.0m over 28m horizontal run = realistic ~17.7° escalator slope!)
+  // Twin 1F -> 2F Stairs (y = 0.08 -> 9.0m over 28m horizontal run = realistic ~17.7° escalator slope!)
   for (const ex of [-42, 42]) {
     addRamp(ex - 2.6, ex + 2.6, -718, -690, MEZZANINE_Y, 0.08, 'z');
-    drawSteps(ex - 2.6, ex + 2.6, -718, -690, MEZZANINE_Y, 0.08, 32, 0x243a61, 0x3b598c);
-    box(ex - 2.75, 5.1, -704, 0.28, 1.05, 28.4, accent);
-    box(ex + 2.75, 5.1, -704, 0.28, 1.05, 28.4, accent);
-    label(ex, -704, '1F⇄2F エスカレータ', cfg.accent, -1, 11);
+    label(ex, -704, '1F⇄2F 階段', cfg.accent, -1, 11);
   }
-  note('station.escalators_1f_2f', `1F⇄2F 大型エスカレーター（東西2基・高低差8.9m／水平長28m）`, area,
+  note('station.escalators_1f_2f', `1F⇄2F 大型階段（東西2基・高低差8.9m／水平長28m）`, area,
     0, 4.5, -704, 92, 9.5, 29,
-    `実物の駅エスカレーター勾配に近い緩やかなスロープ（高低差8.9m／奥行28m・手すり高1.05m）で1F改札内と2F乗換コンコースをシームレス接続。`,
+    `実物の駅階段勾配に近い緩やかなスロープ（高低差8.9m／奥行28m・手すり高1.05m）で1F改札内と2F乗換コンコースをシームレス接続。`,
     `問題点: ステップの自動コンベア移動機能は無く、プレイヤー自身が歩いて昇降する固定ステップ方式。`);
 
   // ---- B. 1:1 Station Building Mall "STELLAR 2091" & 173m JR Monolith (x ∈ [118, 224], z ∈ [-704, -618]) ----
@@ -443,12 +435,12 @@ export function generateNeoStation(cfg, api) {
   // ---- C. 2F Transfer Mezzanine (x ∈ [-96, +96], z ∈ [-794, -716], y = 9.00m) ----
   {
     const mezHoles = [
-      {minX: -45.0, maxX: -39.0, minZ: -718.5, maxZ: -715.5},
-      {minX: 39.0, maxX: 45.0, minZ: -718.5, maxZ: -715.5}
+      {minX: -45.0, maxX: -39.0, minZ: -718, maxZ: -715.5},
+      {minX: 39.0, maxX: 45.0, minZ: -718, maxZ: -715.5}
     ];
     addSlabWithHole(-96, 96, -794, -716, MEZZANINE_Y, mezHoles);
-    box(0, MEZZANINE_Y - 0.22, -755, 192, 0.44, 78, 0x1b2c4c);
-    box(0, MEZZANINE_Y + 0.55, -716, 76, 1.1, 0.35, accent, true);
+    box(0, MEZZANINE_Y - 0.27, -756, 192, 0.34, 76, 0x1b2c4c);
+
 
     texBox(-72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.CYBER_MAGENTA, true);
     texBox(72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.GLASS_CURTAIN, true);
@@ -456,20 +448,12 @@ export function generateNeoStation(cfg, api) {
     label(72, -762, '2F トランジットラウンジ', cfg.accent, 7.5, 14);
     note('station.mezzanine_2f', `2F 乗換コンコース＆ラーメン共和国2091（地上9m・幅192m）`, area,
       0, MEZZANINE_Y + 2, -755, 192, 6, 78,
-      `1F中央コンコース・東側駅ビル2Fアトリウム・3Fリニアホームを立体接続する中二階乗換フロア。`,
+      `1F中央改札と3Fホームを結ぶ乗換フロア。東側駅ビルへは1F経由。`,
       `問題点: ラーメン共和国の内部屋台ストリートは外観ファサード表現のみ。`);
 
-    // Twin Life-Size 2F -> 3F Platform Escalators (rising Eastward x=-38 -> x=-12 from y=9.0m -> 16.5m)
+    // Twin 2F -> 3F Platform Stairs (rising Eastward x=-38 -> x=-12 from y=9.0m -> 16.5m)
     for (const [ez, lbl] of [[-744, 'Aホーム(1・2番線)'], [-780, 'Bホーム(3・4番線)']]) {
       addRamp(-38, -12, ez - 2.4, ez + 2.4, MEZZANINE_Y, PLATFORM_Y, 'x');
-      for (let s = 0; s < 26; s++) {
-        const t = (s + 0.5) / 26;
-        const sx = -38 + t * 26;
-        const sy = MEZZANINE_Y + t * (PLATFORM_Y - MEZZANINE_Y);
-        box(sx, sy - 0.16, ez, 1.1, 0.32, 4.8, s % 2 === 0 ? 0x263c63 : 0x3b598c);
-      }
-      box(-25, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez - 2.55, 26.4, 1.05, 0.28, accent);
-      box(-25, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez + 2.55, 26.4, 1.05, 0.28, accent);
       label(-25, ez, `2F⇄3F ${lbl}`, cfg.accent, 8, 18);
     }
   }
@@ -484,10 +468,10 @@ export function generateNeoStation(cfg, api) {
       addSlabWithHole(-118, 118, pl.zMin, pl.zMax, PLATFORM_Y, [
         {minX: -38.5, maxX: -12.4, minZ: pl.holeZ[0], maxZ: pl.holeZ[1]}
       ]);
-      box(-78.2, PLATFORM_Y - 0.24, pl.cz, 79.6, 0.48, 14.0, 0x1e2e4c);
-      box(52.8, PLATFORM_Y - 0.24, pl.cz, 130.4, 0.48, 14.0, 0x1e2e4c);
-      box(-25.4, PLATFORM_Y - 0.24, pl.zMin + 2.2, 26.2, 0.48, 4.4, 0x1e2e4c);
-      box(-25.4, PLATFORM_Y - 0.24, pl.zMax - 2.2, 26.2, 0.48, 4.4, 0x1e2e4c);
+      box(-78.2, PLATFORM_Y - 0.29, pl.cz, 79.6, 0.38, 14.0, 0x1e2e4c);
+      box(52.8, PLATFORM_Y - 0.29, pl.cz, 130.4, 0.38, 14.0, 0x1e2e4c);
+      box(-25.4, PLATFORM_Y - 0.29, pl.zMin + 2.2, 26.2, 0.38, 4.4, 0x1e2e4c);
+      box(-25.4, PLATFORM_Y - 0.29, pl.zMax - 2.2, 26.2, 0.38, 4.4, 0x1e2e4c);
       // Yellow tactile warning blocks along full 236m platform edges
       box(0, PLATFORM_Y + 0.02, pl.zMin + 0.8, 234, 0.04, 0.4, 0xffd54f);
       box(0, PLATFORM_Y + 0.02, pl.zMax - 0.8, 234, 0.04, 0.4, 0xffd54f);
@@ -563,9 +547,9 @@ export class StationSignBoards {
     this.group = new T.Group();
     scene.add(this.group);
 
-    this.crown = this.makeBoard(38, 4.8, 0, 19.6, -616.8, 0, 1024, 144);
-    this.conc1 = this.makeBoard(18, 4.2, 0, 6.8, -672, 0, 1024, 248);
-    this.mez2 = this.makeBoard(16, 3.8, 0, MEZZANINE_Y + 5.2, -732, 0, 1024, 232);
+    this.crown = this.makeBoard(38, 3.9, 0, 20.0, -616.8, 0, 1024, 144);
+    this.conc1 = this.makeBoard(17, 3.65, 0, 6.34, -672, 0, 1024, 248);
+    this.mez2 = this.makeBoard(14, 2.87, 0, MEZZANINE_Y + 3.69, -732, 0, 1024, 232);
     this.platA = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -744, Math.PI * 0.5, 960, 208);
     this.platB = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -780, Math.PI * 0.5, 960, 208);
     this.lastStamp = '';
@@ -578,11 +562,16 @@ export class StationSignBoards {
     const ctx = cv.getContext('2d');
     const tex = new T.CanvasTexture(cv);
     tex.colorSpace = T.SRGBColorSpace;
-    const mat = new T.MeshBasicMaterial({map: tex, side: T.DoubleSide});
+    const mat = new T.MeshBasicMaterial({map: tex});
     const mesh = new T.Mesh(new T.PlaneGeometry(w, h), mat);
     mesh.position.set(x, y, z);
     mesh.rotation.y = ry;
     this.group.add(mesh);
+    if (y < 18 || ry!==0) {
+      const reverse=mesh.clone();
+      reverse.rotation.y+=Math.PI;
+      this.group.add(reverse);
+    }
     return {cv, ctx, tex};
   }
 
@@ -600,7 +589,7 @@ export class StationSignBoards {
     ctx.fillText(cfg.stationName, cv.width * 0.5, cv.height * 0.43);
     ctx.font = '700 30px system-ui,sans-serif';
     ctx.fillStyle = cfg.accent;
-    ctx.fillText(`${cfg.stationTitleJa}  •  ${cfg.mallName}`, cv.width * 0.5, cv.height * 0.78);
+    ctx.fillText(`${cfg.stationTitleJa}  •  ${cfg.mallName}`, cv.width * 0.5, cv.height * 0.78,cv.width-24);
     tex.needsUpdate = true;
   }
 
@@ -618,7 +607,12 @@ export class StationSignBoards {
     ctx.fillStyle = cfg.accent;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(title, 22, 30);
+    ctx.fillText(title,22,30,480);
+    ctx.font = '600 19px system-ui,sans-serif';
+    ctx.fillStyle='#ccdae1';
+    ctx.textAlign='right';
+    ctx.fillText('発車案内    DEPARTURES',cv.width-22,30);
+    ctx.textAlign='left';
 
     const rowH = Math.floor((cv.height - 90) / trackIndices.length);
     trackIndices.forEach((ti, idx) => {
@@ -632,12 +626,12 @@ export class StationSignBoards {
       ctx.fillText(`${ti + 1}番`, 20, y + rowH * 0.48);
       ctx.font = '800 23px system-ui,sans-serif';
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(tr.name, 96, y + rowH * 0.48);
+      ctx.fillText(tr.name, 96, y + rowH * 0.48,310);
       ctx.fillStyle = '#cfe8ff';
-      ctx.fillText(`→ ${tr.dest}`, 425, y + rowH * 0.48);
+      ctx.fillText(`→ ${tr.dest}`, 425, y + rowH * 0.48,289);
       ctx.textAlign = 'right';
       ctx.fillStyle = st.color;
-      ctx.fillText(`${st.label} (${tr.cars}両)`, cv.width - 24, y + rowH * 0.48);
+      ctx.fillText(`${st.label} (${tr.cars}両)`, cv.width - 24, y + rowH * 0.48,211);
       ctx.textAlign = 'left';
     });
 
@@ -645,7 +639,7 @@ export class StationSignBoards {
     ctx.fillRect(8, cv.height - 34, cv.width - 16, 26);
     ctx.font = '600 18px system-ui,sans-serif';
     ctx.fillStyle = '#ffd878';
-    ctx.fillText(cfg.notice, 20, cv.height - 21);
+    ctx.fillText(cfg.notice, 20, cv.height - 21,cv.width-40);
     tex.needsUpdate = true;
   }
 
@@ -655,7 +649,7 @@ export class StationSignBoards {
     this.lastStamp = stamp;
     this.drawCrown(cfg);
     this.drawDepartureBoard(this.conc1, `${cfg.stationTitleJa}  •  1F 総合発車標`, cfg, statuses, [0, 1, 2, 3]);
-    this.drawDepartureBoard(this.mez2, `2F 乗換ホーム案内  •  ${cfg.mallName}連絡`, cfg, statuses, [0, 1, 2, 3]);
+    this.drawDepartureBoard(this.mez2, `2F 乗換ホーム案内`, cfg, statuses, [0, 1, 2, 3]);
     this.drawDepartureBoard(this.platA, 'Aホーム (1・2番線)', cfg, statuses, [0, 1]);
     this.drawDepartureBoard(this.platB, 'Bホーム (3・4番線)', cfg, statuses, [2, 3]);
   }

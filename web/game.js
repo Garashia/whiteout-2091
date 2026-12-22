@@ -2,8 +2,9 @@
 // Chikaho B1F underground tunnel cutaway, and shared live Neo Sapporo Station config!
 import {clamp, GameLoop, Sound} from './engine.js';
 import {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} from './map.js';
-import {CHIKAHO_HOLES, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, queryLocationZone, getOpenWorld} from './interiors.js';
-import {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig} from './station.js';
+import {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} from './interiors.js';
+import {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} from './station.js';
+import {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} from './tram-loop.js';
 
 export function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
@@ -14,6 +15,11 @@ export function start() {
   let t = 0, low = false, mode = 0, paused = false;
   let timeIdx = 0, seasonIdx = 0;
   let stationCfg = loadStationConfig();
+  // Canvas uses the shared positions and tangents directly. No WebGL objects
+  // or assets are required for the two tracks or their moving contact zones.
+  const trams = createTramLoop(Array.from({length: 3}, () => ({
+    position: {set() {}}, rotation: {y: 0}
+  })));
   const mod = (x, n) => (x % n + n) % n, round = Math.round;
 
   function resize() {
@@ -122,17 +128,6 @@ export function start() {
       }
     }
 
-    // Draw 6 Chikaho glass stairwell pavilions strictly on the pedestrian sidewalks (|x| ∈ [10.6m, 15.6m])!
-    for (const h of CHIKAHO_HOLES) {
-      if (h.maxX >= i * CELL && h.minX <= (i + 1) * CELL && h.maxZ >= j * CELL && h.minZ <= (j + 1) * CELL) {
-        const hx = (h.minX - i * CELL) * SX, hy = (h.minZ - j * CELL) * SY;
-        const hw = Math.max(6, (h.maxX - h.minX) * SX), hd = Math.max(10, (h.maxZ - h.minZ) * SY);
-        rect(hx - 1, hy - 1, hw + 2, hd + 2, mint);
-        rect(hx, hy, hw, hd, '#061028');
-        glow(hx + hw * 0.5, hy + hd * 0.5, 16, mint);
-      }
-    }
-
     g = screen;
     if (tiles.size >= 64) tiles.delete(tiles.keys().next().value);
     tiles.set(k, a);
@@ -198,7 +193,12 @@ export function start() {
   });
   addEventListener('keyup', e => delete keys[e.code]);
   addEventListener('blur', clearInput);
-  addEventListener('storage', () => { stationCfg = loadStationConfig(); tiles.clear(); });
+  addEventListener('storage', e => {
+    if (e.key && e.key !== STATION_STORAGE_KEY) return;
+    stationCfg = loadStationConfig();
+    rebuildOpenWorld(stationCfg);
+    basement = null;
+  });
 
   const particles = Array.from({length: 680}, () => [Math.random(), Math.random(), Math.random()]);
   const hero = ['    kkkkk   ', '   kwwwwwk  ', '  kwwoooooK ', '  kwoooooook', '  koKKKKKKKk', '  koKcCccKKk', '  koKKKKKKk ', '   koooook  ', '  krrRRrrrk ', ' kkoooooookk', ' kwokkkkokwk', ' kkoKCCKookk', '  koKKKKook ', '  koooooook ', '   kkk kkk  '];
@@ -208,26 +208,42 @@ export function start() {
   function update(dt) {
     if (paused || document.hidden) return;
     t += dt;
+    const player = {x: wx, y: wy, z: wz};
+    trams.update(dt, player);
+    wx = player.x;
+    wz = player.z;
     const u = dx + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0);
     const v = dy + (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0);
-    const s = (dt * (sprint || keys.ShiftLeft || keys.ShiftRight ? 68 : 28)) / Math.max(1, Math.hypot(u, v));
-    const nx = clamp(wx + u * s, -24 * CELL, 24 * CELL);
-    const nz = clamp(wz + v * s, -24 * CELL, 24 * CELL);
-    walking = Math.hypot(nx - wx, nz - wz) * 2.5;
+    // A sprint can span more than a metre in a frame. Resolve short steps
+    // on each axis against the same shelves, walls and inclines as 3D.
+    if (!u && !v) { walking = 0; return; }
+    const fast = sprint || keys.ShiftLeft || keys.ShiftRight;
+    const indoor = queryLocationZone(wx, wy, wz)?.isIndoors;
+    const speed = indoor ? (fast ? 29 : 12) : (fast ? 68 : 28);
+    const n = Math.ceil(speed * dt / .38);
+    const step = speed * dt / (n * Math.max(1, Math.hypot(u, v)));
+    const lastX = wx, lastZ = wz;
+    for (let i = 0; i < n; i++) {
+      if (u) moveTo(wx + u * step, wz);
+      if (v) moveTo(wx, wz + v * step);
+    }
+    walking = Math.hypot(wx - lastX, wz - lastZ) * 2.5;
     steps += walking;
     if (u) flipped = u < 0;
     if (walking && (!trail.length || steps - trail[trail.length - 1].s > 6)) {
-      trail.push({x: wx * SX, y: wz * SY, s: steps, t});
+      trail.push({x: wx * SX, y: wz * SY, height: wy, s: steps, t});
       if (trail.length > 36) trail.shift();
     }
-    wx = nx; wz = nz;
-    // Automatically descend/ascend seamlessly when crossing any of the 6 sidewalk Chikaho stairwell portals!
-    for (const h of CHIKAHO_HOLES) {
-      if (wx >= h.minX && wx <= h.maxX && wz >= h.minZ && wz <= h.maxZ) {
-        const p = (wz - h.minZ) / (h.maxZ - h.minZ);
-        wy = (h.dir === 'south' ? p : 1 - p) * -6.0;
-      }
-    }
+  }
+
+  function moveTo(x, z) {
+    const y = supportY(x, z, wy);
+    // Top-down mode has no jump button. Keep both sides of a stair usable
+    // without letting a sideways step drop from one floor to another.
+    if (Math.abs(y - wy) > .86 || !isClearHorizontal(x, y, z, .43) || trams.blocks(x, y, z)) return;
+    wx = x;
+    wy = y;
+    wz = z;
   }
 
   function drawHero(x, y) {
@@ -239,29 +255,148 @@ export function start() {
     glow(x + dir * 4, y - 24, 9, mint);
   }
 
-  function drawOpenWorldCutaways(l, top) {
-    const ow = getOpenWorld();
-    const zone = queryLocationZone(wx, wy, wz);
-    // Draw live underground Chikaho X-ray tube seamlessly when player is underground!
-    if (wy < -1.8) {
-      rect(-16.5 * SX - l, -606 * SY - top, 33 * SX, 626 * SY, '#0b1836ee');
-      txt('地下歩行空間 チ・カ・ホ (B1F・歩道6出入口直結)', -l, wz * SY - top - 28, 11, '#8efaff');
+  function stairways(ow, l, top, below) {
+    for (const r of ow.ramps) {
+      if (r.yStart >= 0 && r.yEnd >= 0) continue;
+      const x = r.minX * SX - l, y = r.minZ * SY - top;
+      const w = (r.maxX - r.minX) * SX, h = (r.maxZ - r.minZ) * SY;
+      const north = (r.yStart < r.yEnd) !== below;
+      const color = below ? gold : mint;
+      rect(x - 1, y - 1, w + 2, h + 2, color);
+      rect(x, y, w, h, ink);
+      for (let i = 1; i < 12; i++) rect(x + 1, y + h * i / 12, w - 2, 1, '#51718d');
+      const end = north ? y + h : y;
+      rect(x - 2, end - 1, w + 4, 3, color);
+      rect(x - 5, y + h / 2 - 6, w + 10, 12, ink);
+      const direction = north ? 1 : -1;
+      for (let i = 0; i < 4; i++) rect(x + w / 2 - i, y + h / 2 + (i - 3) * direction, 2*i + 1, 1, color);
+      rect(x + w / 2, y + h / 2 + (north ? 0 : -3), 1, 4, color);
     }
-    // Always draw 3-level Neo Sapporo Station + open-world hollow footprints & automatic roof cutaway!
+  }
+
+  // Bake the whole B1 plan only once. The two shopping streets, their
+  // connecting passages and each shop doorway come from the collision plan.
+  let basement = null;
+  function bakeBasement(ow) {
+    const floors = ow.slabs.filter(s => s.y < -1);
+    const left = Math.floor(Math.min(...floors.map(s => s.minX)) * SX) - 32;
+    const top = Math.floor(Math.min(...floors.map(s => s.minZ)) * SY) - 20;
+    const map = document.createElement('canvas');
+    map.width = Math.ceil(Math.max(...floors.map(s => s.maxX)) * SX) - left + 32;
+    map.height = Math.ceil(Math.max(...floors.map(s => s.maxZ)) * SY) - top + 20;
+    g = map.getContext('2d');
+    for (const s of floors) {
+      const x = s.minX * SX - left, y = s.minZ * SY - top;
+      const w = (s.maxX - s.minX) * SX, h = (s.maxZ - s.minZ) * SY;
+      const main = s.minX < 0 && s.maxX > 0;
+      const color = main ? mint : s.maxX < 0 ? '#7ff5c5' : '#ff987e';
+      rect(x, y, w, h, main ? '#192c48' : '#33415c');
+      for (let i = 0; i < h; i += 8) rect(x, y+i, w, 1, '#16223c66');
+      const cx = x + w / 2;
+      for (const dir of [-1, 1]) {
+        rect(cx + dir * (main ? 5.5 : 2.92) * SX, y + 2, 1, h - 4, color);
+      }
+      if (!main) {
+        for (const dz of [7, h - 8]) {
+          rect(cx - 24, y + dz - 6, 48, 12, ink);
+          txt(s.maxX < 0 ? '西通り' : '東通り', cx, y + dz + 3, 9, color);
+        }
+      }
+    }
+    for (const b of ow.colliders) {
+      if (b.yMin > -4.32 || b.yMax < -5.62) continue;
+      const x = (b.x - b.w / 2) * SX - left, y = (b.z - b.d / 2) * SY - top;
+      const w = Math.max(1, b.w * SX), h = Math.max(1, b.d * SY);
+      const wall = b.yMax > -2;
+      rect(x, y + 1, w, h, '#071120');
+      rect(x, y, w, h, wall ? '#92c3da' : '#bf7959');
+      if (w > 2) rect(x, y, w, 1, wall ? mint : gold);
+    }
+    stairways(ow, left, top, true);
+    txt('↑ 札幌駅  1F', -left, 12, gold);
+    txt('大通', -left, map.height - 6, mint);
+    g = screen;
+    return {map, left, top};
+  }
+
+  function drawStreetcars(l, top) {
+    const {west, east, north, south, radius} = TRAM_CIRCUIT;
+    g.save();
+    g.translate(-l, -top);
+    g.scale(SX, SY);
+    for (const {line} of trams.cars.slice(0, 2)) {
+      const r = line.radius;
+      const x = west + radius, y = north + radius, u = east - radius, v = south - radius;
+      g.beginPath();
+      g.moveTo(x, y-r);
+      g.arcTo(u+r, y-r, u+r, v, r);
+      g.arcTo(u+r, v+r, x, v+r, r);
+      g.arcTo(x-r, v+r, x-r, y, r);
+      g.arcTo(x-r, y-r, x, y-r, r);
+      g.closePath();
+      g.strokeStyle = '#9cb7cc';
+      g.lineWidth = 2;
+      g.stroke();
+      g.strokeStyle = '#203454';
+      g.lineWidth = 1.28;
+      g.stroke();
+    }
+    for (const stop of TRAM_STOPS) {
+      for (const d of [-5.71, 5.71]) {
+        const x = stop.x + stop.nx * d, z = stop.z + stop.nz * d;
+        g.fillStyle = '#ffce61';
+        if (stop.nx) g.fillRect(x - .68, z - 7.5, 1.36, 15);
+        else g.fillRect(x - 7.5, z - .68, 15, 1.36);
+      }
+    }
+    for (const car of trams.cars) {
+      g.save();
+      g.transform(car.tx, car.tz, -car.tz, car.tx, car.x, car.z);
+      g.fillStyle = '#08172e';
+      g.fillRect(-7.1, -1.35, 14.2, 2.7);
+      g.fillStyle = car.dir > 0 ? mint : pink;
+      for (const left of [-6.6, .36]) g.fillRect(left, -1.15, 6.24, 2.3);
+      g.fillStyle = '#dbeded';
+      for (const left of [-5.8, .81]) g.fillRect(left, -.7, 4.99, 1.4);
+      g.fillStyle = '#fff3c6';
+      g.fillRect(6.61, -.85, .68, 1.7);
+      g.restore();
+    }
+    g.restore();
+  }
+
+  function drawOpenWorldCutaways(l, top, zone) {
+    const ow = getOpenWorld();
+    if (wy < -1.8) {
+      basement ??= bakeBasement(ow);
+      rect(0, 0, W, H, '#030c21e8');
+      g.drawImage(basement.map, basement.left - l, basement.top - top);
+      return;
+    }
+    const floor = zone?.floorY ?? wy;
     for (const s of ow.slabs) {
-      if (s.y < -1 || s.y > 40) continue;
+      if (s.y < -1 || Math.abs(s.y - floor) > 1.8) continue;
       const sx0 = s.minX * SX - l, sy0 = s.minZ * SY - top;
       const sw = (s.maxX - s.minX) * SX, sh = (s.maxZ - s.minZ) * SY;
       if (sx0 + sw < 0 || sx0 > W || sy0 + sh < 0 || sy0 > H) continue;
       rect(sx0, sy0, sw, sh, '#182b4dcc');
     }
     for (const trm of ow.trims) {
-      if (trm.y > 22 || trm.y < -0.5) continue;
-      if (zone && !zone.isIndoors && trm.y > 17) continue;
+      if (trm.y > floor + 3.2 || trm.y < floor - .5 || trm.portal) continue;
       const sx0 = (trm.x - trm.w * 0.5) * SX - l, sy0 = (trm.z - trm.d * 0.5) * SY - top;
       const sw = Math.max(2, trm.w * SX), sh = Math.max(2, trm.d * SY);
       if (sx0 + sw < 0 || sx0 > W || sy0 + sh < 0 || sy0 > H) continue;
       rect(sx0, sy0, sw, sh, '#' + trm.col.toString(16).padStart(6, '0'));
+    }
+    for (const c of ow.colliders) {
+      if (c.yMin > floor + 1.68 || c.yMax < floor + .38) continue;
+      const x = (c.x - c.w * .5) * SX - l, y = (c.z - c.d * .5) * SY - top;
+      if (x > W || x + c.w * SX < 0 || y > H || y + c.d * SY < 0) continue;
+      rect(x, y, Math.max(1, c.w * SX), Math.max(1, c.d * SY), '#517796');
+    }
+    if (floor < 1.5) {
+      drawStreetcars(l, top);
+      stairways(ow, l, top, false);
     }
     // Live 4-Track Futuristic Trains using saved stationCfg!
     stationCfg.trains.forEach((tr, ti) => {
@@ -287,15 +422,20 @@ export function start() {
     for (let j = Math.floor(top / D); j * D < top + H; j++) {
       for (let i = Math.floor(l / B); i * B < l + W; i++) g.drawImage(tile(i, j), i * B - l, j * D - top);
     }
-    for (const p of trail) if (t - p.t < 6) rect(p.x - l - 2 + (Math.floor(p.s / 6) % 2) * 3, p.y - top, 2, 3, '#09162dbb');
-
-    drawOpenWorldCutaways(l, top);
-    drawHero(round(X) - l, round(Y) - top);
+    const zone = queryLocationZone(wx, wy, wz);
+    drawOpenWorldCutaways(l, top, zone);
+    for (const p of trail) if (t - p.t < 6 && Math.abs(p.height - wy) < 1)
+      rect(p.x - l - 2 + (Math.floor(p.s / 6) % 2) * 3, p.y - top, 2, 3, '#09162dbb');
+    g.save();
+    g.translate(round(X) - l, round(Y) - top);
+    if (zone?.isIndoors) g.scale(.5, .5);
+    drawHero(0, 0);
+    g.restore();
 
     const sn = SEASONS[seasonIdx];
     const pCol = sn.id === 'winter' ? '#f4feffdf' : sn.id === 'spring' ? '#ffb7d9dd' : sn.id === 'autumn' ? '#ffb84add' : '#7effd4bb';
     const wind = 20 + Math.sin(t * 0.51) * 14;
-    for (let n = 0; n < Math.min(particles.length, (W * H) / (low ? 950 : 340)); n++) {
+    if (!zone?.isIndoors) for (let n = 0; n < Math.min(particles.length, (W * H) / (low ? 950 : 340)); n++) {
       const [a, b, z] = particles[n], q = 0.4 + z;
       const sx = mod(a * W - t * wind * q - l * q, W);
       const sy = mod(b * H + t * (sn.id === 'summer' ? -12 : 34 + z * 56) - top * q, H);
@@ -303,7 +443,6 @@ export function start() {
     }
 
     const ci = Math.floor(wx / CELL), cj = Math.floor(wz / CELL);
-    const zone = queryLocationZone(wx, wy, wz);
     const label = zone ? (zone.id.startsWith('station') ? stationCfg.stationTitleJa : zone.name) : districtName(ci, cj);
     const temp = timeIdx === 1 ? sn.tempDay : sn.tempNight;
     const ns = cj <= -1 ? `北${Math.abs(cj)}条` : cj === 0 ? '大通' : `南${cj}条`;

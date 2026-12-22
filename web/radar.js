@@ -1,3 +1,5 @@
+import {TRAM_STOPS, TRAM_CIRCUIT} from './tram-loop.js';
+import {passage} from './terminal-concourse.js';
 // Carol Canvas 2D Continuous Open-World Urban Blueprint Minimap & Automatic X-Ray Cutaway Radar
 import {Camera, Particles, clamp} from './engine.js';
 import {CELL, HALF_GRID, STYLE, ZONE, PLACES, getCell, isWalkable} from './map.js';
@@ -233,24 +235,24 @@ export class CityRadar {
     const yLo = py - 3.2, yHi = py + 4.2;
 
     if (zone.isUnderground) {
-      // Underground Chikaho B1F tube cutaway centered on player (33m wide × 626m long + 6 sidewalk portals)
-      const vSpan = 150;
-      const scU = W / vSpan;
+      const scU = W / 124;
       const uX = wx => cx + (wx - px) * scU;
       const uY = wz => cy + (wz - pz) * scU;
-      g.fillStyle = '#0d1e3e';
-      g.fillRect(uX(-16.5), uY(-606), 33 * scU, 626 * scU);
-      g.strokeStyle = '#3cf8ff';
-      g.lineWidth = 1.6;
-      g.strokeRect(uX(-16.5), uY(-606), 33 * scU, 626 * scU);
-      for (const h of CHIKAHO_HOLES) {
-        g.fillStyle = '#ffd76e';
-        g.fillRect(uX(h.minX), uY(h.minZ), (h.maxX - h.minX) * scU, (h.maxZ - h.minZ) * scU);
+      const rect = b => g.fillRect(uX(b.minX),uY(b.minZ),(b.maxX-b.minX)*scU,(b.maxZ-b.minZ)*scU);
+      g.fillStyle = '#125469';
+      for (const slab of ow.slabs) if (slab.y === -6) rect(slab);
+      g.fillStyle = '#89bab6';
+      for (const c of ow.colliders) {
+        if (c.yMin>-3 || c.yMax<-5.8 || Math.abs(c.z-pz)>70+c.d/2) continue;
+        g.fillRect(uX(c.x-c.w/2),uY(c.z-c.d/2),Math.max(.8,c.w*scU),Math.max(.8,c.d*scU));
       }
+      g.fillStyle = '#ffd76e';
+      for (const h of CHIKAHO_HOLES) rect(h);
+      rect(passage);
       this.drawPlayerCone(g, cx, cy, yaw, 16);
       g.fillStyle = '#8efaff';
       g.font = 'bold 9px monospace';
-      g.fillText('B1F チカホ (歩道直結)', 6, 13);
+      g.fillText(zone.id==='arcade'?'B1F 北一条地下街':'B1F チ・カ・ホ', 6, 13);
       return;
     }
 
@@ -306,6 +308,30 @@ export class CityRadar {
     g.restore();
   }
 
+  drawTrams(g,x,z,atlas=false) {
+    if (!this.trams) return;
+    const {west,east,north,south,radius}=TRAM_CIRCUIT;
+    const W=x(east)-x(west),H=z(south)-z(north);
+    if (x(east)<-6 || z(south)<-6 || x(west)>g.canvas.width+6 || z(north)>g.canvas.height+6) return;
+    g.save();
+    g.beginPath();
+    if(g.roundRect)g.roundRect(x(west),z(north),W,H,x(radius)-x(0));
+    else g.rect(x(west),z(north),W,H);
+    g.lineWidth=atlas?2:1;
+    g.strokeStyle='#ff91bc';g.stroke();
+    if(atlas){
+      g.fillStyle='#ff91bc';
+      for (const stop of TRAM_STOPS) g.fillRect(x(stop.x)-2,z(stop.z)-2,4,4);
+    }
+    for (const car of this.trams) {
+      g.fillStyle=car.dir===1?'#54ffe0':'#ffcc63';
+      g.strokeStyle='#12182f';g.lineWidth=1;
+      g.beginPath(); g.arc(x(car.x),z(car.z),atlas?3.8:2.3,0,2*Math.PI);
+      g.fill(); g.stroke();
+    }
+    g.restore();
+  }
+
   drawMini(px, py, pz, yaw) {
     const g = this.miniCtx;
     const W = this.mini.width, H = this.mini.height;
@@ -320,6 +346,9 @@ export class CityRadar {
     const src = this.morning ? this.layerDay : this.layerNight;
     g.clearRect(0, 0, W, H);
     g.drawImage(src, this.camera.x, this.camera.y, W, H, 0, 0, W, H);
+
+    this.drawTrams(g,v=>(v+WORLD_OFFSET)*PX_PER_M_MINI-this.camera.x,
+      v=>(v+WORLD_OFFSET)*PX_PER_M_MINI-this.camera.y);
 
     // Live 4-Track Trains moving on exterior mini-radar!
     if (this.liveTrains) {
@@ -368,6 +397,8 @@ export class CityRadar {
 
     const toU = wx => ((wx - minX) / (maxX - minX)) * W;
     const toV = wz => ((wz - minZ) / (maxZ - minZ)) * H;
+
+    this.drawTrams(g,toU,toV,true);
 
     // Live 4-Track Trains on full city blueprint!
     if (this.liveTrains) {

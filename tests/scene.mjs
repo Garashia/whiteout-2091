@@ -33,7 +33,7 @@ try {
       let body=await readFile(path);
       // Drive the real game loop one step at a time, even under software WebGL.
       if(rel==='web/city.js')body=body.toString().replace('gameLoop.start();',
-        'window.inspectCity={update,render,state,player,district,debugInspector,scene,detail,keys};');
+        'window.inspectCity={update,render,state,player,district,debugInspector,scene,detail,keys,tramLoop};');
       await route.fulfill({body,contentType:types[extname(path)],headers:{'Access-Control-Allow-Origin':'*'}});
     });
     await page.goto('http://localhost/whiteout-2091/');
@@ -82,8 +82,32 @@ try {
       tap('season');tap('debugBtn');t.render();
       check(t.scene.getObjectByName('WinterTree').count===0,'Seasonal culling');
       check(t.debugInspector.enabled,'Debug panel');
-      return 'Character, camera, stairs, seasons and inspector';
+      tap('debugBtn');
+      check(document.querySelectorAll('#spots button, #interiors button').length===25,'Atlas stops');
+      for(const [id,x,y,z] of [['station_gates',0,.08,-661],['station_platform',0,16.5,-743],
+          ['arcade_east',31.1,-6,-169],['tram_station',7.8,0,-410]]){
+        tap('map');t.update(1/60);t.render();
+        const button=document.querySelector('[data-spot="'+id+'"]');
+        check(button.getBoundingClientRect().right<=innerWidth,'Visible map shortcut');
+        button.click();t.update(1/60);t.render();
+        check(Math.hypot(t.state.x-x,t.state.y-y,t.state.z-z)<.04,id);
+        check(t.scene.getObjectByName('SapporoTerminal').visible,'Station or street detail');
+      }
+      const car=t.tramLoop.cars[0];
+      check(t.tramLoop.blocks(car.x,0,car.z),'Active car collider');
+      let cabin=false;
+      car.mesh.traverse(o=>{if(o.material?.customProgramCacheKey?.()==='a17-interior')cabin=true});
+      check(cabin,'View-dependent A17 windows');
+      return 'Character, camera, stairs, seasons, inspector, map, station, arcade and tram';
     },offline);
+    if (!offline) {
+      await page.goto('http://localhost/whiteout-2091/?spot=station_link');
+      await page.waitForFunction(()=>window.inspectCity);
+      assert.equal(await page.evaluate(()=>{
+        const t=window.inspectCity;t.update(1/60);t.render();
+        return t.state.x===10 && t.state.y===-6 && t.state.z===-613 && !t.player.visible;
+      }),true);
+    }
     if (offline) {
       await page.addInitScript(()=>{
         const get=HTMLCanvasElement.prototype.getContext;
@@ -93,7 +117,7 @@ try {
       });
       await page.reload();
       await page.waitForSelector('#gallery');
-      for(const id of ['mio','outfit','station','tram','susukino']){
+      for(const id of ['mio','outfit','terminal','gates','platform','arcade','tram','cabin','susukino']){
         await page.click('[data-shot="'+id+'"]');
         await page.waitForFunction(name=>{
           const img=document.getElementById('capture');
@@ -101,7 +125,7 @@ try {
         },id);
       }
       assert.equal(await page.locator('#classic').getAttribute('href'),'http://localhost/whiteout-2091/classic.html');
-      console.log('All five screenshots available with WebGL disabled.');
+      console.log('All nine screenshots available with WebGL disabled.');
     }
     await page.close();
     console.log(result+' passed at 412 × 850.');

@@ -93,6 +93,9 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 /* Open-World Blueprint Atlas Modal */
 #atlas{inset:0;background:#050c21f2;overflow:auto;touch-action:pan-y;padding:max(18px,3.2vh) 16px;z-index:20;backdrop-filter:blur(10px)}
 #atlas[hidden]{display:none}
+#express{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:6px;margin:0 0 14px}
+#express button{padding:9px 3px;min-height:44px;border-color:#74dac2;color:#cafff6;background:#102b3c}
+#express button:is(:hover,:focus-visible){color:#102b3c;background:#8ff9e8}
 .atlas-box{max-width:1120px;margin:0 auto}
 .atlas-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;border-bottom:1px solid #8ceeff33;padding-bottom:10px}
 .atlas-head h2{margin:2px 0 0;font-size:19px;letter-spacing:2px}
@@ -277,7 +280,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
     <div class="ed-row"><label>行先表示</label><input id="trDest" type="text" maxlength="24"></div>
   </div>
   <div class="ed-row-2">
-    <div class="ed-row"><label>編成両数 <span id="trCarsVal">6</span></label><input id="trCars" type="range" min="2" max="10" step="1"></div>
+    <div class="ed-row"><label>編成両数 <span id="trCarsVal">6</span></label><input id="trCars" type="range" min="2" max="9" step="1"></div>
     <div class="ed-row"><label>先頭ノーズ形状</label>
       <select id="trNose">
         <option value="wedge">超電導ウェッジ</option>
@@ -286,8 +289,8 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
       </select>
     </div>
   </div>
-  <div class="ed-row"><label>巡航速度 <span id="trSpeedVal">342 km/h</span></label><input id="trSpeed" type="range" min="20" max="200" step="2"></div>
-  <div class="ed-row"><label>停車秒数 (0=ノンストップ通過) <span id="trDwellVal">11秒</span></label><input id="trDwell" type="range" min="0" max="25" step="1"></div>
+  <div class="ed-row"><label>巡航速度 <span id="trSpeedVal">342 km/h</span></label><input id="trSpeed" type="range" min="20" max="220" step="1"></div>
+  <div class="ed-row"><label>停車秒数 (0=ノンストップ通過) <span id="trDwellVal">11秒</span></label><input id="trDwell" type="range" min="0" max="30" step="1"></div>
   <div class="ed-row-2">
     <div class="ed-row"><label>車体カラー</label><input id="trBodyCol" type="color"></div>
     <div class="ed-row"><label>発光ライン色</label><input id="trGlowCol" type="color"></div>
@@ -313,6 +316,12 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
       <div><small>CAROL ENGINE • SAPPORO 2091 1:1 HUMAN-SCALE OPEN WORLD</small><h2>広域都市ブループリント ＆ 立体フロア移動</h2></div>
       <button id="back">散策に戻る (ESC)</button>
     </div>
+    <div id="express" role="group" aria-label="駅・地下街・市電へ移動">
+      <button data-spot="station_gates">中央改札</button>
+      <button data-spot="station_platform">3Fホーム</button>
+      <button data-spot="arcade_east">北一条地下街</button>
+      <button data-spot="tram_station">市電環状線</button>
+    </div>
     <div class="atlas-grid">
       <div class="map-card">
         <canvas id="blueprint" width="552" height="504"></canvas>
@@ -322,13 +331,14 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
           <span><b style="background:#6cf7ff"></b>ガラス摩天楼</span>
           <span><b style="background:#2effd5"></b>近未来構造</span>
           <span><b style="background:#00e5ff"></b>歩道チカホ出入口</span>
-          <span><b style="border:2px solid #ffd66b;background:transparent"></b>屋内/展望</span>
+          <span><b style="border:2px solid #ffd66b;background:transparent"></b>駅・地下街・展望</span>
+          <span><b style="background:#ff91bc"></b>市電環状線</span>
         </div>
       </div>
       <div>
         <h3 class="sec-title">🗺️ 屋外街区ランドマーク（屋内に入れるのは一部の施設です）</h3>
         <div id="spots"></div>
-        <h3 class="sec-title gold">🏛️ 地下・駅ビル・ホーム・展望階（同一オープンワールド内）</h3>
+        <h3 class="sec-title gold">🏛️ 駅・地下街・市電・展望階</h3>
         <div id="interiors"></div>
       </div>
     </div>
@@ -344,7 +354,9 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
       <img id="capture" alt="">
       <div class="gallery-pages" role="group" aria-label="ゲーム画面を選択">
         <button data-shot="mio">ミオ</button><button data-shot="outfit">全身</button>
-        <button data-shot="station">駅前広場</button><button data-shot="tram">市電</button>
+        <button data-shot="terminal">南口広場</button><button data-shot="gates">中央改札</button>
+        <button data-shot="platform">ホーム</button><button data-shot="arcade">地下街</button>
+        <button data-shot="tram">市電</button><button data-shot="cabin">車内</button>
         <button data-shot="susukino">薄野</button>
       </div>
       <p id="reason" role="status"></p>

@@ -2,7 +2,7 @@
 
 [3D版で遊ぶ](https://garashia.github.io/whiteout-2091/) · [クラシック2D版](https://garashia.github.io/whiteout-2091/classic.html) · [Blender制作データ](art/README.ja.md) · [English](README.md)
 
-![架空の札幌の駅前広場](docs/screenshots/station.jpg)
+![架空の札幌の駅前広場](docs/screenshots/terminal.jpg)
 
 2091年の架空の札幌を歩くゲームです。冬の並木道を抜けて駅へ向かい、歩道の階段から地下歩行空間「チ・カ・ホ」へ。地上に戻ったら、大通公園を見渡せる展望デッキに上がってみてください。ミッションや制限時間はありません。
 
@@ -20,7 +20,30 @@
 
 駅前広場から三人称で始まります。カメラを回すと、配達員の髪やマフラーの動きが見えます。自販機のラベルや店先の電飾看板をじっくり見るなら、一人称に切り替えてみてください。
 
-**都市図**から屋外10地点と、地下・屋内・展望階の7地点に移動できます。**ネオ札幌駅・3F 1・2番線ホーム**を選び、列車が停まって扉が開いたら、ホームドアを通って乗り込みます。車内では一人称に切り替わります。停車中に開いた扉から降りるか、**ホームへ戻る**を押してすぐに駅へ戻れます。[薄野](docs/screenshots/susukino.jpg)などを走る[路面電車](docs/screenshots/tram.jpg)は街の演出用で、乗車はできません。
+**都市図**には屋外の名所10地点と、駅・地下街・市電などの15地点があります。上部の4つのボタンで直接移動できます。
+
+### 地下街から列車まで
+
+[北一条地下街](https://garashia.github.io/whiteout-2091/?spot=arcade_east)で、そば店や書店をのぞいてみてください。東西各140mの通りに24店が並び、中央寄りの12店は裏の歩行空間へ抜けられます。3本の連絡通路のどこからでも中央へ戻れます。店舗は歩いて見学でき、買い物や注文には対応していません。
+
+![北一条地下街の東通り](docs/screenshots/arcade.jpg)
+
+中央の通路を北へ進み、突き当たりの右にある[駅直結階段](https://garashia.github.io/whiteout-2091/?spot=station_link)を上がると1階です。[中央改札](https://garashia.github.io/whiteout-2091/?spot=station_gates)の左手に券売機、右手に[有人窓口と案内所](docs/screenshots/tickets.jpg)があります。発車標の下を通って左折し、西階段から2階へ。右手の最初の階段が[1・2番線](https://garashia.github.io/whiteout-2091/?spot=station_platform)、次が[3・4番線](https://garashia.github.io/whiteout-2091/?spot=station_platform_b)です。
+
+![1階の発車標と中央改札](docs/screenshots/gates.jpg)
+
+3階には長さ236mの島式ホームが2面あります。停車中にホームドアと車両の扉が開いたら、そのまま乗り込めます。車内では一人称に切り替わります。開いた扉から降りるか、**ホームへ戻る**を押すと降車します。改札は自由に通過できます。券売機での購入や窓口の手続きはありません。
+
+[南口広場](https://garashia.github.io/whiteout-2091/?spot=station_south) · [地下連絡口の写真](docs/screenshots/link.jpg) · [3階ホームの写真](docs/screenshots/platform.jpg)
+
+### 市電環状線
+
+[駅前通北](https://garashia.github.io/whiteout-2091/?spot=tram_station)から[薄野](docs/screenshots/susukino.jpg)方面へ走る市電を見られます。架空の複線環状線を3編成が内回り・外回りで走り、全10電停で各6秒停車します。ピンクの線が経路、動く点が車両です。車体と接触すると押し出されます。[窓越しの客室](docs/screenshots/cabin.jpg)には見る角度とともに奥行きが変わるインテリアマッピングを使っています。市電への乗車と信号連動は未実装です。
+
+![ガラスの風よけと電停に停車中の市電](docs/screenshots/tram.jpg)
+
+実在の札幌の地図・時刻表とは異なります。窓口配置は[JR北海道の札幌駅改修計画](https://www.jrhokkaido.co.jp/CM/Info/press/pdf/20260520_KO_sapporostation_renewal.pdf)、電停のガラスや木製ベンチは[札幌市の停留場紹介](https://www.city.sapporo.jp/s363/131349.html)を参考にしました。
+
 
 ## 3D版の操作
 
@@ -42,7 +65,7 @@
 
 ## 手元で遊ぶ
 
-リポジトリ直下で `python3 -m http.server 8080` を実行し、[localhost:8080](http://localhost:8080/) を開きます。3D版はWebGLを使い、Three.js 0.160.0 と glTF ローダーを jsDelivr から読み込みます。駅正面や天窓、店舗、街路設備、路面電車、配達員には[Blenderで制作したモデル](art/README.ja.md)を使っています。モデルの読み込みに失敗した箇所は、簡易形状になるか、一部の装飾が省略されます。3D版を起動できない場合は、ゲーム画面5枚のプレビューと2D版へのリンクを表示します。
+リポジトリ直下で `python3 -m http.server 8080` を実行し、[localhost:8080](http://localhost:8080/) を開きます。3D版はWebGLを使い、Three.js 0.160.0 と glTF ローダーを jsDelivr から読み込みます。駅正面や天窓、店舗、街路設備、路面電車、配達員には[Blenderで制作したモデル](art/README.ja.md)を使っています。モデルの読み込みに失敗した箇所は、簡易形状になるか、一部の装飾が省略されます。3D版を起動できない場合は、ゲーム画面9枚のプレビューと2D版へのリンクを表示します。
 
 [クラシック2D版](classic.html)は上から街を眺めるCanvasゲームです。HTMLファイルを保存すればオフラインで遊べます。描画と操作は2D版専用です。
 

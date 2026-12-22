@@ -1,22 +1,47 @@
+"""Export the 3D page and an offline Classic page with local named ES modules."""
 import re
 from pathlib import Path
 
-p = Path('web')
-Path('index.html').write_text((p / 'play.html').read_text().replace('./city.js', './web/city.js'))
+web = Path('web')
+imports = re.compile(r"""^import\s+\{([^{}]+)\}\s+from\s+['"]\./([\w-]+\.js)['"];""", re.M)
+exports = re.compile(r'^export (?:const|let|var|function|class) (\w+)', re.M)
 
-def strip_esm(code):
-    code = re.sub(r'^\s*import\s+[\s\S]*?\s+from\s+[\'"][^\'"]+[\'"];\s*$', '', code, flags=re.M)
-    code = re.sub(r'\bexport\s+(const|let|var|function|class)\b', r'\1', code)
-    return code
 
-bundle = "\n".join([
-    strip_esm((p / 'engine.js').read_text()),
-    strip_esm((p / 'map.js').read_text()),
-    strip_esm((p / 'station.js').read_text()),
-    strip_esm((p / 'interiors.js').read_text()),
-    strip_esm((p / 'game.js').read_text()),
-    "start();"
-])
+def classic_bundle():
+    # Keep module-private names scoped. Several station builders deliberately
+    # use the same names for distinct palettes, labels and helper functions.
+    modules = {}
+    source = []
+    visiting = set()
 
-head = Path('classic.html').read_text().split('<script type="module">')[0]
-Path('classic.html').write_text(head + '<script type="module">\n' + bundle + '\n</script></body></html>\n')
+    def include(name):
+        if name in modules:
+            return modules[name]
+        if name in visiting:
+            raise ValueError('Circular Classic import in ' + name)
+        visiting.add(name)
+
+        def dependency(match):
+            bindings = re.sub(r'\s+as\s+', ': ', match[1])
+            return 'const {' + bindings + '} = ' + include(match[2]) + ';'
+
+        code = imports.sub(dependency, (web / name).read_text())
+        names = exports.findall(code)
+        code = exports.sub(lambda m: m[0].removeprefix('export '), code)
+        if re.search(r'^(?:import|export)\s', code, re.M):
+            raise ValueError('Unsupported Classic module syntax in ' + name)
+        var = 'module' + str(len(modules))
+        modules[name] = var
+        visiting.remove(name)
+        source.append(f'// {name}\nconst {var} = (() => {{\n{code}\nreturn {{{", ".join(names)}}};\n}})();')
+        return var
+
+    entry = include('game.js')
+    source.append(entry + '.start();')
+    return '\n'.join(source)
+
+
+script = '<script type="module">'
+head = Path('classic.html').read_text().split(script)[0]
+Path('classic.html').write_text(head + script + '\n' + classic_bundle() + '\n</script></body></html>\n')
+Path('index.html').write_text((web / 'play.html').read_text().replace('./city.js', './web/city.js'))

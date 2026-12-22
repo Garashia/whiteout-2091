@@ -1,3 +1,5 @@
+import {terminalPlan} from './terminal.js';
+import {passage} from './terminal-concourse.js';
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
 // Physical Sky-Elevators, Escalators/Stairs, Debug Object Notes, and Unified 3D Physics Solver.
 import {clamp, overlaps} from './engine.js';
@@ -16,12 +18,13 @@ export const CHIKAHO_HOLES = Object.freeze([
 ]);
 
 export const CHIKAHO_HOLE_RECTS = Object.freeze(
-  CHIKAHO_HOLES.map(h => [h.minX, h.minZ, h.maxX, h.maxZ])
+  [...CHIKAHO_HOLES, passage].map(h => [h.minX, h.minZ, h.maxX, h.maxZ])
 );
 
+const ALL_PASSAGES = [...CHIKAHO_HOLES,passage];
 const CHIKAHO_Y = -6.0;
 const CHIKAHO_MIN_X = -16.5, CHIKAHO_MAX_X = 16.5; // 33m-wide underground concourse spanning beneath roadway + both sidewalks!
-const CHIKAHO_MIN_Z = -606, CHIKAHO_MAX_Z = 20;    // 626m life-size length from Sapporo Station South to Odori!
+const CHIKAHO_MIN_Z = -645, CHIKAHO_MAX_Z = 20;    // 665m life-size length from Sapporo Station South to Odori!
 
 export const LIFTS = Object.freeze([
   {
@@ -45,6 +48,14 @@ export const LIFTS = Object.freeze([
 ]);
 
 export const OPEN_INTERIOR_SPOTS = Object.freeze([
+  {id:'station_south',name:'札幌駅・南口交通広場',short:'南口広場',tag:'南口',sub:'大時計・バスのりば',x:0,y:.01,z:-586,yaw:0,pitch:.17},
+  {id:'arcade_west',name:'北一条地下街・西通り',short:'地下街 西通り',tag:'B1F 商店街',sub:'中央の連絡路から東通りへ',x:-32,y:-6,z:-219,yaw:.15,pitch:.05},
+  {id:'arcade_east',name:'北一条地下街・東通り',short:'地下街 東通り',tag:'B1F 商店街',sub:'回遊できる地下商店街',x:31.1,y:-6,z:-169,yaw:-.42,pitch:.04},
+  {id:'tram_station',name:'市電 駅前通北',short:'市電 駅前通北',tag:'環状線',sub:'内回り・外回りの市電を見学',x:7.8,y:0,z:-410,yaw:.615,pitch:.063},
+  {id:'station_link',name:'地下歩行空間・札幌駅直結階段',short:'駅 B1F 直結階段',tag:'地下連絡口',sub:'直進して中央改札へ',x:10,y:-6,z:-613,yaw:0,pitch:.16},
+  {id:'station_gates',name:'札幌駅・1F 中央改札',short:'駅1F 中央改札',tag:'改札・きっぷ',sub:'東に案内窓口、西に券売機',x:0,y:.08,z:-661,yaw:0,pitch:.133},
+  {id:'station_transfer',name:'札幌駅・2F 乗換コンコース',short:'駅2F 乗換',tag:'乗換',sub:'直進して右の階段から3Fホームへ',x:-43,y:9,z:-729,yaw:0,pitch:.05},
+  {id:'station_platform_b',name:'札幌駅・3F 3・4番線ホーム',short:'駅3F 3・4',tag:'Bホーム',sub:'3・4番線の列車に乗車',x:0,y:16.52,z:-779,yaw:0,pitch:.05},
   {
     id: 'station_platform',
     name: 'ネオ札幌駅・3F 1・2番線ホーム',
@@ -58,7 +69,7 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
     name: '駅ビル2F アトリウム＆乗換回廊',
     short: '駅ビル2F モール',
     tag: '駅ビル 2F (+9m)',
-    sub: '1Fコンコース・3Fホームとエスカレータ直結',
+    sub: '1Fと階段で接続・中央に吹き抜け',
     x: 162, y: MEZZANINE_Y + 0.02, z: -636, yaw: 1.57, pitch: 0.06
   },
   {
@@ -99,7 +110,7 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
     short: '赤煉瓦ビヤホール',
     tag: '明治産業×近未来',
     sub: '幅58m煉瓦大ホール＆巨大銅製醸造釜',
-    x: 636, y: 0.08, z: -420, yaw: -1.57, pitch: 0.08
+    x: 634, y: 0.08, z: -420, yaw: -1.57, pitch: 0.08
   }
 ]);
 
@@ -190,7 +201,7 @@ function buildOpenWorld(stationCfg) {
   }
 
   // -------------------------------------------------------------------------
-  // A. 1:1 札幌駅前通地下歩行空間「チ・カ・ホ」(B1F, y = -6.0m, 33m wide x 626m long)
+  // A. 1:1 札幌駅前通地下歩行空間「チ・カ・ホ」(B1F, y = -6.0m, 33m wide x 665m long)
   //    + 6 SIDEWALK ENTRANCE PAVILIONS (100% on East/West sidewalks, zero roadway holes!)
   // -------------------------------------------------------------------------
   {
@@ -207,13 +218,18 @@ function buildOpenWorld(stationCfg) {
     box(5.5, CHIKAHO_Y + 0.02, ccz, 0.3, 0.04, cd - 6, 0x3cf8ff);
 
     // Outer retaining walls
-    box(CHIKAHO_MIN_X - 0.5, CHIKAHO_Y + wallH * 0.5, ccz, 1.0, wallH, cd + 1.0, 0x1b2b4a, true);
-    box(CHIKAHO_MAX_X + 0.5, CHIKAHO_Y + wallH * 0.5, ccz, 1.0, wallH, cd + 1.0, 0x1b2b4a, true);
+    for(const x of [-17,17])for(const [a,b] of [[CHIKAHO_MIN_Z,-290],[-150,CHIKAHO_MAX_Z]]){
+      box(x,CHIKAHO_Y+wallH*.5,(a+b)*.5,1,wallH,b-a,0x1b2b4a,true);
+    }
+    addRamp(passage.minX,passage.maxX,passage.minZ,passage.maxZ,.08,CHIKAHO_Y,'z');
     box(ccx, CHIKAHO_Y + wallH * 0.5, CHIKAHO_MIN_Z - 0.5, cw + 2.0, wallH, 1.0, 0x142442, true);
     box(ccx, CHIKAHO_Y + wallH * 0.5, CHIKAHO_MAX_Z + 0.5, cw + 2.0, wallH, 1.0, 0x142442, true);
 
     // Central underground ceiling beneath the 18m asphalt roadway (x ∈ [-10.5, +10.5]) — completely continuous!
-    box(0, ceilY, ccz, 21.0, 0.34, cd, 0x0f1a33);
+    box(0,ceilY,-293,21,.34,626,0x0f1a33);
+    box(0,ceilY,-613.5,33,.34,15,0x0f1a33);
+    box(-4.55,ceilY,-633,23.9,.34,24,0x0f1a33);
+    box(14.55,ceilY,-633,3.9,.34,24,0x0f1a33);
     // Sidewalk-zone ceiling segments between the 3 Z-pairs of sidewalk stairwells
     const sideSegs = [[-606, -576], [-552, -336], [-312, -56], [-32, 20]];
     for (const [z0, z1] of sideSegs) {
@@ -229,17 +245,19 @@ function buildOpenWorld(stationCfg) {
       }
       box(0, ceilY - 0.22, pz, 20, 0.18, 0.6, 0x8efaff);
     }
-    box(-13.6, CHIKAHO_Y + 1.8, -420, 4.8, 3.6, 26, 0x2c223c, true);
-    box(-11.1, CHIKAHO_Y + 2.6, -420, 0.22, 1.1, 24, 0xffbe66);
-    box(13.6, CHIKAHO_Y + 1.8, -190, 4.8, 3.6, 28, 0x162f4d, true);
-    box(11.1, CHIKAHO_Y + 2.6, -190, 0.22, 1.1, 26, 0x52f7ff);
     label(0, -420, 'チ・カ・ホ カフェラウンジ B1F', '#ffd280', -8, -1.5);
     label(0, -190, '北1条地下メディア広場 B1F', '#62fbff', -8, -1.5);
-    note('chikaho.main_concourse', `札幌駅前通地下歩行空間「チ・カ・ホ」B1F本通（全長626m×幅33m×天井高5.5m）`, '札幌駅前通・中央街区',
-      0, CHIKAHO_Y + 2.5, -300, 33, 5.5, 626,
-      `実際の札幌駅前通地下歩行空間（札幌駅〜大通間約520m）を実寸スケール（幅33m・天井高5.5m・全長626m）で構築。冬の吹雪を避けて札幌駅南口から北3条・大通までシームレスに地下移動でき、デジタルサイネージ柱と憩いの空間を備える。`,
-      `問題点: 札幌駅1Fコンコースや大通地下鉄コンコースとの地下改札直結は階段経由の地上連絡に整理しており、地下からの直接駅ビルB1F乗入は未開放。`);
+    note('chikaho.main_concourse', `札幌駅前通地下歩行空間「チ・カ・ホ」B1F本通（全長665m×幅33m×天井高5.5m）`, '札幌駅前通・中央街区',
+      0, CHIKAHO_Y + 2.5, ccz, cw, 5.5, cd,
+      `札幌駅と大通を結ぶ架空の地下通路。冬の吹雪を避けて札幌駅南口から北3条・大通までシームレスに地下移動でき、デジタルサイネージ柱と憩いの空間を備える。`,
+      `北端の東側階段は駅1Fへ直結。大通側の地下鉄は未接続。`);
 
+    for(const side of [-1,1]){
+      const name=side<0?'西':'東';
+      note('chikaho.arcade.'+(side<0?'west':'east'),'北一条地下街・'+name+'通り','札幌駅前通・地下街',
+        side*32,-3.5,-220,31,5,140,'12店舗と3か所の連絡路。内側6店舗は中央の地下歩行空間まで通り抜け可能。',
+        '店内を歩いて見学できる。商品の購入や店員との会話には未対応。');
+    }
     // 6 Sidewalk Glass Entrance Pavilions (|x| ∈ [10.6m, 15.6m] — strictly on pedestrian sidewalks!)
     // Direction is the direction of descent, matching the classic map.
     for (const h of CHIKAHO_HOLES) {
@@ -488,7 +506,8 @@ function buildOpenWorld(stationCfg) {
       `問題点: 実物の3Fスカイラウンジ（高さ約23mの中間基壇）は視界抜け優先で省略し、電光時計ボックスの時刻数字は発光カラーブロック表現としている。`);
   }
 
-  return {blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
+  return {terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -514,6 +533,8 @@ export function findNearbyLift(x, y, z) {
 }
 
 export function queryLocationZone(x, y, z) {
+  if(y < -1.8 && Math.abs(x)<=47.5 && z>=-290 && z<=-150)
+    return {id:'arcade',name:'北一条地下街',floorTag:'B1F',isUnderground:true,isIndoors:true,minX:-47.5,maxX:47.5,minZ:-290,maxZ:-150};
   if (y < -1.8 && x >= CHIKAHO_MIN_X && x <= CHIKAHO_MAX_X && z >= CHIKAHO_MIN_Z && z <= CHIKAHO_MAX_Z) {
     return {id: 'chikaho', name: '地下歩行空間 チ・カ・ホ', floorTag: 'B1F', isUnderground: true, isIndoors: true, minX: CHIKAHO_MIN_X, maxX: CHIKAHO_MAX_X, minZ: CHIKAHO_MIN_Z, maxZ: CHIKAHO_MAX_Z};
   }
@@ -533,7 +554,7 @@ export function supportY(x, z, currentY) {
 
   // Ground plane y = 0 exists everywhere outside the 6 Sidewalk Chikaho openings!
   let inHole = false;
-  for (const h of CHIKAHO_HOLES) {
+  for (const h of ALL_PASSAGES) {
     if (x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ) {
       inHole = true;
       break;
@@ -575,7 +596,7 @@ function isClear3D(x, y, z, radius = 0.65) {
 
   const ow = getOpenWorld();
   for (const c of ow.colliders) {
-    if (yHi < c.yMin || yLo > c.yMax) continue;
+    if (yHi < c.yMin || yLo > c.yMax || Math.abs(x-c.x)>c.w*.5+radius || Math.abs(z-c.z)>c.d*.5+radius) continue;
     if (overlaps(foot, {x: c.x - c.w * 0.5, y: c.z - c.d * 0.5, w: c.w, h: c.d})) return false;
   }
 
@@ -642,7 +663,7 @@ export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false
   // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
   if (state.y < -1.0 && state.y > -2.5) {
     let inHole = false;
-    for (const h of CHIKAHO_HOLES) {
+    for (const h of ALL_PASSAGES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {
         inHole = true; break;
       }

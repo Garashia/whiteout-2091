@@ -61,6 +61,10 @@ Open [localhost:8080](http://localhost:8080/), reload and check the station, win
 - Textures include baked lettering, wear and emission. Street signs, the bus timetable and signal colours are fixed artwork. The station's departure boards are driven by the game.
 - For a lasting change, update the relevant generator or maintain a separate manual export. The next scripted build will regenerate that set from code.
 
+## Editing the station and streetcars
+
+[Station assembly](../web/terminal.js) uses metre-scale placements and collision volumes. The renderer batches nearby components by material. Edit the [arcade](../web/underground.js) or [ticket gates](../web/terminal-hall.js) in their own modules. Streetcar motion, rails and contact tests share a [route](../web/tram-loop.js). The [cabin shader](../web/tram-cabin.js) depends on local coordinates and the window UV range of the GLB. Run `python3 export.py` from the root to refresh Classic after editing shared modules.
+
 ## Checks
 
-Run `node tests/assets.mjs`, `node tests/coat-motion.mjs`, `node tests/chikaho.mjs` and `node tests/boarding.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.
+Run `node tests/assets.mjs`, `node tests/coat-motion.mjs`, `node tests/chikaho.mjs`, `node tests/boarding.mjs`, `node tests/snow.mjs`, `node tests/terminal.mjs` and `node tests/tram-loop.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.

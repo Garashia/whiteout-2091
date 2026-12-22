@@ -1,3 +1,5 @@
+import {createTramLoop,tramRailsGLSL} from './tram-loop.js';
+import {createTerminal} from './terminal.js';
 import {createSnow, snowSurface, footprintShader} from './snow.js';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {clamp, GameLoop, Sound} from './engine.js';
@@ -26,6 +28,7 @@ export function start() {
   const camera = new T.PerspectiveCamera(70, 1, 0.12, 4600);
   const sound = new Sound();
   const snow = createSnow();
+  const terminal = createTerminal(T,scene,snow);
 
   let timeIdx = 0;   // 0 = 夜 (Night), 1 = 朝 (Morning)
   let seasonIdx = 0; // 0 = 冬, 1 = 春, 2 = 夏, 3 = 秋
@@ -691,8 +694,7 @@ export function start() {
     makeTrain(2, 2.55, 3.35, 6.8, 0x2a1c47, 0xff4996),
     makeTrain(2, 2.55, 3.35, 6.8, 0x18383f, 0xffc44d)
   ];
-  trams[0].rotation.y = -Math.PI * 0.5;
-  trams[1].rotation.y = Math.PI * 0.5;
+  const tramLoop = createTramLoop(trams);
 
   // ---------------------------------------------------------------------------
   // 5. STREAMING SEAMLESS 1:1 OPEN-WORLD CITY + HOLLOW LANDMARKS & CHIKAHO B1F
@@ -886,7 +888,7 @@ export function start() {
   // 6. 1:1 ROADWAY (18m) + PEDESTRIAN SIDEWALKS (7.5m×2) + 6 SIDEWALK CHIKAHO CUTOUTS
   // ---------------------------------------------------------------------------
   const holeVecs = CHIKAHO_HOLE_RECTS.map(h => new T.Vector4(h[0], h[1], h[2], h[3]));
-  while (holeVecs.length < 6) holeVecs.push(new T.Vector4(99999, 99999, 99999, 99999));
+  
 
   const groundUniforms = {
     atlas: {value: tex},
@@ -953,8 +955,9 @@ export function start() {
       uniform sampler2D atlas, cityMap, uSnowField;
       uniform float uSnowDepth;
       ${footprintShader}
+      ${tramRailsGLSL}
       uniform bool trace;
-      uniform vec4 uHoles[6];
+      uniform vec4 uHoles[${holeVecs.length}];
       uniform vec3 uWalker;
       uniform float uTime, uNight, uRefBoost, uTreeLed, uCurbSnow, uFogDens;
       uniform vec3 uFogCol, uSkyCol, uParkCol;
@@ -1007,7 +1010,7 @@ export function start() {
 
       void main(){
         // Cut 6 stairwell holes strictly inside the East & West pedestrian sidewalks (|x| ∈ [10.6m, 15.6m])!
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < ${holeVecs.length}; i++) {
           if (P.x > uHoles[i].x && P.x < uHoles[i].z && P.z > uHoles[i].y && P.z < uHoles[i].w) discard;
         }
 
@@ -1033,8 +1036,8 @@ export function start() {
           bool laneLine = abs(a - 4.5) < 0.10 && mod(b, 12.0) < 4.5 && b > 17.5;
           bool zebra = b > 16.8 && b < 22.0 && a < 8.3 && mod(a, 1.5) < 0.78;
           // Keep both grooves under the corresponding tread of the Blender wheelset.
-          float rail=min(abs(abs(abs(P.x)-4.2)-.84),abs(abs(P.z-364.2)-.84));
-          if (rail<.093 && (abs(P.z-364.2)<1.0 || (P.z>-585. && P.z<784.))) {
+          float rail=tramRailDistance(P.xz);
+          if (rail<.093) {
             base = rail<.046?vec3(.24,.27,.34):vec3(.009,.015,.023);
             wetness=.8;
             exposed = true;
@@ -1213,6 +1216,7 @@ export function start() {
   const legs = [-1, 1].map(s => part(0.24, 0.66, 0.28, s * 0.17, 0.34, 0, 0x121a34));
 
   const district = installDistrict(T, scene, player, trams, snow);
+  const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r);
 
   const target = new T.WebGLRenderTarget(1, 1);
   const post = new T.Scene();
@@ -1392,6 +1396,7 @@ export function start() {
   const radar = ($('radar') && $('blueprint'))
     ? new CityRadar($('radar'), $('blueprint'), teleportTo)
     : null;
+  if (radar) radar.trams=tramLoop.cars;
   radar?.setStationConfig(stationCfg);
   radar?.setLiveTrains(trainFleet.trains);
 
@@ -1646,6 +1651,7 @@ export function start() {
   function menu(open) {
     resetInput();
     $('atlas').hidden = !open;
+    if(open)$('atlas').scrollTop=0;
     if (open && $('stationEditor')) $('stationEditor').hidden = true;
     if (open && debugInspector.enabled) debugInspector.setEnabled(false);
   }
@@ -1784,6 +1790,7 @@ export function start() {
     signBoards.update(stationCfg, trainFleet.status, false);
 
     if (!$('atlas').hidden) {
+      tramLoop.update(dt,state);
       radar?.update(dt, state.x, state.y, state.z, timeIdx === 1, seasonIdx);
       return;
     }
@@ -1799,9 +1806,10 @@ export function start() {
     const mx = (u * cs + v * sn) * step;
     const mz = (v * cs - u * sn) * step;
     const oldX = state.x, oldZ = state.z;
-    const stepX = district.blocks(oldX+mx,state.y,oldZ) ? 0 : mx;
-    const stepZ = district.blocks(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
+    const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
+    const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
     stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
+    tramLoop.update(dt,state);
     trainFleet.resolveBoarding(state);
     const speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;
     if (speed > .01) {
@@ -1832,10 +1840,7 @@ export function start() {
     legs[0].rotation.x = Math.sin(phase) * 0.55;
     legs[1].rotation.x = -legs[0].rotation.x;
 
-    // 1:1 Sapporo Streetcars run inside the 18m roadway tram lanes (x = ±4.2m), completely clear of ±[10.6..15.6m] sidewalk portals!
-    trams[0].position.set(-4.2, 0, ((simTime * 15) % 1360) - 580);
-    trams[1].position.set(4.2, 0, 780 - ((simTime * 14 + 520) % 1360));
-    trams[2].position.set(((simTime * 16) % 1560) - 780, 0, 3 * CELL + 4.2);
+
 
     const season = SEASONS[seasonIdx];
     const count3 = weather.geometry.drawRange.count * 3;
@@ -1895,7 +1900,7 @@ export function start() {
     // Sweep along the boom so the camera cannot jump over a thin storefront or wall.
     for (let d=.18;d<=dist+.001;d+=.18) {
       const u=state.x+sn*d, v=state.z+cs*d;
-      if (!isClearHorizontal(u,state.y,v,.22) || district.blocks(u,state.y,v,.22)) {
+      if (!isClearHorizontal(u,state.y,v,.22) || blocked(u,state.y,v,.22)) {
         dist=Math.max(0,d-.18);break;
       }
     }
@@ -1915,7 +1920,7 @@ export function start() {
       let safe=radius;
       for(let d=.24;d<radius;d+=.12){
         const x=state.x+tx*d,z=state.z+tz*d;
-        if(!isClearHorizontal(x,state.y,z,.13)||district.blocks(x,state.y,z,.13)){
+        if(!isClearHorizontal(x,state.y,z,.13)||blocked(x,state.y,z,.13)){
           safe=Math.max(.5,d-.12);break;
         }
       }
@@ -1924,6 +1929,7 @@ export function start() {
       camera.position.set(state.x+tx*safe,state.y+eyeHeight,state.z+tz*safe);
       camera.lookAt(state.x,state.y+h,state.z);
     }
+    terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
 
@@ -1935,7 +1941,7 @@ export function start() {
       camera.position.z + tm.sunDir[2] * 1100
     );
     sunProj.copy(sunOrb.position).project(camera);
-    fx.sun.value.set(sunProj.z > 1 ? -1 : sunProj.x * 0.5 + 0.5, sunProj.y * 0.5 + 0.5);
+    fx.sun.value.set(locZone?.isIndoors || sunProj.z > 1 ? -1 : sunProj.x * 0.5 + 0.5, sunProj.y * 0.5 + 0.5);
 
     // Keep weather falling outside stairwells / windows when underground or indoors
     weather.visible=outdoors(locZone);
@@ -1966,6 +1972,20 @@ export function start() {
     radar?.drawMini(state.x, state.y, state.z, yaw);
   }
 
+  const spotsById=new Map(OPEN_INTERIOR_SPOTS.map(s=>[s.id,s]));
+  for(const button of document.querySelectorAll('[data-spot]')){
+    const s=spotsById.get(button.dataset.spot);
+    if(s)button.onclick=()=>teleportTo(s.x,s.z,s.yaw,s.pitch,s.y);
+  }
+  // A shareable vantage point can select only a known walkable position.
+  // No synthetic clicks or audio activation on a direct page load.
+  const start=spotsById.get(new URLSearchParams(location.search).get('spot'));
+  if(start){
+    Object.assign(state,{x:start.x,y:start.y,z:start.z});
+    yaw=facing=start.yaw;pitch=start.pitch;
+    third=false;
+    $('view').textContent='一人称';
+  }
   const gameLoop = new GameLoop(update, render, 60);
   gameLoop.start();
 }
