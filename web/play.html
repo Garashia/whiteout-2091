@@ -1,0 +1,30 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 / WHITEOUT 2091</title>
+<style>
+*{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}
+body{margin:0;background:#10152d;color:white;font: bold 13px system-ui;overflow:hidden;--c:#89fff3}
+canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}
+header,nav,footer,#pad,#run,#atlas{position:absolute}
+header,nav{top:max(18px,env(safe-area-inset-top))}
+header{left:18px;text-shadow:1px 2px 4px #000;border-left:3px solid var(--c);padding:4px 12px;background:linear-gradient(90deg,#070f28ec,transparent)}
+b{font-size:21px;letter-spacing:3px}small{display:block;color:var(--c);font: bold 10px monospace;letter-spacing:2px;margin:3px 0}
+nav{right:16px;display:flex;gap:7px}button{background:#0c193ce0;border:1px solid #b7f4ff88;color:#fff;padding:11px;font:inherit;border-radius:10px;cursor:pointer}
+button:active,.active{color:#001732;background:var(--c)}footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#07112dc9;padding:8px 13px;border-radius:5px;font:12px monospace;white-space:nowrap}
+#pad,#run{bottom:max(44px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center}
+#pad{left:24px;width:108px;height:108px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
+i{border:2px solid #affffc;background:#7ceef879;width:42px;height:42px;border-radius:50%}
+#run{right:25px;width:79px;height:79px;color:var(--c);font: bold 14px monospace;letter-spacing:1px}
+#run.active{background:#197089}
+#atlas{inset:0;background:#060d23ed;overflow:auto;touch-action:pan-y;text-align:center;padding:6vh 12px}
+#atlas[hidden]{display:none}#atlas button{margin:6px;padding:14px}#spots{max-width:460px;margin:auto;display:grid;grid-template-columns:1fr 1fr}
+@media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
+@media(max-width:480px){nav{gap:4px;right:9px}button{padding:10px 8px}header{left:9px;padding-left:7px}b{font-size:17px}small{letter-spacing:1px}}
+</style>
+<canvas id="city"></canvas>
+<header><small>WHITEOUT / 2091</small><b id="zone"></b><small id="pos"></small></header>
+<nav><button id="map">街区移動</button><button id="quality">自動</button><button id="pause">Ⅱ</button></nav>
+<div id="pad"><i></i></div><button id="run">RUN</button><footer id="hint">ドラッグで移動　＋　RUN で疾走</footer>
+<section id="atlas" hidden><small>SAPPORO / TRANSIT</small><h2>行き先を選択</h2><div id="spots"></div><button id="back">街に戻る</button></section>
+<script type="module">
+import {start} from './game.js';
+start();
+</script></html>
