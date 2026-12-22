@@ -1,15 +1,13 @@
 # WHITEOUT 2091 • 雪都札幌
 
-[日本語](README.ja.md) · [Play in your browser](https://garashia.github.io/whiteout-2091/)
+[Play 3D](https://garashia.github.io/whiteout-2091/) · [Classic 2D](https://garashia.github.io/whiteout-2091/classic.html) · [日本語](README.ja.md)
 
-Explore a fictional Sapporo in a blizzard. Follow a tram through neon streets or jump to the canal and wander toward the outskirts. No quests or scores yet.
+Walk a frozen neon grid in a fictional Sapporo. No missions yet.
 
-Drag to walk and hold RUN with another finger to sprint. On desktop use WASD or arrows, Shift to sprint and M for nine transit stops. The quality button cycles between automatic, light and heavy snow.
+Move on the left, drag on the right to look around, hold RUN to sprint. Desktop controls are WASD, mouse drag, Shift and M. Tap the camera label to switch perspectives. 街区移動 opens nine destinations.
 
-## Development
+High quality (高画質) traces a single reflection ray through up to six grid cells per wet street pixel against simplified buildings. Screen-space bloom, radial light shafts and a vignette complete the night scene. Auto (自動) can switch to light mode (軽量), reducing resolution, snowfall and draw distance and disabling ray tracing and expensive post effects.
 
-This [Carol](https://github.com/Garashia/carol-engine) project uses a custom Canvas 2D loop. The city lives in web/game.js, outside the stock scene editor. Nearby blocks are cached and automatic mode reduces snow and frame rate under sustained load.
+Serve the repository root with `python3 -m http.server 8080`. Open http://localhost:8080/ in a WebGL browser. The game loads Three.js 0.160.0 from jsDelivr. Edit web/city.js for the scene and web/play.html for the UI, then run `python3 export.py` to refresh the root entry point. Classic is an independent offline HTML snapshot.
 
-Run `python3 -m http.server 8080 -d web` and open http://localhost:8080/play.html. Edit web/play.html and web/game.js, then run `python3 export.py` to rebuild the standalone index.html for GitHub Pages. No network assets or API keys required.
-
-Carol runtime included under MIT-0. See [LICENSE](LICENSE).
+Built with a custom Three.js loop and [Carol](https://github.com/Garashia/carol-engine) runtime helpers. See [LICENSE](LICENSE).

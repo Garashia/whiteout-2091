@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}
 body{margin:0;background:#10152d;color:white;font: bold 13px system-ui;overflow:hidden;--c:#89fff3}
-canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}
+canvas{position:absolute;width:100%;height:100%;display:block}
 header,nav,footer,#pad,#run,#atlas{position:absolute}
 header,nav{top:max(18px,env(safe-area-inset-top))}
 header{left:18px;text-shadow:1px 2px 4px #000;border-left:3px solid var(--c);padding:4px 12px;background:linear-gradient(90deg,#070f28ec,transparent)}
@@ -18,13 +18,15 @@ i{border:2px solid #affffc;background:#7ceef879;width:42px;height:42px;border-ra
 #atlas[hidden]{display:none}#atlas button{margin:6px;padding:14px}#spots{max-width:460px;margin:auto;display:grid;grid-template-columns:1fr 1fr}
 @media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
 @media(max-width:480px){nav{gap:4px;right:9px}button{padding:10px 8px}header{left:9px;padding-left:7px}b{font-size:17px}small{letter-spacing:1px}}
-</style>
+@media(max-width:530px){nav{top:88px}button{font-size:12px}} #atlas *{touch-action:pan-y} </style>
 <canvas id="city"></canvas>
 <header><small>WHITEOUT / 2091</small><b id="zone"></b><small id="pos"></small></header>
-<nav><button id="map">街区移動</button><button id="quality">自動</button><button id="pause">Ⅱ</button></nav>
-<div id="pad"><i></i></div><button id="run">RUN</button><footer id="hint">ドラッグで移動　＋　RUN で疾走</footer>
+<nav><button id="view">一人称</button><button id="map">街区移動</button><button id="quality">自動</button><button id="pause">Ⅱ</button></nav>
+<div id="pad"><i></i></div><button id="run">RUN</button><footer id="hint">左で移動　右で視点　RUN 疾走</footer>
 <section id="atlas" hidden><small>SAPPORO / TRANSIT</small><h2>行き先を選択</h2><div id="spots"></div><button id="back">街に戻る</button></section>
 <script type="module">
-import {start} from './game.js';
-start();
+import('./city.js').then(m=>m.start()).catch(e=>{
+ console.error(e);
+ document.querySelector('footer').innerHTML='<a style="color:white" href="./classic.html">3D 起動失敗 ・ 2D版を開く</a>';
+});
 </script></html>
