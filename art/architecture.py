@@ -37,7 +37,10 @@ gb.inputs['Base Color'].default_value=(.12,.43,.58,1)
 gb.inputs['Alpha'].default_value=.23
 gb.inputs['Roughness'].default_value=.12
 gb.inputs['Metallic'].default_value=.23
-glass.surface_render_method='BLENDED'
+if hasattr(glass, 'surface_render_method'):
+    glass.surface_render_method='BLENDED'
+else:
+    glass.blend_method='BLEND'
 glass.use_backface_culling=False
 # Use local face loops so each part stays individually selectable in Edit Mode.
 verts=[]; faces=[]; tex=[]

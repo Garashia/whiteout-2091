@@ -201,8 +201,8 @@ export function start() {
   });
 
   const particles = Array.from({length: 680}, () => [Math.random(), Math.random(), Math.random()]);
-  const hero = ['    kkkkk   ', '   kwwwwwk  ', '  kwwoooooK ', '  kwoooooook', '  koKKKKKKKk', '  koKcCccKKk', '  koKKKKKKk ', '   koooook  ', '  krrRRrrrk ', ' kkoooooookk', ' kwokkkkokwk', ' kkoKCCKookk', '  koKKKKook ', '  koooooook ', '   kkk kkk  '];
-  const colors = {k: '#090e23', K: '#283156', w: '#fff1cd', o: '#ff9b35', r: '#ff315d', R: '#ff9972', C: '#ebffff', c: mint};
+  const hero = ['   krrrrk   ', '  khhhhhhk  ', ' khhhhhhhhk ', ' khhsssshkk ', ' khscsscshk ', '  kssssssk  ', '  krrrrrrrk ', ' kwwwwwwwwkk', ' kwKwwwwKkwk', ' kkKKKKKKkkk', '  kKKgKKKkk ', '  kKKKKKKkk ', '  kbbkkkkbb ', '   kkk kkk  ', '   kkk kkk  '];
+  const colors = {k: '#090e23', K: '#244277', h: '#bfd6f6', s: '#ffe8d8', w: '#fff7e7', r: '#ff2542', g: '#ffca61', b: '#1d2347', c: '#16aeed'};
   let walking = 0;
 
   function update(dt) {

@@ -32,8 +32,27 @@ def add_suit(Joint, denim, sleeve, collar):
 
     def arm_point(name, p):
         start, pivot, axis, rotation, length = arm_maps[name]
-        along = axis.dot(p-start) * axis
-        return pivot + rotation @ (along*length + (p-start-along)*1.78)
+        along_t = axis.dot(p - start)
+        along = along_t * axis
+        radial = p - start - along
+        r = radial.length
+        base_r = r * 1.72
+        if r > 1e-6:
+            u = max(0.0, min(1.0, (along_t * length) / 0.29))
+            is_upper = name.startswith("Arm")
+            if is_upper:
+                # Fade in smoothly past the deltoid/torso blend zone so the shoulder seam stays 100% flush
+                t = max(0.0, min(1.0, (u - 0.12) / 0.26))
+                fade = t * t * (3.0 - 2.0 * t)
+                target_r = 0.056 - 0.008 * u
+                smooth_r = base_r + 0.62 * fade * (target_r - base_r)
+            else:
+                target_r = 0.047 + 0.003 * np.sin(np.pi * u) - 0.005 * u
+                smooth_r = base_r + 0.65 * (target_r - base_r)
+            radial = radial * (smooth_r / r)
+        else:
+            radial = radial * 1.72
+        return pivot + rotation @ (along * length + radial)
 
     # Height, lateral scale, displacement towards the midline, sagittal
     # centre in source coordinates, depth scale and forward offset.
@@ -92,6 +111,11 @@ def add_suit(Joint, denim, sleeve, collar):
                 t = min(1,(base.z-1.012)/.057,(1.408-base.z)/.146)
                 base.x *= 1-.14*t
                 base.y *= 1-.32*t
+            if 1.24 < base.z < 1.468 and base.y > 0 and abs(base.x) < 0.105:
+                # Tuck inner lining cleanly behind the deep 3D V-neck sternum cleavage
+                cx = max(0.0, 1.0 - (abs(base.x) / 0.105) ** 2)
+                cz = min(1.0, (base.z - 1.24) / 0.045, (1.468 - base.z) / 0.025)
+                base.y -= 0.042 * cx * max(0.0, cz)
         suit.vertices.append(base)
         blends.append(weights)
         arm.append(influence)

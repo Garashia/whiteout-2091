@@ -53,8 +53,8 @@ export function installDistrict(T,scene,player,trams,snow) {
     try {
       const {GLTFLoader}=await module;
       const url=new URL('./assets/'+name+'.glb',import.meta.url);
-      // Keep cached copies of the previous rig out of this portrait revision.
-      if (name==='courier') url.searchParams.set('v','39390aa5');
+      // Keep cached copies of the previous rig out of this animated revision.
+      if (name==='courier') url.searchParams.set('v','mio2091v2');
       const model=await new GLTFLoader().loadAsync(url.href);
       status(name,'ready');
       return model;

@@ -278,26 +278,34 @@ def add_head(parent):
     hair.finish()
     fringe_occlusion(hair,head)
 
-    # Flexible high tail. The longest locks arc away from the collar.
+    # Flexible 2-link high ponytail (RelayPony -> RelayPonyTip) so hair waves from root to tip!
     tail=Part('RelayPony',(0,-.138,1.757),head,mat)
+    tip=Part('RelayPonyTip',(0,-.236,1.508),None,mat)
     for s in (-1,1):
-        # Alternate broad and narrow sections over the back of the ponytail.
+        # Upper arc on RelayPony (root tie z=1757 down to mid-tail z=1490)
         strand(tail,0,[(s*4,-153,1752,8,7),(s*17,-216,1746,17,14),
-                    (s*31,-263,1655,16,11),(s*54,-263,1510,15,10),
-                    (s*49+21,-243,1388,12,7),(s*24+48,-268,1219+s*31,.3,.3)])
+                       (s*31,-260,1655,16,11),(s*48,-258,1506,13,9)])
         strand(tail,0,[(s*13,-166,1758,4,4),(s*37,-226,1731,7,7),
-                    (s*64,-245,1654,8,6),(s*81,-242,1577,6,5),
-                    (s*68,-250,1473,.3,.3)])
+                       (s*64,-245,1654,8,6),(s*81,-242,1577,6,5),
+                       (s*68,-250,1473,.3,.3)])
+        strand(tail,1,[(s*25,-139,1754,12,14),(s*87,-184,1716,15,10),
+                       (s*137,-198,1566,8,5),(s*167,-194,1540,1,1)])
+        # Lower flowing locks on RelayPonyTip (overlapping cleanly from z=1530 down to tips z=1152..1412)
+        strand(tip,0,[(s*44,-256,1532,12,8),(s*52,-256,1492,14,9),
+                      (s*49+21,-243,1388,12,7),(s*24+48,-268,1219+s*31,.3,.3)])
         for i in range(5):
             c=(0,1,0,2,3)[i]
-            pos=[(s*9,-139,1757,16,18),
-                 (s*(11+15*i),-196+13*i,1766-18*i,27,26),
-                 (s*(27+17*i),-242+18*i,1667-22*i,35-2*i,22),
-                 (s*(27+16*i),-242+10*i,1520-14*i,31-2*i,21),
-                 (s*(46+15*i)+23,-215-7*i,1378+22*i,27-2*i,16),
-                 (s*(24+29*i)+43,-255,1152+65*i+23*s,.3,.3)]
-            strand(tail,c,pos)
-        strand(tail,1,[(s*25,-139,1754,12,14),(s*87,-184,1716,15,10),
-               (s*137,-198,1566,8,5),(s*167,-194,1540,1,1)])
-    tail.finish()
+            strand(tail,c,[(s*9,-139,1757,16,18),
+                           (s*(11+15*i),-196+13*i,1766-18*i,27,26),
+                           (s*(27+17*i),-242+18*i,1667-22*i,35-2*i,22),
+                           (s*(27+16*i),-240+10*i,1504-10*i,27-2*i,18)])
+            strand(tip,c,[(s*(26+16*i),-238+10*i,1534-10*i,25-2*i,16),
+                          (s*(36+15*i)+10,-228+4*i,1456+6*i,28-2*i,18),
+                          (s*(46+15*i)+23,-215-7*i,1378+22*i,26-2*i,15),
+                          (s*(24+29*i)+43,-255,1152+65*i+23*s,.3,.3)])
+    pony_obj=tail.finish()
+    tip.obj.parent=pony_obj
+    bpy.context.view_layer.update()
+    tip.obj.location=tip.base-pony_obj.matrix_world.translation
+    tip.finish()
     return head

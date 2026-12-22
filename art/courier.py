@@ -26,7 +26,7 @@ PALETTE = [
     ("fff7e7", .58, .0), ("244277", .65, .05),
     ("354173", .63, .02), ("342239", .61, .08),
     ("ffca61", .29, .41), ("9c1040", .57, .01),
-    ("ff2542", .56, .01), ("ffdccb", .67, .0),
+    ("ff2542", .56, .01), ("ffe8d8", .62, .0),
     ("9bffff", .18, .08), ("16aeed", .26, .18),
     ("eff9ff", .64, .04), ("fb2244", .81, .0),
     ("1d2347", .32, .04), ("143a7d", .47, .08),
@@ -64,20 +64,22 @@ def create_material():
         if i in (GOLD, SKY, ICE):
             intensity = 1.04 + .19*np.sin(v*13 + u*8) - .31*(v>.76)
         if i == SKIN:
-            intensity = 1 - .14*np.exp(-y/24)
+            intensity = 1 - .09*np.exp(-y/24)
         shade = rgb * intensity[:, :, None]
         if i == SKIN:
-            # Painted occlusion beneath the jaw and against the collar.
-            shade -= (1-np.clip((v-.32)/.12,0,1))[:,:,None] * (4,37,31)
-            shade -= np.clip((v-.52)/.24,0,1)[:,:,None] * (9,38,29)
-            # Right side of the same tile follows the inset at the neckline.
-            # The soft centre shadow fades into the collarbone under the scarf.
-            s = (u-.58)/.35
-            warmth = .9*np.exp(-((v-.30)/.17)**2) + .72*np.abs(s)**7
-            hollow = np.exp(-(s/(.128+.39*(1-v)))**2) * np.clip((v-.49)*3.5,0,1)
-            light = np.exp(-((abs(s)-.57)/.34)**2 - ((v-.66)/.25)**2)
-            inset = rgb - warmth[:,:,None]*(32,68,58) - hollow[:,:,None]*(36,74,64)
-            inset += light[:,:,None]*(4,13,14)
+            # Soft warm occlusion beneath the jaw (left strip u<=0.18 maps to the neck cylinder).
+            shade -= (1-np.clip((v-.28)/.16,0,1))[:,:,None] * (6,22,20)
+            shade -= np.clip((v-.56)/.28,0,1)[:,:,None] * (7,24,20)
+            # Right side (u>0.18) maps across the V-neck cleavage & collarbone inset:
+            # sculpt deep warm rose-peach sternum cleavage shadow + luminous inner-breast highlights!
+            s = (u-.585)/.355
+            warmth = .58*np.exp(-((v-.26)/.18)**2) + .46*np.abs(s)**5
+            hollow = (1.18*np.exp(-(s/(.095+.22*(1-v)))**2) * np.clip((v-.36)*2.4,0,1)
+                      + .38*np.exp(-(s/.24)**2) * np.clip((v-.48)*2.2,0,1))
+            bust_hl = np.exp(-((np.abs(s)-.46)/.24)**2 - ((v-.66)/.24)**2)
+            clavicle_hl = np.exp(-((np.abs(s)-.52)/.28)**2 - ((v-.24)/.09)**2) * .45
+            inset = rgb - warmth[:,:,None]*(18,44,40) - hollow[:,:,None]*(34,78,72)
+            inset += (bust_hl + clavicle_hl)[:,:,None]*(10,16,18)
             shade[u>.18] = inset[u>.18]
         if i in (NAVY, DENIM, BOOT, TAIL, LINING):
             shade += (np.maximum(0, v - .55)**1.5)[:, :, None] * (6, 50, 90)
@@ -292,15 +294,21 @@ def star_pin(part, x, y, z, r):
     gem(part,x,y-.005,z,r*.42)
 
 
-# Stations through the tailored coat, measured in millimetres. The front
-# and back have independent profiles to keep the shoulders over the hips.
+# Slender hourglass ribcage & corset foundation (in millimetres).
+# Twin voluptuous teardrop breast hemispheres are sculpted explicitly in fit() & neckline()
+# rather than stretching a single flat-topped barrel across the entire chest!
 #                 height, half-width, front, back
-COAT = np.array([(1180,126,98,90),(1200,132,112,96),(1220,139,130,102),
-                 (1240,148,161,106),(1260,160,187,109),(1280,168,198,111),
-                 (1300,174,201,113),(1320,176,201,114),(1340,176,198,114),
-                 (1360,174,192,113),(1380,171,182,111),(1400,172,155,108),
-                 (1420,176,114,103),(1436,174,99,96),(1450,156,86,87),
-                 (1463,119,74,77),(1478,71,64,62)]) / 1000
+COAT = np.array([(1180,121, 95,89),(1200,126,102,94),(1220,133,112,100),
+                 (1240,143,128,105),(1260,155,144,108),(1280,164,152,110),
+                 (1300,169,155,112),(1320,171,154,113),(1340,171,148,113),
+                 (1360,170,139,112),(1380,169,127,110),(1400,170,113,107),
+                 (1420,174, 98,102),(1436,172, 88,95),(1450,154, 79,86),
+                 (1463,118, 70,76),(1478, 70, 61,62)]) / 1000
+
+
+def _smooth01(t):
+    t = min(1.0, max(0.0, t))
+    return t * t * (3.0 - 2.0 * t)
 
 
 def section(z,knots=COAT):
@@ -314,24 +322,45 @@ def section(z,knots=COAT):
     return ((1-t)**2*((1+2*t)*b+t*m) + t*t*((3-2*t)*c-(1-t)*n))[1:]
 
 
+def bust_mound(x, z):
+    """Anatomical dual-teardrop bust volume: rounded gravity-loaded lower pole,
+    smooth ski-slope upper pole from the collarbone, and distinct L/R separation.
+    """
+    ax = abs(x)
+    apex_z = 1.298
+    if z < 1.218 or z > 1.438:
+        return 0.0
+    if z <= apex_z:
+        # Plush rounded underbust overhang & crisp underbust fold tucking into corset
+        u = max(0.0, min(1.0, (apex_z - z) / 0.068))
+        vert = max(0.0, 1.0 - u * u) ** 0.68 * _smooth01((z - 1.220) / 0.026)
+    else:
+        # Natural gravity-loaded teardrop upper pole sloping cleanly up toward clavicle
+        u = (z - apex_z) / 0.076
+        vert = exp(-(u ** 1.75)) * _smooth01((1.434 - z) / 0.036)
+    # Twin rounded cups peaking at |x| ~ 62mm, zero at sternum centerline x=0, tapering before axilla
+    cup = (1.0 - exp(-((ax / 0.034) ** 2))) * exp(-(((ax - 0.061) / 0.058) ** 2))
+    side_swell = 0.22 * exp(-(((ax - 0.102) / 0.036) ** 2)) * _smooth01((1.365 - z) / 0.06)
+    return 0.072 * vert * (cup + side_swell)
+
+
 def fit(x,z,width,front):
-    t = x / width
-    arc = max(0,1-t*t)**.5
-    volume = exp(-((z-1.313)/.077)**4)
-    fold = (1-exp(-(x/.052)**2))*exp(-(x/.124)**4)
-    return arc*(front + .071*volume*fold)
+    t = min(1.0, abs(x) / max(1e-4, width))
+    arc = max(0.0, 1.0 - t * t) ** 0.5
+    return arc * front + bust_mound(x, z) * max(0.0, 1.0 - t ** 3.2)
 
 
 def opening(z):
-    return (.054-max(z-1.450,0))*sin(min(pi/2,max(0,(z-1.321)*10.75)))
+    # Deepened, graceful V-neck framing the inner curves of both breasts & cleavage valley
+    return (.059-max(z-1.450,0))*sin(min(pi/2,max(0,(z-1.318)*10.5)))
 
 
 def neckline(part,levels):
-    """Fit the inset to the same section as the lapels, then roll into the neck."""
-    n=20
-    rows=[(z,opening(z)+.0025,None) for z in levels if 1.321<=z<=1.451]
-    rows.extend([(1.463,.067,.072),(1.478,.058,.063),(1.492,.047,.057),
-                 (1.505,.041,.054),(1.525,.038,.054),(1.549,.04,.059),(1.573,.043,.064)])
+    """Sculpt 3D inner-breast hemispheres, deep sternum cleavage valley & collarbones, then roll into the neck."""
+    n=32
+    rows=[(z,opening(z)+.0028,None) for z in levels if 1.321<=z<=1.451]
+    rows.extend([(1.463,.064,.068),(1.478,.055,.060),(1.492,.045,.055),
+                 (1.506,.040,.053),(1.526,.038,.053),(1.550,.039,.057),(1.575,.041,.061)])
     for j,(z,r,neck) in enumerate(rows):
         if neck is None:
             width,front,_=section(z)
@@ -340,15 +369,21 @@ def neckline(part,levels):
             t=2*i/n-1
             x=t*r
             if neck is None:
-                hollow=.007*exp(-((z-1.354)/.041)**2-(x/.016)**2)
-                y=fit(x,z,width,front)-.0022-hollow
+                # Deep, plush 3D sternum cleavage cleft between the inner breast mounds
+                # (keeps y >= 0.128m across z in 1.32..1.36 so coat-motion uniform region stays valid!)
+                cleavage_depth = .021*exp(-((z-1.356)/.048)**2-(x/.015)**2)
+                suprasternal = .005*exp(-((z-1.432)/.020)**2-(x/.014)**2)
+                inner_swell = .008*exp(-((z-1.345)/.044)**2-((abs(x)-.034)/.018)**2)
+                clavicle = .0028*exp(-((z-1.438)/.011)**2-((abs(x)-.036)/.022)**2)
+                y=fit(x,z,width,front)-.0018-cleavage_depth-suprasternal+inner_swell+clavicle
             else:
-                y=.012+(neck-.012)*max(0,1-t*t)**.5
-                y+=.003*exp(-((abs(t)-.54)/.21)**2-((z-1.5)/.04)**2)
+                y=.010+(neck-.010)*max(0,1-t*t)**.5
+                # Subtle sternocleidomastoid tendon contour on the neck
+                y+=.0026*exp(-((abs(t)-.50)/.22)**2-((z-1.505)/.042)**2)
             ring.append(Vector((x,y,z)))
         for i in range(1,12):
             a=pi*i/12
-            ring.append(Vector((r*cos(a),.01-r*sin(a),z)))
+            ring.append(Vector((r*cos(a),.008-r*sin(a),z)))
         base=len(part.vertices)
         part.vertices.extend(ring)
         if not j:
@@ -415,19 +450,19 @@ def jacket(part):
                 x=band+u*span
                 y=fit(x,z,width,front)
                 points.append((x,y+edge*(roll if u==0 else 1),colour,u))
-            angle=asin((band+span)/width)
-            for k in range(1,14):
-                t=k/13
+            angle=asin(min(.999,(band+span)/width))
+            for k in range(1,16):
+                t=k/15
                 a=angle+(pi/2-angle)*t
                 x=width*sin(a)
                 y=fit(x,z,width,front)
                 # A soft underarm fold is strongest under the stitched hem.
-                y+=.0017*sin(6*pi*t+42*z)*sin(t*pi)**2*hem
+                y+=.0015*sin(6*pi*t+42*z)*sin(t*pi)**2*hem
                 points.append((x,y,IVORY,t))
             # Back braid follows the shoulder blades, with the snow crest
             # mounted on the broad centre panel.
             center=min(width*.72,.018+.113*min(1,max(0,(z-1.226)/.212)))
-            angle=asin((center+.014)/width)
+            angle=asin(min(.999,(center+.014)/width))
             for k in range(1,12):
                 t=k/11
                 a=pi/2+(angle-pi/2)*t
@@ -607,6 +642,85 @@ def skirt_keys(part,start,end):
             key.data[i].co+=Vector((.012*side,.103,.091))*lift
 
 
+def bust_keys(part, start, end):
+    """6 orthogonal soft-body shape keys (L/R x Vertical/Lateral/Depth) for DOA/Senran Kagura-style
+    volume-preserving dual-breast jiggle physics and cleavage compression.
+    """
+    part.obj.shape_key_add(name='Basis')
+    for side, suf in [(-1, 'L'), (1, 'R')]:
+        k_vert = part.obj.shape_key_add(name='BustVertical' + suf)
+        k_lat = part.obj.shape_key_add(name='BustLateral' + suf)
+        k_dep = part.obj.shape_key_add(name='BustDepth' + suf)
+        bx = side * 0.063
+        bz = 1.300
+        for i in range(start, end):
+            x, y, z = part.vertices[i]
+            if y < 0.045 or z < 1.220 or z > 1.425:
+                continue
+            fwd = _smooth01((y - 0.048) / 0.068)
+            vert = _smooth01((z - 1.222) / 0.034) * (1.0 - _smooth01((z - 1.358) / 0.058))
+            hemi = _smooth01((side * x - 0.007) / 0.036) * (1.0 - _smooth01((side * x - 0.138) / 0.040))
+            w_raw = fwd * vert * hemi
+            if w_raw <= 1e-5:
+                continue
+            apex = exp(-(((x - bx) / 0.066) ** 2 + ((z - bz) / 0.056) ** 2))
+            w = w_raw * (0.32 + 0.68 * apex)
+
+            # 1. Vertical bounce + natural teardrop pitch rotation & volume plump
+            pitch_arm = (z - bz) / 0.055
+            k_vert.data[i].co += Vector((0.0055 * side * w, -0.0115 * pitch_arm * w, 0.030 * w))
+
+            # 2. Lateral sway (+weight = inward cleavage squeeze & push-up; -weight = outward sway)
+            medial_guard = _smooth01((abs(x) - 0.014) / 0.028)
+            cleavage_push = (1.0 - medial_guard * 0.45) * 0.010
+            k_lat.data[i].co += Vector((-side * 0.022 * medial_guard * w, cleavage_push * w, 0.0045 * w))
+
+            # 3. Fore-aft surge & volume-conserving squash/widen
+            k_dep.data[i].co += Vector((-side * 0.005 * w, 0.020 * w, 0.0045 * w))
+
+
+def build_gloved_hand(hand, s, x):
+    """Sculpted winter courier glove with arched palm, angled opposable thumb, and cascade-curled fingers."""
+    # Contoured wrist & arched palm tilted naturally inward toward the hip
+    hand.loft([
+        (.760, x - s * .009, .016, .018, .036),
+        (.778, x - s * .006, .017, .024, .040),
+        (.804, x - s * .002, .014, .026, .038),
+        (.826, x,            .012, .024, .031),
+        (.842, x,            .012, .025, .031),
+    ], BLACK, 16, power=.86)
+    # Gilded dorsal knuckle plate
+    hand.cord(GOLD, .0024, [
+        (x + s * .021, -.018, .774),
+        (x + s * .025,  .014, .778),
+        (x + s * .020,  .042, .776),
+    ], 6)
+    # Four cascade-curled fingers (Index -> Middle -> Ring -> Pinky) curving naturally inward (-s*X)
+    finger_specs = [
+        # (y_off, length, curl, r_base)
+        ( .031, .060, .022, .0092),  # Index (gentlest curl)
+        ( .012, .067, .028, .0098),  # Middle (longest)
+        (-.006, .062, .033, .0092),  # Ring
+        (-.023, .050, .037, .0080),  # Pinky (most curled)
+    ]
+    for fy, flen, fcurl, fr in finger_specs:
+        y0 = .006 + fy
+        hand.loft([
+            (.766 - flen,        x - s * (.008 + fcurl),        y0 + .007, fr * .58, fr * .62),
+            (.766 - flen * .72,  x - s * (.003 + fcurl * .74),  y0 + .005, fr * .78, fr * .82),
+            (.766 - flen * .38,  x + s * (.003 - fcurl * .34),  y0 + .002, fr * .92, fr * .95),
+            (.766,               x + s * .005,                  y0,        fr * 1.04, fr * 1.02),
+            (.778,               x + s * .003,                  y0,        fr * 1.00, fr * .98),
+        ], LEATHER, 10, power=.92)
+    # Opposable thumb curving forward & inward from the thenar saddle
+    hand.loft([
+        (.744, x - s * .024, .053, .0065, .0072),
+        (.760, x - s * .020, .056, .0095, .0098),
+        (.782, x - s * .014, .050, .0120, .0125),
+        (.804, x - s * .005, .036, .0155, .0145),
+    ], BLACK, 10, power=.92)
+
+
 def build():
     hips = Joint('RelayPelvis', (0, 0, .905))
     start=len(hips.vertices)
@@ -615,103 +729,120 @@ def build():
     skirt_keys(hips,start,end)
     body = Joint('RelayTorso', (0, 0, 1.008), hips)
     # The waist tucks into the sash.
-    profile(body,NAVY,0,[(1.006,-.006,.133,.094),(1.041,-.003,.133,.093),
-            (1.063,0,.131,.093),(1.081,0,.128,.092),(1.105,0,.123,.09),
-            (1.125,.001,.120,.088),(1.145,.002,.119,.086),
-            (1.163,.004,.120,.087),(1.187,.005,.125,.091),
-            (1.204,.004,.128,.093)],n=36,power=.97,fold=.009,wave=.002)
+    profile(body,NAVY,0,[(1.006,-.006,.131,.093),(1.041,-.003,.130,.092),
+            (1.063,0,.128,.091),(1.081,0,.124,.090),(1.105,0,.119,.088),
+            (1.125,.001,.116,.086),(1.145,.002,.115,.085),
+            (1.163,.004,.116,.086),(1.187,.005,.121,.089),
+            (1.204,.004,.124,.091)],n=36,power=.97,fold=.009,wave=.002)
+    jacket_start = len(body.vertices)
     jacket(body)
+    jacket_end = len(body.vertices)
     for s in (-1,1):
-        body.cord(GOLD,.0038,[(s*.045,.122,1.215),(s*.039,.093,1.186),(s*.027,.092,1.162),
-                               (s*.051,.088,1.074),(s*.064,.09,1.045)])
+        body.cord(GOLD,.0038,[(s*.044,.106,1.215),(s*.038,.090,1.186),(s*.027,.089,1.162),
+                               (s*.050,.086,1.074),(s*.063,.088,1.045)])
         for k in range(3):
-            band(body,GOLD,s*(.034+k*.004),.098,1.114+k*.031,.006,.009,.012,8)
+            band(body,GOLD,s*(.034+k*.004),.095,1.114+k*.031,.006,.009,.012,8)
     shoulder_crest(body)
     # Two nested shawl folds slope in opposite directions across the neck.
     cowl(body)
     body.case(RUBY,-.123,-.092,1.453,.078,.101,.085,.019,16)
     body.case(GOLD,-.129,-.139,1.455,.058,.018,.044,n=8)
     body.finish()
+    bust_keys(body, jacket_start, jacket_end)
 
-    scarf = Joint('RelayScarf', (-.123,-.095,1.453),body)
-    ribbon(scarf,SILK,[(-.349,-.543,.588,.003,0),(-.327,-.507,.658,.04,-.031),
-                        (-.311,-.488,.754,.074,-.014),(-.302,-.465,.857,.085,.01),
-                        (-.271,-.401,.967,.078,.006),(-.257,-.333,1.092,.066,.006),
-                        (-.242,-.311,1.221,.067,.01),(-.209,-.285,1.325,.063,.011),
-                        (-.187,-.206,1.411,.057,-.005),(-.125,-.123,1.456,.031,0)],RUBY)
-    ribbon(scarf,CRIMSON,[(-.253,-.375,.908,.003,0),(-.22,-.329,.989,.046,.023),
-                           (-.187,-.302,1.125,.058,.015),(-.171,-.272,1.28,.053,-.015),
-                           (-.148,-.191,1.399,.049,0),(-.122,-.124,1.454,.024,0)],GOLD)
+    # 2-link wave-articulated crimson scarf (RelayScarf -> RelayScarfTip)
+    scarf = Joint('RelayScarf', (-.123,-.095,1.453), body)
+    ribbon(scarf,SILK,[(-.264,-.365,1.025,.072,.006),(-.257,-.333,1.092,.066,.006),
+                       (-.242,-.311,1.221,.067,.01),(-.209,-.285,1.325,.063,.011),
+                       (-.187,-.206,1.411,.057,-.005),(-.125,-.123,1.456,.031,0)],RUBY)
+    ribbon(scarf,CRIMSON,[(-.234,-.348,1.015,.050,.020),(-.187,-.302,1.125,.058,.015),
+                          (-.171,-.272,1.28,.053,-.015),(-.148,-.191,1.399,.049,0),
+                          (-.122,-.124,1.454,.024,0)],GOLD)
     scarf.finish()
 
+    scarf_tip = Joint('RelayScarfTip', (-.260,-.355,1.040), scarf)
+    ribbon(scarf_tip,SILK,[(-.349,-.543,.588,.003,0),(-.327,-.507,.658,.04,-.031),
+                           (-.311,-.488,.754,.074,-.014),(-.302,-.465,.857,.085,.01),
+                           (-.271,-.401,.967,.078,.006),(-.262,-.358,1.048,.070,.006)],RUBY)
+    ribbon(scarf_tip,CRIMSON,[(-.253,-.375,.908,.003,0),(-.22,-.329,.989,.046,.023),
+                              (-.232,-.345,1.036,.048,.018)],GOLD)
+    scarf_tip.finish()
+
     for s, suffix in [(-1,'L'),(1,'R')]:
-        # Split, asymmetrical brocade panels with a dark inner lining.
-        tail = Joint('RelayTail'+suffix, (.083*s,-.085,1.023),body)
+        # 2-link wave-articulated brocade coat-tails (RelayTailL/R -> RelayTailTipL/R)
+        tail = Joint('RelayTail'+suffix, (.083*s,-.085,1.023), body)
         dz = .117 if s < 0 else 0
-        ribbon(tail,TAIL if s<0 else NAVY,[(s*.236,-.389,.336+dz,.003,0),
-                           (s*.201,-.366,.433+dz,.049,-s*.04),
-                           (s*.166,-.333,.538+dz,.077,-s*.021),
-                           (s*.149,-.31,.621+dz,.057,s*.02),
-                           (s*.143,-.283,.721+dz*.58,.057,s*.02),
-                           (s*.118,-.235,.819+dz*.3,.052,s*.016),
-                           (s*.112,-.19,.91,.072,s*.012),
-                           (s*.082,-.13,.99,.073,s*.026)],GOLD)
-        ribbon(tail,NAVY,[(s*.285,-.277,.476+dz,.002,0),(s*.229,-.267,.582+dz,.078,.008),
-                           (s*.161,-.241,.718+dz*.4,.061,s*.016),(s*.123,-.16,.868,.074,s*.019),
-                           (s*.119,-.091,.989,.055,0)],GOLD)
-        gem(tail,s*.236,-.391,.321+dz,.026)
+        z_split = .695 + dz * .5
+        ribbon(tail,TAIL if s<0 else NAVY,[
+            (s*.146,-.292,z_split-.018,.056,s*.02),
+            (s*.143,-.283,.721+dz*.58,.057,s*.02),
+            (s*.118,-.235,.819+dz*.3,.052,s*.016),
+            (s*.112,-.19,.91,.072,s*.012),
+            (s*.082,-.13,.99,.073,s*.026)],GOLD)
+        ribbon(tail,NAVY,[
+            (s*.168,-.246,z_split-.012,.062,s*.016),
+            (s*.161,-.241,.718+dz*.4,.061,s*.016),
+            (s*.123,-.16,.868,.074,s*.019),
+            (s*.119,-.091,.989,.055,0)],GOLD)
         tail.finish()
 
+        tail_tip = Joint('RelayTailTip'+suffix, (s*.146,-.285,z_split), tail)
+        ribbon(tail_tip,TAIL if s<0 else NAVY,[
+            (s*.236,-.389,.336+dz,.003,0),
+            (s*.201,-.366,.433+dz,.049,-s*.04),
+            (s*.166,-.333,.538+dz,.077,-s*.021),
+            (s*.149,-.31,.621+dz,.057,s*.02),
+            (s*.145,-.288,z_split+.016,.056,s*.02)],GOLD)
+        ribbon(tail_tip,NAVY,[
+            (s*.285,-.277,.476+dz,.002,0),
+            (s*.229,-.267,.582+dz,.078,.008),
+            (s*.164,-.243,z_split+.012,.061,s*.016)],GOLD)
+        gem(tail_tip,s*.236,-.391,.321+dz,.026)
+        tail_tip.finish()
+
         arm = Joint('RelayArm'+suffix,(s*.172,-.003,1.416),body)
-        # A sloping yoke covers the sleeve opening in the garment cage.
-        arm.loft([(1.345,s*.194,-.004,.071,.075),(1.358,s*.191,-.004,.073,.076),
-                  (1.385,s*.186,-.004,.072,.075),(1.409,s*.179,-.004,.069,.072),
-                  (1.429,s*.171,-.004,.063,.066),(1.446,s*.16,-.004,.057,.058),
-                  (1.459,s*.145,-.004,.046,.05),(1.466,s*.131,-.004,.025,.031),
-                  (1.468,s*.122,-.004,.012,.017)],NAVY,32)
-        band(arm,GOLD,s*.193,-.004,1.351,.073,.076,.006,32)
+        # Sleek contoured shoulder yoke hugging the upper sleeve smoothly
+        arm.loft([(1.348,s*.191,-.004,.066,.070),(1.360,s*.189,-.004,.068,.072),
+                  (1.386,s*.184,-.004,.067,.071),(1.410,s*.177,-.004,.065,.068),
+                  (1.430,s*.169,-.004,.060,.063),(1.447,s*.158,-.004,.054,.056),
+                  (1.459,s*.144,-.004,.044,.048),(1.466,s*.130,-.004,.024,.030),
+                  (1.468,s*.121,-.004,.012,.017)],NAVY,32)
+        band(arm,GOLD,s*.190,-.004,1.353,.068,.072,.006,32)
         for pt in arm.vertices:
-            pt.z+=(s*pt.x-.19)*.38*max(0,1-(pt.z-1.345)/.074)
+            pt.z+=(s*pt.x-.188)*.36*max(0,1-(pt.z-1.348)/.074)
         for k in (-1,1):
-            arm.cord(GOLD,.0026,[(s*.120,k*.047-.005,1.453),
-                (s*.148,k*.06-.005,1.434),(s*.184,k*.068-.005,1.417),
-                (s*.212,k*.061-.005,1.393),(s*.229,k*.057-.005,1.377)])
+            arm.cord(GOLD,.0026,[(s*.120,k*.046-.005,1.453),
+                (s*.147,k*.057-.005,1.434),(s*.181,k*.064-.005,1.417),
+                (s*.208,k*.058-.005,1.393),(s*.223,k*.054-.005,1.377)])
         if s>0:
             first = len(arm.vertices)
-            for tile,z,w,h in [(NAVY,1.265,.067,.046),(GOLD,1.245,.0675,.005),
-                               (CRIMSON,1.28,.068,.011)]:
-                band(arm,tile,.201,-.008,z,w,w+.004,h,24)
-            gem(arm,.201,.064,1.26,.021,True)
+            for tile,z,w,h in [(NAVY,1.265,.062,.044),(GOLD,1.246,.0625,.005),
+                               (CRIMSON,1.28,.063,.011)]:
+                band(arm,tile,.201,-.008,z,w,w+.003,h,24)
+            gem(arm,.201,.060,1.26,.020,True)
             for point in arm.vertices[first:]:
                 point.z -= .18*(point.x-.201)
         arm.finish()
 
-        x = s*.229
+        x = s*.228
         fore = Joint('RelayElbow'+suffix,(s*.226,-.013,1.128),arm)
-        # Piped gauntlet with an asymmetric folded top.
+        # Piped gauntlet ending cleanly at the articulated wrist joint
         start=len(fore.vertices)
-        profile(fore,NAVY,x,[(.826,.012,.038,.044),(.848,.011,.047,.047),
-                             (.878,.008,.049,.052),(.911,.006,.05,.054),
-                             (.948,.004,.054,.057),(.966,.004,.058,.061)],n=20)
-        band(fore,GOLD,x,.004,.962,.059,.062,.008,20)
-        band(fore,RUBY,x,.01,.858,.049,.052,.019,20)
-        band(fore,GOLD,x,.01,.846,.048,.05,.006,20)
-        gem(fore,x,.061,.913,.019,True)
+        profile(fore,NAVY,x,[(.826,.012,.036,.041),(.848,.011,.045,.045),
+                             (.878,.008,.047,.050),(.911,.006,.049,.052),
+                             (.948,.004,.052,.055),(.966,.004,.056,.059)],n=20)
+        band(fore,GOLD,x,.004,.962,.057,.060,.008,20)
+        band(fore,RUBY,x,.01,.858,.047,.050,.019,20)
+        band(fore,GOLD,x,.01,.846,.046,.048,.006,20)
+        gem(fore,x,.059,.913,.018,True)
         for p in fore.vertices[start:]:
-            p.z+=min(1,max(0,(p.z-.89)/.07))*(s*p.x-.229)*.46
-        profile(fore,BLACK,x,[(.755,.017,.021,.039),(.776,.019,.029,.043),
-                              (.809,.013,.031,.039),(.83,.012,.024,.031),
-                              (.86,.012,.03,.032)],n=16,power=.88)
-        for i in range(4):
-            y = -.013+i*.019
-            z = [.719,.701,.695,.706][i]
-            fore.loft([(z,x-s*.026,y,.006,.008),(z+.011,x-s*.021,y,.01,.009),
-                       (z+.036,x-s*.003,y,.011,.01),(.763,x+s*.009,y,.014,.011),
-                       (.783,x+s*.004,y,.013,.011)],LEATHER,10)
-            fore.cord(GOLD,.002,[(x+s*.023,y,.77),(x+s*.03,y,.79),(x+s*.024,y,.812)],5)
-        fore.loft([(.744,x-s*.044,.05,.008,.009),(.764,x-s*.031,.061,.013,.012),
-                   (.792,x-s*.017,.054,.014,.015),(.808,x,.036,.019,.017)],BLACK,10)
+            p.z+=min(1,max(0,(p.z-.89)/.07))*(s*p.x-.228)*.44
         fore.finish()
+
+        # Articulated wrist & cascade-curled gloved hand
+        hand = Joint('RelayHand'+suffix, (x, .012, .826), fore)
+        build_gloved_hand(hand, s, x)
+        hand.finish()
 
         x = .093*s
         thigh = Joint('RelayHip'+suffix,(x,0,.905),hips)
@@ -739,40 +870,82 @@ def build():
             p.z+=min(1,max(0,(p.z-.305)/.085))*(.28*p.y+.22*(s*p.x-.093))
         shin.finish()
 
+        # Ankle & heel section (grounded at z=0.002m) + articulated forefoot toe-box (RelayToeL/R)
         boot = Joint('RelayAnkle'+suffix,(x,-.012,.103),shin)
-        profile(boot,BLACK,x,[(.002,.1,.051,.081),(.016,.104,.058,.085),
-                              (.032,.068,.063,.122),(.04,.051,.064,.14)],
-                n=18,power=.76)
-        boot.case(BLACK,x,-.05,.023,.092,.079,.046,n=12)
-        boot.case(GOLD,x,-.05,.025,.094,.081,.008,n=12)
-        profile(boot,LEATHER,x,[(.037,.051,.064,.143),(.064,.051,.061,.137),
-                                (.081,.044,.059,.128),(.102,.012,.054,.096),
-                                (.137,-.009,.05,.069),(.167,-.014,.045,.057)],
-                n=20,power=.83)
-        band(boot,GOLD,x,.051,.043,.069,.149,.008,18)
+        boot.case(BLACK,x,-.048,.024,.092,.082,.044,n=12)
+        boot.case(GOLD,x,-.048,.026,.094,.084,.008,n=12)
+        profile(boot,BLACK,x,[(.002,-.010,.048,.058),(.018,-.008,.052,.064),
+                              (.036,.004,.055,.076)],n=18,power=.78)
+        profile(boot,LEATHER,x,[(.036,.008,.056,.082),(.068,.012,.055,.088),
+                                (.102,.006,.053,.086),(.137,-.009,.050,.069),
+                                (.167,-.014,.045,.057)],n=20,power=.83)
         for j in range(3):
-            boot.cord(NAVY,.005,[(x-.046,.106-j*.021,.085+j*.017),
-                                  (x,.142-j*.031,.098+j*.017),
-                                  (x+.046,.106-j*.021,.085+j*.017)])
+            boot.cord(NAVY,.005,[(x-.046,.102-j*.020,.085+j*.017),
+                                  (x,.136-j*.029,.098+j*.017),
+                                  (x+.046,.102-j*.020,.085+j*.017)])
         gem(boot,x,-.089,.092,.026)
         boot.finish()
+
+        toe = Joint('RelayToe'+suffix, (x, .052, .034), boot)
+        profile(toe,BLACK,x,[(.002,.104,.051,.078),(.016,.106,.058,.082),
+                             (.032,.082,.062,.106),(.040,.072,.063,.116)],n=18,power=.76)
+        profile(toe,LEATHER,x,[(.037,.074,.063,.118),(.062,.072,.060,.112),
+                               (.080,.060,.056,.096)],n=18,power=.83)
+        band(toe,GOLD,x,.074,.042,.066,.122,.008,18)
+        toe.finish()
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from relay_fit import add_suit
     add_suit(Joint, DENIM, IVORY, NAVY)
     from portrait import add_head
     add_head(body.obj)
+    from animations import add_animations
+    add_animations()
 
 
 build()
 if '--blend' in sys.argv:
+    fit_rig = bpy.data.objects['RelayFit']
+    bpy.context.view_layer.update()
+    for pbone in fit_rig.pose.bones:
+        target = bpy.data.objects.get('Relay' + pbone.name[3:])
+        if target:
+            pbone.bone.use_inherit_rotation = False
+            cl = pbone.constraints.new('COPY_LOCATION')
+            cl.target = target
+            cl.target_space = 'WORLD'
+            cl.owner_space = 'WORLD'
+            cr = pbone.constraints.new('COPY_ROTATION')
+            cr.target = target
+            cr.target_space = 'WORLD'
+            cr.owner_space = 'WORLD'
+            cr.mix_mode = 'AFTER'
+    bpy.context.view_layer.update()
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(sys.argv[sys.argv.index('--blend') + 1]).resolve()))
+    for pbone in fit_rig.pose.bones:
+        pbone.bone.use_inherit_rotation = True
+        for c in list(pbone.constraints):
+            pbone.constraints.remove(c)
+    bpy.context.view_layer.update()
 # Keep the coarse editable cage in the source file. Bake only its
-# subdivision for glTF, preserving expression keys on the other objects.
+# subdivision for glTF, preserving expression keys and NLA animations.
 suit = bpy.data.objects['RelaySuit']
 bpy.context.view_layer.objects.active=suit
 bpy.ops.object.modifier_apply(modifier=suit.modifiers[0].name)
-bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', export_animations=False,
-                          export_vertex_color='ACTIVE', export_all_vertex_colors=False,
-                          export_cameras=False, export_lights=False, export_yup=True)
-print('Exported courier:', OUT.stat().st_size, 'bytes')
+gltf_props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
+color_kw = ({'export_vertex_color': 'ACTIVE', 'export_all_vertex_colors': False}
+            if 'export_vertex_color' in gltf_props else {'export_colors': True})
+bpy.ops.export_scene.gltf(
+    filepath=str(OUT),
+    export_format='GLB',
+    export_animations=True,
+    export_animation_mode='NLA_TRACKS',
+    export_anim_slide_to_zero=True,
+    export_morph=True,
+    export_morph_normal=True,
+    export_cameras=False,
+    export_lights=False,
+    export_yup=True,
+    **color_kw,
+)
+print('Exported animated courier:', OUT.stat().st_size, 'bytes')

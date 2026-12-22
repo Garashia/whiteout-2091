@@ -23,13 +23,13 @@ CHIN=1542
 # The chin rolls into a curved jaw. The skin at the corners of the mouth
 # recedes without flattening the underside of the nose or the cheekbones.
 PROFILE=[
-    (0,2,67,65,63),(1,9,73,63,53),(4,16.8,78.1,60,39),
-    (9,25.3,81,56,22),(15,33.5,81.8,52,7),(21,41.6,81.6,47,-6),
-    (26,47.2,81.9,42,-16),(33,55.1,83.9,38,-26),(41,62,87.3,35,-35),
-    (51,67.5,89.2,32,-49),(62,73.4,90.6,30,-63),(72,78.8,91.8,28,-73),
-    (85,83.2,93.8,25,-85),(98,85.5,94.7,22,-98),(108,87,94.5,20,-104),
-    (122,89.9,96.2,17,-111),(138,92.8,101.4,14,-116),
-    (156,94.4,104,9,-118),(175,95.1,99,4,-118),(195,93,91,0,-114),
+    (0,2,68,66,63),(1,9,73.8,63,53),(4,16.8,78.8,60,39),
+    (9,25.2,81.8,56,22),(15,33.2,82.8,52,7),(21,41.2,82.1,47,-6),
+    (27,47.0,81.8,42,-16),(34,54.8,84.4,38,-26),(42,61.6,86.8,35,-35),
+    (51,67.2,88.4,32,-49),(62,73.2,90.4,30,-63),(72,78.6,91.4,28,-73),
+    (85,83.0,92.0,25,-85),(98,85.4,92.4,22,-98),(108,86.9,92.6,20,-104),
+    (122,89.8,95.4,17,-111),(138,92.6,98.8,14,-116),
+    (156,94.2,100.6,9,-118),(175,94.9,97.5,4,-118),(195,92.8,90.2,0,-114),
     (216,86,79,-4,-108),(236,72,63,-9,-96),(251,53,40,-13,-76),
     (260,30,14,-16,-52),(263,4,-13,-18,-22)]
 HEIGHT=[row[0] for row in PROFILE]
@@ -58,27 +58,33 @@ def profile(z):
     return width, coord(2), coord(3), coord(4)
 
 def depth(x,z):
-    """One continuous cheek, orbital rim and nose bridge, without a nose cone."""
+    """Continuous cheek, orbital rim, slender nasal bridge and E-line lips."""
     x=abs(x)
     width,fore,side,_=profile(z)
     t=limit(x/width)
-    # Continuous temple turn, shallow orbital socket and malar fat pad.
-    q=2.12+.26*gaussian(z-103,27)-.20*gaussian(z-30,30)
-    d=side+(fore-side)*max(0,1-t**q)**.55
-    d+=2.55*gaussian(x-36,28)*gaussian(z-125,11)
-    d-=3.4*gaussian(x-38,25)*gaussian(z-105,14)
-    d+=4.46*gaussian(x-46,24)*gaussian(z-78,17)
-    # Bridge, rounded tip, underside and alar wings.
-    d+=NOSE["bridge"]*gaussian(x,13)*(8.4*gaussian(z-83,20)+3.83*gaussian(z-96,22))
-    d+=NOSE["tip"]*gaussian(x,11.7)*(6.1*gaussian(z-73.7,8.94)-.6*gaussian(z-60,5))
-    d+=gaussian(x-7.8,5.8)*1.95*gaussian(z-67.5,4.7)
-    d-=gaussian(x-4.8,2.5)*.55*gaussian(z-64,1.75)
-    # Bow, vermilion border and the soft transition from the lip to the chin.
-    d+=LIP["fullness"]*gaussian(x,16)*(4.6*gaussian(z-42.6,4.4)+3.55*gaussian(z-34.8,4.24))
-    d+=.83*gaussian(x-5,3.3)*gaussian(z-43,2.4)
-    d-=gaussian(x,14)*1.2*gaussian(z-38.9,1.6)
-    d-=2.16*gaussian(x-21,11)*gaussian(z-40,10)
-    d-=gaussian(x,14)*1.16*gaussian(z-26.8,4.8)
+    # Continuous temple turn, shallow orbital socket and soft malar cheek fullness.
+    q=2.14+.24*gaussian(z-103,27)-.16*gaussian(z-32,30)
+    d=side+(fore-side)*max(0,1-t**q)**.54
+    d+=2.15*gaussian(x-36,27)*gaussian(z-125,11)
+    d-=2.95*gaussian(x-38,24)*gaussian(z-105,13.5)
+    d+=4.15*gaussian(x-44,25)*gaussian(z-77,19)
+    # Slender feminine nasal bridge sloping cleanly from recessed nasion (z~108) to crisp tip (z~69.5).
+    bridge_ramp=smooth((110-z)/38)*smooth((z-59)/10)
+    d+=NOSE["bridge"]*gaussian(x,5.8)*(7.2*bridge_ramp+2.1*gaussian(z-80,13))
+    d+=NOSE["tip"]*(7.4*gaussian(x,4.9)*gaussian(z-69.6,6.4)+2.1*gaussian(x,7.4)*gaussian(z-68.0,7.2)-.55*gaussian(x,6.5)*gaussian(z-59.5,4.2))
+    # Subtle columella & delicate alar wings
+    d+=1.15*gaussian(x,2.6)*gaussian(z-63.2,3.4)
+    d+=1.35*gaussian(x-6.6,3.5)*gaussian(z-65.8,3.9)
+    d-=.42*gaussian(x-4.2,2.0)*gaussian(z-63.4,1.6)
+    # Ricketts E-line lips: upper lip slightly ahead of lower lip, soft chin sulcus, zero marionette trenches.
+    lip_span=gaussian(x,14.8)
+    d+=LIP["fullness"]*lip_span*(4.15*gaussian(z-42.8,4.0)+3.35*gaussian(z-34.6,4.0))
+    d+=.72*gaussian(x-4.6,3.0)*gaussian(z-43.1,2.2)
+    d-=lip_span*1.05*gaussian(z-38.9,1.5)
+    # Gentle, localized corner dimple right at the commissure instead of a wide cheek crater
+    corner_x=LIP["width"]*.5+1.2
+    d-=.68*gaussian(x-corner_x,4.2)*gaussian(z-39.4,4.5)
+    d-=gaussian(x,13.5)*.95*gaussian(z-26.6,4.6)
     return d
 
 def paint_skin():
@@ -87,45 +93,44 @@ def paint_skin():
     x=x/6-128
     z=(n-y)/6-18
     a=np.abs(x)
-    rgb=np.full((n,n,3),[255,230,211],dtype='f')
+    rgb=np.full((n,n,3),[255,232,216],dtype='f')
     def paint(amount,color):
         rgb[:]+=np.clip(amount,0,1)[...,None]*(np.array(color,dtype='f')-rgb)
     def spot(cx,cz,w,h):
         return np.exp(-(((a-cx)/w)**2+((z-cz)/h)**2))
-    # Warm side planes, cooler reflected light along the jaw. The pink
-    # half-tone follows the cheekbone rather than a horizontal airbrush band.
-    paint(((a-26)/74)**2*.54,(224,141,136))
-    paint(spot(0,1,74,11)*.44,(255,181,160))
-    paint(spot(23,57,37,45)*.53,(255,240,221))
-    paint((z-106)/45,(224,137,130))
-    paint(spot(57,80,21,14)*.46,(243,149,152))
-    paint(spot(52,83,16,8)*.24,(255,152,157))
-    paint(spot(60,69,13,8)*.46,(255,233,208))
-    paint(spot(47,114,26,10)*.75,(192,101,115))
-    paint(spot(58,111,12,6)*.49,(171,94,120))
-    paint(spot(42,119,18,4)*.66,(255,193,157))
-    paint(spot(46,97,26,9)*.51,(242,159,147))
-    paint(spot(40,89,19,2.5)*.38,(255,240,211))
-    paint(spot(0,86,10,15)*.55,(255,244,225))
-    paint(spot(0,69,9,5)*.20,(251,155,141))
-    paint(spot(0,63,6.1,1.86)*.13,(216,117,107))
-    paint(spot(0,39,22,7)*.34,(255,180,159))
-    paint(spot(0,28,8.1,1.64)*.28,(211,123,104))
-    paint(spot(0,16,17,8)*.6,(255,244,220))
-    # Lip line thins towards the centre and curls upward at the corners.
+    # Soft warm side planes & clean jawline bounce without muddy lower-cheek darkening.
+    paint(np.maximum(0,(a-34)/82)**2*.36,(234,162,154))
+    paint(spot(0,1,74,11)*.34,(255,192,174))
+    paint(spot(24,58,39,46)*.52,(255,242,226))
+    paint(np.clip((z-112)/52,0,1)*.72,(234,158,148))
+    paint(spot(54,81,20,13)*.42,(248,156,158))
+    paint(spot(50,83,15,7.5)*.22,(255,158,162))
+    paint(spot(58,70,13,8)*.40,(255,236,214))
+    paint(spot(47,114,25,9.5)*.64,(198,112,122))
+    paint(spot(58,111,12,6)*.40,(178,104,126))
+    paint(spot(42,119,18,4)*.62,(255,200,168))
+    paint(spot(45,97,25,8.5)*.44,(245,168,156))
+    paint(spot(40,89,19,2.5)*.38,(255,242,216))
+    paint(spot(0,84,7.5,16)*.58,(255,246,232))
+    paint(spot(0,69.5,5.8,4.2)*.22,(252,164,150))
+    paint(spot(0,63,5.0,1.7)*.11,(220,128,118))
+    paint(spot(0,39,20,6.5)*.26,(255,190,172))
+    paint(spot(0,27.2,7.6,1.6)*.18,(222,144,126))
+    paint(spot(0,15.5,16,8)*.56,(255,245,225))
+    # Lip line thins towards the centre and curls softly upward at the corners.
     q=a/(LIP["width"]/2)
     seam=39.1+LIP["corners"]*q**3.7+.43*np.sin(x*.104)+.62*np.exp(-(a/4.2)**2)
-    lip=np.clip((1-q)*2.5,0,1)
-    paint(lip*np.exp(-((z-seam-1.43)/1.92)**2)*.50,(210,99,106))
-    paint(lip*np.exp(-((z-seam+2.9)/3.06)**2)*.74,(247,127,133))
-    paint(lip*np.exp(-((z-seam+4.14)/1.11)**2)*.55,(255,219,194))
-    lineWeight=.18+.21*np.exp(-((a-16)/6.8)**2)+.25*np.exp(-(a/6.7)**2)
-    paint(np.clip((1-q)*7.3,0,1)*np.exp(-((z-seam)/lineWeight)**2)*.56,(96,44,61))
-    paint(np.exp(-((z-seam)/.88)**2-((q-.91)/.094)**2)*.94,(120,49,60))
-    paint(spot(0,64,1.62,.71)*.22,(174,87,76))
-    paint(spot(5.4,65.4,1.75,.78)*.21,(178,92,86))
-    paint(spot(8,69,3.62,2.3)*.22,(255,218,183))
-    paint(np.exp(-(((x+2.4)/2.08)**2+((z-72.6)/1.7)**2)),(255,252,236))
+    lip=np.clip((1-q)*2.4,0,1)
+    paint(lip*np.exp(-((z-seam-1.45)/1.85)**2)*.46,(218,108,114))
+    paint(lip*np.exp(-((z-seam+2.75)/2.85)**2)*.68,(248,134,139))
+    paint(lip*np.exp(-((z-seam+4.05)/1.10)**2)*.52,(255,224,202))
+    lineWeight=.17+.19*np.exp(-((a-15)/6.5)**2)+.22*np.exp(-(a/6.5)**2)
+    paint(np.clip((1-q)*6.8,0,1)*np.exp(-((z-seam)/lineWeight)**2)*.48,(112,52,68))
+    paint(np.exp(-((z-seam)/.75)**2-((q-.92)/.075)**2)*.62,(136,60,72))
+    paint(spot(0,63.5,1.5,.68)*.18,(182,98,88))
+    paint(spot(4.8,64.8,1.55,.72)*.18,(184,100,94))
+    paint(spot(6.8,68.5,3.0,2.1)*.20,(255,224,194))
+    paint(np.exp(-(((x+1.9)/1.85)**2+((z-70.4)/1.6)**2))*.92,(255,253,240))
     paint(np.exp(-(((x+61)/1.15)**2+((z-85)/1.16)**2)),(99,43,63))
     img=Image.fromarray(np.uint8(np.clip(rgb,0,255)))
     draw=ImageDraw.Draw(img)

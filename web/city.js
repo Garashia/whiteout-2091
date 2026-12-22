@@ -1209,11 +1209,11 @@ export function start() {
     player.add(m);
     return m;
   }
-  part(0.64, 0.88, 0.44, 0, 1.0, 0, 0xf24432);
-  part(0.52, 0.54, 0.50, 0, 1.64, 0, 0xffb338);
-  part(0.48, 0.56, 0.22, 0, 1.0, 0.28, 0x15223e);
-  part(0.40, 0.09, 0.06, 0, 1.04, 0.41, 0x4dfaff);
-  const legs = [-1, 1].map(s => part(0.24, 0.66, 0.28, s * 0.17, 0.34, 0, 0x121a34));
+  part(0.44, 0.78, 0.30, 0, 1.04, 0, 0xfff7e7);
+  part(0.38, 0.40, 0.38, 0, 1.62, 0, 0xbfd6f6);
+  part(0.46, 0.16, 0.34, 0, 1.41, 0, 0xff2542);
+  part(0.48, 0.30, 0.34, 0, 0.82, 0, 0x244277);
+  const legs = [-1, 1].map(s => part(0.18, 0.68, 0.22, s * 0.12, 0.34, 0, 0x1d2347));
 
   const district = installDistrict(T, scene, player, trams, snow);
   const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r);
@@ -1415,7 +1415,7 @@ export function start() {
     document.body.toggleAttribute('data-portrait',portrait);
   }
   $('portrait').onclick = () => setPortrait(!portrait);
-  let simTime = 0, phase = 0, slow = 0, jumpQueued = false;
+  let simTime = 0, phase = 0, slow = 0, jumpQueued = false, velX = 0, velZ = 0;
   let activeLift = null;
   const keys = new Set();
 
@@ -1424,6 +1424,8 @@ export function start() {
     state.y = ty;
     state.z = tz;
     state.vy = 0;
+    velX = 0;
+    velZ = 0;
     state.liftTargetY = null;
     state.ridingTrain = null;
     if (tyaw !== null && tyaw !== undefined) yaw = tyaw;
@@ -1713,6 +1715,7 @@ export function start() {
     jumpQueued = false;
     stick = look = null;
     dx = dy = 0;
+    velX = velZ = 0;
     $('pad').firstChild.style.transform = '';
     $('run').classList.remove('active');
   }
@@ -1837,6 +1840,15 @@ export function start() {
     if (e.pointerId === look?.pointerId) look = null;
   };
 
+  let thirdZoom = 0.52;
+  canvas.addEventListener('wheel', e => {
+    if (!$('atlas').hidden || debugInspector.enabled) return;
+    e.preventDefault();
+    const delta = clamp(e.deltaY * 0.0012, -0.18, 0.18);
+    if (portrait) zoom = clamp(zoom + delta, 0, 1);
+    else if (third) thirdZoom = clamp(thirdZoom + delta, 0, 1);
+  }, {passive: false});
+
   // ---------------------------------------------------------------------------
   // 9. CAROL ENGINE FIXED-TIMESTEP GAME LOOP
   // ---------------------------------------------------------------------------
@@ -1869,11 +1881,18 @@ export function start() {
     const v = dy + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
     if (portrait && (u || v || state.ridingTrain || jumpQueued)) setPortrait(false);
     const maxSpd = (run || held('ShiftLeft', 'ShiftRight')) ? 19.5 : 6.4;
-    const step = (dt * maxSpd) / Math.max(1, Math.hypot(u, v));
+    const mag = Math.hypot(u, v);
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
+    const targetVx = mag > 0 ? ((u * cs + v * sn) / Math.max(1, mag)) * maxSpd : 0;
+    const targetVz = mag > 0 ? ((v * cs - u * sn) / Math.max(1, mag)) * maxSpd : 0;
+    const accelRate = mag > 0 ? 22 : 16;
+    const blendV = 1 - Math.exp(-accelRate * dt);
+    velX += (targetVx - velX) * blendV;
+    velZ += (targetVz - velZ) * blendV;
+    if (mag === 0 && Math.hypot(velX, velZ) < 0.02) { velX = 0; velZ = 0; }
 
-    const mx = (u * cs + v * sn) * step;
-    const mz = (v * cs - u * sn) * step;
+    const mx = velX * dt;
+    const mz = velZ * dt;
     const oldX = state.x, oldZ = state.z;
     const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
     const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
@@ -1881,9 +1900,9 @@ export function start() {
     tramLoop.update(dt,state);
     trainFleet.resolveBoarding(state);
     const speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;
-    if (speed > .01) {
+    if (speed > .02) {
       const turn = Math.atan2(oldX-state.x,oldZ-state.z) - facing;
-      facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-16*dt));
+      facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-15*dt));
     }
     district.animate(dt,speed,Math.abs(state.vy)<.05);
     if (snow.depth.value) snow.update(dt,outdoors(queryLocationZone(state.x,state.y,state.z)),state,oldX,oldZ);
@@ -1905,7 +1924,7 @@ export function start() {
       }
     }
 
-    phase += step * Math.hypot(u, v) * 2.0;
+    phase += dt * speed * 2.0;
     legs[0].rotation.x = Math.sin(phase) * 0.55;
     legs[1].rotation.x = -legs[0].rotation.x;
 
@@ -1973,21 +1992,39 @@ export function start() {
 
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
     // Use the rider's eyes inside a carriage so the camera stays behind the glass.
-    let dist = third && !state.ridingTrain ? (locZone ? 2.85 : 3.42) : 0;
-    // Sweep along the boom so the camera cannot jump over a thin storefront or wall.
-    for (let d=.18;d<=dist+.001;d+=.18) {
-      const u=state.x+sn*d, v=state.z+cs*d;
-      if (!isClearHorizontal(u,state.y,v,.22) || blocked(u,state.y,v,.22)) {
-        dist=Math.max(0,d-.18);break;
+    const baseBoom = locZone ? (1.65 + 1.65 * thirdZoom) : (1.85 + 2.35 * thirdZoom);
+    let dist = third && !state.ridingTrain ? baseBoom : 0;
+    const orbitPitch = clamp(pitch - 0.20, -0.78, 0.64);
+    const cosPitch = dist > 0 ? Math.cos(orbitPitch) : 1;
+    // Sweep along the horizontal boom projection so the camera never clips through walls or storefronts.
+    const horizTarget = dist * cosPitch;
+    let safeHoriz = horizTarget;
+    for (let d = .18; d <= horizTarget + .001; d += .18) {
+      const u = state.x + sn * d, v = state.z + cs * d;
+      if (!isClearHorizontal(u, state.y, v, .22) || blocked(u, state.y, v, .22)) {
+        safeHoriz = Math.max(0, d - .18);
+        break;
       }
     }
-    player.visible = portrait || dist > 1.0;
-    fx.portrait.value=portrait;
-    let fov=portrait?30:70;
+    if (horizTarget > 1e-4) dist *= safeHoriz / horizTarget;
+    player.visible = portrait || dist > 0.95;
+    fx.portrait.value = portrait;
+    let fov = portrait ? 30 : (dist > 0.95 ? 56 : 70);
 
-    // True 1:1 human eye height = 1.72m above floor!
-    camera.position.set(state.x + sn * dist, state.y + 1.72 + dist * 0.175, state.z + cs * dist);
-    camera.rotation.set(pitch - (dist>1 ? 0.35 : 0), yaw, 0, 'YXZ');
+    if (dist > 0.95) {
+      // True spherical orbit camera around Mio's upper chest/shoulder focus so pitching up/down always keeps Mio framed!
+      const focusY = state.y + 1.38;
+      const camHoriz = dist * Math.cos(orbitPitch);
+      const rawCamY = focusY - dist * Math.sin(orbitPitch);
+      const camY = Math.max(state.y + 0.28, rawCamY);
+      const lookY = focusY + 0.24 * Math.max(0, orbitPitch) + Math.max(0, (state.y + 0.28) - rawCamY) * 0.45;
+      camera.position.set(state.x + sn * camHoriz, camY, state.z + cs * camHoriz);
+      camera.lookAt(state.x, lookY, state.z);
+    } else {
+      // True 1:1 human eye height = 1.72m above floor in first-person!
+      camera.position.set(state.x + sn * dist, state.y + 1.72, state.z + cs * dist);
+      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    }
     if(portrait){
       const angle=facing+Math.PI+orbit;
       const h=1.655-.74*zoom;
