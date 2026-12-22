@@ -1,7 +1,7 @@
 // Run with Node 22+ from the repository root. No renderer or network needed.
 import assert from 'node:assert/strict';
 import {NeoTrainFleet, DEFAULT_STATION_CONFIG, PLATFORM_Y, TRAIN_FLOOR_Y,
-  TRACK_Z, CAR_LENGTH, CAR_WIDTH, CAR_GAP} from '../web/station.js';
+  TRACK_Z, CAR_LENGTH, CAR_WIDTH, CAR_GAP, sanitizeStationConfig} from '../web/station.js';
 import {stepOpenWorldPlayer, supportY} from '../web/interiors.js';
 
 class XYZ {
@@ -25,6 +25,10 @@ class Geometry {}
 const T = {Group:Object3D, Mesh:Object3D, Object3D, InstancedMesh, BoxGeometry:Geometry,
   ConeGeometry:Geometry, MeshLambertMaterial:Geometry, MeshBasicMaterial:Geometry};
 const cfg = structuredClone(DEFAULT_STATION_CONFIG);
+assert.equal(cfg.trains[2].dest,'稚内');
+const custom = structuredClone(cfg);
+custom.trains[2].dest='稚内・旭川';
+assert.equal(sanitizeStationConfig(custom).trains[2].dest,'稚内・旭川');
 const fleet = new NeoTrainFleet(T,new Object3D(),cfg);
 const close = (a,b) => assert(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 const width = pair => pair.right.position.x - pair.left.position.x -
@@ -81,6 +85,7 @@ for (const [ti,tr] of fleet.trains.entries()) {
   }
   move(0,-side*.1,36);
   assert.equal(p.ridingTrain?.track,ti+1);
+  assert.equal(p.ridingTrain.dest,cfg.trains[ti].dest);
   close(p.y,TRAIN_FLOOR_Y);
   close(p.z,z);
   move(0,side*.1,36);

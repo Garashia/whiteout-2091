@@ -52,7 +52,7 @@ export const DEFAULT_STATION_CONFIG = Object.freeze({
     },
     {
       name: '極光オーロラ超特急',
-      dest: '稚内・サハリンゲート',
+      dest: '稚内',
       cars: 7,
       speed: 110,
       dwell: 12,
@@ -162,10 +162,12 @@ export function sanitizeStationConfig(raw) {
   const trains = [0, 1, 2, 3].map(idx => {
     const dt = d.trains[idx];
     const t = trainsRaw[idx] && typeof trainsRaw[idx] === 'object' ? trainsRaw[idx] : {};
+    // Only migrate the old track 3 label in saved stations and imported JSON.
+    const dest = safeStr(t.dest, dt.dest, 24);
     const nose = ['wedge', 'stream', 'cyber'].includes(t.nose) ? t.nose : dt.nose;
     return {
       name: safeStr(t.name, dt.name, 28),
-      dest: safeStr(t.dest, dt.dest, 24),
+      dest: idx === 2 && dest === '稚内・サハリンゲート' ? dt.dest : dest,
       cars: clamp(Math.round(Number(t.cars) || dt.cars), 2, 9),
       speed: clamp(Number.isFinite(Number(t.speed)) ? Number(t.speed) : dt.speed, 20, 220),
       dwell: clamp(Number.isFinite(Number(t.dwell)) ? Number(t.dwell) : dt.dwell, 0, 30),
