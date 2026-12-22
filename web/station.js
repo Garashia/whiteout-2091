@@ -1,36 +1,39 @@
-// Editable Neo Sapporo Station (駅ビル〜コンコース〜2F中二階〜3F 2面4線ホーム〜乗車可能な走る近未来列車)
-// Pure zero-dependency ESM so both 3D WebGL (city.js) and Carol 2D (radar.js / game.js / classic.html) share it.
+// 1:1 Human Life-Size Editable Neo Sapporo Station & 24.5m Rideable Futuristic Trains
+// Concourse width = 236m, Platform length = 236m, Train car = 24.5m x 3.38m x 3.75m,
+// JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
 import {clamp} from './engine.js';
 import {STYLE} from './map.js';
 
 export const STATION_STORAGE_KEY = 'whiteout2091.station.v1';
 
-export const TRACK_Z = Object.freeze([-262.7, -277.3, -282.7, -297.3]);
+// 4 tracks centered around viaduct centerline z = -762m (spanning -789.6 .. -734.4 inside 56m viaduct)
+export const TRACK_Z = Object.freeze([-734.4, -753.6, -770.4, -789.6]);
 export const TRACK_DIR = Object.freeze([1, -1, 1, -1]);
-export const PLATFORM_Y = 12.80;
-export const MEZZANINE_Y = 6.80;
-export const TRAIN_FLOOR_Y = 12.82;
-export const CAR_LENGTH = 14.4;
-export const CAR_GAP = 0.65;
-export const CAR_WIDTH = 3.2;
+export const PLATFORM_Y = 16.50;
+export const MEZZANINE_Y = 9.00;
+export const TRAIN_FLOOR_Y = 16.52;
+export const CAR_LENGTH = 24.5;
+export const CAR_GAP = 0.75;
+export const CAR_WIDTH = 3.38;
+export const CAR_HEIGHT = 3.75;
 
 export const DEFAULT_STATION_CONFIG = Object.freeze({
   stationName: 'NEO SAPPORO CENTRAL',
   stationTitleJa: 'ネオ札幌超電導駅',
   mallName: 'STELLAR 2091',
-  notice: '超電導リニア全線平常運転 • ドア開時にそのまま乗車できます',
+  notice: '超電導リニア全線平常運転 • 1両24.5m実寸編成・ドア開時にそのまま乗車可能',
   accent: '#3ef8ff',
   subAccent: '#ff3f96',
   gateCount: 9,
   shopCount: 4,
-  archRibs: 7,
+  archRibs: 8,
   customProps: [],
   trains: [
     {
       name: '超電導はやぶさ 2091',
       dest: '新函館・東京',
       cars: 6,
-      speed: 78,
+      speed: 95,
       dwell: 11,
       nose: 'wedge',
       bodyColor: '#eef7ff',
@@ -40,7 +43,7 @@ export const DEFAULT_STATION_CONFIG = Object.freeze({
       name: 'エアポート快特 ZERO',
       dest: '新千歳エアポート',
       cars: 5,
-      speed: 66,
+      speed: 82,
       dwell: 10,
       nose: 'stream',
       bodyColor: '#dceeff',
@@ -50,7 +53,7 @@ export const DEFAULT_STATION_CONFIG = Object.freeze({
       name: '極光オーロラ超特急',
       dest: '稚内・サハリンゲート',
       cars: 7,
-      speed: 92,
+      speed: 110,
       dwell: 12,
       nose: 'wedge',
       bodyColor: '#192848',
@@ -60,7 +63,7 @@ export const DEFAULT_STATION_CONFIG = Object.freeze({
       name: 'ニセコ量子ライナー',
       dest: '小樽・倶知安',
       cars: 4,
-      speed: 58,
+      speed: 74,
       dwell: 9,
       nose: 'cyber',
       bodyColor: '#232044',
@@ -70,11 +73,7 @@ export const DEFAULT_STATION_CONFIG = Object.freeze({
 });
 
 export const STATION_PRESETS = Object.freeze([
-  {
-    id: 'default',
-    label: '標準 2091',
-    config: DEFAULT_STATION_CONFIG
-  },
+  {id: 'default', label: '標準 2091', config: DEFAULT_STATION_CONFIG},
   {
     id: 'crimson',
     label: '紅蓮シン・サッポロ',
@@ -83,17 +82,17 @@ export const STATION_PRESETS = Object.freeze([
       stationName: 'SHIN-SAPPORO // CRIMSON',
       stationTitleJa: '紅蓮新札幌ターミナル',
       mallName: 'AKATSUKI PLAZA',
-      notice: '紅蓮特急シフト稼働中 • 1〜4番線フル開放・撮影推奨',
+      notice: '紅蓮特急シフト稼働中 • 全長236mホーム・1〜4番線フル開放',
       accent: '#ff4270',
       subAccent: '#ffb83d',
       gateCount: 11,
       shopCount: 6,
       archRibs: 9,
       trains: [
-        {name: '紅蓮エクスプレス', dest: '新東京中央', cars: 8, speed: 98, dwell: 10, nose: 'wedge', bodyColor: '#241421', glowColor: '#ff3355'},
-        {name: '琥珀サンダー快特', dest: '新千歳第3滑走港', cars: 6, speed: 74, dwell: 9, nose: 'cyber', bodyColor: '#291c18', glowColor: '#ffb83d'},
-        {name: '真紅ノヴァ', dest: '網走オービタル港', cars: 7, speed: 110, dwell: 11, nose: 'stream', bodyColor: '#3a1524', glowColor: '#ff66aa'},
-        {name: '白銀リバイアサン', dest: '小樽海港ドーム', cars: 5, speed: 68, dwell: 10, nose: 'cyber', bodyColor: '#e8effa', glowColor: '#ff4270'}
+        {name: '紅蓮エクスプレス', dest: '新東京中央', cars: 8, speed: 120, dwell: 10, nose: 'wedge', bodyColor: '#241421', glowColor: '#ff3355'},
+        {name: '琥珀サンダー快特', dest: '新千歳第3滑走港', cars: 6, speed: 92, dwell: 9, nose: 'cyber', bodyColor: '#291c18', glowColor: '#ffb83d'},
+        {name: '真紅ノヴァ', dest: '網走オービタル港', cars: 7, speed: 132, dwell: 11, nose: 'stream', bodyColor: '#3a1524', glowColor: '#ff66aa'},
+        {name: '白銀リバイアサン', dest: '小樽海港ドーム', cars: 5, speed: 84, dwell: 10, nose: 'cyber', bodyColor: '#e8effa', glowColor: '#ff4270'}
       ]
     }
   },
@@ -112,10 +111,10 @@ export const STATION_PRESETS = Object.freeze([
       shopCount: 4,
       archRibs: 8,
       trains: [
-        {name: '極光セラフィム', dest: '北極海軌道エレベータ', cars: 8, speed: 88, dwell: 12, nose: 'stream', bodyColor: '#0e2938', glowColor: '#4dffbe'},
-        {name: '紫電リニア', dest: '函館ベイエリア', cars: 5, speed: 76, dwell: 10, nose: 'wedge', bodyColor: '#1d183b', glowColor: '#b06cff'},
-        {name: '星屑ノクターン', dest: '富良野スターポート', cars: 6, speed: 64, dwell: 14, nose: 'stream', bodyColor: '#11203d', glowColor: '#58d8ff'},
-        {name: '氷晶コミューター', dest: '石狩湾新港', cars: 4, speed: 54, dwell: 9, nose: 'cyber', bodyColor: '#dff7ff', glowColor: '#4dffbe'}
+        {name: '極光セラフィム', dest: '北極海軌道エレベータ', cars: 8, speed: 106, dwell: 12, nose: 'stream', bodyColor: '#0e2938', glowColor: '#4dffbe'},
+        {name: '紫電リニア', dest: '函館ベイエリア', cars: 5, speed: 90, dwell: 10, nose: 'wedge', bodyColor: '#1d183b', glowColor: '#b06cff'},
+        {name: '星屑ノクターン', dest: '富良野スターポート', cars: 6, speed: 78, dwell: 14, nose: 'stream', bodyColor: '#11203d', glowColor: '#58d8ff'},
+        {name: '氷晶コミューター', dest: '石狩湾新港', cars: 4, speed: 68, dwell: 9, nose: 'cyber', bodyColor: '#dff7ff', glowColor: '#4dffbe'}
       ]
     }
   },
@@ -127,17 +126,17 @@ export const STATION_PRESETS = Object.freeze([
       stationName: 'HYPERPASS TEST BED',
       stationTitleJa: '超電導高速通過試験駅',
       mallName: 'MACH LAB 2091',
-      notice: '警告: 1〜4番線を高速列車がノンストップ通過中！安全柵の内側へ',
+      notice: '警告: 1〜4番線を高速列車がノンストップ通過中！ホームドア内側へお下がりください',
       accent: '#ffd84a',
       subAccent: '#3ef8ff',
       gateCount: 9,
       shopCount: 3,
       archRibs: 10,
       trains: [
-        {name: '実験機 MACH-01', dest: 'ノンストップ通過', cars: 8, speed: 165, dwell: 0, nose: 'wedge', bodyColor: '#f5fbff', glowColor: '#ffd84a'},
-        {name: '実験機 MACH-02', dest: 'ノンストップ通過', cars: 6, speed: 150, dwell: 0, nose: 'stream', bodyColor: '#142138', glowColor: '#3ef8ff'},
-        {name: '実験機 MACH-03', dest: 'ノンストップ通過', cars: 10, speed: 180, dwell: 0, nose: 'wedge', bodyColor: '#1f1635', glowColor: '#ff3f96'},
-        {name: '実験機 MACH-04', dest: 'ノンストップ通過', cars: 5, speed: 140, dwell: 0, nose: 'cyber', bodyColor: '#18363a', glowColor: '#4dffb8'}
+        {name: '実験機 MACH-01', dest: 'ノンストップ通過', cars: 8, speed: 175, dwell: 0, nose: 'wedge', bodyColor: '#f5fbff', glowColor: '#ffd84a'},
+        {name: '実験機 MACH-02', dest: 'ノンストップ通過', cars: 6, speed: 160, dwell: 0, nose: 'stream', bodyColor: '#142138', glowColor: '#3ef8ff'},
+        {name: '実験機 MACH-03', dest: 'ノンストップ通過', cars: 9, speed: 190, dwell: 0, nose: 'wedge', bodyColor: '#1f1635', glowColor: '#ff3f96'},
+        {name: '実験機 MACH-04', dest: 'ノンストップ通過', cars: 5, speed: 150, dwell: 0, nose: 'cyber', bodyColor: '#18363a', glowColor: '#4dffb8'}
       ]
     }
   }
@@ -166,7 +165,7 @@ export function sanitizeStationConfig(raw) {
     return {
       name: safeStr(t.name, dt.name, 28),
       dest: safeStr(t.dest, dt.dest, 24),
-      cars: clamp(Math.round(Number(t.cars) || dt.cars), 2, 10),
+      cars: clamp(Math.round(Number(t.cars) || dt.cars), 2, 9),
       speed: clamp(Number.isFinite(Number(t.speed)) ? Number(t.speed) : dt.speed, 20, 220),
       dwell: clamp(Number.isFinite(Number(t.dwell)) ? Number(t.dwell) : dt.dwell, 0, 30),
       nose,
@@ -179,9 +178,9 @@ export function sanitizeStationConfig(raw) {
   const customProps = propsRaw.map(p => ({
     type: ['kiosk', 'bench', 'holo', 'pillar'].includes(p?.type) ? p.type : 'holo',
     label: safeStr(p?.label, '', 24),
-    x: clamp(Number(p?.x) || 0, -42, 78),
-    y: clamp(Number(p?.y) || 0.08, -6, 140),
-    z: clamp(Number(p?.z) || -242, -296, -228),
+    x: clamp(Number(p?.x) || 0, -110, 210),
+    y: clamp(Number(p?.y) || 0.08, -6, 160),
+    z: clamp(Number(p?.z) || -660, -800, -618),
     color: isHexColor(p?.color) ? p.color : '#3ef8ff'
   }));
 
@@ -204,9 +203,7 @@ export function loadStationConfig() {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STATION_STORAGE_KEY) : null;
     if (raw) return sanitizeStationConfig(JSON.parse(raw));
-  } catch {
-    // Ignore storage parse errors
-  }
+  } catch {}
   return sanitizeStationConfig(DEFAULT_STATION_CONFIG);
 }
 
@@ -214,321 +211,350 @@ export function saveStationConfig(cfg) {
   const clean = sanitizeStationConfig(cfg);
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(STATION_STORAGE_KEY, JSON.stringify(clean));
-  } catch {
-    // Ignore storage quota errors
-  }
+  } catch {}
   return clean;
 }
 
 export function resetStationConfig() {
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(STATION_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  } catch {}
   return sanitizeStationConfig(DEFAULT_STATION_CONFIG);
 }
 
 // ---------------------------------------------------------------------------
-// 1. MULTI-LEVEL NEO SAPPORO STATION & STATION BUILDING MALL GENERATOR
-//    1F Concourse (0.08m) -> 2F Mezzanine & Mall Atrium (6.80m) -> 3F Twin Island Platforms (12.80m)
+// 1. 1:1 LIFE-SIZE MULTI-LEVEL NEO SAPPORO STATION & STATION BUILDING MALL
+//    1F Concourse (236m x 186m, y=0.08m) -> 2F Mezzanine & Mall (y=9.0m) -> 3F Platforms (236m long, y=16.5m)
 // ---------------------------------------------------------------------------
 export function generateNeoStation(cfg, api) {
-  const {addCol, addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps} = api;
+  const {addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps, note} = api;
   const accent = hexToNum(cfg.accent, 0x3ef8ff);
   const subAccent = hexToNum(cfg.subAccent, 0xff3f96);
+  const area = '札幌中央超電導駅';
 
-  // ---- A. 1F Central Concourse (x ∈ [-44, 44], z ∈ [-304, -226], y = 0.08m) ----
-  addSlab(0, -265, 88, 78, 0.08);
-  box(0, 0.04, -265, 88, 0.08, 78, 0x1a2640);
-  // Subtle polished concourse walkway guide strips
-  box(-6, 0.09, -242, 0.35, 0.02, 32, accent);
-  box(6, 0.09, -242, 0.35, 0.02, 32, accent);
-  box(21, 0.09, -242, 46, 0.02, 0.35, subAccent); // Indoor arcade link line to Station Mall!
+  // ---- A. 1F Grand Central Concourse (x ∈ [-118, +118], z ∈ [-804, -618], y = 0.08m, 9.0m ceiling) ----
+  addSlab(0, -711, 236, 186, 0.08);
+  box(0, 0.04, -711, 236, 0.08, 186, 0x1a2640);
+  box(-10, 0.09, -660, 0.45, 0.02, 82, accent);
+  box(10, 0.09, -660, 0.45, 0.02, 82, accent);
+  box(64, 0.09, -660, 128, 0.02, 0.45, subAccent);
 
-  // Outer South Glass-Portal Facade (x ∈ [-44, 44], z = -226)
-  // Wide open central walk-in plaza doorway x ∈ [-16, 16]
-  texBox(-30, 6.4, -226, 28, 12.8, 1.3, STYLE.GLASS_CURTAIN, true);
-  texBox(30, 6.4, -226, 28, 12.8, 1.3, STYLE.GLASS_CURTAIN, true);
-  texBox(0, 9.8, -226, 32, 6.0, 1.3, STYLE.STATION_TECH, false);
-  // Entrance jambs & Neo Star Clock on South Facade!
-  box(-16, 3.4, -226, 0.55, 6.8, 1.6, accent);
-  box(16, 3.4, -226, 0.55, 6.8, 1.6, accent);
-  box(0, 6.75, -226, 33, 0.35, 1.65, accent);
-  ring(0, 10.6, -225.0, 2.35, 0xffe07d);
-  dome(0, 10.6, -225.4, 2.0, 0.5, 2.0, 0x102242);
+  // South Glass-Curtain Entrance Facade (z = -618) with wide 38m central pedestrian portal
+  texBox(-78.5, 9.0, -618, 79, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+  texBox(78.5, 9.0, -618, 79, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+  texBox(0, 13.5, -618, 38, 9.0, 1.8, STYLE.STATION_TECH, false);
+  box(-19, 4.5, -618, 0.7, 9.0, 2.2, accent);
+  box(19, 4.5, -618, 0.7, 9.0, 2.2, accent);
+  box(0, 9.0, -618, 39.4, 0.45, 2.3, accent);
+  // Iconic Sapporo Station South Wall Star Clock (実寸直径5.2mの大時計モチーフ)
+  ring(0, 14.5, -616.8, 3.1, 0xffe07d);
+  dome(0, 14.5, -617.1, 2.7, 0.6, 2.7, 0x102242);
+  note('station.south_facade', `${cfg.stationTitleJa} 南口大ガラスファサード＆星の大時計`, area,
+    0, 9, -618, 236, 18, 4,
+    `実在のJR札幌駅南口ガラスウォールとシンボルの「星の大時計」を幅236m×高18mの等身大スケールで近未来化。中央幅38mの大開口から段差・ロード画面なしで1Fコンコースへ直結。`,
+    `問題点: 星の大時計の針回転アニメーションは省略しホログラムリング表現としている。`);
 
-  // North Rear Facade (z = -304) with open north transit portal x ∈ [-12, 12]
-  texBox(-28, 6.4, -304, 32, 12.8, 1.3, STYLE.STATION_TECH, true);
-  texBox(28, 6.4, -304, 32, 12.8, 1.3, STYLE.STATION_TECH, true);
-  // West Perimeter Wall (x = -44)
-  texBox(-44, 6.4, -265, 1.4, 12.8, 78, STYLE.GLASS_CURTAIN, true);
-  // East Side opens seamlessly into Station Mall (z ∈ [-256, -228])! Wall only north of z=-256
-  texBox(44, 6.4, -280, 1.4, 12.8, 48, STYLE.STATION_TECH, true);
+  // North Rear Transit Facade (z = -804) with 28m open North Exit passage
+  texBox(-66, 9.0, -804, 104, 18.0, 1.8, STYLE.STATION_TECH, true);
+  texBox(66, 9.0, -804, 104, 18.0, 1.8, STYLE.STATION_TECH, true);
+  texBox(-118, 9.0, -711, 1.8, 18.0, 186, STYLE.GLASS_CURTAIN, true);
+  // East wall north of Station Mall link (z < -704)
+  texBox(118, 9.0, -754, 1.8, 18.0, 100, STYLE.STATION_TECH, true);
 
-  // Structural Megacolumns flanking 1F concourse hall
-  for (const cx of [-34, -18, 18, 34]) {
-    for (const sz of [-235, -249]) {
-      box(cx, 3.4, sz, 2.1, 6.8, 2.1, 0x20355a, true);
-      box(cx, 2.4, sz, 2.3, 1.2, 2.3, accent);
+  // Structural Megacolumns along 1F Hall (9m floor-to-ceiling)
+  for (const cx of [-84, -44, 44, 84]) {
+    for (const sz of [-640, -682]) {
+      box(cx, 4.5, sz, 2.8, 9.0, 2.8, 0x20355a, true);
+      box(cx, 3.0, sz, 3.05, 1.6, 3.05, accent);
     }
   }
 
-  // Central Holo-Information Core & Waiting Lounge Benches (z = -241)
-  dome(0, 0.9, -241, 2.6, 1.8, 2.6, 0x162848, true);
-  ring(0, 2.5, -241, 2.8, accent);
-  ring(0, 3.6, -241, 1.9, subAccent);
-  label(0, -241, `${cfg.stationTitleJa} 1F`, cfg.accent, -1, 5.5);
+  // Central Holo-Information Core & Life-Size Waiting Benches (seat height = 0.45m!)
+  dome(0, 1.1, -650, 3.4, 2.2, 3.4, 0x162848, true);
+  ring(0, 3.1, -650, 3.8, accent);
+  ring(0, 4.4, -650, 2.6, subAccent);
+  label(0, -650, `${cfg.stationTitleJa} 1F中央コンコース`, cfg.accent, -1, 7.5);
+  note('station.concourse_1f', `1F 中央コンコース・ホロ総合案内所（幅236m×天井高9m）`, area,
+    0, 4.5, -660, 120, 9, 84,
+    `南北自由通路（西コンコース・東コンコース統合）を実寸天井高9mの大空間として構築。ライブ編集可能なLED総合発車標と連動。`,
+    `問題点: 朝のラッシュ時間帯でもNPC乗客群衆は未配置のため大空間が静謐に見える。`);
 
-  for (const bx of [-10.5, 10.5]) {
-    box(bx, 0.45, -238, 4.6, 0.9, 1.3, 0x274066, true);
-    box(bx, 0.95, -238, 4.8, 0.12, 1.4, accent);
+  for (const bx of [-18, 18]) {
+    box(bx, 0.45, -642, 6.4, 0.48, 1.5, 0x274066, true);
+    box(bx, 0.72, -642, 6.6, 0.08, 1.6, accent);
   }
 
-  // Ticket Vending Machine Banks & Quantum Coin Lockers along West Wing
-  box(-38, 1.4, -240, 2.2, 2.8, 12, 0x172b4d, true);
-  box(-36.8, 1.5, -240, 0.25, 1.2, 11, accent);
-  box(-38, 1.3, -258, 2.2, 2.6, 9, 0x2b243f, true);
-  box(-36.8, 1.4, -258, 0.25, 1.1, 8, subAccent);
-  label(-36, -240, '自動券売機・ロッカー', cfg.accent, -1, 5.5);
+  // Life-Size Ticket Vending Machines (height 1.95m) & Quantum Coin Lockers (height 1.90m)
+  box(-98, 1.0, -648, 1.8, 2.0, 18, 0x172b4d, true);
+  box(-97.0, 1.25, -648, 0.18, 0.95, 16.8, accent);
+  box(-98, 0.95, -678, 1.6, 1.9, 16, 0x2b243f, true);
+  box(-97.1, 1.05, -678, 0.16, 1.5, 14.8, subAccent);
+  label(-94, -648, '自動券売機・量子ロッカー', cfg.accent, -1, 7.5);
+  note('station.vending_lockers', `等身大自動券売機群＆量子コインロッカー（高1.95m）`, area,
+    -98, 1.0, -662, 4, 2.2, 46,
+    `身長1.7mのプレイヤー目線に合わせた高さ1.95mのタッチパネル券売機列と1.9mコインロッカー壁面。`,
+    `問題点: 切符購入UIインタラクションは未実装で、改札はタッチレスフリー通過仕様。`);
 
-  // Dynamic Walkable IC Ticket Gate Lanes (z = -254, count = cfg.gateCount)
-  const gateSpan = Math.min(34, cfg.gateCount * 3.2);
+  // Life-Size Walkable IC Ticket Gates (z = -676, console height 1.02m, aisle width ~1.8m-2.4m)
+  const gateSpan = Math.min(54, cfg.gateCount * 4.2);
   for (let g = 0; g < cfg.gateCount; g++) {
     const t = cfg.gateCount === 1 ? 0.5 : g / (cfg.gateCount - 1);
     const gx = (t - 0.5) * gateSpan;
-    if (Math.abs(gx) < 1.2) continue; // Wide central barrier-free lane
-    box(gx, 0.62, -254, 0.72, 1.24, 2.4, 0x1b2e52, true);
-    box(gx, 1.28, -254, 0.78, 0.12, 2.5, g % 2 === 0 ? accent : subAccent);
+    if (Math.abs(gx) < 1.5) continue;
+    box(gx, 0.52, -676, 0.36, 1.04, 2.1, 0x1b2e52, true);
+    box(gx, 1.06, -676, 0.42, 0.08, 2.2, g % 2 === 0 ? accent : subAccent);
   }
-  label(0, -254, `超電導改札 (${cfg.gateCount}レーン)`, cfg.subAccent, -1, 5.5);
+  label(0, -676, `超電導IC改札 (${cfg.gateCount}基)`, cfg.subAccent, -1, 7.5);
+  note('station.ticket_gates', `等身大ウォークスルーIC改札ゲート群（高さ1.06m×奥行2.1m）`, area,
+    0, 0.6, -676, gateSpan + 4, 1.5, 4,
+    `実際のJR自動改札機と同寸（高さ1.06m・筐体幅36cm・通路幅確保）で設計。駅編集ドロワーから基数を5〜13基にリアルタイム変更可能。`,
+    `問題点: フラップ扉の開閉ギミックは省略し、常時ウォークスルー可能な光ゲートとしている。`);
 
-  // Dynamic Concourse Shops & Cafes (count = cfg.shopCount)
+  // Life-Size Concourse Shops & Cafes (height 4.2m)
   const shopCoords = [
-    [-31, -234, 9.5, 6.5, STYLE.GLASS_CURTAIN, '北都CAFE'],
-    [-31, -251, 9.5, 6.5, STYLE.CYBER_CYAN, '電脳売店'],
-    [31, -234, 9.5, 6.5, STYLE.CYBER_MAGENTA, 'お土産2091'],
-    [31, -251, 9.5, 6.5, STYLE.GLASS_CURTAIN, '観光案内所'],
-    [-31, -271, 9.5, 6.5, STYLE.NEO_ARCOLOGY, '量子コンビニ'],
-    [31, -271, 9.5, 6.5, STYLE.CYBER_CYAN, '駅弁ラボ']
+    [-68, -638, 18, 12, STYLE.GLASS_CURTAIN, '北都ステーションCAFE'],
+    [-68, -672, 18, 12, STYLE.CYBER_CYAN, 'キオスク電脳売店'],
+    [68, -638, 18, 12, STYLE.CYBER_MAGENTA, '北海道銘菓2091'],
+    [68, -672, 18, 12, STYLE.GLASS_CURTAIN, '広域観光案内サロン'],
+    [-68, -714, 18, 12, STYLE.NEO_ARCOLOGY, '改札内スマートコンビニ'],
+    [68, -714, 18, 12, STYLE.CYBER_CYAN, '超電導駅弁ラボ']
   ];
   for (let s = 0; s < Math.min(cfg.shopCount, shopCoords.length); s++) {
     const [sx, sz, sw, sd, st, lb] = shopCoords[s];
-    texBox(sx, 2.0, sz, sw, 4.0, sd, st, true);
-    box(sx, 4.1, sz, sw + 0.3, 0.25, sd + 0.3, s % 2 === 0 ? accent : subAccent);
-    label(sx, sz, lb, '#ffd280', -1, 5.5);
+    texBox(sx, 2.1, sz, sw, 4.2, sd, st, true);
+    box(sx, 4.3, sz, sw + 0.5, 0.25, sd + 0.5, s % 2 === 0 ? accent : subAccent);
+    label(sx, sz, lb, '#ffd280', -1, 7.5);
+    note(`station.shop.${s}`, `駅構内店舗「${lb}」（幅${sw}m×奥行${sd}m×天井高4.2m）`, area,
+      sx, 2.1, sz, sw, 4.4, sd,
+      `実寸テナント区画（約216㎡）の駅ナカ商業ブース。駅編集UIのスライダーで営業店舗数を増減可能。`,
+      `問題点: 店舗ボックス内部への立ち入りや商品購入メニューはまだ無く、外装とインテリアルマッピング表現のみ。`);
   }
 
-  // Twin Physical 1F -> 2F Escalators (y = 0.08 -> y = 6.80m along z ∈ [-274, -256])
-  for (const ex of [-22, 22]) {
-    addRamp(ex - 2.1, ex + 2.1, -274, -256, MEZZANINE_Y, 0.08, 'z');
-    drawSteps(ex - 2.1, ex + 2.1, -274, -256, MEZZANINE_Y, 0.08, 22, 0x243a61, 0x3b598c);
-    box(ex - 2.25, 3.9, -265, 0.26, 1.0, 18.2, accent);
-    box(ex + 2.25, 3.9, -265, 0.26, 1.0, 18.2, accent);
-    label(ex, -265, '1F⇄2F エスカレータ', cfg.accent, -1, 9);
+  // Twin Life-Size 1F -> 2F Escalators (y = 0.08 -> 9.0m over 28m horizontal run = realistic ~17.7° escalator slope!)
+  for (const ex of [-42, 42]) {
+    addRamp(ex - 2.6, ex + 2.6, -718, -690, MEZZANINE_Y, 0.08, 'z');
+    drawSteps(ex - 2.6, ex + 2.6, -718, -690, MEZZANINE_Y, 0.08, 32, 0x243a61, 0x3b598c);
+    box(ex - 2.75, 5.1, -704, 0.28, 1.05, 28.4, accent);
+    box(ex + 2.75, 5.1, -704, 0.28, 1.05, 28.4, accent);
+    label(ex, -704, '1F⇄2F エスカレータ', cfg.accent, -1, 11);
   }
+  note('station.escalators_1f_2f', `1F⇄2F 大型エスカレーター（東西2基・高低差8.9m／水平長28m）`, area,
+    0, 4.5, -704, 92, 9.5, 29,
+    `実物の駅エスカレーター勾配に近い緩やかなスロープ（高低差8.9m／奥行28m・手すり高1.05m）で1F改札内と2F乗換コンコースをシームレス接続。`,
+    `問題点: ステップの自動コンベア移動機能は無く、プレイヤー自身が歩いて昇降する固定ステップ方式。`);
 
-  // ---- B. Station Building Mall ("STELLAR 2091" & JR Monolith Podium, x ∈ [44, 81], z ∈ [-256, -228]) ----
+  // ---- B. 1:1 Station Building Mall "STELLAR 2091" & 173m JR Monolith (x ∈ [118, 224], z ∈ [-704, -618]) ----
   {
-    const mcx = 66, mcz = -242;
-    addSlab(mcx, mcz, 30, 28, 0.08);
-    box(mcx, 0.04, mcz, 30, 0.08, 28, 0x1e304e);
-    // Open indoor arcade corridor linking Station 1F (x=44) straight into Mall 1F (x=51)!
-    addSlab(47.5, mcz, 8, 26, 0.08);
-    box(47.5, 0.04, mcz, 8, 0.08, 26, 0x1c2e4a);
-    box(47.5, 11.4, mcz, 9, 0.9, 28, 0x182b4a); // Arcade ceiling roof
+    const mcx = 180, mcz = -660; // Cell (i=1, j=-6) center = (180, -660)
+    // 88m x 86m Mall Podium + Seamless Indoor Arcade connecting from Station Concourse x=118!
+    addSlab(171, mcz, 106, 86, 0.08);
+    box(171, 0.04, mcz, 106, 0.08, 86, 0x1e304e);
+    box(127, 18.0, mcz, 20, 1.2, 86, 0x182b4a); // Link roof
 
-    // Solid North & East walls of Mall podium, wide open West/South portals
-    texBox(mcx, 5.7, mcz - 14, 30, 11.4, 1.4, STYLE.GLASS_CURTAIN, true);
-    texBox(mcx + 15, 5.7, mcz, 1.4, 11.4, 28, STYLE.GLASS_CURTAIN, true);
-    // South portal wall with 8m open doorway
-    texBox(56, 5.7, mcz + 14, 10, 11.4, 1.4, STYLE.GLASS_CURTAIN, true);
-    texBox(76, 5.7, mcz + 14, 10, 11.4, 1.4, STYLE.GLASS_CURTAIN, true);
-    box(mcx, 5.2, mcz + 14, 10.6, 0.35, 1.6, accent);
-    // Boutiques along East/North of 1F Mall
-    texBox(76, 2.0, -249, 6.2, 4.0, 9.0, STYLE.CYBER_MAGENTA, true);
-    texBox(76, 2.0, -236, 6.2, 4.0, 8.0, STYLE.GLASS_CURTAIN, true);
-    label(75, -249, cfg.mallName, '#ffd280', -1, 6.0);
+    // Mall outer walls (North z=-703, East x=223, South z=-617 with wide 22m pedestrian entrance!)
+    texBox(171, 9.0, -703, 106, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+    texBox(223, 9.0, mcz, 1.8, 18.0, 86, STYLE.GLASS_CURTAIN, true);
+    texBox(143, 9.0, -617, 48, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+    texBox(207, 9.0, -617, 34, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+    box(180, 7.5, -617, 26, 0.45, 2.2, accent);
 
-    // Physical 1F -> 2F Mall Escalator (x ∈ [46.8, 50.8], z ∈ [-250, -234] rising northward to 6.80m!)
-    addRamp(46.8, 50.8, -250, -234, MEZZANINE_Y, 0.08, 'z');
-    drawSteps(46.8, 50.8, -250, -234, MEZZANINE_Y, 0.08, 20, 0x2a3f66, 0x45699e);
-    box(46.6, 3.8, -242, 0.24, 1.0, 16.2, subAccent);
-    box(51.0, 3.8, -242, 0.24, 1.0, 16.2, subAccent);
+    // 1F Mall Anchor Boutiques
+    texBox(208, 2.1, -682, 20, 4.2, 24, STYLE.CYBER_MAGENTA, true);
+    texBox(208, 2.1, -638, 20, 4.2, 22, STYLE.GLASS_CURTAIN, true);
+    label(208, -682, `${cfg.mallName} 1F`, '#ffd280', -1, 8.0);
 
-    // 2F Stellar Atrium Terrace (y = 6.80m) with central cutout around the Glass Sky-Elevator shaft (66, -242)!
+    // 1F -> 2F Mall Escalator (x ∈ [126, 132], z ∈ [-682, -654], rising northward to y = 9.0m)
+    addRamp(126, 132, -682, -654, MEZZANINE_Y, 0.08, 'z');
+    drawSteps(126, 132, -682, -654, MEZZANINE_Y, 0.08, 30, 0x2a3f66, 0x45699e);
+    box(125.8, 5.0, -668, 0.28, 1.05, 28.4, subAccent);
+    box(132.2, 5.0, -668, 0.28, 1.05, 28.4, subAccent);
+
+    // 2F Stellar Atrium Terrace (y = 9.0m) with central 20m x 20m void overlooking 1F & 38F Glass Lift!
     const mallHoles = [
-      {minX: 61, maxX: 71, minZ: -247, maxZ: -237}, // Elevator Atrium Void
-      {minX: 46.5, maxX: 51.2, minZ: -249.5, maxZ: -233.5} // Mall Escalator Void
+      {minX: 170, maxX: 190, minZ: -670, maxZ: -650},
+      {minX: 125.5, maxX: 132.5, minZ: -682.5, maxZ: -653.5}
     ];
-    addSlabWithHole(51, 81, -256, -228, MEZZANINE_Y, mallHoles);
-    // Draw wrapping 2F deck visual strips cleanly around the elevator atrium void
-    box(56, MEZZANINE_Y - 0.18, mcz, 10, 0.36, 27, 0x1c3152);
-    box(76, MEZZANINE_Y - 0.18, mcz, 10, 0.36, 27, 0x1c3152);
-    box(66, MEZZANINE_Y - 0.18, -251.5, 10, 0.36, 9, 0x1c3152);
-    box(66, MEZZANINE_Y - 0.18, -232.5, 10, 0.36, 9, 0x1c3152);
-    // Glowing Atrium Glass Balustrades around central elevator void
-    box(61, MEZZANINE_Y + 0.55, mcz, 0.28, 1.1, 10.4, accent, true);
-    box(71, MEZZANINE_Y + 0.55, mcz, 0.28, 1.1, 10.4, accent, true);
-    box(66, MEZZANINE_Y + 0.55, -247, 10.4, 1.1, 0.28, accent, true);
-    box(66, MEZZANINE_Y + 0.55, -237, 10.4, 1.1, 0.28, accent, true);
-    label(66, -233, `${cfg.mallName} 2Fアトリウム`, cfg.accent, 5.5, 10.5);
+    addSlabWithHole(120, 222, -702, -618, MEZZANINE_Y, mallHoles);
+    box(145, MEZZANINE_Y - 0.22, mcz, 50, 0.44, 84, 0x1c3152);
+    box(206, MEZZANINE_Y - 0.22, mcz, 32, 0.44, 84, 0x1c3152);
+    box(180, MEZZANINE_Y - 0.22, -686, 20, 0.44, 32, 0x1c3152);
+    box(180, MEZZANINE_Y - 0.22, -634, 20, 0.44, 32, 0x1c3152);
+    // 1.1m safety glass balustrades around 2F atrium void
+    box(170, MEZZANINE_Y + 0.55, mcz, 0.3, 1.1, 20.4, accent, true);
+    box(190, MEZZANINE_Y + 0.55, mcz, 0.3, 1.1, 20.4, accent, true);
+    box(180, MEZZANINE_Y + 0.55, -670, 20.4, 1.1, 0.3, accent, true);
+    box(180, MEZZANINE_Y + 0.55, -650, 20.4, 1.1, 0.3, accent, true);
+    label(180, -634, `${cfg.mallName} 2F吹き抜けテラス`, cfg.accent, 6, 14);
 
-    // 2F Indoor Transfer Bridge linking Mall 2F (x=51, z=-256..-250) to Station 2F Mezzanine (x=38, z=-276..-266)
-    addSlab(44.5, -264, 16, 24, MEZZANINE_Y);
-    box(44.5, MEZZANINE_Y - 0.18, -264, 16, 0.36, 24, 0x20355a);
-    box(44.5, MEZZANINE_Y + 0.04, -264, 16, 0.06, 0.4, subAccent);
-    box(52.4, MEZZANINE_Y + 0.55, -264, 0.28, 1.1, 22, accent, true);
+    // 2F Indoor Transfer Bridge linking Mall 2F (x=120) directly to Station 2F Mezzanine (x=96, z=-736..-716)!
+    addSlab(112, -722, 34, 42, MEZZANINE_Y);
+    box(112, MEZZANINE_Y - 0.22, -722, 34, 0.44, 42, 0x20355a);
+    box(129, MEZZANINE_Y + 0.55, -722, 0.32, 1.1, 40, accent, true);
 
-    // 1F -> 38F Glass Elevator Core Shaft Beacon at (66, -242)
-    box(mcx, 0.2, mcz, 4.8, 0.4, 4.8, 0x183459);
-    ring(mcx, 2.2, mcz, 2.7, accent);
-    ring(mcx, 0.35, mcz, 3.0, 0xffd76e);
-    label(mcx, mcz, '直通ガラスリフト 1F⇄38F', '#ffd76e', -1, 14);
+    // Direct 1F -> 38F Glass Sky-Elevator Beacon at (180, -660)
+    box(mcx, 0.2, mcz, 6.4, 0.4, 6.4, 0x183459);
+    ring(mcx, 2.5, mcz, 3.4, accent);
+    ring(mcx, 0.35, mcz, 3.8, 0xffd76e);
+    label(mcx, mcz, '直通ガラスリフト 1F⇄38F(152m)', '#ffd76e', -1, 15);
 
-    // JR 2091 Monolith Tower Shaft (y = 11.4 .. 138.2m) — GPU 3D Interior Mapped!
-    texBox(mcx, 74.8, mcz, 22, 126.8, 21, STYLE.JR_MONOLITH, false);
-    box(mcx, 11.6, mcz, 31.2, 0.8, 29.2, 0x1b3052);
-    box(mcx, 12.1, mcz, 31.6, 0.4, 29.6, accent);
-    box(mcx, 80, mcz, 22.6, 0.8, 21.6, subAccent);
+    // 1:1 JR 2091 Monolith Skyscraper Shaft (54m x 48m, rising from y=18m to y=152m — real JR Tower scale!)
+    texBox(mcx, 85.0, mcz, 54, 134.0, 48, STYLE.JR_MONOLITH, false);
+    box(176, 18.2, mcz, 98, 0.9, 86, 0x1b3052);
+    box(176, 18.8, mcz, 98.6, 0.45, 86.6, accent);
+    box(mcx, 88, mcz, 55, 0.9, 49, subAccent);
+    note('station.jr_monolith_tower', `JR 2091 セントラル・モノリス＆駅ビル「${cfg.mallName}」（幅54m×本体高173m・尖塔196m）`, area,
+      mcx, 86, mcz, 88, 173, 84,
+      `実際のJRタワー札幌（地上38階・高さ173m）とステラプレイス基壇を1:1実寸で再現。1F/2Fモールは駅コンコースと屋内直結し、中間オフィス層（18m〜152m）はGPU 3Dインテリアルマッピング描画、最上層38F（地上152m）は直通リフトで歩ける実寸展望室。`,
+      `問題点: 18m〜152mの中間オフィス・ホテル階はエレベーター通過のみで途中階下車はできず、1Fと38Fの直通運行となる。`);
 
-    // 38F Panoramic Glass Sky-Lobby (y = 138.2 .. 149.5m)
-    const fy = 138.2;
-    addSlab(mcx, mcz, 26, 26, fy);
-    box(mcx, fy - 0.3, mcz, 27, 0.6, 27, 0x1d3457);
+    // 38F PANORAMIC GLASS SKY-LOBBY (y = 152.0m .. 164.0m, 52m x 46m walkable 1:1 observation floor!)
+    const fy = 152.0;
+    addSlab(mcx, mcz, 52, 46, fy);
+    box(mcx, fy - 0.35, mcz, 53, 0.7, 47, 0x1d3457);
     for (const side of [-1, 1]) {
-      box(mcx + side * 12.8, fy + 0.55, mcz, 0.45, 1.1, 26, 0x264873, true);
-      box(mcx, fy + 0.55, mcz + side * 12.8, 26, 1.1, 0.45, 0x264873, true);
-      box(mcx + side * 12.8, fy + 1.15, mcz, 0.5, 0.14, 26.2, accent);
-      box(mcx, fy + 1.15, mcz + side * 12.8, 26.2, 0.14, 0.5, accent);
-      for (let m = -10; m <= 10; m += 5) {
-        box(mcx + side * 12.8, fy + 5.6, mcz + m, 0.42, 11.2, 0.42, 0x5f8db8);
-        box(mcx + m, fy + 5.6, mcz + side * 12.8, 0.42, 11.2, 0.42, 0x5f8db8);
+      box(mcx + side * 25.8, fy + 0.55, mcz, 0.45, 1.1, 46, 0x264873, true);
+      box(mcx, fy + 0.55, mcz + side * 22.8, 52, 1.1, 0.45, 0x264873, true);
+      box(mcx + side * 25.8, fy + 1.15, mcz, 0.5, 0.14, 46.4, accent);
+      box(mcx, fy + 1.15, mcz + side * 22.8, 52.4, 0.14, 0.5, accent);
+      for (let m = -18; m <= 18; m += 9) {
+        box(mcx + side * 25.8, fy + 6.0, mcz + m, 0.5, 12.0, 0.5, 0x5f8db8);
+        box(mcx + m, fy + 6.0, mcz + side * 22.8, 0.5, 12.0, 0.5, 0x5f8db8);
       }
     }
-    dome(mcx + 6.5, fy + 0.6, mcz - 5.5, 3.0, 1.2, 3.0, 0x1c385a, true);
-    ring(mcx + 6.5, fy + 1.25, mcz - 5.5, 3.2, accent);
-    tree(mcx + 6.5, fy + 1.2, mcz - 5.5, 0.9);
-    box(mcx - 8, fy + 0.65, mcz + 2, 2.8, 1.3, 10, 0x172d4c, true);
-    box(mcx - 8, fy + 1.35, mcz + 2, 3.0, 0.14, 10.2, 0xffcb74);
-    ring(mcx, fy + 1.8, mcz, 2.7, accent);
-    label(mcx - 8, mcz + 2, 'SKY BAR 2091', '#ffd280', 135, 152);
-    label(mcx, mcz - 8, '38F 全面ガラス展望窓', cfg.accent, 135, 152);
+    dome(mcx + 14, fy + 0.65, mcz - 11, 4.2, 1.3, 4.2, 0x1c385a, true);
+    ring(mcx + 14, fy + 1.35, mcz - 11, 4.5, accent);
+    tree(mcx + 14, fy + 1.3, mcz - 11, 1.15);
+    box(mcx - 16, fy + 0.6, mcz + 4, 3.6, 1.2, 18, 0x172d4c, true);
+    box(mcx - 16, fy + 1.24, mcz + 4, 3.8, 0.12, 18.2, 0xffcb74);
+    ring(mcx, fy + 2.0, mcz, 3.4, accent);
+    label(mcx - 16, mcz + 4, '38F SKY BAR T38', '#ffd280', 148, 168);
+    label(mcx, mcz - 16, '地上152m 360°パノラマ展望窓', cfg.accent, 148, 168);
+    note('station.jr_skylobby_38f', `JRモノリス 38F展望室「T38-2091」（地上152m・幅52m×奥行46m×天井高12m）`, area,
+      mcx, fy + 6, mcz, 52, 12, 46,
+      `実物のJRタワー展望室T38（地上160m級）の開放感を等身大52m×46mフロアで再現。北・東西・南の全方向ガラス窓から駅前通・赤れんが庁舎・大通・藻岩〜手稲連峰を一望。`,
+      `問題点: 軽量モード（描画距離R=3チャンク）に切り替えると地上152mから見た遠方500m超の街区ビルがカリングされ、山並みと近隣街区中心の眺望になる。`);
 
-    box(mcx, fy + 11.4, mcz, 27, 0.9, 27, 0x1d3457);
-    texBox(mcx, fy + 23.8, mcz, 15, 24, 15, STYLE.GLASS_CURTAIN, false);
-    box(mcx, fy + 44, mcz, 0.55, 18, 0.55, 0xa8c8ea);
-    box(mcx, fy + 53.4, mcz, 1.1, 1.1, 1.1, subAccent);
+    box(mcx, fy + 12.0, mcz, 53, 1.0, 47, 0x1d3457);
+    texBox(mcx, fy + 17.5, mcz, 34, 10, 30, STYLE.GLASS_CURTAIN, false);
+    box(mcx, fy + 33, mcz, 0.75, 22, 0.75, 0xa8c8ea);
+    box(mcx, fy + 44.4, mcz, 1.3, 1.3, 1.3, subAccent);
   }
 
-  // ---- C. 2F Transfer Mezzanine (x ∈ [-38, 38], z ∈ [-296, -266], y = 6.80m) ----
+  // ---- C. 2F Transfer Mezzanine (x ∈ [-96, +96], z ∈ [-794, -716], y = 9.00m) ----
   {
     const mezHoles = [
-      {minX: -24.2, maxX: -19.8, minZ: -273.5, maxZ: -265.8}, // West 1F->2F Escalator top void
-      {minX: 19.8, maxX: 24.2, minZ: -273.5, maxZ: -265.8}    // East 1F->2F Escalator top void
+      {minX: -45.0, maxX: -39.0, minZ: -718.5, maxZ: -715.5},
+      {minX: 39.0, maxX: 45.0, minZ: -718.5, maxZ: -715.5}
     ];
-    addSlabWithHole(-38, 38, -296, -266, MEZZANINE_Y, mezHoles);
-    // Visual deck strips around escalator cutouts
-    box(0, MEZZANINE_Y - 0.18, -285, 76, 0.36, 22, 0x1b2c4c);
-    box(0, MEZZANINE_Y - 0.18, -270, 39, 0.36, 8, 0x1b2c4c);
-    box(-31.2, MEZZANINE_Y - 0.18, -270, 13.6, 0.36, 8, 0x1b2c4c);
-    box(31.2, MEZZANINE_Y - 0.18, -270, 13.6, 0.36, 8, 0x1b2c4c);
-    box(0, MEZZANINE_Y + 0.55, -266, 39, 1.1, 0.3, accent, true);
+    addSlabWithHole(-96, 96, -794, -716, MEZZANINE_Y, mezHoles);
+    box(0, MEZZANINE_Y - 0.22, -755, 192, 0.44, 78, 0x1b2c4c);
+    box(0, MEZZANINE_Y + 0.55, -716, 76, 1.1, 0.35, accent, true);
 
-    // 2F Ramen Republic / Sky-Cafe Kiosks
-    texBox(-30, MEZZANINE_Y + 2.0, -281, 8, 4.0, 9, STYLE.CYBER_MAGENTA, true);
-    texBox(30, MEZZANINE_Y + 2.0, -281, 8, 4.0, 9, STYLE.GLASS_CURTAIN, true);
-    label(-30, -281, '2F ラーメン共和国2091', '#ffd280', 5.5, 11);
-    label(30, -281, '2F スカイカフェ', cfg.accent, 5.5, 11);
-    label(0, -279, '2F 乗換コンコース', cfg.accent, 5.5, 11);
+    texBox(-72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.CYBER_MAGENTA, true);
+    texBox(72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.GLASS_CURTAIN, true);
+    label(-72, -762, '2F 札幌ラーメン共和国2091', '#ffd280', 7.5, 14);
+    label(72, -762, '2F トランジットラウンジ', cfg.accent, 7.5, 14);
+    note('station.mezzanine_2f', `2F 乗換コンコース＆ラーメン共和国2091（地上9m・幅192m）`, area,
+      0, MEZZANINE_Y + 2, -755, 192, 6, 78,
+      `1F中央コンコース・東側駅ビル2Fアトリウム・3Fリニアホームを立体接続する中二階乗換フロア。`,
+      `問題点: ラーメン共和国の内部屋台ストリートは外観ファサード表現のみ。`);
 
-    // Twin 2F -> 3F Platform Escalators (axis:'x', rising Eastward x=-18 -> x=-4 from y=6.80 -> 12.80m!)
-    for (const [ez, lbl] of [[-270, 'Aホーム(1・2番線)'], [-290, 'Bホーム(3・4番線)']]) {
-      addRamp(-18, -4, ez - 2.0, ez + 2.0, MEZZANINE_Y, PLATFORM_Y, 'x');
-      // Draw horizontal stepped ramp along X
-      for (let s = 0; s < 16; s++) {
-        const t = (s + 0.5) / 16;
-        const sx = -18 + t * 14;
+    // Twin Life-Size 2F -> 3F Platform Escalators (rising Eastward x=-38 -> x=-12 from y=9.0m -> 16.5m)
+    for (const [ez, lbl] of [[-744, 'Aホーム(1・2番線)'], [-780, 'Bホーム(3・4番線)']]) {
+      addRamp(-38, -12, ez - 2.4, ez + 2.4, MEZZANINE_Y, PLATFORM_Y, 'x');
+      for (let s = 0; s < 26; s++) {
+        const t = (s + 0.5) / 26;
+        const sx = -38 + t * 26;
         const sy = MEZZANINE_Y + t * (PLATFORM_Y - MEZZANINE_Y);
-        box(sx, sy - 0.16, ez, 1.0, 0.32, 4.0, s % 2 === 0 ? 0x263c63 : 0x3b598c);
+        box(sx, sy - 0.16, ez, 1.1, 0.32, 4.8, s % 2 === 0 ? 0x263c63 : 0x3b598c);
       }
-      box(-11, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez - 2.15, 14.2, 1.0, 0.24, accent);
-      box(-11, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez + 2.15, 14.2, 1.0, 0.24, accent);
-      label(-11, ez, `2F⇄3F ${lbl}`, cfg.accent, 6, 15);
+      box(-25, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez - 2.55, 26.4, 1.05, 0.28, accent);
+      box(-25, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez + 2.55, 26.4, 1.05, 0.28, accent);
+      label(-25, ez, `2F⇄3F ${lbl}`, cfg.accent, 8, 18);
     }
   }
 
-  // ---- D. 3F Twin Island Platforms (y = 12.80m) & Vaulted Titanium-Glass Shed ----
+  // ---- D. 1:1 3F Twin Island Platforms (236m long x 14m wide, y = 16.50m) & Vaulted Shed ----
   {
     const platSpecs = [
-      {name: 'Aホーム (1・2番線)', cz: -270, zMin: -275.2, zMax: -264.8, holeZ: [-272.2, -267.8], color: accent},
-      {name: 'Bホーム (3・4番線)', cz: -290, zMin: -295.2, zMax: -284.8, holeZ: [-292.2, -287.8], color: subAccent}
+      {id: 'plat_a', name: 'Aホーム (1・2番線)', cz: -744, zMin: -751.0, zMax: -737.0, holeZ: [-746.6, -741.4], color: accent},
+      {id: 'plat_b', name: 'Bホーム (3・4番線)', cz: -780, zMin: -787.0, zMax: -773.0, holeZ: [-782.6, -777.4], color: subAccent}
     ];
     for (const pl of platSpecs) {
-      // Platform slab with clean escalator landing cutout at x ∈ [-18.5, -4.4]
-      addSlabWithHole(-46, 46, pl.zMin, pl.zMax, PLATFORM_Y, [
-        {minX: -18.5, maxX: -4.4, minZ: pl.holeZ[0], maxZ: pl.holeZ[1]}
+      addSlabWithHole(-118, 118, pl.zMin, pl.zMax, PLATFORM_Y, [
+        {minX: -38.5, maxX: -12.4, minZ: pl.holeZ[0], maxZ: pl.holeZ[1]}
       ]);
-      // Draw deck strips cleanly around cutout
-      box(-32.25, PLATFORM_Y - 0.22, pl.cz, 27.5, 0.44, 10.4, 0x1e2e4c);
-      box(20.8, PLATFORM_Y - 0.22, pl.cz, 50.4, 0.44, 10.4, 0x1e2e4c);
-      box(-11.45, PLATFORM_Y - 0.22, pl.zMin + 1.5, 14.1, 0.44, 3.0, 0x1e2e4c);
-      box(-11.45, PLATFORM_Y - 0.22, pl.zMax - 1.5, 14.1, 0.44, 3.0, 0x1e2e4c);
-      // Yellow tactile warning strips along both platform edges
-      box(0, PLATFORM_Y + 0.02, pl.zMin + 0.65, 92, 0.04, 0.35, 0xffd54f);
-      box(0, PLATFORM_Y + 0.02, pl.zMax - 0.65, 92, 0.04, 0.35, 0xffd54f);
-      // Low platform end safety rails
-      box(-46, PLATFORM_Y + 0.55, pl.cz, 0.35, 1.1, 10.4, pl.color, true);
-      box(46, PLATFORM_Y + 0.55, pl.cz, 0.35, 1.1, 10.4, pl.color, true);
-      // Heated glass waiting lounge pod on East end + benches
-      texBox(22, PLATFORM_Y + 1.85, pl.cz, 12, 3.7, 4.6, STYLE.GLASS_CURTAIN, true);
-      box(22, PLATFORM_Y + 3.8, pl.cz, 12.4, 0.22, 4.9, pl.color);
-      box(34, PLATFORM_Y + 0.45, pl.cz, 4.2, 0.9, 1.4, 0x2b456b, true);
-      box(-32, PLATFORM_Y + 0.45, pl.cz, 4.2, 0.9, 1.4, 0x2b456b, true);
-      // Glowing Platform Screen Door Top Header Frame (sliding glass doors are animated by NeoTrainFleet!)
-      box(0, PLATFORM_Y + 2.5, pl.zMin + 0.14, 91, 0.22, 0.32, pl.color);
-      box(0, PLATFORM_Y + 2.5, pl.zMax - 0.14, 91, 0.22, 0.32, pl.color);
-      label(0, pl.cz, pl.name, cfg.accent, 11, 22);
+      box(-78.2, PLATFORM_Y - 0.24, pl.cz, 79.6, 0.48, 14.0, 0x1e2e4c);
+      box(52.8, PLATFORM_Y - 0.24, pl.cz, 130.4, 0.48, 14.0, 0x1e2e4c);
+      box(-25.4, PLATFORM_Y - 0.24, pl.zMin + 2.2, 26.2, 0.48, 4.4, 0x1e2e4c);
+      box(-25.4, PLATFORM_Y - 0.24, pl.zMax - 2.2, 26.2, 0.48, 4.4, 0x1e2e4c);
+      // Yellow tactile warning blocks along full 236m platform edges
+      box(0, PLATFORM_Y + 0.02, pl.zMin + 0.8, 234, 0.04, 0.4, 0xffd54f);
+      box(0, PLATFORM_Y + 0.02, pl.zMax - 0.8, 234, 0.04, 0.4, 0xffd54f);
+      box(-118, PLATFORM_Y + 0.55, pl.cz, 0.4, 1.1, 14.0, pl.color, true);
+      box(118, PLATFORM_Y + 0.55, pl.cz, 0.4, 1.1, 14.0, pl.color, true);
+
+      // Heated Glass Waiting Rooms (寒冷地ホーム待合室・実寸16m×5.6m×高3.4m) & Benches
+      texBox(42, PLATFORM_Y + 1.7, pl.cz, 16, 3.4, 5.6, STYLE.GLASS_CURTAIN, true);
+      box(42, PLATFORM_Y + 3.5, pl.cz, 16.5, 0.22, 5.9, pl.color);
+      box(-58, PLATFORM_Y + 1.7, pl.cz, 14, 3.4, 5.6, STYLE.GLASS_CURTAIN, true);
+      box(74, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x2b456b, true);
+      box(-84, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x2b456b, true);
+      // Platform Screen Door Overhead Header Frame (height 2.55m)
+      box(0, PLATFORM_Y + 2.55, pl.zMin + 0.16, 232, 0.24, 0.36, pl.color);
+      box(0, PLATFORM_Y + 2.55, pl.zMax - 0.16, 232, 0.24, 0.36, pl.color);
+      label(0, pl.cz, `${pl.name} (全長236m)`, cfg.accent, 14, 28);
+      note(`station.${pl.id}`, `3F ${pl.name}（全長236m×幅14m・地上16.5m）`, area,
+        0, PLATFORM_Y + 2, pl.cz, 236, 5, 14,
+        `新幹線・リニア8〜9両編成（1両24.5m）が余裕で収まる全長236m×幅14mの等身大島式ホーム。北海道仕様のガラス待合室と可動ホームドア、点字ブロックを完備。`,
+        `問題点: 列車発車中も可動ホームドアのガラス間柱の間から線路側へジャンプすると軌道敷へ降りられる隙間があるため、高速通過テスト時は注意が必要。`);
     }
 
-    // Track bed guideways for all 4 superconducting tracks across station core
     for (let t = 0; t < 4; t++) {
-      box(0, PLATFORM_Y - 1.1, TRACK_Z[t], 94, 0.9, 4.2, 0x16243d);
-      box(0, PLATFORM_Y - 0.6, TRACK_Z[t], 94, 0.18, 0.55, t % 2 === 0 ? accent : subAccent);
+      box(0, PLATFORM_Y - 1.35, TRACK_Z[t], 240, 1.0, 4.6, 0x16243d);
+      box(0, PLATFORM_Y - 0.8, TRACK_Z[t], 240, 0.2, 0.65, t % 2 === 0 ? accent : subAccent);
     }
 
-    // Vaulted Titanium-Glass Train Shed Canopy (y = 22.8m) with editable cfg.archRibs!
-    box(0, 22.9, -280, 96, 0.7, 44, 0x162845);
+    // Monumental 240m Vaulted Titanium-Glass Train Shed Canopy (y = 29.0m)
+    box(0, 29.2, -762, 242, 0.9, 68, 0x162845);
     for (let r = 0; r < cfg.archRibs; r++) {
-      const rx = cfg.archRibs === 1 ? 0 : -44 + (r / (cfg.archRibs - 1)) * 88;
-      box(rx, 17.8, -301, 0.85, 10.6, 1.1, 0x28436e);
-      box(rx, 17.8, -259, 0.85, 10.6, 1.1, 0x28436e);
-      box(rx, 22.3, -280, 0.9, 0.85, 43, r % 2 === 0 ? accent : subAccent);
+      const rx = cfg.archRibs === 1 ? 0 : -114 + (r / (cfg.archRibs - 1)) * 228;
+      box(rx, 22.8, -795, 1.2, 13.5, 1.4, 0x28436e);
+      box(rx, 22.8, -729, 1.2, 13.5, 1.4, 0x28436e);
+      box(rx, 28.5, -762, 1.25, 1.0, 67, r % 2 === 0 ? accent : subAccent);
     }
+    note('station.train_shed', `3F ホーム大屋根ヴォールトキャノピー（全長242m×幅68m×高29.2m）`, area,
+      0, 28.5, -762, 242, 4, 68,
+      `豪雪から4線2面のホームを守る巨大スノーシェルター大屋根。駅編集UIからアーチリブ本数とネオン色をリアルタイム変更可能。`,
+      `問題点: 大屋根天井が不透明スラブのため3Fホーム内からは真上の雪空が見えず、東西開口部からの採光が中心となる。`);
   }
 
-  // ---- E. User-Added Editable Custom Props ----
-  for (const p of cfg.customProps) {
+  for (let idx = 0; idx < cfg.customProps.length; idx++) {
+    const p = cfg.customProps[idx];
     const col = hexToNum(p.color, accent);
     if (p.type === 'kiosk') {
-      texBox(p.x, p.y + 1.8, p.z, 4.2, 3.6, 3.6, STYLE.CYBER_CYAN, true);
-      box(p.x, p.y + 3.7, p.z, 4.4, 0.25, 3.8, col);
+      texBox(p.x, p.y + 2.0, p.z, 5.0, 4.0, 4.2, STYLE.CYBER_CYAN, true);
+      box(p.x, p.y + 4.1, p.z, 5.2, 0.25, 4.4, col);
     } else if (p.type === 'bench') {
-      box(p.x, p.y + 0.45, p.z, 3.8, 0.9, 1.2, 0x2c4266, true);
-      box(p.x, p.y + 0.95, p.z, 4.0, 0.12, 1.3, col);
+      box(p.x, p.y + 0.45, p.z, 4.4, 0.48, 1.4, 0x2c4266, true);
+      box(p.x, p.y + 0.72, p.z, 4.6, 0.08, 1.5, col);
     } else if (p.type === 'pillar') {
-      box(p.x, p.y + 3.0, p.z, 1.6, 6.0, 1.6, 0x1f3459, true);
-      box(p.x, p.y + 2.4, p.z, 1.8, 1.2, 1.8, col);
+      box(p.x, p.y + 3.5, p.z, 1.8, 7.0, 1.8, 0x1f3459, true);
+      box(p.x, p.y + 2.6, p.z, 2.0, 1.4, 2.0, col);
     } else {
-      dome(p.x, p.y + 0.8, p.z, 1.2, 1.6, 1.2, 0x172b4d, true);
-      ring(p.x, p.y + 2.2, p.z, 1.6, col);
+      dome(p.x, p.y + 0.9, p.z, 1.4, 1.8, 1.4, 0x172b4d, true);
+      ring(p.x, p.y + 2.4, p.z, 1.9, col);
     }
     if (p.label) label(p.x, p.z, p.label, p.color, p.y - 2, p.y + 6);
+    note(`station.custom.${idx}`, `ユーザー配置カスタム設備「${p.label || p.type}」`, area,
+      p.x, p.y + 1.5, p.z, 4, 3, 4,
+      `JSON設計図のcustomPropsで駅構内に追加されたユーザー定義オブジェクト。`,
+      `問題点: GUIドラッグ配置ではなくJSON座標指定での配置方式。`);
   }
 }
 
 // ---------------------------------------------------------------------------
-// 2. LIVE LED DEPARTURE BOARDS & STATION SIGNAGE (CanvasTexture Three.js Meshes)
+// 2. LIVE 1:1 LED DEPARTURE BOARDS & STATION SIGNAGE
 // ---------------------------------------------------------------------------
 export class StationSignBoards {
   constructor(T, scene) {
@@ -537,11 +563,11 @@ export class StationSignBoards {
     this.group = new T.Group();
     scene.add(this.group);
 
-    this.crown = this.makeBoard(24, 3.4, 0, 14.3, -225.2, 0, 1024, 144);
-    this.conc1 = this.makeBoard(15, 3.6, 0, 5.4, -248.5, 0, 1024, 248);
-    this.mez2 = this.makeBoard(14, 3.2, 0, MEZZANINE_Y + 4.4, -276, 0, 1024, 232);
-    this.platA = this.makeBoard(13, 2.8, -1.5, PLATFORM_Y + 4.6, -270, Math.PI * 0.5, 960, 208);
-    this.platB = this.makeBoard(13, 2.8, -1.5, PLATFORM_Y + 4.6, -290, Math.PI * 0.5, 960, 208);
+    this.crown = this.makeBoard(38, 4.8, 0, 19.6, -616.8, 0, 1024, 144);
+    this.conc1 = this.makeBoard(18, 4.2, 0, 6.8, -672, 0, 1024, 248);
+    this.mez2 = this.makeBoard(16, 3.8, 0, MEZZANINE_Y + 5.2, -732, 0, 1024, 232);
+    this.platA = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -744, Math.PI * 0.5, 960, 208);
+    this.platB = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -780, Math.PI * 0.5, 960, 208);
     this.lastStamp = '';
   }
 
@@ -636,7 +662,7 @@ export class StationSignBoards {
 }
 
 // ---------------------------------------------------------------------------
-// 3. DETAILED SCULPTED, WALKABLE & RIDEABLE 4-TRACK FUTURISTIC TRAINS + SCREEN DOORS
+// 3. 1:1 LIFE-SIZE RIDEABLE 4-TRACK FUTURISTIC TRAINS (24.5m x 3.38m x 3.75m per car!)
 // ---------------------------------------------------------------------------
 export class NeoTrainFleet {
   constructor(T, scene, cfg) {
@@ -645,7 +671,7 @@ export class NeoTrainFleet {
     this.group = new T.Group();
     scene.add(this.group);
     this.trains = [];
-    this.psdPanels = []; // Platform screen door sliding panels
+    this.psdPanels = [];
     this.status = [];
     this.rebuild(cfg);
   }
@@ -675,7 +701,6 @@ export class NeoTrainFleet {
       const seatMat = new T.MeshLambertMaterial({color: 0x263f6b});
       const doorPanels = [];
 
-      // Platform face direction: Track 0 faces -Z (Platform A south edge), Track 1 faces +Z, Track 2 faces -Z, Track 3 faces +Z
       const platSide = (ti === 0 || ti === 2) ? -1 : 1;
 
       for (let cIdx = 0; cIdx < tr.cars; cIdx++) {
@@ -683,115 +708,110 @@ export class NeoTrainFleet {
         const carG = new T.Group();
         carG.position.set(ox, TRAIN_FLOOR_Y, 0);
 
-        // Floor slab (walkable interior!) & superconducting under-bogie
         const floor = new T.Mesh(cube, darkMat);
-        floor.scale.set(CAR_LENGTH, 0.24, CAR_WIDTH);
-        floor.position.set(0, -0.12, 0);
+        floor.scale.set(CAR_LENGTH, 0.28, CAR_WIDTH);
+        floor.position.set(0, -0.14, 0);
         carG.add(floor);
 
         const bogie = new T.Mesh(cube, darkMat);
-        bogie.scale.set(CAR_LENGTH * 0.72, 0.55, CAR_WIDTH * 0.68);
-        bogie.position.set(0, -0.52, 0);
+        bogie.scale.set(CAR_LENGTH * 0.76, 0.65, CAR_WIDTH * 0.70);
+        bogie.position.set(0, -0.60, 0);
         carG.add(bogie);
 
-        // Roof shell with cryo-fins & glowing ceiling interior strip
+        // Life-size 3.45m interior ceiling headroom!
         const roof = new T.Mesh(cube, bodyMat);
-        roof.scale.set(CAR_LENGTH, 0.28, CAR_WIDTH);
-        roof.position.set(0, 3.05, 0);
+        roof.scale.set(CAR_LENGTH, 0.32, CAR_WIDTH);
+        roof.position.set(0, CAR_HEIGHT - 0.16, 0);
         const roofStrip = new T.Mesh(cube, glowMat);
-        roofStrip.scale.set(CAR_LENGTH - 0.6, 0.08, 0.45);
-        roofStrip.position.set(0, 2.88, 0);
+        roofStrip.scale.set(CAR_LENGTH - 1.0, 0.08, 0.55);
+        roofStrip.position.set(0, CAR_HEIGHT - 0.36, 0);
         carG.add(roof, roofStrip);
 
-        // Side lower skirts & glowing plasma livery stripe
         for (const side of [-1, 1]) {
-          const zWall = side * (CAR_WIDTH * 0.5 - 0.08);
+          const zWall = side * (CAR_WIDTH * 0.5 - 0.09);
           const skirt = new T.Mesh(cube, bodyMat);
-          skirt.scale.set(CAR_LENGTH, 0.92, 0.16);
-          skirt.position.set(0, 0.46, zWall);
+          skirt.scale.set(CAR_LENGTH, 1.02, 0.18);
+          skirt.position.set(0, 0.51, zWall);
           const stripe = new T.Mesh(cube, glowMat);
-          stripe.scale.set(CAR_LENGTH, 0.22, 0.20);
-          stripe.position.set(0, 0.96, zWall + side * 0.03);
+          stripe.scale.set(CAR_LENGTH, 0.24, 0.22);
+          stripe.position.set(0, 1.06, zWall + side * 0.03);
           const header = new T.Mesh(cube, bodyMat);
-          header.scale.set(CAR_LENGTH, 0.48, 0.16);
-          header.position.set(0, 2.68, zWall);
+          header.scale.set(CAR_LENGTH, 0.62, 0.18);
+          header.position.set(0, CAR_HEIGHT - 0.62, zWall);
           const win = new T.Mesh(cube, glassMat);
-          win.scale.set(CAR_LENGTH - 2.6, 1.38, 0.06);
-          win.position.set(0, 1.75, zWall);
+          win.scale.set(CAR_LENGTH - 3.6, 1.65, 0.06);
+          win.position.set(0, 1.92, zWall);
           carG.add(skirt, stripe, header, win);
 
-          // Animated sliding boarding doors centered on the car!
+          // Life-size 2.15m-tall x 1.45m-opening sliding boarding doors!
           const dLeft = new T.Mesh(cube, darkMat);
-          dLeft.scale.set(1.0, 2.25, 0.12);
-          dLeft.position.set(-0.52, 1.15, zWall + side * 0.05);
+          dLeft.scale.set(1.25, 2.22, 0.14);
+          dLeft.position.set(-0.64, 1.12, zWall + side * 0.05);
           const dRight = new T.Mesh(cube, darkMat);
-          dRight.scale.set(1.0, 2.25, 0.12);
-          dRight.position.set(0.52, 1.15, zWall + side * 0.05);
+          dRight.scale.set(1.25, 2.22, 0.14);
+          dRight.position.set(0.64, 1.12, zWall + side * 0.05);
           carG.add(dLeft, dRight);
           doorPanels.push({left: dLeft, right: dRight});
         }
 
-        // Interior Passenger Seat Rows along both window sides (leaving walkable center aisle!)
-        for (let sx = -5.2; sx <= 5.2; sx += 2.6) {
-          if (Math.abs(sx) < 1.8) continue; // Keep door vestibule clear
+        // Life-size passenger seat rows (seat height 0.45m, backrest 0.95m, 0.95m center aisle!)
+        for (let sx = -9.6; sx <= 9.6; sx += 2.4) {
+          if (Math.abs(sx) < 2.2) continue;
           const sL = new T.Mesh(cube, seatMat);
-          sL.scale.set(1.1, 0.72, 0.72);
-          sL.position.set(sx, 0.36, -1.0);
+          sL.scale.set(0.95, 0.88, 0.92);
+          sL.position.set(sx, 0.44, -1.08);
           const sR = new T.Mesh(cube, seatMat);
-          sR.scale.set(1.1, 0.72, 0.72);
-          sR.position.set(sx, 0.36, 1.0);
+          sR.scale.set(0.95, 0.88, 0.92);
+          sR.position.set(sx, 0.44, 1.08);
           carG.add(sL, sR);
         }
 
-        // Sculpted Nose Cone on lead & tail cars (`wedge` | `stream` | `cyber`)
+        // 1:1 Aerodynamic Shinkansen / L0 Maglev Nose Cone (up to 9.5m long!)
         if (cIdx === 0 || cIdx === tr.cars - 1) {
           const endDir = cIdx === tr.cars - 1 ? 1 : -1;
-          const noseLen = tr.nose === 'wedge' ? 5.6 : tr.nose === 'stream' ? 4.4 : 2.6;
+          const noseLen = tr.nose === 'wedge' ? 9.2 : tr.nose === 'stream' ? 7.2 : 3.8;
           const noseGeo = tr.nose === 'wedge'
-            ? new T.ConeGeometry(CAR_WIDTH * 0.56, noseLen, 4)
+            ? new T.ConeGeometry(CAR_WIDTH * 0.58, noseLen, 4)
             : tr.nose === 'stream'
-              ? new T.ConeGeometry(CAR_WIDTH * 0.54, noseLen, 8)
-              : new T.BoxGeometry(noseLen, 2.8, CAR_WIDTH * 0.96);
+              ? new T.ConeGeometry(CAR_WIDTH * 0.56, noseLen, 8)
+              : new T.BoxGeometry(noseLen, 3.3, CAR_WIDTH * 0.96);
           const nose = new T.Mesh(noseGeo, bodyMat);
           if (tr.nose !== 'cyber') {
             nose.rotation.z = -endDir * Math.PI * 0.5;
             if (tr.nose === 'wedge') nose.rotation.x = Math.PI * 0.25;
           }
-          nose.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen * 0.5 - 0.1), 1.35, 0);
+          nose.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen * 0.5 - 0.1), 1.55, 0);
           const headlight = new T.Mesh(cube, glowMat);
-          headlight.scale.set(0.35, 0.32, CAR_WIDTH * 0.7);
-          headlight.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen - 0.3), 1.25, 0);
+          headlight.scale.set(0.45, 0.36, CAR_WIDTH * 0.72);
+          headlight.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen - 0.35), 1.42, 0);
           carG.add(nose, headlight);
         }
 
         tGroup.add(carG);
       }
 
-      // Synchronized Platform Screen Doors positioned along the station platform edge for this track
-      const psdZ = trackZ + platSide * 1.98;
+      // Synchronized Platform Screen Doors along the 236m platform edge (`psdZ = trackZ + platSide * 2.55`)
+      const psdZ = trackZ + platSide * 2.52;
       const trackPsd = [];
       for (let cIdx = 0; cIdx < tr.cars; cIdx++) {
         const doorX = (cIdx - (tr.cars - 1) * 0.5) * (CAR_LENGTH + CAR_GAP);
-        if (Math.abs(doorX) > 43) continue;
+        if (Math.abs(doorX) > 114) continue;
         const pL = new T.Mesh(cube, glassMat);
-        pL.scale.set(1.1, 2.2, 0.12);
-        pL.position.set(doorX - 0.55, PLATFORM_Y + 1.15, psdZ);
+        pL.scale.set(1.3, 2.25, 0.14);
+        pL.position.set(doorX - 0.66, PLATFORM_Y + 1.15, psdZ);
         const pR = new T.Mesh(cube, glassMat);
-        pR.scale.set(1.1, 2.2, 0.12);
-        pR.position.set(doorX + 0.55, PLATFORM_Y + 1.15, psdZ);
+        pR.scale.set(1.3, 2.25, 0.14);
+        pR.position.set(doorX + 0.66, PLATFORM_Y + 1.15, psdZ);
         this.group.add(pL, pR);
-        trackPsd.push({left: pL, right: pR});
+        trackPsd.push({left: pL, right: pR, baseX: doorX});
       }
 
       tGroup.position.set(0, 0, trackZ);
       this.group.add(tGroup);
 
-      const cycleLen = 960;
       this.trains.push({
         cfg: tr, ti, dir, trackZ, totalLen, group: tGroup, doorPanels,
         psd: trackPsd,
-        // Stagger initial phases so station looks lively immediately!
-        phase: ti * 13 + (tr.dwell === 0 ? ti * 2.5 : 0),
         x: 0,
         doorOpen: 0,
         speed: 0
@@ -808,19 +828,19 @@ export class NeoTrainFleet {
       const prevX = tr.x;
 
       if (c.dwell <= 0) {
-        const loopSpan = 1600;
-        const raw = ((simTime * c.speed + i * 380) % loopSpan) - loopSpan * 0.5;
+        const loopSpan = 3600;
+        const raw = ((simTime * c.speed + i * 760) % loopSpan) - loopSpan * 0.5;
         tr.x = tr.dir * raw;
         tr.doorOpen = 0;
         tr.speed = c.speed;
         this.status[i] = {label: '高速通過', color: '#ffd84a'};
       } else {
-        const travelDur = 24;
-        const decelDur = 5.5;
-        const accelDur = 5.5;
+        const travelDur = 26;
+        const decelDur = 6.0;
+        const accelDur = 6.0;
         const period = travelDur + c.dwell;
-        const u = (simTime + i * 8.2) % period;
-        const edgeDist = 520;
+        const u = (simTime + i * 8.6) % period;
+        const edgeDist = 960;
 
         if (u < decelDur) {
           const p = u / decelDur;
@@ -847,8 +867,8 @@ export class NeoTrainFleet {
         } else {
           const p = (u - decelDur - c.dwell - accelDur) / Math.max(0.1, travelDur - decelDur - accelDur);
           tr.x = p < 0.5
-            ? tr.dir * (edgeDist + p * 760)
-            : -tr.dir * (edgeDist + (1 - p) * 760);
+            ? tr.dir * (edgeDist + p * 1500)
+            : -tr.dir * (edgeDist + (1 - p) * 1500);
           tr.speed = c.speed;
           tr.doorOpen = 0;
           this.status[i] = {label: '走行中', color: '#8efaff'};
@@ -857,38 +877,28 @@ export class NeoTrainFleet {
 
       tr.group.position.x = tr.x;
 
-      // Animate train & platform screen sliding doors
-      const slide = tr.doorOpen * 0.92;
+      const slide = tr.doorOpen * 1.15;
       for (const dp of tr.doorPanels) {
-        dp.left.position.x = -0.52 - slide;
-        dp.right.position.x = 0.52 + slide;
+        dp.left.position.x = -0.64 - slide;
+        dp.right.position.x = 0.64 + slide;
       }
-      const psdOpen = (Math.abs(tr.x) < 1.6 ? tr.doorOpen : 0) * 0.95;
-      const doors = [];
-      for (let ci = 0; ci < c.cars; ci++) {
-        const dx = (ci - (c.cars - 1) * 0.5) * (CAR_LENGTH + CAR_GAP);
-        if (Math.abs(dx) <= 43) doors.push(dx);
-      }
-      for (let k = 0; k < tr.psd.length; k++) {
-        const bx = doors[k];
-        if (bx !== undefined) {
-          tr.psd[k].left.position.x = bx - 0.55 - psdOpen;
-          tr.psd[k].right.position.x = bx + 0.55 + psdOpen;
-        }
+      const psdOpen = (Math.abs(tr.x) < 2.2 ? tr.doorOpen : 0) * 1.18;
+      for (const sp of tr.psd) {
+        sp.left.position.x = sp.baseX - 0.66 - psdOpen;
+        sp.right.position.x = sp.baseX + 0.66 + psdOpen;
       }
 
-      // Carry player seamlessly when standing inside a stopped or moving train car!
       const dxTrain = tr.x - prevX;
-      if (playerState && !riding && Math.abs(playerState.y - TRAIN_FLOOR_Y) < 1.9) {
-        const halfTrain = tr.totalLen * 0.5 - 0.55;
-        if (Math.abs(playerState.x - tr.x) < halfTrain && Math.abs(playerState.z - tr.trackZ) < CAR_WIDTH * 0.5 + 0.15) {
+      if (playerState && !riding && Math.abs(playerState.y - TRAIN_FLOOR_Y) < 2.1) {
+        const halfTrain = tr.totalLen * 0.5 - 0.6;
+        if (Math.abs(playerState.x - tr.x) < halfTrain && Math.abs(playerState.z - tr.trackZ) < CAR_WIDTH * 0.5 + 0.25) {
           playerState.x += dxTrain;
           playerState.y = TRAIN_FLOOR_Y;
           playerState.vy = 0;
-          const canExit = Math.abs(tr.x) < 1.8 && tr.doorOpen > 0.6;
+          const canExit = Math.abs(tr.x) < 2.2 && tr.doorOpen > 0.6;
           if (!canExit) {
-            playerState.z = clamp(playerState.z, tr.trackZ - (CAR_WIDTH * 0.5 - 0.42), tr.trackZ + (CAR_WIDTH * 0.5 - 0.42));
-            playerState.x = clamp(playerState.x, tr.x - halfTrain + 0.3, tr.x + halfTrain - 0.3);
+            playerState.z = clamp(playerState.z, tr.trackZ - (CAR_WIDTH * 0.5 - 0.45), tr.trackZ + (CAR_WIDTH * 0.5 - 0.45));
+            playerState.x = clamp(playerState.x, tr.x - halfTrain + 0.35, tr.x + halfTrain - 0.35);
           }
           riding = {
             track: i + 1,

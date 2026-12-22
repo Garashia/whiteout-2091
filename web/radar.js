@@ -4,7 +4,7 @@ import {CELL, HALF_GRID, STYLE, ZONE, PLACES, getCell, isWalkable} from './map.j
 import {CHIKAHO_HOLES, OPEN_INTERIOR_SPOTS, LIFTS, getOpenWorld, queryLocationZone} from './interiors.js';
 import {TRACK_Z, CAR_LENGTH, CAR_GAP, loadStationConfig} from './station.js';
 
-const PX_PER_M_MINI = 0.24;
+const PX_PER_M_MINI = 0.095;
 const WORLD_EXTENT = HALF_GRID * 2 * CELL;
 const WORLD_OFFSET = HALF_GRID * CELL;
 
@@ -137,7 +137,7 @@ export class CityRadar {
       g.stroke();
     }
 
-    // Highlight 3 Chikaho underground stairwell portals along Ekimae-dori!
+    // Highlight 6 Sidewalk Chikaho underground stairwell portals along Ekimae-dori!
     for (const h of CHIKAHO_HOLES) {
       g.fillStyle = '#00e5ff';
       g.fillRect(toPx(h.minX), toPx(h.minZ), Math.max(2, (h.maxX - h.minX) * PX_PER_M_MINI), Math.max(3, (h.maxZ - h.minZ) * PX_PER_M_MINI));
@@ -163,7 +163,7 @@ export class CityRadar {
 
     this.atlas.addEventListener('pointermove', e => {
       const {wx, wz} = getPos(e);
-      let best = null, bestD = 36;
+      let best = null, bestD = 96;
       for (const p of PLACES) {
         const d = Math.hypot(p.x - wx, p.z - wz);
         if (d < bestD) { best = p; bestD = d; }
@@ -178,7 +178,7 @@ export class CityRadar {
         this.onTeleport(this.hoverPlace.x, this.hoverPlace.z, this.hoverPlace.yaw, this.hoverPlace.pitch, 0);
         return;
       }
-      for (let r = 0; r <= 24; r += 3) {
+      for (let r = 0; r <= 64; r += 6) {
         for (let a = 0; a < 8; a++) {
           const ang = (a / 8) * Math.PI * 2;
           const tx = wx + Math.cos(ang) * r, tz = wz + Math.sin(ang) * r;
@@ -215,10 +215,10 @@ export class CityRadar {
   // Draw crisp zoomed X-Ray cutaway when inside Chikaho B1F, Neo Sapporo Station 1F/2F/3F, or a hollow landmark!
   drawXRayCutaway(g, W, H, zone, px, py, pz, yaw) {
     const isSt = zone.id.startsWith('station') || zone.id === 'jr_lobby_1f';
-    const minX = isSt ? -50 : zone.minX - 6;
-    const maxX = isSt ? 84 : zone.maxX + 6;
-    const minZ = isSt ? -306 : zone.minZ - 6;
-    const maxZ = isSt ? -224 : zone.maxZ + 6;
+    const minX = isSt ? -132 : zone.minX - 10;
+    const maxX = isSt ? 232 : zone.maxX + 10;
+    const minZ = isSt ? -818 : zone.minZ - 10;
+    const maxZ = isSt ? -608 : zone.maxZ + 10;
     const scale = Math.min(W / (maxX - minX), H / (maxZ - minZ));
     const cx = W * 0.5, cy = H * 0.5;
     const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
@@ -230,19 +230,19 @@ export class CityRadar {
 
     // Subtle elevation grid
     const ow = getOpenWorld();
-    const yLo = py - 2.6, yHi = py + 3.2;
+    const yLo = py - 3.2, yHi = py + 4.2;
 
     if (zone.isUnderground) {
-      // Underground Chikaho B1F tube cutaway centered on player
-      const vSpan = 72;
+      // Underground Chikaho B1F tube cutaway centered on player (33m wide × 626m long + 6 sidewalk portals)
+      const vSpan = 150;
       const scU = W / vSpan;
       const uX = wx => cx + (wx - px) * scU;
       const uY = wz => cy + (wz - pz) * scU;
       g.fillStyle = '#0d1e3e';
-      g.fillRect(uX(-10.5), uY(-214), 21 * scU, 226 * scU);
+      g.fillRect(uX(-16.5), uY(-606), 33 * scU, 626 * scU);
       g.strokeStyle = '#3cf8ff';
       g.lineWidth = 1.6;
-      g.strokeRect(uX(-10.5), uY(-214), 21 * scU, 226 * scU);
+      g.strokeRect(uX(-16.5), uY(-606), 33 * scU, 626 * scU);
       for (const h of CHIKAHO_HOLES) {
         g.fillStyle = '#ffd76e';
         g.fillRect(uX(h.minX), uY(h.minZ), (h.maxX - h.minX) * scU, (h.maxZ - h.minZ) * scU);
@@ -250,7 +250,7 @@ export class CityRadar {
       this.drawPlayerCone(g, cx, cy, yaw, 16);
       g.fillStyle = '#8efaff';
       g.font = 'bold 9px monospace';
-      g.fillText('B1F チカホ', 6, 13);
+      g.fillText('B1F チカホ (歩道直結)', 6, 13);
       return;
     }
 

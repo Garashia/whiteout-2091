@@ -374,35 +374,50 @@ class SpriteAnimation {
   }
 }
 
-// Sapporo 2091 asymmetric urban masterplan shared across 3D WebGL and Carol 2D views.
-// Grid coordinates: i = West(-) to East(+), j = North(-) to South(+). 1 cell = 44m.
+// Sapporo 2091 1:1 Human Life-Size Asymmetric Urban Masterplan
+// 1 world unit = 1.0 meter (player eye height = 1.70m).
+// Real Sapporo 1-chome pitch: ~109m plot + ~20-36m avenue -> CELL = 120m
+// Roadway = 18m (4 lanes, ±9.0m from grid line), Sidewalks = 7.5m on each side (9.0m..16.5m),
+// Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
 
-const CELL = 44;
-const HALF_GRID = 28;
-const MAP_SIZE = 64; // DataTexture index: i + 32, j + 32
+const CELL = 120;
+const ROAD_HALF = 9.0;       // 18.0m 4-lane asphalt carriageway
+const SIDEWALK_OUTER = 16.5; // 7.5m pedestrian sidewalk on each side (9.0m .. 16.5m)
+const PLOT_HALF = 43.5;      // 87.0m x 87.0m buildable block interior
+const HALF_GRID = 24;
+const MAP_SIZE = 64;         // DataTexture index: i + 32, j + 32
 
-// Facade atlas columns (8 distinct architectural materials/styles)
 const STYLE = Object.freeze({
-  CYBER_CYAN: 0,     // Cyber commercial tower (cyan/blue neon + vertical signs)
-  CYBER_MAGENTA: 1,  // Susukino entertainment slab (magenta/amber dense signs)
-  GLASS_CURTAIN: 2,  // Sleek glass curtain-wall office tower (mullions + lit atrium floors)
-  JR_MONOLITH: 3,    // Vertical-louvered mega-skyscraper (JR Tower / Station spine style)
-  NEO_ARCOLOGY: 4,   // 2091 futuristic megastructure (diagonal bracing + holo-bands + cryo-fins)
-  MEIJI_BRICK: 5,    // Meiji red-brick heritage (white stone quoins + arched windows)
-  TAISHO_STONE: 6,   // Taisho Neo-Renaissance granite/stone civic architecture
-  STATION_TECH: 7    // Maglev station concourse / industrial quantum structure
+  CYBER_CYAN: 0,     // Cyber commercial office/retail tower
+  CYBER_MAGENTA: 1,  // Susukino multi-tenant entertainment building
+  GLASS_CURTAIN: 2,  // Sleek glass curtain-wall skyscraper
+  JR_MONOLITH: 3,    // Vertical-louvered mega-skyscraper
+  NEO_ARCOLOGY: 4,   // 2091 futuristic diagonal-braced megastructure
+  MEIJI_BRICK: 5,    // Meiji red-brick heritage architecture
+  TAISHO_STONE: 6,   // Taisho Neo-Renaissance stone/clapboard architecture
+  STATION_TECH: 7    // Superconducting Maglev station & viaduct cladding
 });
 
-// Ground surface zones for shader reflections & Carol 2D blueprint rendering
+const STYLE_NAMES = Object.freeze([
+  'サイバー商業ビル',
+  '薄野ネオン雑居ビル',
+  'ガラスカーテンウォール超高層',
+  '縦ルーバー超高層モノリス',
+  '2091近未来アーコロジー',
+  '明治赤煉瓦建築',
+  '大正ネオルネサンス石造建築',
+  '超電導駅・軌道構造物'
+]);
+
 const ZONE = Object.freeze({
   STREET: 0,
-  AKAPLA: 1,      // Kita-3 mirror-wet brick promenade & Red Brick Hall courtyard
-  ODORI: 2,       // Odori Park green/snow corridor & fountain plazas
-  CANAL: 3,       // Sosei River cyber-canal
-  STATION: 4,     // Sapporo Central Maglev Station concourse & plazas
-  ARCADE: 5,      // Tanukikoji covered cyber-arcade
-  PIT: 6,         // East-1 sunken quantum redevelopment mega-pit
-  FOREST: 7       // Hokudai Botanical / Campus Ginkgo / Moiwa forest
+  AKAPLA: 1,
+  ODORI: 2,
+  CANAL: 3,
+  STATION: 4,
+  ARCADE: 5,
+  PIT: 6,
+  FOREST: 7
 });
 
 const SEASONS = Object.freeze([
@@ -410,55 +425,56 @@ const SEASONS = Object.freeze([
     id: 'winter', label: '冬', sub: 'WHITEOUT', tempNight: '−12°C', tempDay: '−6°C',
     foliageA: 0x223d58, foliageB: 0xdff0ff, deciduousA: 0x4b5c78, deciduousB: 0xe6f4ff,
     parkGround: [0.76, 0.85, 0.96], curbSnow: 1.0, mtnSnow: 0.95,
-    particleColor: 0xf2fbff, particleDay: 0xffffff, particleSize: 0.075, fallSpeed: 3.8, windSpeed: 2.2
+    particleColor: 0xf2fbff, particleDay: 0xffffff, particleSize: 0.085, fallSpeed: 4.2, windSpeed: 2.5
   },
   {
     id: 'spring', label: '春', sub: 'SAKURA / LILAC', tempNight: '+7°C', tempDay: '+14°C',
     foliageA: 0x2e6a56, foliageB: 0x62a87c, deciduousA: 0xf08ab8, deciduousB: 0xf9c6df,
     parkGround: [0.27, 0.48, 0.34], curbSnow: 0.0, mtnSnow: 0.58,
-    particleColor: 0xffb7d9, particleDay: 0xffcce6, particleSize: 0.085, fallSpeed: 1.6, windSpeed: 2.7
+    particleColor: 0xffb7d9, particleDay: 0xffcce6, particleSize: 0.095, fallSpeed: 1.8, windSpeed: 2.9
   },
   {
     id: 'summer', label: '夏', sub: 'EMERALD SOLSTICE', tempNight: '+19°C', tempDay: '+26°C',
     foliageA: 0x1d5b43, foliageB: 0x399b68, deciduousA: 0x288454, deciduousB: 0x5cc476,
     parkGround: [0.20, 0.46, 0.28], curbSnow: 0.0, mtnSnow: 0.12,
-    particleColor: 0x7effd4, particleDay: 0xd8fff0, particleSize: 0.06, fallSpeed: -0.45, windSpeed: 0.9
+    particleColor: 0x7effd4, particleDay: 0xd8fff0, particleSize: 0.07, fallSpeed: -0.5, windSpeed: 1.0
   },
   {
     id: 'autumn', label: '秋', sub: 'GOLDEN GINKGO', tempNight: '+5°C', tempDay: '+11°C',
     foliageA: 0x2c4f45, foliageB: 0x7a6539, deciduousA: 0xe89b25, deciduousB: 0xd9482b,
     parkGround: [0.42, 0.37, 0.24], curbSnow: 0.0, mtnSnow: 0.45,
-    particleColor: 0xffb84a, particleDay: 0xffe07d, particleSize: 0.085, fallSpeed: 2.1, windSpeed: 2.4
+    particleColor: 0xffb84a, particleDay: 0xffe07d, particleSize: 0.095, fallSpeed: 2.3, windSpeed: 2.6
   }
 ]);
 
+// Fog densities scaled for true 1:1 120m blocks so 1.5km vistas down Ekimae-dori & Odori stay crisp
 const TIMES = Object.freeze([
   {
     id: 'night', label: '夜', sub: '23:40',
-    sky: 0x091128, fog: 0x162449, fogDensity: 0.0082,
+    sky: 0x091128, fog: 0x152246, fogDensity: 0.0024,
     horizon: 0x274178, sunDir: [0.18, 0.38, -0.91], sunColor: 0xffdfc8,
-    ambient: 0.34, sunIntensity: 0.25, emissiveBoost: 1.0, reflectionBoost: 1.0, treeLed: 1.0
+    ambient: 0.36, sunIntensity: 0.28, emissiveBoost: 1.0, reflectionBoost: 1.0, treeLed: 1.0
   },
   {
     id: 'morning', label: '朝', sub: '06:45',
-    sky: 0x8cb9e2, fog: 0xa9cde9, fogDensity: 0.0056,
+    sky: 0x8cb9e2, fog: 0xa9cde9, fogDensity: 0.0015,
     horizon: 0xffe3c4, sunDir: [0.68, 0.42, -0.60], sunColor: 0xfff3dc,
-    ambient: 0.84, sunIntensity: 0.95, emissiveBoost: 0.28, reflectionBoost: 0.68, treeLed: 0.08
+    ambient: 0.86, sunIntensity: 0.98, emissiveBoost: 0.26, reflectionBoost: 0.68, treeLed: 0.08
   }
 ]);
 
-// Curated destinations inspired by Sapporo Station & Central Sapporo landmarks
+// Curated 1:1 Life-Size Destinations across Sapporo 2091
 const PLACES = Object.freeze([
-  {name: '札幌中央超電導駅', sub: '南口広場・JRモノリス', i: 0, j: -5, x: -12, y: 0, z: -206, yaw: 0.08, pitch: 0.19, tag: '駅・近未来'},
-  {name: '北3条アカプラ・赤れんが', sub: '旧道庁・鏡面並木広場', i: -2, j: -3, x: -62, y: 0, z: -110, yaw: 1.57, pitch: 0.07, tag: '明治建築'},
-  {name: '札幌駅前通・量子コア', sub: '再開発メガピット・高層群', i: 1, j: -4, x: 22, y: 0, z: -176, yaw: -0.45, pitch: -0.14, tag: '近未来・ガラス'},
-  {name: '大通サイバーパーク', sub: '電脳テレビ塔・噴水回廊', i: 0, j: 0, x: 18, y: 0, z: 22, yaw: 1.57, pitch: 0.11, tag: '公園・展望'},
-  {name: '電脳時計台・北1条', sub: '明治演武場とガラス摩天楼', i: 1, j: -2, x: 42, y: 0, z: -64, yaw: -1.57, pitch: 0.12, tag: '明治・ガラス'},
-  {name: '創成イースト赤煉瓦工廠', sub: '開拓麦酒館・プラズマ煙突', i: 5, j: -4, x: 206, y: 0, z: -154, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
-  {name: '駅北口・北大イチョウ並木', sub: '北辰博物堂・バイオ樹海', i: -3, j: -8, x: -110, y: 0, z: -330, yaw: 0.72, pitch: 0.09, tag: '大正・並木'},
-  {name: '狸小路・薄野電脳街', sub: 'ガラス天蓋アーケード・不夜城', i: -1, j: 3, x: -22, y: 0, z: 132, yaw: 3.10, pitch: 0.14, tag: '電脳歓楽街'},
-  {name: '豊平大正公会堂', sub: '双塔ネオルネサンス殿堂', i: -3, j: 5, x: -110, y: 0, z: 218, yaw: 3.14, pitch: 0.11, tag: '大正建築'},
-  {name: '創成川サイバー運河', sub: 'ネオン護岸・リニア東高架', i: 2, j: -1, x: 96, y: 0, z: -22, yaw: 0.12, pitch: 0.08, tag: '運河・高架'}
+  {name: '札幌中央超電導駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.5, y: 0, z: -545, yaw: -0.05, pitch: 0.14, tag: '駅・近未来'},
+  {name: '北3条アカプラ・赤れんが', sub: '実寸61m旧道庁・鏡面並木広場', i: -3, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
+  {name: '札幌駅前通・量子コア', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
+  {name: '大通サイバーパーク', sub: '147m電脳テレビ塔・噴水回廊', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
+  {name: '電脳時計台・北1条', sub: '実寸演武場とガラス摩天楼', i: 1, j: -2, x: 142, y: 0, z: -180, yaw: -1.57, pitch: 0.13, tag: '明治・ガラス'},
+  {name: '創成イースト赤煉瓦工廠', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
+  {name: '駅北口・北大イチョウ並木', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
+  {name: '狸小路・薄野電脳街', sub: '幅14mアーケード・路地裏不夜城', i: -1, j: 3, x: -14, y: 0, z: 340, yaw: 3.12, pitch: 0.14, tag: '電脳歓楽街'},
+  {name: '豊平大正公会堂', sub: '幅56m双塔ネオルネサンス殿堂', i: -3, j: 5, x: -300, y: 0, z: 608, yaw: 3.14, pitch: 0.12, tag: '大正建築'},
+  {name: '創成川サイバー運河', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'}
 ]);
 
 function hash2(i, j, salt = 0) {
@@ -467,19 +483,25 @@ function hash2(i, j, salt = 0) {
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
+function gridAddress(i, j) {
+  const ns = j <= -1 ? `北${Math.abs(j)}条` : j === 0 ? '大通' : `南${j}条`;
+  const ew = i <= 0 ? `西${Math.abs(i) + 1}丁目` : `東${i}丁目`;
+  return `${ns}${ew}`;
+}
+
 function districtName(i, j) {
   if (Math.abs(i) > HALF_GRID || Math.abs(j) > HALF_GRID) return '石狩雪原・外縁';
   if (j >= -7 && j <= -5 && i >= -4 && i <= 3) return '札幌中央超電導駅';
-  if (i === 2 && j === -5) return '東一丁目・量子再開発コア';
+  if (i === 1 && j === -5) return '東一丁目・量子再開発コア';
   if (j === -3 && i >= -5 && i <= -2) return '北3条アカプラ・赤れんが庁舎';
   if (i === 1 && j === -2) return '北1条・電脳時計台街区';
   if (i === 2) return '創成川サイバー運河';
-  if (j === 0 && i >= -9 && i <= 1) return '大通サイバーパーク';
   if (i === -9 && j === 0) return '大通西・大正資料館';
+  if (j === 0 && i >= -9 && i <= 1) return '大通サイバーパーク';
   if (i >= 4 && i <= 7 && j >= -5 && j <= -3) return '創成イースト・赤煉瓦工廠';
   if (j <= -8 && i <= -4) return '北大イチョウ並木・植物樹海';
   if (j <= -8) return '札幌駅北口・北辰街区';
-  if (i <= -7 && j >= -5 && j <= -2) return '旧道庁西・植物園樹海';
+  if (i <= -6 && j >= -5 && j <= -2) return '旧道庁西・植物園樹海';
   if (j === 2 && i >= -4 && i <= 1) return '狸小路電脳アーケード';
   if (i === -3 && j === 5) return '南5条・大正白石公会堂';
   if (j >= 3 && i >= -4 && i <= 1) return '薄野電脳歓楽街';
@@ -488,7 +510,6 @@ function districtName(i, j) {
   return i === -1 || i === 0 ? '札幌駅前通・中央街区' : '北都オフィス街区';
 }
 
-// Memoized cell descriptor cache so 3D streaming, collision, shader baking, and Carol 2D radar agree 100%.
 const cellCache = new Map();
 
 function getCell(i, j) {
@@ -503,127 +524,215 @@ function buildCell(i, j) {
   const cx = i * CELL + CELL * 0.5;
   const cz = j * CELL + CELL * 0.5;
   const r0 = hash2(i, j, 1), r1 = hash2(i, j, 2), r2 = hash2(i, j, 3), r3 = hash2(i, j, 4);
+  const area = districtName(i, j);
+  const addr = gridAddress(i, j);
+
   const out = {
-    i, j, cx, cz,
+    i, j, cx, cz, area, addr,
     zone: ZONE.STREET,
-    kind: 'city',        // 'city' | 'landmark' | 'park' | 'canal' | 'plaza' | 'pit' | 'forest'
+    kind: 'city',
     landmark: null,
-    buildings: [],       // {x, z, w, d, h, y0, style, accent, roofType, glass, cant, spire, bridge}
-    colliders: [],       // 2D Carol AABB boxes {x, y, w, h} in world XZ
-    trees: [],           // {x, z, s, deciduous, led}
-    reflectH: 0,         // Representative height for fast GPU DDA street reflections
+    openWorld: false,
+    buildings: [],
+    colliders: [],
+    trees: [],
+    reflectH: 0,
     reflectStyle: 0,
-    reflectW: 13
+    reflectW: 28,
+    debugZoneNote: null
   };
 
   const addBox = (bx, bz, bw, bd, bh, style, opts = {}) => {
     const y0 = opts.y0 || 0;
+    const idx = out.buildings.length;
+    const floors = Math.max(1, Math.round(bh / 4.0));
     const b = {
+      id: opts.id || `cell.${i}.${j}.bldg.${idx}`,
+      title: opts.title || `${addr} ${STYLE_NAMES[style]} #${idx + 1}`,
+      area,
+      addr,
       x: bx, z: bz, w: bw, d: bd, h: bh, y0, style,
       accent: opts.accent ?? (style === STYLE.GLASS_CURTAIN ? 0x62f4ff : style === STYLE.CYBER_MAGENTA ? 0xff2f8e : style === STYLE.MEIJI_BRICK ? 0xffbe73 : style === STYLE.TAISHO_STONE ? 0x9be7ff : 0x29f2ff),
-      roofType: opts.roofType || 'flat', // 'flat' | 'stepped' | 'spire' | 'mast' | 'helipad' | 'slant' | 'holoRing'
+      roofType: opts.roofType || 'flat',
       sign: opts.sign || false,
-      podium: opts.podium || false
+      podium: opts.podium || false,
+      intent: opts.intent || `${area}（${addr}）の87m街区内に非対称配置した等身大${STYLE_NAMES[style]}（幅${Math.round(bw)}m×奥行${Math.round(bd)}m×高さ${Math.round(bh)}m・約${floors}階建）。歩道幅7.5mを確保しつつスカイラインに高低差を生む設計。`,
+      issue: opts.issue || (y0 > 3
+        ? `問題点: 地上${Math.round(y0)}mに浮く上層ボリューム／空中構造のため、外周窓はGPUインテリアルマッピングによる擬似室内描画となり直接内部へは入れない。`
+        : `問題点: 1:1実寸のボリュームとGPU 3Dインテリアルマッピング客室を持つが、一般オフィス棟のためドア開による屋内進入は主要ランドマークに限定。また路面反射シェーダーは街区代表1棟AABB近似のため複数棟の境界反射が簡略化される。`)
     };
     out.buildings.push(b);
-    if (opts.solid !== false && y0 < 2.5) {
+    if (opts.solid !== false && y0 < 2.8) {
       out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd});
     }
     if (bh + y0 > out.reflectH) {
-      out.reflectH = Math.min(180, bh + y0);
+      out.reflectH = Math.min(250, bh + y0);
       out.reflectStyle = style;
       out.reflectW = Math.max(bw, bd) * 0.5;
     }
   };
 
-  const addTree = (tx, tz, s = 1, deciduous = false, led = false) => {
+  // Life-size tree scale: s = 1.0 -> ~7.5m tall street tree; s = 1.4 -> ~10.5m park tree
+  const addTree = (tx, tz, s = 1.15, deciduous = false, led = false) => {
     out.trees.push({x: tx, z: tz, s, deciduous, led});
   };
 
   // Outer snowy plain / western foothills
-  if (Math.abs(i) > HALF_GRID || Math.abs(j) > HALF_GRID || i < -15 || (i < -11 && j > 4)) {
+  if (Math.abs(i) > HALF_GRID || Math.abs(j) > HALF_GRID || i < -13 || (i < -10 && j > 4)) {
     out.zone = ZONE.FOREST;
     out.kind = 'forest';
-    const count = i < -14 ? 11 : 6;
+    out.debugZoneNote = {
+      id: `cell.${i}.${j}.forest`,
+      title: `${addr} 外縁エゾマツ・白樺樹海`,
+      intent: `石狩平野の外縁および藻岩・円山山麓の自然林ベルト（120m四方）。都市グリッドの人工的な幾何学と北海道の原生林の対比を強調。`,
+      issue: `問題点: 遠景チャンク境界では軽量化のため樹木のインスタンス密度を間引いており、吹雪以外の晴天朝モードでは林床の地面ディテールがやや平坦に見える。`
+    };
+    const count = i < -12 ? 18 : 10;
     for (let k = 0; k < count; k++) {
-      const tx = cx + (hash2(i, j, 10 + k) - 0.5) * 32;
-      const tz = cz + (hash2(i, j, 30 + k) - 0.5) * 32;
-      addTree(tx, tz, 0.7 + hash2(i, j, 50 + k) * 0.95, hash2(i, j, 70 + k) > 0.68, false);
+      addTree(
+        cx + (hash2(i, j, 10 + k) - 0.5) * 92,
+        cz + (hash2(i, j, 30 + k) - 0.5) * 92,
+        1.1 + hash2(i, j, 50 + k) * 1.1,
+        hash2(i, j, 70 + k) > 0.65,
+        false
+      );
     }
     return out;
   }
 
-  // 1. Sosei Cyber-Canal (i === 2, running North-South with bridges on avenues)
+  // 1. Sosei Cyber-Canal (i === 2, 36m-wide sunken canal with wide avenue bridges)
   if (i === 2) {
     out.zone = ZONE.CANAL;
     out.kind = 'canal';
-    // Canal water occupies center 20m of cell; cross-bridges remain open at top/bottom road margins
-    out.colliders.push({x: cx - 9.5, y: cz - 14.5, w: 19, h: 29});
+    // Canal water channel: 36m wide (cx±18m), 86m long between North/South avenue bridges
+    out.colliders.push({x: cx - 18, y: cz - 43, w: 36, h: 86});
+    out.debugZoneNote = {
+      id: `cell.${i}.${j}.canal`,
+      title: `${addr} 創成川サイバー運河・東西連絡橋`,
+      intent: `札幌の東西を分ける創成川緑地を幅36mの鏡面運河とネオン護岸に再構成。南北端に幅34mの橋梁デッキを通し、西側の歴史都心と東側の近未来特区を非対称に接続。`,
+      issue: `問題点: 水面は平面シェーダー（y=0）上のリップル反射表現のため、実際の掘り込み水位差（約2.5m）は護岸パラペットによる視覚的演出で補っている。`
+    };
     if (j === -7) {
-      // Continuous 4-track elevated superconducting Maglev bridge spanning over Sosei Canal!
-      addBox(cx, -280, 44, 39, 1.3, STYLE.STATION_TECH, {y0: 11.4, solid: false, accent: 0x3ef5ff});
+      addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
+        id: `viaduct.canal_bridge`,
+        title: `創成川・4線超電導リニア高架橋`,
+        y0: 14.5, solid: false, accent: 0x3ef5ff,
+        intent: `創成川運河を跨ぐ地上14.5m・幅56mの4線超電導リニア専用トラス高架橋。水面に高架と走行列車のネオンが映り込むランドマーク。`,
+        issue: `問題点: 橋桁下面のトラス細部はボックス簡略化しており、運河下からの見上げ時にボルトや架線柱のディテールは省略されている。`
+      });
       return out;
     }
-    for (const side of [-13.5, 13.5]) {
-      addTree(cx + side, cz - 8, 0.75, true, j >= -4 && j <= 2);
-      addTree(cx + side, cz + 8, 0.75, true, j >= -4 && j <= 2);
+    for (const side of [-24, 24]) {
+      for (const tz of [-30, -10, 10, 30]) {
+        addTree(cx + side, cz + tz, 1.15, true, j >= -4 && j <= 2);
+      }
     }
     return out;
   }
 
-  // 2. SAPPORO CENTRAL MAGLEV MEGA-STATION (j === -6 & j === -7, i in -4..3)
+  // 2. NEO SAPPORO CENTRAL MAGLEV MEGA-STATION (j === -6 & j === -7, i in -4..3)
   if ((j === -6 || j === -7) && i >= -4 && i <= 3) {
     out.zone = ZONE.STATION;
     out.kind = 'landmark';
     if (i >= -2 && i <= 1) {
-      // Unified hollow 3-level Neo Sapporo Station + Station Building Mall + JR Monolith (web/station.js + web/interiors.js)
+      // Hollow 1:1 3-level Neo Sapporo Station + Station Mall + 173m JR Monolith (web/station.js)
       out.openWorld = true;
       if (i === 1 && j === -6) {
         out.landmark = 'jr_monolith';
-        out.reflectH = 172;
+        out.reflectH = 190;
         out.reflectStyle = STYLE.JR_MONOLITH;
-        out.reflectW = 15;
+        out.reflectW = 42;
       } else if (j === -7) {
         out.landmark = 'maglev_platform';
-        out.reflectH = 23;
+        out.reflectH = 30;
         out.reflectStyle = STYLE.STATION_TECH;
-        out.reflectW = 22;
+        out.reflectW = 55;
       } else {
         out.landmark = 'station_concourse';
-        out.reflectH = 28;
+        out.reflectH = 32;
         out.reflectStyle = STYLE.STATION_TECH;
-        out.reflectW = 22;
+        out.reflectW = 55;
       }
       return out;
     }
     if (i === -3 && j === -6) {
-      // West Wing Daimaru-inspired Glass Curtain Department Podium + Offset Tower
       out.landmark = 'station_west_wing';
-      addBox(cx - 1, cz + 2, 31, 26, 30, STYLE.GLASS_CURTAIN, {podium: true, accent: 0x70f3ff});
-      addBox(cx - 5, cz - 2, 17, 16, 38, STYLE.GLASS_CURTAIN, {y0: 30, roofType: 'helipad', accent: 0x84f7ff});
+      addBox(cx + 2, cz + 4, 80, 72, 42, STYLE.GLASS_CURTAIN, {
+        id: 'station.west_daimaru_podium',
+        title: '駅西口ガラス百貨店棟（旧大丸系・実寸80m×72m）',
+        podium: true, accent: 0x70f3ff,
+        intent: `実際の札幌駅南口西側（大丸札幌店スケール：幅80m×奥行72m×高さ42m・9階建）をガラスカーテンウォールで再現。東側の173m JRモノリスとの強い東西非対称を形成。`,
+        issue: `問題点: 駅1Fコンコースの西端外壁と近接しているが、百貨店棟内部の吹き抜け売場はインテリアルマッピング表現のみでウォークインは東側STELLAR駅ビル側に集約している。`
+      });
+      addBox(cx - 12, cz - 8, 44, 42, 54, STYLE.GLASS_CURTAIN, {
+        id: 'station.west_office_tower',
+        title: '駅西口オフセット高層オフィス棟（96m）',
+        y0: 42, roofType: 'helipad', accent: 0x84f7ff,
+        intent: `百貨店基壇の北西角にセットバックして載る地上96mのガラスオフィス棟。屋上ドローンヘリポートを備える。`,
+        issue: `問題点: 基壇屋上（42m）やヘリポートへ昇る外部エレベーターは未接続。`
+      });
+      return out;
+    }
+    if (i === -4 && j === -6) {
+      addBox(cx, cz + 4, 72, 68, 56, STYLE.CYBER_CYAN, {
+        id: 'station.west_asty_annex',
+        title: '西5丁目トランジット商業ビル（56m）',
+        roofType: 'stepped', sign: true, accent: 0x3ef5ff,
+        intent: `札幌駅西端の商業・バスターミナル複合ビル。北5条通のスカイラインを西へ段階的に下げる役割。`,
+        issue: `問題点: 1Fバスターミナルの車両発着アニメーションは未実装で、外観とインテリアルマッピング窓のみの静的表現。`
+      });
       return out;
     }
     if (j === -7) {
-      // Continuous 4-track elevated viaduct wings flanking station core
       out.landmark = 'maglev_platform';
-      addBox(cx, -280, 44, 39, 1.3, STYLE.STATION_TECH, {y0: 11.4, solid: false, accent: 0x3ef5ff});
-      addBox(cx - 14, -280, 4, 24, 11.4, STYLE.STATION_TECH, {accent: 0xff4992});
-      addBox(cx + 14, -280, 4, 24, 11.4, STYLE.STATION_TECH, {accent: 0x3ef5ff});
+      addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
+        id: `viaduct.station_approach.${i}`,
+        title: `駅構外4線リニア高架アプローチ（${addr}）`,
+        y0: 14.5, solid: false, accent: 0x3ef5ff,
+        intent: `ネオ札幌駅3Fホーム（高さ16.5m）へ進入する4線分の超電導ガイドウェイ高架橋。下の南北道路を徒歩で自由に通過可能。`,
+        issue: `問題点: 分岐器（ポイント）の可動レール表現は省略しており、4線が平行のまま駅構内へ直結する構造になっている。`
+      });
+      addBox(cx - 34, -762, 6.5, 42, 14.5, STYLE.STATION_TECH, {
+        id: `viaduct.pier_w.${i}`, title: `リニア高架橋脚・西（${addr}）`, accent: 0xff4992,
+        intent: `幅56mの4線高架スラブを支える耐震メガ橋脚。`, issue: `問題点: 橋脚周囲の歩道有効幅がやや狭くなるため歩行時に迂回が必要。`
+      });
+      addBox(cx + 34, -762, 6.5, 42, 14.5, STYLE.STATION_TECH, {
+        id: `viaduct.pier_e.${i}`, title: `リニア高架橋脚・東（${addr}）`, accent: 0x3ef5ff,
+        intent: `幅56mの4線高架スラブを支える東側メガ橋脚。`, issue: `問題点: 積雪モード時も高架真下の路面が一部冠雪色になる箇所がある。`
+      });
       return out;
     }
     if (i === 3 && j === -6) {
-      addBox(cx, cz + 1, 28, 26, 62, STYLE.NEO_ARCOLOGY, {roofType: 'slant', sign: true, accent: 0x2cf5ff});
+      addBox(cx, cz + 4, 76, 70, 88, STYLE.NEO_ARCOLOGY, {
+        id: 'station.east_shinkansen_annex',
+        title: '創成東リニア指令アネックス棟（88m）',
+        roofType: 'slant', sign: true, accent: 0x2cf5ff,
+        intent: `実際の北海道新幹線東延伸エリア（創成川東）に対応する近未来運行指令ビル。斜めカット屋根で東側ゲートを強調。`,
+        issue: `問題点: 駅ビル2Fからの空中連絡デッキは創成川手前で止まっており、この棟までは地上横断が必要。`
+      });
+      return out;
     }
-    return out;
   }
 
-  // East-West 4-Track Elevated Superconducting Maglev Viaduct extending across the whole city along j === -7!
+  // East-West 4-Track Elevated Superconducting Maglev Viaduct extending across city along j === -7
   if (j === -7) {
     out.zone = ZONE.STATION;
     out.kind = 'plaza';
     out.landmark = 'maglev_viaduct';
-    addBox(cx, -280, 44, 39, 1.3, STYLE.STATION_TECH, {y0: 11.4, solid: false, accent: 0x3ef5ff});
-    addBox(cx, -280, 3.6, 18, 11.4, STYLE.STATION_TECH, {accent: 0x3ef5ff});
+    addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
+      id: `viaduct.span.${i}`,
+      title: `超電導4線リニア高架軌道（${addr}）`,
+      y0: 14.5, solid: false, accent: 0x3ef5ff,
+      intent: `函館・東京方面と稚内・新千歳方面を結ぶ高さ14.5mの連続4線高架軌道。札幌の南北交通を遮断しない立体交差。`,
+      issue: `問題点: マップ東西端（±2800m付近）で列車が折り返しループする仕様のため、終点駅までは接続していない。`
+    });
+    addBox(cx, -762, 7.5, 38, 14.5, STYLE.STATION_TECH, {
+      id: `viaduct.center_pier.${i}`,
+      title: `リニア高架中央橋脚（${addr}）`,
+      accent: 0x3ef5ff,
+      intent: `高架スパン中央で4線分の荷重を受けるT字型ピア。`,
+      issue: `問題点: 橋脚周辺の排水管・架線ビーム等の細部パーツは軽量化のため省略。`
+    });
     return out;
   }
 
@@ -632,53 +741,110 @@ function buildCell(i, j) {
     out.zone = ZONE.STATION;
     out.kind = 'plaza';
     out.landmark = i === -1 ? 'south_plaza_west' : 'south_plaza_east';
-    // Apia-style glowing glass skylight domes & transit clock monument, largely walkable!
-    addBox(cx + (i === -1 ? -8 : 8), cz - 4, 9, 7, 3.6, STYLE.GLASS_CURTAIN, {accent: 0x74fbff});
-    addTree(cx - 13, cz + 10, 0.85, true, true);
-    addTree(cx + 13, cz + 10, 0.85, true, true);
+    out.debugZoneNote = {
+      id: `plaza.station_south.${i}`,
+      title: `札幌駅南口トランジット広場（${i === -1 ? '西広場' : '東広場'}）`,
+      intent: `駅南口正面に広がる実寸87m×87mの歩行者広場。アピア風のガラス採光ドームを配し、車道を避けて駅前通の歩道側にチ・カ・ホ地下街出入口を接続。`,
+      issue: `問題点: 実際の南口にあるタクシー乗降ロータリーの車両アニメーションは省略し、歩行者優先のフラットな広場としている。`
+    };
+    addBox(cx + (i === -1 ? -16 : 16), cz - 10, 22, 16, 5.2, STYLE.GLASS_CURTAIN, {
+      id: `station.apia_dome.${i}`,
+      title: `南口地下採光ガラスドーム（${i === -1 ? '西' : '東'}・幅22m）`,
+      accent: 0x74fbff,
+      intent: `旧札幌駅南口アピア「太陽の広場」採光ドームの2091年進化形。地下街への自然光取り込みを象徴するガラス構造物。`,
+      issue: `問題点: この採光ドーム自体は外装ガラス表現であり、地下チ・カ・ホへの実際の階段導線は隣接する駅前通の左右歩道パビリオンに集約している。`
+    });
+    for (const tx of [-32, 0, 32]) addTree(cx + tx, cz + 28, 1.25, true, true);
     return out;
   }
   if (j === -8 && i >= -2 && i <= 0) {
     out.zone = ZONE.STATION;
     out.kind = 'plaza';
     out.landmark = 'north_plaza';
-    if (i === -1) addBox(cx, cz - 2, 10, 6, 4.2, STYLE.GLASS_CURTAIN, {accent: 0x5ff8ff});
-    addTree(cx - 12, cz + 8, 0.9, true, true);
-    addTree(cx + 12, cz - 8, 0.9, true, true);
+    out.debugZoneNote = {
+      id: `plaza.station_north.${i}`,
+      title: `札幌駅北口広場（${addr}）`,
+      intent: `南口の超高層密集とは対照的に空が大きく開けた北口広場。Google Earth上の札幌駅南北の強い非対称性を再現。`,
+      issue: `問題点: 地下駐輪場・北口バスシェルターの細部造形は軽量化のため最小限のガラスキャノピーのみ配置。`
+    };
+    if (i === -1) {
+      addBox(cx, cz - 6, 26, 14, 5.5, STYLE.GLASS_CURTAIN, {
+        id: 'station.north_canopy',
+        title: '駅北口シャトルガラスシェルター（幅26m）',
+        accent: 0x5ff8ff,
+        intent: `自動運転シャトル待合用の等身大ガラスキャノピー。`,
+        issue: `問題点: シャトルバスの発着運行はまだ実装されておらず静的な待合シェルターとなっている。`
+      });
+    }
+    addTree(cx - 28, cz + 20, 1.2, true, true);
+    addTree(cx + 28, cz - 20, 1.2, true, true);
     return out;
   }
-  // Asymmetric North Exit East High-Rise (i === 1, j === -8)
   if (i === 1 && j === -8) {
     out.landmark = 'north_glass_spire';
-    addBox(cx + 3, cz - 2, 21, 22, 118, STYLE.GLASS_CURTAIN, {roofType: 'spire', sign: true, accent: 0x53f6ff});
-    addBox(cx - 10, cz + 7, 11, 13, 28, STYLE.NEO_ARCOLOGY, {accent: 0xff4992});
+    addBox(cx + 6, cz - 4, 48, 50, 136, STYLE.GLASS_CURTAIN, {
+      id: 'landmark.north_exit_glass_tower',
+      title: '北8条東ガラススパイア棟（高さ136m）',
+      roofType: 'spire', sign: true, accent: 0x53f6ff,
+      intent: `札幌駅北口の東側にのみ聳えるスレンダーな136m級ガラスオフィス棟（実在の北8条高層再開発を反映した東西非対称配置）。`,
+      issue: `問題点: 3Dインテリアルマッピングによる全階オフィス室内表示対応だが、展望エレベーターはJRモノリス側にのみ実装。`
+    });
+    addBox(cx - 26, cz + 18, 26, 30, 36, STYLE.NEO_ARCOLOGY, {
+      id: 'landmark.north_exit_sub',
+      title: '北8条エネルギー変電アネックス（36m）',
+      accent: 0xff4992,
+      intent: `高層ガラス棟の足元に非対称に寄り添う低層エネルギー施設。`,
+      issue: `問題点: 冷却蒸気パーティクル演出は未実装。`
+    });
     return out;
   }
 
-  // 4. Image 2 Foreground: East-1 Sunken Quantum Redevelopment Mega-Pit & Cyber-Cranes (i === 1..2, let's place at i === 1, j === -5 right next to South Plaza & JR Monolith!)
+  // 4. Image 2 Foreground: East-1 Sunken Quantum Redevelopment Mega-Pit & Twin Cyber-Cranes (i === 1, j === -5)
   if (i === 1 && j === -5) {
     out.zone = ZONE.PIT;
     out.kind = 'pit';
     out.landmark = 'quantum_pit';
-    // Perimeter safety parapet enclosing the sunken reactor/construction pit
-    out.colliders.push({x: cx - 15, y: cz - 15, w: 30, h: 30});
-    out.reflectH = 38;
+    out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80});
+    out.reflectH = 52;
     out.reflectStyle = STYLE.NEO_ARCOLOGY;
+    out.debugZoneNote = {
+      id: 'landmark.quantum_pit',
+      title: '東一丁目・量子再開発メガピット＆大型タワークレーン2基（80m四方）',
+      intent: `参考画像2（JRタワーから見下ろした旧エスタ／新幹線再開発の巨大掘削現場）を実寸80m×80mの量子炉建設ピットと高さ78m・62mの傾斜タワークレーン2基としてサイバーパンク化。`,
+      issue: `問題点: 地面メッシュ（y=0）を切り抜かず黒色遮光スラブと鉄骨梁で掘削深度を表現しているため、真上から覗き込むとピット底の視差が浅く見える角度がある。`
+    };
     return out;
   }
 
-  // 5. Image 1: KITA-3 "AKAPLA" MIRROR AVENUE & MEIJI RED BRICK GOVERNMENT HALL (j === -3, i in -5..-2)
+  // 5. Image 1: KITA-3 "AKAPLA" MIRROR AVENUE & 1:1 MEIJI RED BRICK GOVERNMENT HALL (j === -3, i in -5..-2)
   if (j === -3 && (i === -2 || i === -3)) {
     out.zone = ZONE.AKAPLA;
     out.kind = 'plaza';
     out.landmark = 'akapla_avenue';
-    // Sleek glass curtain-wall atrium buildings flanking North & South edges, leaving wide reflective central vista!
-    addBox(cx, cz - 15.5, 34, 8.5, i === -2 ? 56 : 42, STYLE.GLASS_CURTAIN, {accent: 0x67f4ff});
-    addBox(cx, cz + 15.5, 34, 8.5, i === -2 ? 48 : 36, STYLE.GLASS_CURTAIN, {accent: 0xffcb78});
-    // Double rows of LED-illuminated avenue trees along the mirror promenade!
-    for (const tx of [-13, -4.5, 4.5, 13]) {
-      addTree(cx + tx, cz - 8.2, 1.05, true, true);
-      addTree(cx + tx, cz + 8.2, 1.05, true, true);
+    out.debugZoneNote = {
+      id: `plaza.akapla.${i}`,
+      title: `札幌市北3条広場「アカプラ」鏡面並木プロムナード（${addr}）`,
+      intent: `参考画像1の構図を1:1等身大で再現。中央幅26mの鏡面ウェット石畳プロムナードの両脇に青・紫LEDイルミネーション並木と冬期雪堤を配し、西正面に旧道庁赤れんが庁舎を望むビスタ軸を形成。`,
+      issue: `問題点: 鏡面反射は高速なGPU 2DグリッドDDAレイトレースで計算しているため、赤れんが庁舎本体とLED並木柱は美しく反射するが、屋根上の八角ドーム細部形状までは箱型近似となる。`
+    };
+    // Life-size flanking glass atrium office towers (like Mitsui JP Bldg / Akarenga Terrace: 84m wide x 24m deep, leaving 38m open central plaza!)
+    addBox(cx, cz - 31, 84, 24, i === -2 ? 88 : 62, STYLE.GLASS_CURTAIN, {
+      id: `akapla.north_glass.${i}`,
+      title: `北3条ガラスアトリウム棟・北（${i === -2 ? '88m' : '62m'}）`,
+      accent: 0x67f4ff,
+      intent: `アカプラ北側を縁取るガラスカーテンウォール複合ビル（日本生命札幌ビル／オフィス棟相当）。1〜2Fの暖色吹き抜けロビー光が鏡面広場を照らす。`,
+      issue: `問題点: テラス席や屋外カフェ什器は歩道幅確保のため省略している。`
+    });
+    addBox(cx, cz + 31, 84, 24, i === -2 ? 76 : 52, STYLE.GLASS_CURTAIN, {
+      id: `akapla.south_glass.${i}`,
+      title: `赤れんがテラス系ガラス棟・南（${i === -2 ? '76m' : '52m'}）`,
+      accent: 0xffcb78,
+      intent: `参考画像1左手の「赤れんがテラス（札幌三井JPビルディング）」に対応する等身大ガラスビル。暖色アトリウムと上層オフィスの3Dインテリアルマッピング対比を演出。`,
+      issue: `問題点: 実際の赤れんがテラスにある2F展望バルコニーへの外部階段は未接続。`
+    });
+    for (const tx of [-34, -17, 0, 17, 34]) {
+      addTree(cx + tx, cz - 14.5, 1.35, true, true);
+      addTree(cx + tx, cz + 14.5, 1.35, true, true);
     }
     return out;
   }
@@ -686,74 +852,109 @@ function buildCell(i, j) {
     out.zone = ZONE.AKAPLA;
     out.kind = 'landmark';
     if (i === -4) {
-      // Forecourt garden & iron/brick gate leading to Red Brick Hall
       out.landmark = 'akarenga_forecourt';
-      for (const tz of [-13, -7, 7, 13]) {
-        addTree(cx - 8, cz + tz, 1.1, true, true);
-        addTree(cx + 8, cz + tz, 1.05, false, true);
+      out.debugZoneNote = {
+        id: 'landmark.akarenga_forecourt',
+        title: '旧道庁前庭・赤煉瓦正門＆イチョウ庭園（西5丁目）',
+        intent: `旧道庁赤れんが庁舎の東正面に広がる実寸前庭と赤煉瓦門柱。アカプラからの一直線の視線（ビスタ）を受け止める緩衝緑地。`,
+        issue: `問題点: 実物の前庭左右にある池（蓮池）は冬季凍結・歩行導線シンプル化のため鏡面石畳と植栽に統合している。`
+      };
+      for (const tz of [-30, -16, 16, 30]) {
+        addTree(cx - 18, cz + tz, 1.4, true, true);
+        addTree(cx + 18, cz + tz, 1.3, false, true);
       }
       return out;
     }
-    // i === -5, j === -3: MEIJI HERITAGE #1 — FORMER HOKKAIDO GOV OFFICE "RED BRICK HALL" (赤れんが庁舎)
-    // Hollow walk-in architecture provided by web/interiors.js
+    // i === -5, j === -3: 1:1 Life-Size Former Hokkaido Gov Office "Red Brick Hall" (61m wide x 36m deep x 33.2m dome, built hollow in interiors.js!)
     out.landmark = 'akarenga_hall';
     out.openWorld = true;
-    out.reflectH = 34; // Includes central copper octagonal dome height for Akapla mirror reflection!
+    out.reflectH = 34;
     out.reflectStyle = STYLE.MEIJI_BRICK;
-    out.reflectW = 17;
-    addTree(cx + 13, cz - 15, 1.1, false, true);
-    addTree(cx + 13, cz + 15, 1.1, false, true);
+    out.reflectW = 31;
+    addTree(cx + 32, cz - 34, 1.4, false, true);
+    addTree(cx + 32, cz + 34, 1.4, false, true);
     return out;
   }
-  // Botanical garden / former gov west park behind Akarenga (i in -10..-6, j in -4..-2)
+
+  // Botanical garden & background dark towers behind Akarenga (i in -10..-6, j in -4..-2)
   if (i <= -6 && i >= -10 && j >= -4 && j <= -2) {
     if (i === -6 && (j === -4 || j === -2)) {
-      // Asymmetric modern dark-glass tower peeking behind Red Brick Hall (just like Image 1!)
-      addBox(cx - 3, cz + (j === -4 ? -3 : 3), 21, 21, j === -4 ? 92 : 68, STYLE.JR_MONOLITH, {roofType: 'stepped', accent: 0x62e8ff});
-      addTree(cx + 11, cz, 1.0, true, false);
+      addBox(cx - 6, cz + (j === -4 ? -6 : 6), 48, 48, j === -4 ? 112 : 84, STYLE.JR_MONOLITH, {
+        id: `landmark.akarenga_backdrop.${j}`,
+        title: `道庁裏・非対称バックドロップ高層棟（${j === -4 ? '112m' : '84m'}）`,
+        roofType: 'stepped', accent: 0x62e8ff,
+        intent: `参考画像1で赤れんが庁舎の背後右肩に覗く近代オフィスビル群を再現。明治建築の低い軒線と超高層の対比を強調するため意図的に中心軸からずらして配置。`,
+        issue: `問題点: 赤れんが庁舎正面の真正面から見ると一部角度でドーム旗竿と重なるため、北西・南西にオフセットさせている。`
+      });
+      addTree(cx + 26, cz, 1.3, true, false);
       return out;
     }
     out.zone = ZONE.FOREST;
     out.kind = 'forest';
     if (i === -8 && j === -3) {
-      // Cyber Bio-Conservatory Glass Greenhouse inside Botanical Garden
       out.landmark = 'bio_conservatory';
-      addBox(cx, cz, 22, 16, 14, STYLE.GLASS_CURTAIN, {accent: 0x6effb8});
+      addBox(cx, cz, 52, 36, 22, STYLE.GLASS_CURTAIN, {
+        id: 'landmark.botanical_conservatory',
+        title: '北大植物園・電脳バイオ大温室（幅52m×奥行36m×高22m）',
+        accent: 0x6effb8,
+        intent: `実在の北大植物園温室を2091年の寒冷地バイオ保存ガラスドームとして等身大再現。`,
+        issue: `問題点: 温室内部の熱帯植物表現はガラス越しのインテリアルマッピング発光のみで、屋内進入は未対応。`
+      });
+    } else {
+      out.debugZoneNote = {
+        id: `forest.botanical.${i}.${j}`,
+        title: `北大植物園・原生保存林（${addr}）`,
+        intent: `都心西側に突然現れる広大な緑の空白（Google Earthの札幌駅南西の特徴的な非対称緑地）を実寸再現。`,
+        issue: `問題点: 実物の植物園は周囲にフェンスがあり夜間閉園するが、オープンワールド散策性のため全周ウォークスルー可能としている。`
+      };
     }
-    for (let k = 0; k < 8; k++) {
-      addTree(cx + (hash2(i, j, 11 + k) - 0.5) * 30, cz + (hash2(i, j, 29 + k) - 0.5) * 30, 0.85 + hash2(i, j, 41 + k) * 0.7, k % 2 === 0, false);
+    for (let k = 0; k < 14; k++) {
+      addTree(cx + (hash2(i, j, 11 + k) - 0.5) * 80, cz + (hash2(i, j, 29 + k) - 0.5) * 80, 1.15 + hash2(i, j, 41 + k) * 0.9, k % 2 === 0, false);
     }
     return out;
   }
 
-  // 6. MEIJI HERITAGE #2 — SAPPORO CYBER CLOCK HALL (電脳時計台) at i === 1, j === -2
+  // 6. MEIJI HERITAGE #2 — 1:1 SAPPORO CYBER CLOCK HALL (i === 1, j === -2)
   if (i === 1 && j === -2) {
     out.zone = ZONE.AKAPLA;
     out.kind = 'landmark';
     out.landmark = 'clock_tower';
     out.openWorld = true;
-    out.reflectH = 26;
+    out.reflectH = 22;
     out.reflectStyle = STYLE.TAISHO_STONE;
-    out.reflectW = 11;
-    for (const [tx, tz] of [[-13, -11], [-13, 12], [11, -11], [12, 12]]) addTree(cx + tx, cz + tz, 0.95, true, true);
+    out.reflectW = 16;
+    // Surrounding tall office buildings in the same block (just like real Sapporo Clock Tower tucked next to big office buildings on the East/North!)
+    addBox(cx + 24, cz, 28, 72, 68, STYLE.GLASS_CURTAIN, {
+      id: 'clock_block.east_office',
+      title: '時計台隣接ガラスオフィスビル（高さ68m）',
+      sign: true, accent: 0x56f6ff,
+      intent: `実際の札幌時計台が周囲を高いオフィスビル（札幌MNビル等）に囲まれて佇む独特のスケール対比を同一街区内で忠実に再現。`,
+      issue: `問題点: 東側からアプローチするとこのビルが時計台を遮蔽するため、西側・北1条側から見るのが最適アングルとなる。`
+    });
+    for (const [tx, tz] of [[-32, -28], [-32, 28], [2, -32], [2, 32]]) addTree(cx + tx, cz + tz, 1.25, true, true);
     return out;
   }
 
-  // 7. MEIJI HERITAGE #3 — SOSEI EAST RED-BRICK BREWHOUSE & CRYO-FOUNDRY (開拓赤煉瓦麦酒工廠) at i in 5..6, j === -4
+  // 7. MEIJI HERITAGE #3 — 1:1 SOSEI EAST RED-BRICK BREWHOUSE & CRYO-FOUNDRY (i in 5..6, j === -4)
   if ((i === 5 || i === 6) && j === -4) {
     out.zone = ZONE.AKAPLA;
     out.kind = 'landmark';
     out.landmark = i === 5 ? 'brewery_west' : 'brewery_east';
     if (i === 5) {
-      // Hollow walk-in Quantum Brewhouse & 48m chimney provided by web/interiors.js
       out.openWorld = true;
-      out.reflectH = 46;
+      out.reflectH = 54;
       out.reflectStyle = STYLE.MEIJI_BRICK;
-      out.reflectW = 15;
+      out.reflectW = 30;
     } else {
-      addBox(cx - 4, cz, 24, 28, 19, STYLE.MEIJI_BRICK, {accent: 0xffa952});
-      addTree(cx + 12, cz - 10, 1.0, false, true);
-      addTree(cx + 12, cz + 10, 1.0, true, true);
+      addBox(cx - 8, cz, 62, 70, 26, STYLE.MEIJI_BRICK, {
+        id: 'landmark.brewery_east_warehouse',
+        title: '開拓赤煉瓦・第二貯蔵庫群（幅62m×奥行70m×高26m）',
+        accent: 0xffa952,
+        intent: `サッポロファクトリー／旧開拓使麦酒醸造所の重厚な明治赤煉瓦倉庫群を創成川イーストに等身大配置。西隣のウォークイン量子ビヤホールと一体街区を形成。`,
+        issue: `問題点: 第二貯蔵庫側は外観とアーチ窓の3Dインテリアルマッピングのみで、内部ウォークインは西隣の本館ビヤホールに集約している。`
+      });
+      addTree(cx + 32, cz - 24, 1.3, false, true);
+      addTree(cx + 32, cz + 24, 1.3, true, true);
     }
     return out;
   }
@@ -762,235 +963,390 @@ function buildCell(i, j) {
   if (j <= -8 && i <= -4) {
     out.zone = ZONE.FOREST;
     if (i === -6 && j === -9) {
-      // TAISHO HERITAGE #4 — HOKUSHIN NATURAL ARCHIVE HALL (旧理学部風・大正博物堂)
       out.kind = 'landmark';
       out.landmark = 'hokudai_hall';
-      addBox(cx, cz, 28, 18, 18, STYLE.TAISHO_STONE, {accent: 0x8cf6ff});
-      addTree(cx - 14, cz + 13, 1.1, true, true);
-      addTree(cx + 14, cz + 13, 1.1, true, true);
+      addBox(cx, cz, 68, 42, 24, STYLE.TAISHO_STONE, {
+        id: 'landmark.hokudai_museum',
+        title: '北大総合博物館・大正ネオゴシック本館（幅68m×奥行42m×高24m）',
+        accent: 0x8cf6ff,
+        intent: `北海道大学旧理学部本館（総合博物館）の重厚な大正・昭和初期石造建築を実寸68m幅で再現。北西キャンパスの学術的象徴。`,
+        issue: `問題点: アーチ窓のインテリアルマッピング展示室は外から覗けるが、建物内部へのウォークイン導線は未実装。`
+      });
+      addTree(cx - 34, cz + 30, 1.4, true, true);
+      addTree(cx + 34, cz + 30, 1.4, true, true);
       return out;
     }
     if (j === -10 && i >= -12 && i <= -4) {
-      // Famous Hokudai Golden Ginkgo Avenue (北13条イチョウ並木)
       out.kind = 'park';
       out.landmark = 'ginkgo_avenue';
-      for (const tx of [-14, -5, 5, 14]) {
-        addTree(cx + tx, cz - 10, 1.2, true, true);
-        addTree(cx + tx, cz + 10, 1.2, true, true);
+      out.debugZoneNote = {
+        id: `hokudai.ginkgo.${i}`,
+        title: `北大・北13条イチョウ並木（${addr}）`,
+        intent: `秋モードで黄金のトンネルとなる北海道大学の名所・北13条イチョウ並木を実寸幅員で再現。`,
+        issue: `問題点: 並木下の落ち葉はパーティクル表現のみで地面テクスチャ上の吹き溜まりメッシュは簡略化している。`
+      };
+      for (const tx of [-38, -19, 0, 19, 38]) {
+        addTree(cx + tx, cz - 20, 1.55, true, true);
+        addTree(cx + tx, cz + 20, 1.55, true, true);
       }
       return out;
     }
     if (i === -5 && j === -11) {
-      // Hokudai Bio-Quantum Research Dome Tower
-      addBox(cx, cz, 22, 22, 54, STYLE.GLASS_CURTAIN, {roofType: 'holoRing', accent: 0x6dffb3});
+      addBox(cx, cz, 52, 52, 72, STYLE.GLASS_CURTAIN, {
+        id: 'landmark.hokudai_quantum_dome',
+        title: '北大バイオ量子研究タワー（幅52m×高72m）',
+        roofType: 'holoRing', accent: 0x6dffb3,
+        intent: `歴史ある北大キャンパスの北東端に1棟だけ立つ2091年バイオ量子研究棟。伝統キャンパスと近未来科学の融合を表現。`,
+        issue: `問題点: 屋上ホロリングの回転アニメーションは固定メッシュのため静止発光表現となっている。`
+      });
       return out;
     }
     out.kind = 'forest';
-    for (let k = 0; k < 7; k++) {
-      addTree(cx + (hash2(i, j, 15 + k) - 0.5) * 30, cz + (hash2(i, j, 35 + k) - 0.5) * 30, 0.8 + hash2(i, j, 55 + k) * 0.7, true, false);
+    out.debugZoneNote = {
+      id: `hokudai.campus_green.${i}.${j}`,
+      title: `北海道大学・エルムの森キャンパス緑地（${addr}）`,
+      intent: `札幌駅北西に広がる広大な大学演習林・芝生広場。駅東側の高密市街地との大きな非対称を生む緑地帯。`,
+      issue: `問題点: キャンパス内の小川（サクシュコトニ川）は省略し樹木と芝生で構成している。`
+    };
+    for (let k = 0; k < 12; k++) {
+      addTree(cx + (hash2(i, j, 15 + k) - 0.5) * 82, cz + (hash2(i, j, 35 + k) - 0.5) * 82, 1.15 + hash2(i, j, 55 + k) * 0.9, true, false);
     }
     return out;
   }
 
-  // 9. Image 4: ODORI CYBER-PARK, 2091 TV SPIRE & TAISHO ARCHIVE CHATEAU (j === 0, i in -9..1)
+  // 9. Image 4: 1:1 ODORI CYBER-PARK, 147.2m TV SPIRE & TAISHO ARCHIVE CHATEAU (j === 0, i in -9..1)
   if (j === 0 && i >= -9 && i <= 1) {
     out.zone = ZONE.ODORI;
     if (i === 1) {
-      // 2091 SAPPORO CYBER TV SPIRE + 90m Sky Deck (hollow open-world architecture in interiors.js)
       out.kind = 'landmark';
       out.landmark = 'tv_tower';
       out.openWorld = true;
-      out.reflectH = 142;
+      out.reflectH = 148;
       out.reflectStyle = STYLE.CYBER_MAGENTA;
-      out.reflectW = 10;
+      out.reflectW = 16;
       return out;
     }
     if (i === -9) {
-      // TAISHO HERITAGE #5 — ODORI WEST STONE ARCHIVE CHATEAU (旧控訴院・大通資料館)
       out.kind = 'landmark';
       out.landmark = 'odori_archive';
-      addBox(cx - 3, cz, 19, 32, 16.5, STYLE.TAISHO_STONE, {accent: 0xffd18c});
-      addBox(cx + 6, cz, 6, 11, 18.5, STYLE.MEIJI_BRICK, {accent: 0xffd18c});
-      addTree(cx + 12, cz - 12, 1.0, true, true);
-      addTree(cx + 12, cz + 12, 1.0, true, true);
+      addBox(cx - 6, cz, 44, 74, 21, STYLE.TAISHO_STONE, {
+        id: 'landmark.odori_archive_chateau',
+        title: '大通西13丁目・旧札幌控訴院（大正石造資料館・幅74m×高21m）',
+        accent: 0xffd18c,
+        intent: `大通公園の西端ビスタを締めくくる実在の大正建築・札幌市資料館（旧札幌控訴院、1926年築）を軟石×赤煉瓦の等身大74m幅で再現。東端の電脳テレビ塔と対をなす歴史軸。`,
+        issue: `問題点: 軟石と赤煉瓦のハイブリッド外壁を2ボックス組み合わせで表現しており、正面玄関の半円車寄せ屋根は簡略化している。`
+      });
+      addBox(cx + 18, cz, 14, 26, 23, STYLE.MEIJI_BRICK, {
+        id: 'landmark.odori_archive_portico',
+        title: '大通資料館・中央赤煉瓦玄関棟',
+        accent: 0xffd18c,
+        intent: `大通公園東方向へ正対する赤煉瓦張り出し玄関ポーチ。`,
+        issue: `問題点: 館内法廷展示室へのウォークインは未対応。`
+      });
+      addTree(cx + 30, cz - 28, 1.3, true, true);
+      addTree(cx + 30, cz + 28, 1.3, true, true);
       return out;
     }
     out.kind = 'park';
     out.landmark = (i === -1 || i === -4 || i === -7) ? 'odori_fountain' : 'odori_promenade';
+    out.debugZoneNote = {
+      id: `odori.park.${i}`,
+      title: `大通サイバーパーク（大通西${Math.abs(i) + 1}丁目・幅120m緑地帯）`,
+      intent: `参考画像4の通り、南北の都心ビル群を幅120m×長さ1.3kmにわたって切り開く札幌最大の都市軸。噴水広場・花壇（冬は雪像基壇）・ハルニレ並木を等身大で配置し、西正面に円山・大倉山・手稲連峰を望む。`,
+      issue: `問題点: 夏季の噴水はホロリングと水柱メッシュの静的表現であり、水しぶきシェーダーアニメーションは軽量化のため省略している。`
+    };
     if (out.landmark === 'odori_fountain') {
-      // Circular fountain basin collider in center
-      out.colliders.push({x: cx - 5.5, y: cz - 5.5, w: 11, h: 11});
+      out.colliders.push({x: cx - 12, y: cz - 12, w: 24, h: 24});
     }
-    for (const tx of [-14, -5, 5, 14]) {
-      addTree(cx + tx, cz - 13.5, 1.05, true, i >= -3);
-      addTree(cx + tx, cz + 13.5, 1.05, true, i >= -3);
+    for (const tx of [-36, -18, 0, 18, 36]) {
+      addTree(cx + tx, cz - 32, 1.35, true, i >= -3);
+      addTree(cx + tx, cz + 32, 1.35, true, i >= -3);
     }
     return out;
   }
 
-  // 10. TAISHO HERITAGE #6 — GRAND TWIN-TURRET CIVIC HALL (豊平大正公会堂) at i === -3, j === 5
+  // 10. TAISHO HERITAGE #6 — 1:1 GRAND TWIN-TURRET CIVIC HALL (i === -3, j === 5)
   if (i === -3 && j === 5) {
     out.zone = ZONE.AKAPLA;
     out.kind = 'landmark';
     out.landmark = 'taisho_civic_hall';
     out.openWorld = true;
-    out.reflectH = 32;
+    out.reflectH = 36;
     out.reflectStyle = STYLE.TAISHO_STONE;
-    out.reflectW = 16;
-    addTree(cx - 15, cz + 14, 1.0, true, true);
-    addTree(cx + 15, cz + 14, 1.0, true, true);
+    out.reflectW = 30;
+    addTree(cx - 36, cz + 32, 1.35, true, true);
+    addTree(cx + 36, cz + 32, 1.35, true, true);
     return out;
   }
 
-  // 11. Curated Iconic Towers around Ekimae-dori & Odori (recreating Images 2, 3, 4!)
+  // 11. Curated 1:1 Iconic Towers around Ekimae-dori & Odori (Images 2, 3, 4!)
   if (i === 0 && j === -4) {
-    // Image 3 Right / Image 1 Left: Towering Ekimae-dori Louvered Glass Skyscraper + Low Atrium Wing
-    addBox(cx - 4, cz - 3, 21, 22, 134, STYLE.JR_MONOLITH, {roofType: 'stepped', sign: true, accent: 0x3bf5ff});
-    addBox(cx + 10, cz + 6, 11, 18, 34, STYLE.GLASS_CURTAIN, {accent: 0xffcf7d});
+    addBox(cx - 10, cz - 8, 52, 54, 148, STYLE.JR_MONOLITH, {
+      id: 'landmark.ekimae_east_monolith',
+      title: '北4条駅前通・縦ルーバー超高層棟（幅52m×高148m）',
+      roofType: 'stepped', sign: true, accent: 0x3bf5ff,
+      intent: `参考画像3右手に聳える駅前通東側の巨大縦ルーバー超高層ビルを実寸52m幅・148m高で再現。西側の低〜中層商業ビル群との強い左右非対称を作る主役。`,
+      issue: `問題点: 地下チ・カ・ホとの直結連絡口は歩道上の公共出入口パビリオンに統合している。`
+    });
+    addBox(cx + 26, cz + 16, 28, 44, 46, STYLE.GLASS_CURTAIN, {
+      id: 'landmark.ekimae_east_atrium',
+      title: '北4条東・低層ガラスアトリウム翼棟（46m）',
+      accent: 0xffcf7d,
+      intent: `148m超高層の足元南東側に非対称に張り出す暖色ガラス商業アトリウム。`,
+      issue: `問題点: 高層棟との間のスリット通路は狭いため衝突判定を一体街区寄りに設定。`
+    });
     return out;
   }
   if (i === -2 && j === -1) {
-    // Image 4 Right-North of Odori: Glass Curtain Office Tower with Giant Red-and-White Broadcast Lattice Mast!
     out.landmark = 'broadcast_glass_tower';
-    addBox(cx + 2, cz + 3, 23, 21, 86, STYLE.GLASS_CURTAIN, {roofType: 'mast', sign: true, accent: 0x56f6ff});
-    addBox(cx - 11, cz - 6, 11, 17, 44, STYLE.CYBER_CYAN, {accent: 0x3df5ff});
+    addBox(cx + 6, cz + 8, 56, 52, 98, STYLE.GLASS_CURTAIN, {
+      id: 'landmark.odori_north_broadcast_tower',
+      title: '大通北・赤白鉄塔付きガラス通信ビル（本体98m＋鉄塔42m）',
+      roofType: 'mast', sign: true, accent: 0x56f6ff,
+      intent: `参考画像4の右手前（大通公園北側）に写る「緑青色ガラスカーテンウォール＋屋上の赤白格子マイクロ波通信鉄塔」のランドマークビルを実寸再現。`,
+      issue: `問題点: 屋上赤白鉄塔の航空障害灯は常時点灯エミッシブ表現で、点滅アニメーションは省略。`
+    });
+    addBox(cx - 28, cz - 14, 26, 42, 52, STYLE.CYBER_CYAN, {
+      id: 'landmark.odori_north_bank',
+      title: '大通西3北・電脳銀行ビル（52m）',
+      accent: 0x3df5ff,
+      intent: `北洋銀行本店ビル周辺の金融街ボリュームを再現する中層オフィス棟。`,
+      issue: `問題点: 1F銀行窓口ロビーはインテリアルマッピング描画のみ。`
+    });
     return out;
   }
   if (i === -1 && j === 1) {
-    // Image 4 Left-South of Odori: Department Store Podium with Iconic Rooftop Billboard Cube (Marui/Parco 2091)
     out.landmark = 'odori_dept_cube';
-    addBox(cx, cz - 2, 30, 26, 46, STYLE.CYBER_CYAN, {roofType: 'stepped', sign: true, accent: 0xff4590});
+    addBox(cx, cz - 4, 76, 68, 54, STYLE.CYBER_CYAN, {
+      id: 'landmark.odori_south_dept_cube',
+      title: '大通南・屋上キューブ看板百貨店（丸井今井／パルコ系・幅76m×高54m）',
+      roofType: 'stepped', sign: true, accent: 0xff4590,
+      intent: `参考画像4の左手前（大通公園南側）に写る百貨店（丸井今井札幌本店大通館）の特徴的な「屋上広告キューブ塔屋」と大面積商業ファサードを実寸76m幅で再現。`,
+      issue: `問題点: 屋上キューブ看板のロゴ文字は抽象ネオンバンド表現にしており、文字テクスチャは貼っていない。`
+    });
     return out;
   }
 
-  // 12. TANUKIKOJI COVERED CYBER-ARCADE (j === 2, i in -4..1)
+  // 12. 1:1 TANUKIKOJI COVERED CYBER-ARCADE (j === 2, i in -4..1)
   if (j === 2 && i >= -4 && i <= 1) {
     out.zone = ZONE.ARCADE;
-    // Asymmetric North & South narrow arcade shop-towers with a walkable translucent cyber-vaulted arcade alley down z = cz!
-    const hN = 28 + Math.floor(r0 * 38);
-    const hS = 24 + Math.floor(r1 * 46);
-    addBox(cx - 5, cz - 10.5, 19, 10, hN, r2 > 0.5 ? STYLE.CYBER_MAGENTA : STYLE.CYBER_CYAN, {sign: true, accent: 0xff3b94});
-    addBox(cx + 9, cz - 10.5, 11, 10, hN * 0.72, STYLE.GLASS_CURTAIN, {sign: true, accent: 0x45f8ff});
-    addBox(cx + 4, cz + 10.5, 21, 10, hS, STYLE.CYBER_MAGENTA, {sign: true, accent: 0xffb83d});
-    addBox(cx - 10, cz + 10.5, 9, 10, hS * 1.18, STYLE.NEO_ARCOLOGY, {sign: true, accent: 0x45f8ff});
-    // Translucent vaulted arcade roof spanning over the central East-West pedestrian street (y0 = 10.5m, walkable underneath!)
-    addBox(cx, cz, 44, 10.5, 2.4, STYLE.GLASS_CURTAIN, {y0: 10.5, solid: false, accent: 0x62fbff});
+    out.debugZoneNote = {
+      id: `arcade.tanukikoji.${i}`,
+      title: `狸小路電脳アーケード（${addr}・幅16m全天候ガラス天蓋）`,
+      intent: `札幌名物の狸小路商店街（1〜6丁目、全長約720m）を実寸幅16m・天井高14mの半透明ヴォールト天蓋アーケードとして再現。大雪でも濡れずに東西移動可能。`,
+      issue: `問題点: 天蓋ガラスは不透明メッシュ＋発光リブで表現しているため、アーケード内から真上の空は透けて見えない。`
+    };
+    const hN = 32 + Math.floor(r0 * 36);
+    const hS = 28 + Math.floor(r1 * 44);
+    addBox(cx - 14, cz - 26, 48, 28, hN, r2 > 0.5 ? STYLE.CYBER_MAGENTA : STYLE.CYBER_CYAN, {
+      title: `${addr} 狸小路北側商業ビルA（${hN}m）`, sign: true, accent: 0xff3b94,
+      intent: `狸小路アーケード北面を構成する実寸商業雑居ビル。1F店舗看板と上層テナント窓が密集。`
+    });
+    addBox(cx + 25, cz - 26, 26, 28, Math.round(hN * 0.76), STYLE.GLASS_CURTAIN, {
+      title: `${addr} 狸小路北側ガラス商業棟B`, sign: true, accent: 0x45f8ff,
+      intent: `アーケード北東角に非対称に並ぶモダンガラス店舗ビル。`
+    });
+    addBox(cx + 11, cz + 26, 54, 28, hS, STYLE.CYBER_MAGENTA, {
+      title: `${addr} 狸小路南側ネオン商業棟C（${hS}m）`, sign: true, accent: 0xffb83d,
+      intent: `狸小路アーケード南面を彩る飲食店・娯楽テナント複合ビル。`
+    });
+    addBox(cx - 27, cz + 26, 20, 28, Math.round(hS * 1.18), STYLE.NEO_ARCOLOGY, {
+      title: `${addr} 狸小路南西カプセルホテル塔`, sign: true, accent: 0x45f8ff,
+      intent: `細長いペンシル型近未来カプセルホテル棟を角地に差し込み非対称性を強調。`
+    });
+    addBox(cx, cz, 120, 22, 3.2, STYLE.GLASS_CURTAIN, {
+      id: `arcade.canopy.${i}`,
+      title: `${addr} 狸小路アーケード大天蓋（地上14.5m）`,
+      y0: 14.5, solid: false, accent: 0x62fbff,
+      intent: `街区と交差点を連続して覆う全天候型サイバーアーケード屋根。下を徒歩で自由に通行可能。`,
+      issue: `問題点: 交差する南北車道の上も連続天蓋が跨ぐ構造のため、背の高い大型クレーン車等は通過できない高さ設定（14.5m）。`
+    });
     return out;
   }
 
-  // 13. PROCEDURAL ASYMMETRIC CITY BLOCKS (Regular Grid, Strong Architectural & Massing Asymmetry!)
-  // Determine district character:
+  // 13. 1:1 PROCEDURAL ASYMMETRIC CITY BLOCKS (87m x 87m buildable plot per 120m cell!)
   const isSusukino = j >= 3 && j <= 8 && i >= -4 && i <= 1;
   const isEkimae = (i === -1 || i === 0) && j >= -4 && j <= 6;
   const isSoseiEast = i >= 3;
   const isCoreNorth = j >= -5 && j <= -1 && i >= -4 && i <= 1;
 
-  // Occasional pocket cyber-plaza so the grid breathes asymmetrically
+  // Pocket cyber-plaza block
   if (!isEkimae && ((i * 7 + j * 13 + 400) % 19 === 0)) {
     out.kind = 'park';
     out.zone = ZONE.ODORI;
-    addBox(cx + (r0 > 0.5 ? 8 : -8), cz + (r1 > 0.5 ? -7 : 7), 13, 13, 48 + r2 * 44, STYLE.GLASS_CURTAIN, {roofType: 'slant', accent: 0x5ff8ff});
-    for (let k = 0; k < 5; k++) {
-      addTree(cx + (r0 > 0.5 ? -9 : 9) + (k % 2) * 6 - 3, cz - 10 + k * 5, 0.9, true, true);
+    const ox = r0 > 0.5 ? 20 : -20, oz = r1 > 0.5 ? -18 : 18;
+    const th = Math.round(64 + r2 * 56);
+    addBox(cx + ox, cz + oz, 38, 38, th, STYLE.GLASS_CURTAIN, {
+      title: `${addr} 公開空地付きガラスタワー（${th}m）`,
+      roofType: 'slant', accent: 0x5ff8ff,
+      intent: `高密な碁盤の目の中に突如現れる公開空地（ポケットパーク）一体型の斜め屋根ガラスビル。街区全体の圧迫感を抜き非対称な緑陰を提供。`
+    });
+    out.debugZoneNote = {
+      id: `pocket_park.${i}.${j}`,
+      title: `${addr} 街区ポケットパーク（公開空地）`,
+      intent: `ビル敷地の一部を歩行者に開放した都市オアシス。`,
+      issue: `問題点: ベンチ等のストリートファニチャーは省略し植栽のみ配置している。`
+    };
+    for (let k = 0; k < 7; k++) {
+      addTree(cx - ox + (k % 2) * 14 - 7, cz - 26 + k * 9, 1.2, true, true);
     }
     return out;
   }
 
   if (isSusukino) {
-    // Susukino: 3 to 4 tightly packed narrow asymmetric neon towers with narrow cyber-alleyways & glowing billboards!
-    const h1 = 36 + Math.floor(r0 * 52);
-    const h2 = 24 + Math.floor(r1 * 42);
-    const h3 = 44 + Math.floor(r2 * 64);
-    const h4 = 20 + Math.floor(r3 * 34);
-    addBox(cx - 7.5, cz - 7, 14, 13, h1, STYLE.CYBER_MAGENTA, {sign: true, roofType: r0 > 0.6 ? 'holoRing' : 'flat', accent: 0xff2e8c});
-    addBox(cx + 8, cz - 7.5, 13, 12, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {sign: true, accent: 0x37f6ff});
-    addBox(cx - 8, cz + 7.5, 13, 12, h4, STYLE.CYBER_CYAN, {sign: true, accent: 0xffbc3b});
-    addBox(cx + 7, cz + 7, 15, 13, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {sign: true, roofType: 'spire', accent: 0xff2e8c});
+    // 4 life-size multi-tenant Susukino entertainment towers (34-38m wide) separated by walkable 6m neon back-alleys!
+    const h1 = 44 + Math.floor(r0 * 52);
+    const h2 = 32 + Math.floor(r1 * 42);
+    const h3 = 52 + Math.floor(r2 * 64);
+    const h4 = 28 + Math.floor(r3 * 36);
+    addBox(cx - 21, cz - 20, 36, 34, h1, STYLE.CYBER_MAGENTA, {
+      title: `${addr} 薄野ネオン歓楽ビル北西棟（${h1}m）`,
+      sign: true, roofType: r0 > 0.6 ? 'holoRing' : 'flat', accent: 0xff2e8c,
+      intent: `すすきの特有の大型袖看板と多層テナントが入る等身大歓楽ビル。中央に幅8mの路地裏通路を残して配置。`
+    });
+    addBox(cx + 22, cz - 21, 34, 32, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
+      title: `${addr} 薄野サイバー飲食ビル北東棟（${h2}m）`,
+      sign: true, accent: 0x37f6ff,
+      intent: `北西棟と高さを変えて非対称に並ぶ飲食店・バー複合ビル。`
+    });
+    addBox(cx - 22, cz + 21, 34, 32, h4, STYLE.CYBER_CYAN, {
+      title: `${addr} 薄野低層レジャー棟南西（${h4}m）`,
+      sign: true, accent: 0xffbc3b,
+      intent: `南西角の圧迫感を抑えつつ路面ネオン看板を強調した中低層ビル。`
+    });
+    addBox(cx + 20, cz + 20, 38, 34, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
+      title: `${addr} 薄野フラッグシップホテル塔南東（${h3}m）`,
+      sign: true, roofType: 'spire', accent: 0xff2e8c,
+      intent: `街区南東角に突出する高層ホテル＆ナイトクラブ棟。ニッカ看板交差点周辺の猥雑で立体的なスカイラインを形成。`
+    });
     return out;
   }
 
   if (isSoseiEast) {
-    // Sosei East Neo-2091 Special Zone: Bold futuristic arcologies, diagonal-braced megastructures, glass data monoliths!
     const archetype = Math.floor(r0 * 3);
-    const distScale = Math.max(0.45, 1.15 - Math.hypot(i - 4, j + 2) * 0.045);
+    const distScale = Math.max(0.5, 1.15 - Math.hypot(i - 4, j + 2) * 0.045);
     if (archetype === 0) {
-      // Ziggurat Arcology with offset holographic ring spire
-      const hBase = Math.round((26 + r1 * 22) * distScale);
-      const hTop = Math.round((56 + r2 * 76) * distScale);
-      addBox(cx, cz, 29, 27, hBase, STYLE.NEO_ARCOLOGY, {podium: true, accent: 0x2ef6ff});
-      addBox(cx + (r3 > 0.5 ? 5 : -5), cz + (r1 > 0.5 ? -4 : 4), 16, 16, hTop, STYLE.NEO_ARCOLOGY, {y0: hBase, roofType: 'holoRing', sign: true, accent: 0x3df7ff});
+      const hBase = Math.round((30 + r1 * 22) * distScale);
+      const hTop = Math.round((68 + r2 * 86) * distScale);
+      addBox(cx, cz, 76, 72, hBase, STYLE.NEO_ARCOLOGY, {
+        title: `${addr} 創成イースト・メガアーコロジー基壇（幅76m×高${hBase}m）`,
+        podium: true, accent: 0x2ef6ff,
+        intent: `創成川東の再開発特区に建つ大規模複合データ・居住基壇。`
+      });
+      addBox(cx + (r3 > 0.5 ? 14 : -14), cz + (r1 > 0.5 ? -10 : 10), 42, 42, hTop, STYLE.NEO_ARCOLOGY, {
+        title: `${addr} アーコロジー偏心ホロリング塔（地上${hBase + hTop}m）`,
+        y0: hBase, roofType: 'holoRing', sign: true, accent: 0x3df7ff,
+        intent: `基壇の中央ではなく角へ大きく偏心させて載せた近未来タワー。規則グリッド上に強い非対称シルエットを作る。`
+      });
     } else if (archetype === 1) {
-      // Twin unequal glass + cyber monoliths linked by high skybridge!
-      const hA = Math.round((68 + r1 * 72) * distScale);
-      const hB = Math.round((42 + r2 * 44) * distScale);
-      addBox(cx - 7.5, cz - 2, 13, 24, hA, STYLE.GLASS_CURTAIN, {roofType: 'slant', sign: true, accent: 0x62f8ff});
-      addBox(cx + 8.5, cz + 3, 12, 19, hB, STYLE.NEO_ARCOLOGY, {roofType: 'helipad', accent: 0xff4593});
-      if (hB > 34) addBox(cx + 0.5, cz, 8, 6, 4.5, STYLE.GLASS_CURTAIN, {y0: Math.min(hA, hB) * 0.65, solid: false, accent: 0x62f8ff});
+      const hA = Math.round((78 + r1 * 82) * distScale);
+      const hB = Math.round((48 + r2 * 52) * distScale);
+      addBox(cx - 20, cz - 4, 36, 66, hA, STYLE.GLASS_CURTAIN, {
+        title: `${addr} 創成ツインタワー西ガラス棟（${hA}m）`,
+        roofType: 'slant', sign: true, accent: 0x62f8ff,
+        intent: `高低差をつけた非対称ツインビルの主塔（幅36m×奥行66m）。`
+      });
+      addBox(cx + 22, cz + 6, 32, 54, hB, STYLE.NEO_ARCOLOGY, {
+        title: `${addr} 創成ツインタワー東ラボ棟（${hB}m）`,
+        roofType: 'helipad', accent: 0xff4593,
+        intent: `西ガラス棟と対になる近未来研究棟。間に幅6mの南北貫通路を確保。`
+      });
+      if (hB > 40) {
+        addBox(cx + 1, cz, 14, 14, 6.5, STYLE.GLASS_CURTAIN, {
+          title: `${addr} 空中連絡スカイブリッジ`,
+          y0: Math.round(Math.min(hA, hB) * 0.65), solid: false, accent: 0x62f8ff,
+          intent: `非対称な2棟を上空で結ぶ2層分のガラススカイブリッジ。`
+        });
+      }
     } else {
-      // L-shaped low tech-lab + corner needle spire
-      addBox(cx - 5, cz + 6, 19, 14, 24, STYLE.STATION_TECH, {accent: 0xffb338});
-      addBox(cx + 6, cz - 5, 16, 18, Math.round((58 + r2 * 64) * distScale), STYLE.GLASS_CURTAIN, {roofType: 'spire', sign: true, accent: 0x45f7ff});
+      const hS = Math.round((68 + r2 * 76) * distScale);
+      addBox(cx - 14, cz + 16, 50, 38, 28, STYLE.STATION_TECH, {
+        title: `${addr} 量子冷却プラント低層棟（28m）`,
+        accent: 0xffb338,
+        intent: `産業遺産エリアに隣接する重厚なインフラ設備棟。`
+      });
+      addBox(cx + 16, cz - 14, 42, 46, hS, STYLE.GLASS_CURTAIN, {
+        title: `${addr} 創成テック・スパイア（${hS}m）`,
+        roofType: 'spire', sign: true, accent: 0x45f7ff,
+        intent: `低層プラントの対角コーナーに聳える次世代ITオフィス塔。`
+      });
     }
     return out;
   }
 
-  // Central / West / North Urban Grid: Strong East-vs-West & Corner-Offset Asymmetry!
-  const centrality = Math.max(0.36, 1.18 - Math.hypot(i * 0.9, (j + 2) * 0.75) * 0.055);
+  // Central / West / North Urban Grid: True 1:1 Office & Commercial Buildings
+  const centrality = Math.max(0.42, 1.16 - Math.hypot(i * 0.9, (j + 2) * 0.75) * 0.055);
   const pattern = Math.floor(r0 * 4);
 
   if (pattern === 0 || isEkimae) {
-    // High-rise glass or louvered tower pushed toward avenue corner + lower flanking commercial wing
     const eastSide = i >= 0;
     const mainStyle = r1 > 0.52 ? STYLE.GLASS_CURTAIN : (isCoreNorth ? STYLE.JR_MONOLITH : STYLE.CYBER_CYAN);
-    const mainH = Math.round((isEkimae ? (eastSide ? 84 + r2 * 58 : 54 + r2 * 44) : 52 + r2 * 66) * centrality);
-    const subH = Math.round((24 + r3 * 30) * centrality);
-    const ox = r1 > 0.5 ? -5.5 : 5.5;
-    const oz = r2 > 0.5 ? -4.5 : 4.5;
-    addBox(cx + ox, cz + oz, 17, 18, mainH, mainStyle, {
+    const mainH = Math.round((isEkimae ? (eastSide ? 96 + r2 * 64 : 62 + r2 * 48) : 60 + r2 * 72) * centrality);
+    const subH = Math.round((28 + r3 * 34) * centrality);
+    const ox = r1 > 0.5 ? -15 : 15;
+    const oz = r2 > 0.5 ? -13 : 13;
+    addBox(cx + ox, cz + oz, 46, 48, mainH, mainStyle, {
+      title: `${addr} ${isEkimae ? '駅前通' : '都心'}メインタワー（幅46m×高${mainH}m）`,
       roofType: r3 > 0.72 ? 'spire' : r3 > 0.4 ? 'stepped' : 'helipad',
       sign: true,
-      accent: mainStyle === STYLE.GLASS_CURTAIN ? 0x67f6ff : 0x2df2ff
+      accent: mainStyle === STYLE.GLASS_CURTAIN ? 0x67f6ff : 0x2df2ff,
+      intent: `${isEkimae ? '札幌駅前通の東西非対称スカイライン（東側高層・西側中層基調）を形成する' : '交差点角地に寄せて配置した'}等身大オフィスビル（幅46m×奥行48m×高${mainH}m）。`
     });
-    addBox(cx - ox * 1.15, cz - oz * 1.1, 13, 15, subH, r0 > 0.5 ? STYLE.CYBER_CYAN : STYLE.NEO_ARCOLOGY, {
+    addBox(cx - ox * 1.25, cz - oz * 1.2, 34, 38, subH, r0 > 0.5 ? STYLE.CYBER_CYAN : STYLE.NEO_ARCOLOGY, {
+      title: `${addr} 隣接中層商業ビル（幅34m×高${subH}m）`,
       sign: true,
-      accent: r0 > 0.5 ? 0xffbe42 : 0xff3d91
+      accent: r0 > 0.5 ? 0xffbe42 : 0xff3d91,
+      intent: `主塔の対角側にセットバックして建つ中層テナント棟。街区内にL字の隙間と奥行きを作る。`
     });
-    if (r2 > 0.65) addTree(cx - ox * 1.4, cz + oz * 1.5, 0.85, true, isCoreNorth);
+    if (r2 > 0.55) addTree(cx - ox * 1.6, cz + oz * 1.7, 1.15, true, isCoreNorth);
   } else if (pattern === 1) {
-    // Futuristic stepped mega-podium with cantilevered glass upper prism
-    const baseH = Math.round((20 + r1 * 16) * centrality);
-    const towerH = Math.round((54 + r2 * 70) * centrality);
-    addBox(cx - 1, cz + 1, 27, 25, baseH, STYLE.CYBER_CYAN, {podium: true, sign: true, accent: 0x3ef5ff});
-    addBox(cx + (r3 > 0.5 ? 4.5 : -4.5), cz - 3, 16, 16, towerH, r1 > 0.4 ? STYLE.GLASS_CURTAIN : STYLE.NEO_ARCOLOGY, {
+    const baseH = Math.round((24 + r1 * 16) * centrality);
+    const towerH = Math.round((64 + r2 * 78) * centrality);
+    addBox(cx - 2, cz + 2, 74, 68, baseH, STYLE.CYBER_CYAN, {
+      title: `${addr} 大型商業ポディウム基壇（幅74m×高${baseH}m）`,
+      podium: true, sign: true, accent: 0x3ef5ff,
+      intent: `百貨店・複合商業施設スケールの大面積基壇（幅74m×奥行68m）。`
+    });
+    addBox(cx + (r3 > 0.5 ? 13 : -13), cz - 8, 42, 42, towerH, r1 > 0.4 ? STYLE.GLASS_CURTAIN : STYLE.NEO_ARCOLOGY, {
+      title: `${addr} 基壇上オフセット高層棟（地上${baseH + towerH}m）`,
       y0: baseH,
       roofType: r2 > 0.6 ? 'slant' : 'holoRing',
-      accent: 0x6cfaff
+      accent: 0x6cfaff,
+      intent: `商業基壇の片側に寄せて立ち上がる高層オフィス棟。歩行者目線の商業賑わいと遠景ランドマーク性を両立。`
     });
   } else if (pattern === 2) {
-    // Three asymmetric mid-to-high slabs with setback courtyard
-    const hA = Math.round((46 + r1 * 52) * centrality);
-    const hB = Math.round((30 + r2 * 36) * centrality);
-    const hC = Math.round((22 + r3 * 28) * centrality);
-    addBox(cx - 7, cz - 5, 14, 17, hA, STYLE.JR_MONOLITH, {roofType: 'stepped', sign: true, accent: 0x47f5ff});
-    addBox(cx + 8, cz - 6, 12, 14, hB, STYLE.GLASS_CURTAIN, {accent: 0x7efaff});
-    addBox(cx + 3, cz + 8.5, 22, 11, hC, STYLE.CYBER_MAGENTA, {sign: true, accent: 0xff3d91});
+    const hA = Math.round((56 + r1 * 58) * centrality);
+    const hB = Math.round((36 + r2 * 40) * centrality);
+    const hC = Math.round((26 + r3 * 30) * centrality);
+    addBox(cx - 19, cz - 15, 38, 44, hA, STYLE.JR_MONOLITH, {
+      title: `${addr} 北西ルーバーオフィス棟（${hA}m）`,
+      roofType: 'stepped', sign: true, accent: 0x47f5ff
+    });
+    addBox(cx + 21, cz - 17, 34, 38, hB, STYLE.GLASS_CURTAIN, {
+      title: `${addr} 北東ガラスオフィス棟（${hB}m）`,
+      accent: 0x7efaff
+    });
+    addBox(cx + 6, cz + 23, 62, 30, hC, STYLE.CYBER_MAGENTA, {
+      title: `${addr} 南面横長商業スラブ棟（幅62m×高${hC}m）`,
+      sign: true, accent: 0xff3d91
+    });
   } else {
-    // Futuristic Diagonal/Neo-2091 Monolith + corner pocket plaza trees
-    const hM = Math.round((60 + r1 * 74) * centrality);
+    const hM = Math.round((70 + r1 * 84) * centrality);
     const side = r2 > 0.5 ? 1 : -1;
-    addBox(cx + side * 4, cz - side * 3, 20, 21, hM, r3 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.GLASS_CURTAIN, {
+    addBox(cx + side * 12, cz - side * 8, 54, 56, hM, r3 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.GLASS_CURTAIN, {
+      title: `${addr} コーナー広場付き超高層棟（幅54m×高${hM}m）`,
       roofType: r1 > 0.75 ? 'mast' : 'spire',
       sign: true,
-      accent: 0x39f7ff
+      accent: 0x39f7ff,
+      intent: `敷地片側に54m四方の大型タワーを寄せ、反対側コーナーに街角緑地を残す非対称街区計画。`
     });
-    addTree(cx - side * 11, cz + side * 10, 0.9, true, isCoreNorth);
-    addTree(cx - side * 11, cz - side * 4, 0.85, false, false);
+    addTree(cx - side * 28, cz + side * 24, 1.25, true, isCoreNorth);
+    addTree(cx - side * 28, cz - side * 8, 1.15, false, false);
   }
 
   return out;
 }
 
-// Test whether a circular/box player footprint at (x, z) with radius r is clear of solid structures
 function isWalkable(x, z, radius = 0.82) {
   const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
@@ -1007,7 +1363,7 @@ function isWalkable(x, z, radius = 0.82) {
   return true;
 }
 
-// Build 64x64 RGBA8 lookup table for GPU wet-ground raytracing & zone coloring
+// 64x64 RGBA8 lookup table for GPU wet-ground raytracing (reflectW encoded at *2.5 for up to 102m half-width!)
 function buildCityDataTextureBuffer() {
   const data = new Uint8Array(MAP_SIZE * MAP_SIZE * 4);
   for (let gy = 0; gy < MAP_SIZE; gy++) {
@@ -1017,45 +1373,48 @@ function buildCityDataTextureBuffer() {
       const idx = (gy * MAP_SIZE + gx) * 4;
       data[idx] = clamp(Math.round(cell.reflectH), 0, 255);
       data[idx + 1] = clamp(cell.reflectStyle, 0, 7);
-      data[idx + 2] = clamp(Math.round(cell.reflectW * 8), 0, 255);
+      data[idx + 2] = clamp(Math.round(cell.reflectW * 2.5), 0, 255);
       data[idx + 3] = clamp(cell.zone, 0, 15);
     }
   }
   return data;
 }
 
-// Editable Neo Sapporo Station (駅ビル〜コンコース〜2F中二階〜3F 2面4線ホーム〜乗車可能な走る近未来列車)
-// Pure zero-dependency ESM so both 3D WebGL (city.js) and Carol 2D (radar.js / game.js / classic.html) share it.
+// 1:1 Human Life-Size Editable Neo Sapporo Station & 24.5m Rideable Futuristic Trains
+// Concourse width = 236m, Platform length = 236m, Train car = 24.5m x 3.38m x 3.75m,
+// JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
 
 
 const STATION_STORAGE_KEY = 'whiteout2091.station.v1';
 
-const TRACK_Z = Object.freeze([-262.7, -277.3, -282.7, -297.3]);
+// 4 tracks centered around viaduct centerline z = -762m (spanning -789.6 .. -734.4 inside 56m viaduct)
+const TRACK_Z = Object.freeze([-734.4, -753.6, -770.4, -789.6]);
 const TRACK_DIR = Object.freeze([1, -1, 1, -1]);
-const PLATFORM_Y = 12.80;
-const MEZZANINE_Y = 6.80;
-const TRAIN_FLOOR_Y = 12.82;
-const CAR_LENGTH = 14.4;
-const CAR_GAP = 0.65;
-const CAR_WIDTH = 3.2;
+const PLATFORM_Y = 16.50;
+const MEZZANINE_Y = 9.00;
+const TRAIN_FLOOR_Y = 16.52;
+const CAR_LENGTH = 24.5;
+const CAR_GAP = 0.75;
+const CAR_WIDTH = 3.38;
+const CAR_HEIGHT = 3.75;
 
 const DEFAULT_STATION_CONFIG = Object.freeze({
   stationName: 'NEO SAPPORO CENTRAL',
   stationTitleJa: 'ネオ札幌超電導駅',
   mallName: 'STELLAR 2091',
-  notice: '超電導リニア全線平常運転 • ドア開時にそのまま乗車できます',
+  notice: '超電導リニア全線平常運転 • 1両24.5m実寸編成・ドア開時にそのまま乗車可能',
   accent: '#3ef8ff',
   subAccent: '#ff3f96',
   gateCount: 9,
   shopCount: 4,
-  archRibs: 7,
+  archRibs: 8,
   customProps: [],
   trains: [
     {
       name: '超電導はやぶさ 2091',
       dest: '新函館・東京',
       cars: 6,
-      speed: 78,
+      speed: 95,
       dwell: 11,
       nose: 'wedge',
       bodyColor: '#eef7ff',
@@ -1065,7 +1424,7 @@ const DEFAULT_STATION_CONFIG = Object.freeze({
       name: 'エアポート快特 ZERO',
       dest: '新千歳エアポート',
       cars: 5,
-      speed: 66,
+      speed: 82,
       dwell: 10,
       nose: 'stream',
       bodyColor: '#dceeff',
@@ -1075,7 +1434,7 @@ const DEFAULT_STATION_CONFIG = Object.freeze({
       name: '極光オーロラ超特急',
       dest: '稚内・サハリンゲート',
       cars: 7,
-      speed: 92,
+      speed: 110,
       dwell: 12,
       nose: 'wedge',
       bodyColor: '#192848',
@@ -1085,7 +1444,7 @@ const DEFAULT_STATION_CONFIG = Object.freeze({
       name: 'ニセコ量子ライナー',
       dest: '小樽・倶知安',
       cars: 4,
-      speed: 58,
+      speed: 74,
       dwell: 9,
       nose: 'cyber',
       bodyColor: '#232044',
@@ -1095,11 +1454,7 @@ const DEFAULT_STATION_CONFIG = Object.freeze({
 });
 
 const STATION_PRESETS = Object.freeze([
-  {
-    id: 'default',
-    label: '標準 2091',
-    config: DEFAULT_STATION_CONFIG
-  },
+  {id: 'default', label: '標準 2091', config: DEFAULT_STATION_CONFIG},
   {
     id: 'crimson',
     label: '紅蓮シン・サッポロ',
@@ -1108,17 +1463,17 @@ const STATION_PRESETS = Object.freeze([
       stationName: 'SHIN-SAPPORO // CRIMSON',
       stationTitleJa: '紅蓮新札幌ターミナル',
       mallName: 'AKATSUKI PLAZA',
-      notice: '紅蓮特急シフト稼働中 • 1〜4番線フル開放・撮影推奨',
+      notice: '紅蓮特急シフト稼働中 • 全長236mホーム・1〜4番線フル開放',
       accent: '#ff4270',
       subAccent: '#ffb83d',
       gateCount: 11,
       shopCount: 6,
       archRibs: 9,
       trains: [
-        {name: '紅蓮エクスプレス', dest: '新東京中央', cars: 8, speed: 98, dwell: 10, nose: 'wedge', bodyColor: '#241421', glowColor: '#ff3355'},
-        {name: '琥珀サンダー快特', dest: '新千歳第3滑走港', cars: 6, speed: 74, dwell: 9, nose: 'cyber', bodyColor: '#291c18', glowColor: '#ffb83d'},
-        {name: '真紅ノヴァ', dest: '網走オービタル港', cars: 7, speed: 110, dwell: 11, nose: 'stream', bodyColor: '#3a1524', glowColor: '#ff66aa'},
-        {name: '白銀リバイアサン', dest: '小樽海港ドーム', cars: 5, speed: 68, dwell: 10, nose: 'cyber', bodyColor: '#e8effa', glowColor: '#ff4270'}
+        {name: '紅蓮エクスプレス', dest: '新東京中央', cars: 8, speed: 120, dwell: 10, nose: 'wedge', bodyColor: '#241421', glowColor: '#ff3355'},
+        {name: '琥珀サンダー快特', dest: '新千歳第3滑走港', cars: 6, speed: 92, dwell: 9, nose: 'cyber', bodyColor: '#291c18', glowColor: '#ffb83d'},
+        {name: '真紅ノヴァ', dest: '網走オービタル港', cars: 7, speed: 132, dwell: 11, nose: 'stream', bodyColor: '#3a1524', glowColor: '#ff66aa'},
+        {name: '白銀リバイアサン', dest: '小樽海港ドーム', cars: 5, speed: 84, dwell: 10, nose: 'cyber', bodyColor: '#e8effa', glowColor: '#ff4270'}
       ]
     }
   },
@@ -1137,10 +1492,10 @@ const STATION_PRESETS = Object.freeze([
       shopCount: 4,
       archRibs: 8,
       trains: [
-        {name: '極光セラフィム', dest: '北極海軌道エレベータ', cars: 8, speed: 88, dwell: 12, nose: 'stream', bodyColor: '#0e2938', glowColor: '#4dffbe'},
-        {name: '紫電リニア', dest: '函館ベイエリア', cars: 5, speed: 76, dwell: 10, nose: 'wedge', bodyColor: '#1d183b', glowColor: '#b06cff'},
-        {name: '星屑ノクターン', dest: '富良野スターポート', cars: 6, speed: 64, dwell: 14, nose: 'stream', bodyColor: '#11203d', glowColor: '#58d8ff'},
-        {name: '氷晶コミューター', dest: '石狩湾新港', cars: 4, speed: 54, dwell: 9, nose: 'cyber', bodyColor: '#dff7ff', glowColor: '#4dffbe'}
+        {name: '極光セラフィム', dest: '北極海軌道エレベータ', cars: 8, speed: 106, dwell: 12, nose: 'stream', bodyColor: '#0e2938', glowColor: '#4dffbe'},
+        {name: '紫電リニア', dest: '函館ベイエリア', cars: 5, speed: 90, dwell: 10, nose: 'wedge', bodyColor: '#1d183b', glowColor: '#b06cff'},
+        {name: '星屑ノクターン', dest: '富良野スターポート', cars: 6, speed: 78, dwell: 14, nose: 'stream', bodyColor: '#11203d', glowColor: '#58d8ff'},
+        {name: '氷晶コミューター', dest: '石狩湾新港', cars: 4, speed: 68, dwell: 9, nose: 'cyber', bodyColor: '#dff7ff', glowColor: '#4dffbe'}
       ]
     }
   },
@@ -1152,17 +1507,17 @@ const STATION_PRESETS = Object.freeze([
       stationName: 'HYPERPASS TEST BED',
       stationTitleJa: '超電導高速通過試験駅',
       mallName: 'MACH LAB 2091',
-      notice: '警告: 1〜4番線を高速列車がノンストップ通過中！安全柵の内側へ',
+      notice: '警告: 1〜4番線を高速列車がノンストップ通過中！ホームドア内側へお下がりください',
       accent: '#ffd84a',
       subAccent: '#3ef8ff',
       gateCount: 9,
       shopCount: 3,
       archRibs: 10,
       trains: [
-        {name: '実験機 MACH-01', dest: 'ノンストップ通過', cars: 8, speed: 165, dwell: 0, nose: 'wedge', bodyColor: '#f5fbff', glowColor: '#ffd84a'},
-        {name: '実験機 MACH-02', dest: 'ノンストップ通過', cars: 6, speed: 150, dwell: 0, nose: 'stream', bodyColor: '#142138', glowColor: '#3ef8ff'},
-        {name: '実験機 MACH-03', dest: 'ノンストップ通過', cars: 10, speed: 180, dwell: 0, nose: 'wedge', bodyColor: '#1f1635', glowColor: '#ff3f96'},
-        {name: '実験機 MACH-04', dest: 'ノンストップ通過', cars: 5, speed: 140, dwell: 0, nose: 'cyber', bodyColor: '#18363a', glowColor: '#4dffb8'}
+        {name: '実験機 MACH-01', dest: 'ノンストップ通過', cars: 8, speed: 175, dwell: 0, nose: 'wedge', bodyColor: '#f5fbff', glowColor: '#ffd84a'},
+        {name: '実験機 MACH-02', dest: 'ノンストップ通過', cars: 6, speed: 160, dwell: 0, nose: 'stream', bodyColor: '#142138', glowColor: '#3ef8ff'},
+        {name: '実験機 MACH-03', dest: 'ノンストップ通過', cars: 9, speed: 190, dwell: 0, nose: 'wedge', bodyColor: '#1f1635', glowColor: '#ff3f96'},
+        {name: '実験機 MACH-04', dest: 'ノンストップ通過', cars: 5, speed: 150, dwell: 0, nose: 'cyber', bodyColor: '#18363a', glowColor: '#4dffb8'}
       ]
     }
   }
@@ -1191,7 +1546,7 @@ function sanitizeStationConfig(raw) {
     return {
       name: safeStr(t.name, dt.name, 28),
       dest: safeStr(t.dest, dt.dest, 24),
-      cars: clamp(Math.round(Number(t.cars) || dt.cars), 2, 10),
+      cars: clamp(Math.round(Number(t.cars) || dt.cars), 2, 9),
       speed: clamp(Number.isFinite(Number(t.speed)) ? Number(t.speed) : dt.speed, 20, 220),
       dwell: clamp(Number.isFinite(Number(t.dwell)) ? Number(t.dwell) : dt.dwell, 0, 30),
       nose,
@@ -1204,9 +1559,9 @@ function sanitizeStationConfig(raw) {
   const customProps = propsRaw.map(p => ({
     type: ['kiosk', 'bench', 'holo', 'pillar'].includes(p?.type) ? p.type : 'holo',
     label: safeStr(p?.label, '', 24),
-    x: clamp(Number(p?.x) || 0, -42, 78),
-    y: clamp(Number(p?.y) || 0.08, -6, 140),
-    z: clamp(Number(p?.z) || -242, -296, -228),
+    x: clamp(Number(p?.x) || 0, -110, 210),
+    y: clamp(Number(p?.y) || 0.08, -6, 160),
+    z: clamp(Number(p?.z) || -660, -800, -618),
     color: isHexColor(p?.color) ? p.color : '#3ef8ff'
   }));
 
@@ -1229,9 +1584,7 @@ function loadStationConfig() {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STATION_STORAGE_KEY) : null;
     if (raw) return sanitizeStationConfig(JSON.parse(raw));
-  } catch {
-    // Ignore storage parse errors
-  }
+  } catch {}
   return sanitizeStationConfig(DEFAULT_STATION_CONFIG);
 }
 
@@ -1239,321 +1592,350 @@ function saveStationConfig(cfg) {
   const clean = sanitizeStationConfig(cfg);
   try {
     if (typeof localStorage !== 'undefined') localStorage.setItem(STATION_STORAGE_KEY, JSON.stringify(clean));
-  } catch {
-    // Ignore storage quota errors
-  }
+  } catch {}
   return clean;
 }
 
 function resetStationConfig() {
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(STATION_STORAGE_KEY);
-  } catch {
-    // Ignore storage errors
-  }
+  } catch {}
   return sanitizeStationConfig(DEFAULT_STATION_CONFIG);
 }
 
 // ---------------------------------------------------------------------------
-// 1. MULTI-LEVEL NEO SAPPORO STATION & STATION BUILDING MALL GENERATOR
-//    1F Concourse (0.08m) -> 2F Mezzanine & Mall Atrium (6.80m) -> 3F Twin Island Platforms (12.80m)
+// 1. 1:1 LIFE-SIZE MULTI-LEVEL NEO SAPPORO STATION & STATION BUILDING MALL
+//    1F Concourse (236m x 186m, y=0.08m) -> 2F Mezzanine & Mall (y=9.0m) -> 3F Platforms (236m long, y=16.5m)
 // ---------------------------------------------------------------------------
 function generateNeoStation(cfg, api) {
-  const {addCol, addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps} = api;
+  const {addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps, note} = api;
   const accent = hexToNum(cfg.accent, 0x3ef8ff);
   const subAccent = hexToNum(cfg.subAccent, 0xff3f96);
+  const area = '札幌中央超電導駅';
 
-  // ---- A. 1F Central Concourse (x ∈ [-44, 44], z ∈ [-304, -226], y = 0.08m) ----
-  addSlab(0, -265, 88, 78, 0.08);
-  box(0, 0.04, -265, 88, 0.08, 78, 0x1a2640);
-  // Subtle polished concourse walkway guide strips
-  box(-6, 0.09, -242, 0.35, 0.02, 32, accent);
-  box(6, 0.09, -242, 0.35, 0.02, 32, accent);
-  box(21, 0.09, -242, 46, 0.02, 0.35, subAccent); // Indoor arcade link line to Station Mall!
+  // ---- A. 1F Grand Central Concourse (x ∈ [-118, +118], z ∈ [-804, -618], y = 0.08m, 9.0m ceiling) ----
+  addSlab(0, -711, 236, 186, 0.08);
+  box(0, 0.04, -711, 236, 0.08, 186, 0x1a2640);
+  box(-10, 0.09, -660, 0.45, 0.02, 82, accent);
+  box(10, 0.09, -660, 0.45, 0.02, 82, accent);
+  box(64, 0.09, -660, 128, 0.02, 0.45, subAccent);
 
-  // Outer South Glass-Portal Facade (x ∈ [-44, 44], z = -226)
-  // Wide open central walk-in plaza doorway x ∈ [-16, 16]
-  texBox(-30, 6.4, -226, 28, 12.8, 1.3, STYLE.GLASS_CURTAIN, true);
-  texBox(30, 6.4, -226, 28, 12.8, 1.3, STYLE.GLASS_CURTAIN, true);
-  texBox(0, 9.8, -226, 32, 6.0, 1.3, STYLE.STATION_TECH, false);
-  // Entrance jambs & Neo Star Clock on South Facade!
-  box(-16, 3.4, -226, 0.55, 6.8, 1.6, accent);
-  box(16, 3.4, -226, 0.55, 6.8, 1.6, accent);
-  box(0, 6.75, -226, 33, 0.35, 1.65, accent);
-  ring(0, 10.6, -225.0, 2.35, 0xffe07d);
-  dome(0, 10.6, -225.4, 2.0, 0.5, 2.0, 0x102242);
+  // South Glass-Curtain Entrance Facade (z = -618) with wide 38m central pedestrian portal
+  texBox(-78.5, 9.0, -618, 79, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+  texBox(78.5, 9.0, -618, 79, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+  texBox(0, 13.5, -618, 38, 9.0, 1.8, STYLE.STATION_TECH, false);
+  box(-19, 4.5, -618, 0.7, 9.0, 2.2, accent);
+  box(19, 4.5, -618, 0.7, 9.0, 2.2, accent);
+  box(0, 9.0, -618, 39.4, 0.45, 2.3, accent);
+  // Iconic Sapporo Station South Wall Star Clock (実寸直径5.2mの大時計モチーフ)
+  ring(0, 14.5, -616.8, 3.1, 0xffe07d);
+  dome(0, 14.5, -617.1, 2.7, 0.6, 2.7, 0x102242);
+  note('station.south_facade', `${cfg.stationTitleJa} 南口大ガラスファサード＆星の大時計`, area,
+    0, 9, -618, 236, 18, 4,
+    `実在のJR札幌駅南口ガラスウォールとシンボルの「星の大時計」を幅236m×高18mの等身大スケールで近未来化。中央幅38mの大開口から段差・ロード画面なしで1Fコンコースへ直結。`,
+    `問題点: 星の大時計の針回転アニメーションは省略しホログラムリング表現としている。`);
 
-  // North Rear Facade (z = -304) with open north transit portal x ∈ [-12, 12]
-  texBox(-28, 6.4, -304, 32, 12.8, 1.3, STYLE.STATION_TECH, true);
-  texBox(28, 6.4, -304, 32, 12.8, 1.3, STYLE.STATION_TECH, true);
-  // West Perimeter Wall (x = -44)
-  texBox(-44, 6.4, -265, 1.4, 12.8, 78, STYLE.GLASS_CURTAIN, true);
-  // East Side opens seamlessly into Station Mall (z ∈ [-256, -228])! Wall only north of z=-256
-  texBox(44, 6.4, -280, 1.4, 12.8, 48, STYLE.STATION_TECH, true);
+  // North Rear Transit Facade (z = -804) with 28m open North Exit passage
+  texBox(-66, 9.0, -804, 104, 18.0, 1.8, STYLE.STATION_TECH, true);
+  texBox(66, 9.0, -804, 104, 18.0, 1.8, STYLE.STATION_TECH, true);
+  texBox(-118, 9.0, -711, 1.8, 18.0, 186, STYLE.GLASS_CURTAIN, true);
+  // East wall north of Station Mall link (z < -704)
+  texBox(118, 9.0, -754, 1.8, 18.0, 100, STYLE.STATION_TECH, true);
 
-  // Structural Megacolumns flanking 1F concourse hall
-  for (const cx of [-34, -18, 18, 34]) {
-    for (const sz of [-235, -249]) {
-      box(cx, 3.4, sz, 2.1, 6.8, 2.1, 0x20355a, true);
-      box(cx, 2.4, sz, 2.3, 1.2, 2.3, accent);
+  // Structural Megacolumns along 1F Hall (9m floor-to-ceiling)
+  for (const cx of [-84, -44, 44, 84]) {
+    for (const sz of [-640, -682]) {
+      box(cx, 4.5, sz, 2.8, 9.0, 2.8, 0x20355a, true);
+      box(cx, 3.0, sz, 3.05, 1.6, 3.05, accent);
     }
   }
 
-  // Central Holo-Information Core & Waiting Lounge Benches (z = -241)
-  dome(0, 0.9, -241, 2.6, 1.8, 2.6, 0x162848, true);
-  ring(0, 2.5, -241, 2.8, accent);
-  ring(0, 3.6, -241, 1.9, subAccent);
-  label(0, -241, `${cfg.stationTitleJa} 1F`, cfg.accent, -1, 5.5);
+  // Central Holo-Information Core & Life-Size Waiting Benches (seat height = 0.45m!)
+  dome(0, 1.1, -650, 3.4, 2.2, 3.4, 0x162848, true);
+  ring(0, 3.1, -650, 3.8, accent);
+  ring(0, 4.4, -650, 2.6, subAccent);
+  label(0, -650, `${cfg.stationTitleJa} 1F中央コンコース`, cfg.accent, -1, 7.5);
+  note('station.concourse_1f', `1F 中央コンコース・ホロ総合案内所（幅236m×天井高9m）`, area,
+    0, 4.5, -660, 120, 9, 84,
+    `南北自由通路（西コンコース・東コンコース統合）を実寸天井高9mの大空間として構築。ライブ編集可能なLED総合発車標と連動。`,
+    `問題点: 朝のラッシュ時間帯でもNPC乗客群衆は未配置のため大空間が静謐に見える。`);
 
-  for (const bx of [-10.5, 10.5]) {
-    box(bx, 0.45, -238, 4.6, 0.9, 1.3, 0x274066, true);
-    box(bx, 0.95, -238, 4.8, 0.12, 1.4, accent);
+  for (const bx of [-18, 18]) {
+    box(bx, 0.45, -642, 6.4, 0.48, 1.5, 0x274066, true);
+    box(bx, 0.72, -642, 6.6, 0.08, 1.6, accent);
   }
 
-  // Ticket Vending Machine Banks & Quantum Coin Lockers along West Wing
-  box(-38, 1.4, -240, 2.2, 2.8, 12, 0x172b4d, true);
-  box(-36.8, 1.5, -240, 0.25, 1.2, 11, accent);
-  box(-38, 1.3, -258, 2.2, 2.6, 9, 0x2b243f, true);
-  box(-36.8, 1.4, -258, 0.25, 1.1, 8, subAccent);
-  label(-36, -240, '自動券売機・ロッカー', cfg.accent, -1, 5.5);
+  // Life-Size Ticket Vending Machines (height 1.95m) & Quantum Coin Lockers (height 1.90m)
+  box(-98, 1.0, -648, 1.8, 2.0, 18, 0x172b4d, true);
+  box(-97.0, 1.25, -648, 0.18, 0.95, 16.8, accent);
+  box(-98, 0.95, -678, 1.6, 1.9, 16, 0x2b243f, true);
+  box(-97.1, 1.05, -678, 0.16, 1.5, 14.8, subAccent);
+  label(-94, -648, '自動券売機・量子ロッカー', cfg.accent, -1, 7.5);
+  note('station.vending_lockers', `等身大自動券売機群＆量子コインロッカー（高1.95m）`, area,
+    -98, 1.0, -662, 4, 2.2, 46,
+    `身長1.7mのプレイヤー目線に合わせた高さ1.95mのタッチパネル券売機列と1.9mコインロッカー壁面。`,
+    `問題点: 切符購入UIインタラクションは未実装で、改札はタッチレスフリー通過仕様。`);
 
-  // Dynamic Walkable IC Ticket Gate Lanes (z = -254, count = cfg.gateCount)
-  const gateSpan = Math.min(34, cfg.gateCount * 3.2);
+  // Life-Size Walkable IC Ticket Gates (z = -676, console height 1.02m, aisle width ~1.8m-2.4m)
+  const gateSpan = Math.min(54, cfg.gateCount * 4.2);
   for (let g = 0; g < cfg.gateCount; g++) {
     const t = cfg.gateCount === 1 ? 0.5 : g / (cfg.gateCount - 1);
     const gx = (t - 0.5) * gateSpan;
-    if (Math.abs(gx) < 1.2) continue; // Wide central barrier-free lane
-    box(gx, 0.62, -254, 0.72, 1.24, 2.4, 0x1b2e52, true);
-    box(gx, 1.28, -254, 0.78, 0.12, 2.5, g % 2 === 0 ? accent : subAccent);
+    if (Math.abs(gx) < 1.5) continue;
+    box(gx, 0.52, -676, 0.36, 1.04, 2.1, 0x1b2e52, true);
+    box(gx, 1.06, -676, 0.42, 0.08, 2.2, g % 2 === 0 ? accent : subAccent);
   }
-  label(0, -254, `超電導改札 (${cfg.gateCount}レーン)`, cfg.subAccent, -1, 5.5);
+  label(0, -676, `超電導IC改札 (${cfg.gateCount}基)`, cfg.subAccent, -1, 7.5);
+  note('station.ticket_gates', `等身大ウォークスルーIC改札ゲート群（高さ1.06m×奥行2.1m）`, area,
+    0, 0.6, -676, gateSpan + 4, 1.5, 4,
+    `実際のJR自動改札機と同寸（高さ1.06m・筐体幅36cm・通路幅確保）で設計。駅編集ドロワーから基数を5〜13基にリアルタイム変更可能。`,
+    `問題点: フラップ扉の開閉ギミックは省略し、常時ウォークスルー可能な光ゲートとしている。`);
 
-  // Dynamic Concourse Shops & Cafes (count = cfg.shopCount)
+  // Life-Size Concourse Shops & Cafes (height 4.2m)
   const shopCoords = [
-    [-31, -234, 9.5, 6.5, STYLE.GLASS_CURTAIN, '北都CAFE'],
-    [-31, -251, 9.5, 6.5, STYLE.CYBER_CYAN, '電脳売店'],
-    [31, -234, 9.5, 6.5, STYLE.CYBER_MAGENTA, 'お土産2091'],
-    [31, -251, 9.5, 6.5, STYLE.GLASS_CURTAIN, '観光案内所'],
-    [-31, -271, 9.5, 6.5, STYLE.NEO_ARCOLOGY, '量子コンビニ'],
-    [31, -271, 9.5, 6.5, STYLE.CYBER_CYAN, '駅弁ラボ']
+    [-68, -638, 18, 12, STYLE.GLASS_CURTAIN, '北都ステーションCAFE'],
+    [-68, -672, 18, 12, STYLE.CYBER_CYAN, 'キオスク電脳売店'],
+    [68, -638, 18, 12, STYLE.CYBER_MAGENTA, '北海道銘菓2091'],
+    [68, -672, 18, 12, STYLE.GLASS_CURTAIN, '広域観光案内サロン'],
+    [-68, -714, 18, 12, STYLE.NEO_ARCOLOGY, '改札内スマートコンビニ'],
+    [68, -714, 18, 12, STYLE.CYBER_CYAN, '超電導駅弁ラボ']
   ];
   for (let s = 0; s < Math.min(cfg.shopCount, shopCoords.length); s++) {
     const [sx, sz, sw, sd, st, lb] = shopCoords[s];
-    texBox(sx, 2.0, sz, sw, 4.0, sd, st, true);
-    box(sx, 4.1, sz, sw + 0.3, 0.25, sd + 0.3, s % 2 === 0 ? accent : subAccent);
-    label(sx, sz, lb, '#ffd280', -1, 5.5);
+    texBox(sx, 2.1, sz, sw, 4.2, sd, st, true);
+    box(sx, 4.3, sz, sw + 0.5, 0.25, sd + 0.5, s % 2 === 0 ? accent : subAccent);
+    label(sx, sz, lb, '#ffd280', -1, 7.5);
+    note(`station.shop.${s}`, `駅構内店舗「${lb}」（幅${sw}m×奥行${sd}m×天井高4.2m）`, area,
+      sx, 2.1, sz, sw, 4.4, sd,
+      `実寸テナント区画（約216㎡）の駅ナカ商業ブース。駅編集UIのスライダーで営業店舗数を増減可能。`,
+      `問題点: 店舗ボックス内部への立ち入りや商品購入メニューはまだ無く、外装とインテリアルマッピング表現のみ。`);
   }
 
-  // Twin Physical 1F -> 2F Escalators (y = 0.08 -> y = 6.80m along z ∈ [-274, -256])
-  for (const ex of [-22, 22]) {
-    addRamp(ex - 2.1, ex + 2.1, -274, -256, MEZZANINE_Y, 0.08, 'z');
-    drawSteps(ex - 2.1, ex + 2.1, -274, -256, MEZZANINE_Y, 0.08, 22, 0x243a61, 0x3b598c);
-    box(ex - 2.25, 3.9, -265, 0.26, 1.0, 18.2, accent);
-    box(ex + 2.25, 3.9, -265, 0.26, 1.0, 18.2, accent);
-    label(ex, -265, '1F⇄2F エスカレータ', cfg.accent, -1, 9);
+  // Twin Life-Size 1F -> 2F Escalators (y = 0.08 -> 9.0m over 28m horizontal run = realistic ~17.7° escalator slope!)
+  for (const ex of [-42, 42]) {
+    addRamp(ex - 2.6, ex + 2.6, -718, -690, MEZZANINE_Y, 0.08, 'z');
+    drawSteps(ex - 2.6, ex + 2.6, -718, -690, MEZZANINE_Y, 0.08, 32, 0x243a61, 0x3b598c);
+    box(ex - 2.75, 5.1, -704, 0.28, 1.05, 28.4, accent);
+    box(ex + 2.75, 5.1, -704, 0.28, 1.05, 28.4, accent);
+    label(ex, -704, '1F⇄2F エスカレータ', cfg.accent, -1, 11);
   }
+  note('station.escalators_1f_2f', `1F⇄2F 大型エスカレーター（東西2基・高低差8.9m／水平長28m）`, area,
+    0, 4.5, -704, 92, 9.5, 29,
+    `実物の駅エスカレーター勾配に近い緩やかなスロープ（高低差8.9m／奥行28m・手すり高1.05m）で1F改札内と2F乗換コンコースをシームレス接続。`,
+    `問題点: ステップの自動コンベア移動機能は無く、プレイヤー自身が歩いて昇降する固定ステップ方式。`);
 
-  // ---- B. Station Building Mall ("STELLAR 2091" & JR Monolith Podium, x ∈ [44, 81], z ∈ [-256, -228]) ----
+  // ---- B. 1:1 Station Building Mall "STELLAR 2091" & 173m JR Monolith (x ∈ [118, 224], z ∈ [-704, -618]) ----
   {
-    const mcx = 66, mcz = -242;
-    addSlab(mcx, mcz, 30, 28, 0.08);
-    box(mcx, 0.04, mcz, 30, 0.08, 28, 0x1e304e);
-    // Open indoor arcade corridor linking Station 1F (x=44) straight into Mall 1F (x=51)!
-    addSlab(47.5, mcz, 8, 26, 0.08);
-    box(47.5, 0.04, mcz, 8, 0.08, 26, 0x1c2e4a);
-    box(47.5, 11.4, mcz, 9, 0.9, 28, 0x182b4a); // Arcade ceiling roof
+    const mcx = 180, mcz = -660; // Cell (i=1, j=-6) center = (180, -660)
+    // 88m x 86m Mall Podium + Seamless Indoor Arcade connecting from Station Concourse x=118!
+    addSlab(171, mcz, 106, 86, 0.08);
+    box(171, 0.04, mcz, 106, 0.08, 86, 0x1e304e);
+    box(127, 18.0, mcz, 20, 1.2, 86, 0x182b4a); // Link roof
 
-    // Solid North & East walls of Mall podium, wide open West/South portals
-    texBox(mcx, 5.7, mcz - 14, 30, 11.4, 1.4, STYLE.GLASS_CURTAIN, true);
-    texBox(mcx + 15, 5.7, mcz, 1.4, 11.4, 28, STYLE.GLASS_CURTAIN, true);
-    // South portal wall with 8m open doorway
-    texBox(56, 5.7, mcz + 14, 10, 11.4, 1.4, STYLE.GLASS_CURTAIN, true);
-    texBox(76, 5.7, mcz + 14, 10, 11.4, 1.4, STYLE.GLASS_CURTAIN, true);
-    box(mcx, 5.2, mcz + 14, 10.6, 0.35, 1.6, accent);
-    // Boutiques along East/North of 1F Mall
-    texBox(76, 2.0, -249, 6.2, 4.0, 9.0, STYLE.CYBER_MAGENTA, true);
-    texBox(76, 2.0, -236, 6.2, 4.0, 8.0, STYLE.GLASS_CURTAIN, true);
-    label(75, -249, cfg.mallName, '#ffd280', -1, 6.0);
+    // Mall outer walls (North z=-703, East x=223, South z=-617 with wide 22m pedestrian entrance!)
+    texBox(171, 9.0, -703, 106, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+    texBox(223, 9.0, mcz, 1.8, 18.0, 86, STYLE.GLASS_CURTAIN, true);
+    texBox(143, 9.0, -617, 48, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+    texBox(207, 9.0, -617, 34, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
+    box(180, 7.5, -617, 26, 0.45, 2.2, accent);
 
-    // Physical 1F -> 2F Mall Escalator (x ∈ [46.8, 50.8], z ∈ [-250, -234] rising northward to 6.80m!)
-    addRamp(46.8, 50.8, -250, -234, MEZZANINE_Y, 0.08, 'z');
-    drawSteps(46.8, 50.8, -250, -234, MEZZANINE_Y, 0.08, 20, 0x2a3f66, 0x45699e);
-    box(46.6, 3.8, -242, 0.24, 1.0, 16.2, subAccent);
-    box(51.0, 3.8, -242, 0.24, 1.0, 16.2, subAccent);
+    // 1F Mall Anchor Boutiques
+    texBox(208, 2.1, -682, 20, 4.2, 24, STYLE.CYBER_MAGENTA, true);
+    texBox(208, 2.1, -638, 20, 4.2, 22, STYLE.GLASS_CURTAIN, true);
+    label(208, -682, `${cfg.mallName} 1F`, '#ffd280', -1, 8.0);
 
-    // 2F Stellar Atrium Terrace (y = 6.80m) with central cutout around the Glass Sky-Elevator shaft (66, -242)!
+    // 1F -> 2F Mall Escalator (x ∈ [126, 132], z ∈ [-682, -654], rising northward to y = 9.0m)
+    addRamp(126, 132, -682, -654, MEZZANINE_Y, 0.08, 'z');
+    drawSteps(126, 132, -682, -654, MEZZANINE_Y, 0.08, 30, 0x2a3f66, 0x45699e);
+    box(125.8, 5.0, -668, 0.28, 1.05, 28.4, subAccent);
+    box(132.2, 5.0, -668, 0.28, 1.05, 28.4, subAccent);
+
+    // 2F Stellar Atrium Terrace (y = 9.0m) with central 20m x 20m void overlooking 1F & 38F Glass Lift!
     const mallHoles = [
-      {minX: 61, maxX: 71, minZ: -247, maxZ: -237}, // Elevator Atrium Void
-      {minX: 46.5, maxX: 51.2, minZ: -249.5, maxZ: -233.5} // Mall Escalator Void
+      {minX: 170, maxX: 190, minZ: -670, maxZ: -650},
+      {minX: 125.5, maxX: 132.5, minZ: -682.5, maxZ: -653.5}
     ];
-    addSlabWithHole(51, 81, -256, -228, MEZZANINE_Y, mallHoles);
-    // Draw wrapping 2F deck visual strips cleanly around the elevator atrium void
-    box(56, MEZZANINE_Y - 0.18, mcz, 10, 0.36, 27, 0x1c3152);
-    box(76, MEZZANINE_Y - 0.18, mcz, 10, 0.36, 27, 0x1c3152);
-    box(66, MEZZANINE_Y - 0.18, -251.5, 10, 0.36, 9, 0x1c3152);
-    box(66, MEZZANINE_Y - 0.18, -232.5, 10, 0.36, 9, 0x1c3152);
-    // Glowing Atrium Glass Balustrades around central elevator void
-    box(61, MEZZANINE_Y + 0.55, mcz, 0.28, 1.1, 10.4, accent, true);
-    box(71, MEZZANINE_Y + 0.55, mcz, 0.28, 1.1, 10.4, accent, true);
-    box(66, MEZZANINE_Y + 0.55, -247, 10.4, 1.1, 0.28, accent, true);
-    box(66, MEZZANINE_Y + 0.55, -237, 10.4, 1.1, 0.28, accent, true);
-    label(66, -233, `${cfg.mallName} 2Fアトリウム`, cfg.accent, 5.5, 10.5);
+    addSlabWithHole(120, 222, -702, -618, MEZZANINE_Y, mallHoles);
+    box(145, MEZZANINE_Y - 0.22, mcz, 50, 0.44, 84, 0x1c3152);
+    box(206, MEZZANINE_Y - 0.22, mcz, 32, 0.44, 84, 0x1c3152);
+    box(180, MEZZANINE_Y - 0.22, -686, 20, 0.44, 32, 0x1c3152);
+    box(180, MEZZANINE_Y - 0.22, -634, 20, 0.44, 32, 0x1c3152);
+    // 1.1m safety glass balustrades around 2F atrium void
+    box(170, MEZZANINE_Y + 0.55, mcz, 0.3, 1.1, 20.4, accent, true);
+    box(190, MEZZANINE_Y + 0.55, mcz, 0.3, 1.1, 20.4, accent, true);
+    box(180, MEZZANINE_Y + 0.55, -670, 20.4, 1.1, 0.3, accent, true);
+    box(180, MEZZANINE_Y + 0.55, -650, 20.4, 1.1, 0.3, accent, true);
+    label(180, -634, `${cfg.mallName} 2F吹き抜けテラス`, cfg.accent, 6, 14);
 
-    // 2F Indoor Transfer Bridge linking Mall 2F (x=51, z=-256..-250) to Station 2F Mezzanine (x=38, z=-276..-266)
-    addSlab(44.5, -264, 16, 24, MEZZANINE_Y);
-    box(44.5, MEZZANINE_Y - 0.18, -264, 16, 0.36, 24, 0x20355a);
-    box(44.5, MEZZANINE_Y + 0.04, -264, 16, 0.06, 0.4, subAccent);
-    box(52.4, MEZZANINE_Y + 0.55, -264, 0.28, 1.1, 22, accent, true);
+    // 2F Indoor Transfer Bridge linking Mall 2F (x=120) directly to Station 2F Mezzanine (x=96, z=-736..-716)!
+    addSlab(112, -722, 34, 42, MEZZANINE_Y);
+    box(112, MEZZANINE_Y - 0.22, -722, 34, 0.44, 42, 0x20355a);
+    box(129, MEZZANINE_Y + 0.55, -722, 0.32, 1.1, 40, accent, true);
 
-    // 1F -> 38F Glass Elevator Core Shaft Beacon at (66, -242)
-    box(mcx, 0.2, mcz, 4.8, 0.4, 4.8, 0x183459);
-    ring(mcx, 2.2, mcz, 2.7, accent);
-    ring(mcx, 0.35, mcz, 3.0, 0xffd76e);
-    label(mcx, mcz, '直通ガラスリフト 1F⇄38F', '#ffd76e', -1, 14);
+    // Direct 1F -> 38F Glass Sky-Elevator Beacon at (180, -660)
+    box(mcx, 0.2, mcz, 6.4, 0.4, 6.4, 0x183459);
+    ring(mcx, 2.5, mcz, 3.4, accent);
+    ring(mcx, 0.35, mcz, 3.8, 0xffd76e);
+    label(mcx, mcz, '直通ガラスリフト 1F⇄38F(152m)', '#ffd76e', -1, 15);
 
-    // JR 2091 Monolith Tower Shaft (y = 11.4 .. 138.2m) — GPU 3D Interior Mapped!
-    texBox(mcx, 74.8, mcz, 22, 126.8, 21, STYLE.JR_MONOLITH, false);
-    box(mcx, 11.6, mcz, 31.2, 0.8, 29.2, 0x1b3052);
-    box(mcx, 12.1, mcz, 31.6, 0.4, 29.6, accent);
-    box(mcx, 80, mcz, 22.6, 0.8, 21.6, subAccent);
+    // 1:1 JR 2091 Monolith Skyscraper Shaft (54m x 48m, rising from y=18m to y=152m — real JR Tower scale!)
+    texBox(mcx, 85.0, mcz, 54, 134.0, 48, STYLE.JR_MONOLITH, false);
+    box(176, 18.2, mcz, 98, 0.9, 86, 0x1b3052);
+    box(176, 18.8, mcz, 98.6, 0.45, 86.6, accent);
+    box(mcx, 88, mcz, 55, 0.9, 49, subAccent);
+    note('station.jr_monolith_tower', `JR 2091 セントラル・モノリス＆駅ビル「${cfg.mallName}」（幅54m×本体高173m・尖塔196m）`, area,
+      mcx, 86, mcz, 88, 173, 84,
+      `実際のJRタワー札幌（地上38階・高さ173m）とステラプレイス基壇を1:1実寸で再現。1F/2Fモールは駅コンコースと屋内直結し、中間オフィス層（18m〜152m）はGPU 3Dインテリアルマッピング描画、最上層38F（地上152m）は直通リフトで歩ける実寸展望室。`,
+      `問題点: 18m〜152mの中間オフィス・ホテル階はエレベーター通過のみで途中階下車はできず、1Fと38Fの直通運行となる。`);
 
-    // 38F Panoramic Glass Sky-Lobby (y = 138.2 .. 149.5m)
-    const fy = 138.2;
-    addSlab(mcx, mcz, 26, 26, fy);
-    box(mcx, fy - 0.3, mcz, 27, 0.6, 27, 0x1d3457);
+    // 38F PANORAMIC GLASS SKY-LOBBY (y = 152.0m .. 164.0m, 52m x 46m walkable 1:1 observation floor!)
+    const fy = 152.0;
+    addSlab(mcx, mcz, 52, 46, fy);
+    box(mcx, fy - 0.35, mcz, 53, 0.7, 47, 0x1d3457);
     for (const side of [-1, 1]) {
-      box(mcx + side * 12.8, fy + 0.55, mcz, 0.45, 1.1, 26, 0x264873, true);
-      box(mcx, fy + 0.55, mcz + side * 12.8, 26, 1.1, 0.45, 0x264873, true);
-      box(mcx + side * 12.8, fy + 1.15, mcz, 0.5, 0.14, 26.2, accent);
-      box(mcx, fy + 1.15, mcz + side * 12.8, 26.2, 0.14, 0.5, accent);
-      for (let m = -10; m <= 10; m += 5) {
-        box(mcx + side * 12.8, fy + 5.6, mcz + m, 0.42, 11.2, 0.42, 0x5f8db8);
-        box(mcx + m, fy + 5.6, mcz + side * 12.8, 0.42, 11.2, 0.42, 0x5f8db8);
+      box(mcx + side * 25.8, fy + 0.55, mcz, 0.45, 1.1, 46, 0x264873, true);
+      box(mcx, fy + 0.55, mcz + side * 22.8, 52, 1.1, 0.45, 0x264873, true);
+      box(mcx + side * 25.8, fy + 1.15, mcz, 0.5, 0.14, 46.4, accent);
+      box(mcx, fy + 1.15, mcz + side * 22.8, 52.4, 0.14, 0.5, accent);
+      for (let m = -18; m <= 18; m += 9) {
+        box(mcx + side * 25.8, fy + 6.0, mcz + m, 0.5, 12.0, 0.5, 0x5f8db8);
+        box(mcx + m, fy + 6.0, mcz + side * 22.8, 0.5, 12.0, 0.5, 0x5f8db8);
       }
     }
-    dome(mcx + 6.5, fy + 0.6, mcz - 5.5, 3.0, 1.2, 3.0, 0x1c385a, true);
-    ring(mcx + 6.5, fy + 1.25, mcz - 5.5, 3.2, accent);
-    tree(mcx + 6.5, fy + 1.2, mcz - 5.5, 0.9);
-    box(mcx - 8, fy + 0.65, mcz + 2, 2.8, 1.3, 10, 0x172d4c, true);
-    box(mcx - 8, fy + 1.35, mcz + 2, 3.0, 0.14, 10.2, 0xffcb74);
-    ring(mcx, fy + 1.8, mcz, 2.7, accent);
-    label(mcx - 8, mcz + 2, 'SKY BAR 2091', '#ffd280', 135, 152);
-    label(mcx, mcz - 8, '38F 全面ガラス展望窓', cfg.accent, 135, 152);
+    dome(mcx + 14, fy + 0.65, mcz - 11, 4.2, 1.3, 4.2, 0x1c385a, true);
+    ring(mcx + 14, fy + 1.35, mcz - 11, 4.5, accent);
+    tree(mcx + 14, fy + 1.3, mcz - 11, 1.15);
+    box(mcx - 16, fy + 0.6, mcz + 4, 3.6, 1.2, 18, 0x172d4c, true);
+    box(mcx - 16, fy + 1.24, mcz + 4, 3.8, 0.12, 18.2, 0xffcb74);
+    ring(mcx, fy + 2.0, mcz, 3.4, accent);
+    label(mcx - 16, mcz + 4, '38F SKY BAR T38', '#ffd280', 148, 168);
+    label(mcx, mcz - 16, '地上152m 360°パノラマ展望窓', cfg.accent, 148, 168);
+    note('station.jr_skylobby_38f', `JRモノリス 38F展望室「T38-2091」（地上152m・幅52m×奥行46m×天井高12m）`, area,
+      mcx, fy + 6, mcz, 52, 12, 46,
+      `実物のJRタワー展望室T38（地上160m級）の開放感を等身大52m×46mフロアで再現。北・東西・南の全方向ガラス窓から駅前通・赤れんが庁舎・大通・藻岩〜手稲連峰を一望。`,
+      `問題点: 軽量モード（描画距離R=3チャンク）に切り替えると地上152mから見た遠方500m超の街区ビルがカリングされ、山並みと近隣街区中心の眺望になる。`);
 
-    box(mcx, fy + 11.4, mcz, 27, 0.9, 27, 0x1d3457);
-    texBox(mcx, fy + 23.8, mcz, 15, 24, 15, STYLE.GLASS_CURTAIN, false);
-    box(mcx, fy + 44, mcz, 0.55, 18, 0.55, 0xa8c8ea);
-    box(mcx, fy + 53.4, mcz, 1.1, 1.1, 1.1, subAccent);
+    box(mcx, fy + 12.0, mcz, 53, 1.0, 47, 0x1d3457);
+    texBox(mcx, fy + 17.5, mcz, 34, 10, 30, STYLE.GLASS_CURTAIN, false);
+    box(mcx, fy + 33, mcz, 0.75, 22, 0.75, 0xa8c8ea);
+    box(mcx, fy + 44.4, mcz, 1.3, 1.3, 1.3, subAccent);
   }
 
-  // ---- C. 2F Transfer Mezzanine (x ∈ [-38, 38], z ∈ [-296, -266], y = 6.80m) ----
+  // ---- C. 2F Transfer Mezzanine (x ∈ [-96, +96], z ∈ [-794, -716], y = 9.00m) ----
   {
     const mezHoles = [
-      {minX: -24.2, maxX: -19.8, minZ: -273.5, maxZ: -265.8}, // West 1F->2F Escalator top void
-      {minX: 19.8, maxX: 24.2, minZ: -273.5, maxZ: -265.8}    // East 1F->2F Escalator top void
+      {minX: -45.0, maxX: -39.0, minZ: -718.5, maxZ: -715.5},
+      {minX: 39.0, maxX: 45.0, minZ: -718.5, maxZ: -715.5}
     ];
-    addSlabWithHole(-38, 38, -296, -266, MEZZANINE_Y, mezHoles);
-    // Visual deck strips around escalator cutouts
-    box(0, MEZZANINE_Y - 0.18, -285, 76, 0.36, 22, 0x1b2c4c);
-    box(0, MEZZANINE_Y - 0.18, -270, 39, 0.36, 8, 0x1b2c4c);
-    box(-31.2, MEZZANINE_Y - 0.18, -270, 13.6, 0.36, 8, 0x1b2c4c);
-    box(31.2, MEZZANINE_Y - 0.18, -270, 13.6, 0.36, 8, 0x1b2c4c);
-    box(0, MEZZANINE_Y + 0.55, -266, 39, 1.1, 0.3, accent, true);
+    addSlabWithHole(-96, 96, -794, -716, MEZZANINE_Y, mezHoles);
+    box(0, MEZZANINE_Y - 0.22, -755, 192, 0.44, 78, 0x1b2c4c);
+    box(0, MEZZANINE_Y + 0.55, -716, 76, 1.1, 0.35, accent, true);
 
-    // 2F Ramen Republic / Sky-Cafe Kiosks
-    texBox(-30, MEZZANINE_Y + 2.0, -281, 8, 4.0, 9, STYLE.CYBER_MAGENTA, true);
-    texBox(30, MEZZANINE_Y + 2.0, -281, 8, 4.0, 9, STYLE.GLASS_CURTAIN, true);
-    label(-30, -281, '2F ラーメン共和国2091', '#ffd280', 5.5, 11);
-    label(30, -281, '2F スカイカフェ', cfg.accent, 5.5, 11);
-    label(0, -279, '2F 乗換コンコース', cfg.accent, 5.5, 11);
+    texBox(-72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.CYBER_MAGENTA, true);
+    texBox(72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.GLASS_CURTAIN, true);
+    label(-72, -762, '2F 札幌ラーメン共和国2091', '#ffd280', 7.5, 14);
+    label(72, -762, '2F トランジットラウンジ', cfg.accent, 7.5, 14);
+    note('station.mezzanine_2f', `2F 乗換コンコース＆ラーメン共和国2091（地上9m・幅192m）`, area,
+      0, MEZZANINE_Y + 2, -755, 192, 6, 78,
+      `1F中央コンコース・東側駅ビル2Fアトリウム・3Fリニアホームを立体接続する中二階乗換フロア。`,
+      `問題点: ラーメン共和国の内部屋台ストリートは外観ファサード表現のみ。`);
 
-    // Twin 2F -> 3F Platform Escalators (axis:'x', rising Eastward x=-18 -> x=-4 from y=6.80 -> 12.80m!)
-    for (const [ez, lbl] of [[-270, 'Aホーム(1・2番線)'], [-290, 'Bホーム(3・4番線)']]) {
-      addRamp(-18, -4, ez - 2.0, ez + 2.0, MEZZANINE_Y, PLATFORM_Y, 'x');
-      // Draw horizontal stepped ramp along X
-      for (let s = 0; s < 16; s++) {
-        const t = (s + 0.5) / 16;
-        const sx = -18 + t * 14;
+    // Twin Life-Size 2F -> 3F Platform Escalators (rising Eastward x=-38 -> x=-12 from y=9.0m -> 16.5m)
+    for (const [ez, lbl] of [[-744, 'Aホーム(1・2番線)'], [-780, 'Bホーム(3・4番線)']]) {
+      addRamp(-38, -12, ez - 2.4, ez + 2.4, MEZZANINE_Y, PLATFORM_Y, 'x');
+      for (let s = 0; s < 26; s++) {
+        const t = (s + 0.5) / 26;
+        const sx = -38 + t * 26;
         const sy = MEZZANINE_Y + t * (PLATFORM_Y - MEZZANINE_Y);
-        box(sx, sy - 0.16, ez, 1.0, 0.32, 4.0, s % 2 === 0 ? 0x263c63 : 0x3b598c);
+        box(sx, sy - 0.16, ez, 1.1, 0.32, 4.8, s % 2 === 0 ? 0x263c63 : 0x3b598c);
       }
-      box(-11, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez - 2.15, 14.2, 1.0, 0.24, accent);
-      box(-11, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez + 2.15, 14.2, 1.0, 0.24, accent);
-      label(-11, ez, `2F⇄3F ${lbl}`, cfg.accent, 6, 15);
+      box(-25, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez - 2.55, 26.4, 1.05, 0.28, accent);
+      box(-25, (MEZZANINE_Y + PLATFORM_Y) * 0.5 + 0.55, ez + 2.55, 26.4, 1.05, 0.28, accent);
+      label(-25, ez, `2F⇄3F ${lbl}`, cfg.accent, 8, 18);
     }
   }
 
-  // ---- D. 3F Twin Island Platforms (y = 12.80m) & Vaulted Titanium-Glass Shed ----
+  // ---- D. 1:1 3F Twin Island Platforms (236m long x 14m wide, y = 16.50m) & Vaulted Shed ----
   {
     const platSpecs = [
-      {name: 'Aホーム (1・2番線)', cz: -270, zMin: -275.2, zMax: -264.8, holeZ: [-272.2, -267.8], color: accent},
-      {name: 'Bホーム (3・4番線)', cz: -290, zMin: -295.2, zMax: -284.8, holeZ: [-292.2, -287.8], color: subAccent}
+      {id: 'plat_a', name: 'Aホーム (1・2番線)', cz: -744, zMin: -751.0, zMax: -737.0, holeZ: [-746.6, -741.4], color: accent},
+      {id: 'plat_b', name: 'Bホーム (3・4番線)', cz: -780, zMin: -787.0, zMax: -773.0, holeZ: [-782.6, -777.4], color: subAccent}
     ];
     for (const pl of platSpecs) {
-      // Platform slab with clean escalator landing cutout at x ∈ [-18.5, -4.4]
-      addSlabWithHole(-46, 46, pl.zMin, pl.zMax, PLATFORM_Y, [
-        {minX: -18.5, maxX: -4.4, minZ: pl.holeZ[0], maxZ: pl.holeZ[1]}
+      addSlabWithHole(-118, 118, pl.zMin, pl.zMax, PLATFORM_Y, [
+        {minX: -38.5, maxX: -12.4, minZ: pl.holeZ[0], maxZ: pl.holeZ[1]}
       ]);
-      // Draw deck strips cleanly around cutout
-      box(-32.25, PLATFORM_Y - 0.22, pl.cz, 27.5, 0.44, 10.4, 0x1e2e4c);
-      box(20.8, PLATFORM_Y - 0.22, pl.cz, 50.4, 0.44, 10.4, 0x1e2e4c);
-      box(-11.45, PLATFORM_Y - 0.22, pl.zMin + 1.5, 14.1, 0.44, 3.0, 0x1e2e4c);
-      box(-11.45, PLATFORM_Y - 0.22, pl.zMax - 1.5, 14.1, 0.44, 3.0, 0x1e2e4c);
-      // Yellow tactile warning strips along both platform edges
-      box(0, PLATFORM_Y + 0.02, pl.zMin + 0.65, 92, 0.04, 0.35, 0xffd54f);
-      box(0, PLATFORM_Y + 0.02, pl.zMax - 0.65, 92, 0.04, 0.35, 0xffd54f);
-      // Low platform end safety rails
-      box(-46, PLATFORM_Y + 0.55, pl.cz, 0.35, 1.1, 10.4, pl.color, true);
-      box(46, PLATFORM_Y + 0.55, pl.cz, 0.35, 1.1, 10.4, pl.color, true);
-      // Heated glass waiting lounge pod on East end + benches
-      texBox(22, PLATFORM_Y + 1.85, pl.cz, 12, 3.7, 4.6, STYLE.GLASS_CURTAIN, true);
-      box(22, PLATFORM_Y + 3.8, pl.cz, 12.4, 0.22, 4.9, pl.color);
-      box(34, PLATFORM_Y + 0.45, pl.cz, 4.2, 0.9, 1.4, 0x2b456b, true);
-      box(-32, PLATFORM_Y + 0.45, pl.cz, 4.2, 0.9, 1.4, 0x2b456b, true);
-      // Glowing Platform Screen Door Top Header Frame (sliding glass doors are animated by NeoTrainFleet!)
-      box(0, PLATFORM_Y + 2.5, pl.zMin + 0.14, 91, 0.22, 0.32, pl.color);
-      box(0, PLATFORM_Y + 2.5, pl.zMax - 0.14, 91, 0.22, 0.32, pl.color);
-      label(0, pl.cz, pl.name, cfg.accent, 11, 22);
+      box(-78.2, PLATFORM_Y - 0.24, pl.cz, 79.6, 0.48, 14.0, 0x1e2e4c);
+      box(52.8, PLATFORM_Y - 0.24, pl.cz, 130.4, 0.48, 14.0, 0x1e2e4c);
+      box(-25.4, PLATFORM_Y - 0.24, pl.zMin + 2.2, 26.2, 0.48, 4.4, 0x1e2e4c);
+      box(-25.4, PLATFORM_Y - 0.24, pl.zMax - 2.2, 26.2, 0.48, 4.4, 0x1e2e4c);
+      // Yellow tactile warning blocks along full 236m platform edges
+      box(0, PLATFORM_Y + 0.02, pl.zMin + 0.8, 234, 0.04, 0.4, 0xffd54f);
+      box(0, PLATFORM_Y + 0.02, pl.zMax - 0.8, 234, 0.04, 0.4, 0xffd54f);
+      box(-118, PLATFORM_Y + 0.55, pl.cz, 0.4, 1.1, 14.0, pl.color, true);
+      box(118, PLATFORM_Y + 0.55, pl.cz, 0.4, 1.1, 14.0, pl.color, true);
+
+      // Heated Glass Waiting Rooms (寒冷地ホーム待合室・実寸16m×5.6m×高3.4m) & Benches
+      texBox(42, PLATFORM_Y + 1.7, pl.cz, 16, 3.4, 5.6, STYLE.GLASS_CURTAIN, true);
+      box(42, PLATFORM_Y + 3.5, pl.cz, 16.5, 0.22, 5.9, pl.color);
+      box(-58, PLATFORM_Y + 1.7, pl.cz, 14, 3.4, 5.6, STYLE.GLASS_CURTAIN, true);
+      box(74, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x2b456b, true);
+      box(-84, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x2b456b, true);
+      // Platform Screen Door Overhead Header Frame (height 2.55m)
+      box(0, PLATFORM_Y + 2.55, pl.zMin + 0.16, 232, 0.24, 0.36, pl.color);
+      box(0, PLATFORM_Y + 2.55, pl.zMax - 0.16, 232, 0.24, 0.36, pl.color);
+      label(0, pl.cz, `${pl.name} (全長236m)`, cfg.accent, 14, 28);
+      note(`station.${pl.id}`, `3F ${pl.name}（全長236m×幅14m・地上16.5m）`, area,
+        0, PLATFORM_Y + 2, pl.cz, 236, 5, 14,
+        `新幹線・リニア8〜9両編成（1両24.5m）が余裕で収まる全長236m×幅14mの等身大島式ホーム。北海道仕様のガラス待合室と可動ホームドア、点字ブロックを完備。`,
+        `問題点: 列車発車中も可動ホームドアのガラス間柱の間から線路側へジャンプすると軌道敷へ降りられる隙間があるため、高速通過テスト時は注意が必要。`);
     }
 
-    // Track bed guideways for all 4 superconducting tracks across station core
     for (let t = 0; t < 4; t++) {
-      box(0, PLATFORM_Y - 1.1, TRACK_Z[t], 94, 0.9, 4.2, 0x16243d);
-      box(0, PLATFORM_Y - 0.6, TRACK_Z[t], 94, 0.18, 0.55, t % 2 === 0 ? accent : subAccent);
+      box(0, PLATFORM_Y - 1.35, TRACK_Z[t], 240, 1.0, 4.6, 0x16243d);
+      box(0, PLATFORM_Y - 0.8, TRACK_Z[t], 240, 0.2, 0.65, t % 2 === 0 ? accent : subAccent);
     }
 
-    // Vaulted Titanium-Glass Train Shed Canopy (y = 22.8m) with editable cfg.archRibs!
-    box(0, 22.9, -280, 96, 0.7, 44, 0x162845);
+    // Monumental 240m Vaulted Titanium-Glass Train Shed Canopy (y = 29.0m)
+    box(0, 29.2, -762, 242, 0.9, 68, 0x162845);
     for (let r = 0; r < cfg.archRibs; r++) {
-      const rx = cfg.archRibs === 1 ? 0 : -44 + (r / (cfg.archRibs - 1)) * 88;
-      box(rx, 17.8, -301, 0.85, 10.6, 1.1, 0x28436e);
-      box(rx, 17.8, -259, 0.85, 10.6, 1.1, 0x28436e);
-      box(rx, 22.3, -280, 0.9, 0.85, 43, r % 2 === 0 ? accent : subAccent);
+      const rx = cfg.archRibs === 1 ? 0 : -114 + (r / (cfg.archRibs - 1)) * 228;
+      box(rx, 22.8, -795, 1.2, 13.5, 1.4, 0x28436e);
+      box(rx, 22.8, -729, 1.2, 13.5, 1.4, 0x28436e);
+      box(rx, 28.5, -762, 1.25, 1.0, 67, r % 2 === 0 ? accent : subAccent);
     }
+    note('station.train_shed', `3F ホーム大屋根ヴォールトキャノピー（全長242m×幅68m×高29.2m）`, area,
+      0, 28.5, -762, 242, 4, 68,
+      `豪雪から4線2面のホームを守る巨大スノーシェルター大屋根。駅編集UIからアーチリブ本数とネオン色をリアルタイム変更可能。`,
+      `問題点: 大屋根天井が不透明スラブのため3Fホーム内からは真上の雪空が見えず、東西開口部からの採光が中心となる。`);
   }
 
-  // ---- E. User-Added Editable Custom Props ----
-  for (const p of cfg.customProps) {
+  for (let idx = 0; idx < cfg.customProps.length; idx++) {
+    const p = cfg.customProps[idx];
     const col = hexToNum(p.color, accent);
     if (p.type === 'kiosk') {
-      texBox(p.x, p.y + 1.8, p.z, 4.2, 3.6, 3.6, STYLE.CYBER_CYAN, true);
-      box(p.x, p.y + 3.7, p.z, 4.4, 0.25, 3.8, col);
+      texBox(p.x, p.y + 2.0, p.z, 5.0, 4.0, 4.2, STYLE.CYBER_CYAN, true);
+      box(p.x, p.y + 4.1, p.z, 5.2, 0.25, 4.4, col);
     } else if (p.type === 'bench') {
-      box(p.x, p.y + 0.45, p.z, 3.8, 0.9, 1.2, 0x2c4266, true);
-      box(p.x, p.y + 0.95, p.z, 4.0, 0.12, 1.3, col);
+      box(p.x, p.y + 0.45, p.z, 4.4, 0.48, 1.4, 0x2c4266, true);
+      box(p.x, p.y + 0.72, p.z, 4.6, 0.08, 1.5, col);
     } else if (p.type === 'pillar') {
-      box(p.x, p.y + 3.0, p.z, 1.6, 6.0, 1.6, 0x1f3459, true);
-      box(p.x, p.y + 2.4, p.z, 1.8, 1.2, 1.8, col);
+      box(p.x, p.y + 3.5, p.z, 1.8, 7.0, 1.8, 0x1f3459, true);
+      box(p.x, p.y + 2.6, p.z, 2.0, 1.4, 2.0, col);
     } else {
-      dome(p.x, p.y + 0.8, p.z, 1.2, 1.6, 1.2, 0x172b4d, true);
-      ring(p.x, p.y + 2.2, p.z, 1.6, col);
+      dome(p.x, p.y + 0.9, p.z, 1.4, 1.8, 1.4, 0x172b4d, true);
+      ring(p.x, p.y + 2.4, p.z, 1.9, col);
     }
     if (p.label) label(p.x, p.z, p.label, p.color, p.y - 2, p.y + 6);
+    note(`station.custom.${idx}`, `ユーザー配置カスタム設備「${p.label || p.type}」`, area,
+      p.x, p.y + 1.5, p.z, 4, 3, 4,
+      `JSON設計図のcustomPropsで駅構内に追加されたユーザー定義オブジェクト。`,
+      `問題点: GUIドラッグ配置ではなくJSON座標指定での配置方式。`);
   }
 }
 
 // ---------------------------------------------------------------------------
-// 2. LIVE LED DEPARTURE BOARDS & STATION SIGNAGE (CanvasTexture Three.js Meshes)
+// 2. LIVE 1:1 LED DEPARTURE BOARDS & STATION SIGNAGE
 // ---------------------------------------------------------------------------
 class StationSignBoards {
   constructor(T, scene) {
@@ -1562,11 +1944,11 @@ class StationSignBoards {
     this.group = new T.Group();
     scene.add(this.group);
 
-    this.crown = this.makeBoard(24, 3.4, 0, 14.3, -225.2, 0, 1024, 144);
-    this.conc1 = this.makeBoard(15, 3.6, 0, 5.4, -248.5, 0, 1024, 248);
-    this.mez2 = this.makeBoard(14, 3.2, 0, MEZZANINE_Y + 4.4, -276, 0, 1024, 232);
-    this.platA = this.makeBoard(13, 2.8, -1.5, PLATFORM_Y + 4.6, -270, Math.PI * 0.5, 960, 208);
-    this.platB = this.makeBoard(13, 2.8, -1.5, PLATFORM_Y + 4.6, -290, Math.PI * 0.5, 960, 208);
+    this.crown = this.makeBoard(38, 4.8, 0, 19.6, -616.8, 0, 1024, 144);
+    this.conc1 = this.makeBoard(18, 4.2, 0, 6.8, -672, 0, 1024, 248);
+    this.mez2 = this.makeBoard(16, 3.8, 0, MEZZANINE_Y + 5.2, -732, 0, 1024, 232);
+    this.platA = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -744, Math.PI * 0.5, 960, 208);
+    this.platB = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -780, Math.PI * 0.5, 960, 208);
     this.lastStamp = '';
   }
 
@@ -1661,7 +2043,7 @@ class StationSignBoards {
 }
 
 // ---------------------------------------------------------------------------
-// 3. DETAILED SCULPTED, WALKABLE & RIDEABLE 4-TRACK FUTURISTIC TRAINS + SCREEN DOORS
+// 3. 1:1 LIFE-SIZE RIDEABLE 4-TRACK FUTURISTIC TRAINS (24.5m x 3.38m x 3.75m per car!)
 // ---------------------------------------------------------------------------
 class NeoTrainFleet {
   constructor(T, scene, cfg) {
@@ -1670,7 +2052,7 @@ class NeoTrainFleet {
     this.group = new T.Group();
     scene.add(this.group);
     this.trains = [];
-    this.psdPanels = []; // Platform screen door sliding panels
+    this.psdPanels = [];
     this.status = [];
     this.rebuild(cfg);
   }
@@ -1700,7 +2082,6 @@ class NeoTrainFleet {
       const seatMat = new T.MeshLambertMaterial({color: 0x263f6b});
       const doorPanels = [];
 
-      // Platform face direction: Track 0 faces -Z (Platform A south edge), Track 1 faces +Z, Track 2 faces -Z, Track 3 faces +Z
       const platSide = (ti === 0 || ti === 2) ? -1 : 1;
 
       for (let cIdx = 0; cIdx < tr.cars; cIdx++) {
@@ -1708,115 +2089,110 @@ class NeoTrainFleet {
         const carG = new T.Group();
         carG.position.set(ox, TRAIN_FLOOR_Y, 0);
 
-        // Floor slab (walkable interior!) & superconducting under-bogie
         const floor = new T.Mesh(cube, darkMat);
-        floor.scale.set(CAR_LENGTH, 0.24, CAR_WIDTH);
-        floor.position.set(0, -0.12, 0);
+        floor.scale.set(CAR_LENGTH, 0.28, CAR_WIDTH);
+        floor.position.set(0, -0.14, 0);
         carG.add(floor);
 
         const bogie = new T.Mesh(cube, darkMat);
-        bogie.scale.set(CAR_LENGTH * 0.72, 0.55, CAR_WIDTH * 0.68);
-        bogie.position.set(0, -0.52, 0);
+        bogie.scale.set(CAR_LENGTH * 0.76, 0.65, CAR_WIDTH * 0.70);
+        bogie.position.set(0, -0.60, 0);
         carG.add(bogie);
 
-        // Roof shell with cryo-fins & glowing ceiling interior strip
+        // Life-size 3.45m interior ceiling headroom!
         const roof = new T.Mesh(cube, bodyMat);
-        roof.scale.set(CAR_LENGTH, 0.28, CAR_WIDTH);
-        roof.position.set(0, 3.05, 0);
+        roof.scale.set(CAR_LENGTH, 0.32, CAR_WIDTH);
+        roof.position.set(0, CAR_HEIGHT - 0.16, 0);
         const roofStrip = new T.Mesh(cube, glowMat);
-        roofStrip.scale.set(CAR_LENGTH - 0.6, 0.08, 0.45);
-        roofStrip.position.set(0, 2.88, 0);
+        roofStrip.scale.set(CAR_LENGTH - 1.0, 0.08, 0.55);
+        roofStrip.position.set(0, CAR_HEIGHT - 0.36, 0);
         carG.add(roof, roofStrip);
 
-        // Side lower skirts & glowing plasma livery stripe
         for (const side of [-1, 1]) {
-          const zWall = side * (CAR_WIDTH * 0.5 - 0.08);
+          const zWall = side * (CAR_WIDTH * 0.5 - 0.09);
           const skirt = new T.Mesh(cube, bodyMat);
-          skirt.scale.set(CAR_LENGTH, 0.92, 0.16);
-          skirt.position.set(0, 0.46, zWall);
+          skirt.scale.set(CAR_LENGTH, 1.02, 0.18);
+          skirt.position.set(0, 0.51, zWall);
           const stripe = new T.Mesh(cube, glowMat);
-          stripe.scale.set(CAR_LENGTH, 0.22, 0.20);
-          stripe.position.set(0, 0.96, zWall + side * 0.03);
+          stripe.scale.set(CAR_LENGTH, 0.24, 0.22);
+          stripe.position.set(0, 1.06, zWall + side * 0.03);
           const header = new T.Mesh(cube, bodyMat);
-          header.scale.set(CAR_LENGTH, 0.48, 0.16);
-          header.position.set(0, 2.68, zWall);
+          header.scale.set(CAR_LENGTH, 0.62, 0.18);
+          header.position.set(0, CAR_HEIGHT - 0.62, zWall);
           const win = new T.Mesh(cube, glassMat);
-          win.scale.set(CAR_LENGTH - 2.6, 1.38, 0.06);
-          win.position.set(0, 1.75, zWall);
+          win.scale.set(CAR_LENGTH - 3.6, 1.65, 0.06);
+          win.position.set(0, 1.92, zWall);
           carG.add(skirt, stripe, header, win);
 
-          // Animated sliding boarding doors centered on the car!
+          // Life-size 2.15m-tall x 1.45m-opening sliding boarding doors!
           const dLeft = new T.Mesh(cube, darkMat);
-          dLeft.scale.set(1.0, 2.25, 0.12);
-          dLeft.position.set(-0.52, 1.15, zWall + side * 0.05);
+          dLeft.scale.set(1.25, 2.22, 0.14);
+          dLeft.position.set(-0.64, 1.12, zWall + side * 0.05);
           const dRight = new T.Mesh(cube, darkMat);
-          dRight.scale.set(1.0, 2.25, 0.12);
-          dRight.position.set(0.52, 1.15, zWall + side * 0.05);
+          dRight.scale.set(1.25, 2.22, 0.14);
+          dRight.position.set(0.64, 1.12, zWall + side * 0.05);
           carG.add(dLeft, dRight);
           doorPanels.push({left: dLeft, right: dRight});
         }
 
-        // Interior Passenger Seat Rows along both window sides (leaving walkable center aisle!)
-        for (let sx = -5.2; sx <= 5.2; sx += 2.6) {
-          if (Math.abs(sx) < 1.8) continue; // Keep door vestibule clear
+        // Life-size passenger seat rows (seat height 0.45m, backrest 0.95m, 0.95m center aisle!)
+        for (let sx = -9.6; sx <= 9.6; sx += 2.4) {
+          if (Math.abs(sx) < 2.2) continue;
           const sL = new T.Mesh(cube, seatMat);
-          sL.scale.set(1.1, 0.72, 0.72);
-          sL.position.set(sx, 0.36, -1.0);
+          sL.scale.set(0.95, 0.88, 0.92);
+          sL.position.set(sx, 0.44, -1.08);
           const sR = new T.Mesh(cube, seatMat);
-          sR.scale.set(1.1, 0.72, 0.72);
-          sR.position.set(sx, 0.36, 1.0);
+          sR.scale.set(0.95, 0.88, 0.92);
+          sR.position.set(sx, 0.44, 1.08);
           carG.add(sL, sR);
         }
 
-        // Sculpted Nose Cone on lead & tail cars (`wedge` | `stream` | `cyber`)
+        // 1:1 Aerodynamic Shinkansen / L0 Maglev Nose Cone (up to 9.5m long!)
         if (cIdx === 0 || cIdx === tr.cars - 1) {
           const endDir = cIdx === tr.cars - 1 ? 1 : -1;
-          const noseLen = tr.nose === 'wedge' ? 5.6 : tr.nose === 'stream' ? 4.4 : 2.6;
+          const noseLen = tr.nose === 'wedge' ? 9.2 : tr.nose === 'stream' ? 7.2 : 3.8;
           const noseGeo = tr.nose === 'wedge'
-            ? new T.ConeGeometry(CAR_WIDTH * 0.56, noseLen, 4)
+            ? new T.ConeGeometry(CAR_WIDTH * 0.58, noseLen, 4)
             : tr.nose === 'stream'
-              ? new T.ConeGeometry(CAR_WIDTH * 0.54, noseLen, 8)
-              : new T.BoxGeometry(noseLen, 2.8, CAR_WIDTH * 0.96);
+              ? new T.ConeGeometry(CAR_WIDTH * 0.56, noseLen, 8)
+              : new T.BoxGeometry(noseLen, 3.3, CAR_WIDTH * 0.96);
           const nose = new T.Mesh(noseGeo, bodyMat);
           if (tr.nose !== 'cyber') {
             nose.rotation.z = -endDir * Math.PI * 0.5;
             if (tr.nose === 'wedge') nose.rotation.x = Math.PI * 0.25;
           }
-          nose.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen * 0.5 - 0.1), 1.35, 0);
+          nose.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen * 0.5 - 0.1), 1.55, 0);
           const headlight = new T.Mesh(cube, glowMat);
-          headlight.scale.set(0.35, 0.32, CAR_WIDTH * 0.7);
-          headlight.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen - 0.3), 1.25, 0);
+          headlight.scale.set(0.45, 0.36, CAR_WIDTH * 0.72);
+          headlight.position.set(endDir * (CAR_LENGTH * 0.5 + noseLen - 0.35), 1.42, 0);
           carG.add(nose, headlight);
         }
 
         tGroup.add(carG);
       }
 
-      // Synchronized Platform Screen Doors positioned along the station platform edge for this track
-      const psdZ = trackZ + platSide * 1.98;
+      // Synchronized Platform Screen Doors along the 236m platform edge (`psdZ = trackZ + platSide * 2.55`)
+      const psdZ = trackZ + platSide * 2.52;
       const trackPsd = [];
       for (let cIdx = 0; cIdx < tr.cars; cIdx++) {
         const doorX = (cIdx - (tr.cars - 1) * 0.5) * (CAR_LENGTH + CAR_GAP);
-        if (Math.abs(doorX) > 43) continue;
+        if (Math.abs(doorX) > 114) continue;
         const pL = new T.Mesh(cube, glassMat);
-        pL.scale.set(1.1, 2.2, 0.12);
-        pL.position.set(doorX - 0.55, PLATFORM_Y + 1.15, psdZ);
+        pL.scale.set(1.3, 2.25, 0.14);
+        pL.position.set(doorX - 0.66, PLATFORM_Y + 1.15, psdZ);
         const pR = new T.Mesh(cube, glassMat);
-        pR.scale.set(1.1, 2.2, 0.12);
-        pR.position.set(doorX + 0.55, PLATFORM_Y + 1.15, psdZ);
+        pR.scale.set(1.3, 2.25, 0.14);
+        pR.position.set(doorX + 0.66, PLATFORM_Y + 1.15, psdZ);
         this.group.add(pL, pR);
-        trackPsd.push({left: pL, right: pR});
+        trackPsd.push({left: pL, right: pR, baseX: doorX});
       }
 
       tGroup.position.set(0, 0, trackZ);
       this.group.add(tGroup);
 
-      const cycleLen = 960;
       this.trains.push({
         cfg: tr, ti, dir, trackZ, totalLen, group: tGroup, doorPanels,
         psd: trackPsd,
-        // Stagger initial phases so station looks lively immediately!
-        phase: ti * 13 + (tr.dwell === 0 ? ti * 2.5 : 0),
         x: 0,
         doorOpen: 0,
         speed: 0
@@ -1833,19 +2209,19 @@ class NeoTrainFleet {
       const prevX = tr.x;
 
       if (c.dwell <= 0) {
-        const loopSpan = 1600;
-        const raw = ((simTime * c.speed + i * 380) % loopSpan) - loopSpan * 0.5;
+        const loopSpan = 3600;
+        const raw = ((simTime * c.speed + i * 760) % loopSpan) - loopSpan * 0.5;
         tr.x = tr.dir * raw;
         tr.doorOpen = 0;
         tr.speed = c.speed;
         this.status[i] = {label: '高速通過', color: '#ffd84a'};
       } else {
-        const travelDur = 24;
-        const decelDur = 5.5;
-        const accelDur = 5.5;
+        const travelDur = 26;
+        const decelDur = 6.0;
+        const accelDur = 6.0;
         const period = travelDur + c.dwell;
-        const u = (simTime + i * 8.2) % period;
-        const edgeDist = 520;
+        const u = (simTime + i * 8.6) % period;
+        const edgeDist = 960;
 
         if (u < decelDur) {
           const p = u / decelDur;
@@ -1872,8 +2248,8 @@ class NeoTrainFleet {
         } else {
           const p = (u - decelDur - c.dwell - accelDur) / Math.max(0.1, travelDur - decelDur - accelDur);
           tr.x = p < 0.5
-            ? tr.dir * (edgeDist + p * 760)
-            : -tr.dir * (edgeDist + (1 - p) * 760);
+            ? tr.dir * (edgeDist + p * 1500)
+            : -tr.dir * (edgeDist + (1 - p) * 1500);
           tr.speed = c.speed;
           tr.doorOpen = 0;
           this.status[i] = {label: '走行中', color: '#8efaff'};
@@ -1882,38 +2258,28 @@ class NeoTrainFleet {
 
       tr.group.position.x = tr.x;
 
-      // Animate train & platform screen sliding doors
-      const slide = tr.doorOpen * 0.92;
+      const slide = tr.doorOpen * 1.15;
       for (const dp of tr.doorPanels) {
-        dp.left.position.x = -0.52 - slide;
-        dp.right.position.x = 0.52 + slide;
+        dp.left.position.x = -0.64 - slide;
+        dp.right.position.x = 0.64 + slide;
       }
-      const psdOpen = (Math.abs(tr.x) < 1.6 ? tr.doorOpen : 0) * 0.95;
-      const doors = [];
-      for (let ci = 0; ci < c.cars; ci++) {
-        const dx = (ci - (c.cars - 1) * 0.5) * (CAR_LENGTH + CAR_GAP);
-        if (Math.abs(dx) <= 43) doors.push(dx);
-      }
-      for (let k = 0; k < tr.psd.length; k++) {
-        const bx = doors[k];
-        if (bx !== undefined) {
-          tr.psd[k].left.position.x = bx - 0.55 - psdOpen;
-          tr.psd[k].right.position.x = bx + 0.55 + psdOpen;
-        }
+      const psdOpen = (Math.abs(tr.x) < 2.2 ? tr.doorOpen : 0) * 1.18;
+      for (const sp of tr.psd) {
+        sp.left.position.x = sp.baseX - 0.66 - psdOpen;
+        sp.right.position.x = sp.baseX + 0.66 + psdOpen;
       }
 
-      // Carry player seamlessly when standing inside a stopped or moving train car!
       const dxTrain = tr.x - prevX;
-      if (playerState && !riding && Math.abs(playerState.y - TRAIN_FLOOR_Y) < 1.9) {
-        const halfTrain = tr.totalLen * 0.5 - 0.55;
-        if (Math.abs(playerState.x - tr.x) < halfTrain && Math.abs(playerState.z - tr.trackZ) < CAR_WIDTH * 0.5 + 0.15) {
+      if (playerState && !riding && Math.abs(playerState.y - TRAIN_FLOOR_Y) < 2.1) {
+        const halfTrain = tr.totalLen * 0.5 - 0.6;
+        if (Math.abs(playerState.x - tr.x) < halfTrain && Math.abs(playerState.z - tr.trackZ) < CAR_WIDTH * 0.5 + 0.25) {
           playerState.x += dxTrain;
           playerState.y = TRAIN_FLOOR_Y;
           playerState.vy = 0;
-          const canExit = Math.abs(tr.x) < 1.8 && tr.doorOpen > 0.6;
+          const canExit = Math.abs(tr.x) < 2.2 && tr.doorOpen > 0.6;
           if (!canExit) {
-            playerState.z = clamp(playerState.z, tr.trackZ - (CAR_WIDTH * 0.5 - 0.42), tr.trackZ + (CAR_WIDTH * 0.5 - 0.42));
-            playerState.x = clamp(playerState.x, tr.x - halfTrain + 0.3, tr.x + halfTrain - 0.3);
+            playerState.z = clamp(playerState.z, tr.trackZ - (CAR_WIDTH * 0.5 - 0.45), tr.trackZ + (CAR_WIDTH * 0.5 - 0.45));
+            playerState.x = clamp(playerState.x, tr.x - halfTrain + 0.35, tr.x + halfTrain - 0.35);
           }
           riding = {
             track: i + 1,
@@ -1928,44 +2294,44 @@ class NeoTrainFleet {
   }
 }
 
-// Sapporo 2091 Seamless Open-World Architecture, Chikaho Underground Concourse,
-// Physical Sky-Elevators, Escalators/Stairs, and Unified 3D Physics Solver.
-// All coordinates are real continuous world meters (x, y, z).
+// Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
+// Physical Sky-Elevators, Escalators/Stairs, Debug Object Notes, and Unified 3D Physics Solver.
 
 
 
-// 3 Open-air stairwell portals cut directly through the Ekimae-dori median (x in [-3.2, 3.2])
-// Each hole is [minX, minZ, maxX, maxZ] plus descent direction ('south' or 'north').
+// 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
+// completely clear of the 18m asphalt carriageway (x ∈ [-9.0m, +9.0m])!
 const CHIKAHO_HOLES = Object.freeze([
-  {id: 'station_south', minX: -3.2, minZ: -202, maxX: 3.2, maxZ: -186, dir: 'south', label: '駅南口チカホ階段'},
-  {id: 'kita2_akapla',  minX: -3.2, minZ: -112, maxX: 3.2, maxZ: -96,  dir: 'south', label: '北2条アカプラ階段'},
-  {id: 'odori_north',   minX: -3.2, minZ: -14,  maxX: 3.2, maxZ: 2,    dir: 'north', label: '大通北口チカホ階段'}
+  {id: 'station_west', minX: -15.6, minZ: -576, maxX: -10.6, maxZ: -552, dir: 'south', label: '駅南口・西歩道チカホ出入口1'},
+  {id: 'station_east', minX:  10.6, minZ: -576, maxX:  15.6, maxZ: -552, dir: 'south', label: '駅南口・東歩道チカホ出入口2'},
+  {id: 'akapla_west',  minX: -15.6, minZ: -336, maxX: -10.6, maxZ: -312, dir: 'south', label: '北3条アカプラ・西歩道チカホ出入口3'},
+  {id: 'akapla_east',  minX:  10.6, minZ: -336, maxX:  15.6, maxZ: -312, dir: 'south', label: '北3条・東歩道チカホ出入口4'},
+  {id: 'odori_west',   minX: -15.6, minZ: -56,  maxX: -10.6, maxZ: -32,  dir: 'north', label: '大通北・西歩道チカホ出入口5'},
+  {id: 'odori_east',   minX:  10.6, minZ: -56,  maxX:  15.6, maxZ: -32,  dir: 'north', label: '大通北・東歩道チカホ出入口6'}
 ]);
 
-// Flat vec4 array format [minX, minZ, maxX, maxZ] for the WebGL ground discard shader
 const CHIKAHO_HOLE_RECTS = Object.freeze(
   CHIKAHO_HOLES.map(h => [h.minX, h.minZ, h.maxX, h.maxZ])
 );
 
-const CHIKAHO_Y = -5.4;
-const CHIKAHO_MIN_X = -10.5, CHIKAHO_MAX_X = 10.5;
-const CHIKAHO_MIN_Z = -214, CHIKAHO_MAX_Z = 12;
+const CHIKAHO_Y = -6.0;
+const CHIKAHO_MIN_X = -16.5, CHIKAHO_MAX_X = 16.5; // 33m-wide underground concourse spanning beneath roadway + both sidewalks!
+const CHIKAHO_MIN_Z = -606, CHIKAHO_MAX_Z = 20;    // 626m life-size length from Sapporo Station South to Odori!
 
-// Real-time physical glass sky-elevators inside the continuous open world
 const LIFTS = Object.freeze([
   {
     id: 'jr_lift',
-    x: 66, z: -242, r: 2.8,
-    yBottom: 0.08, yTop: 138.25,
+    x: 180, z: -660, r: 3.6,
+    yBottom: 0.08, yTop: 152.05,
     name: 'JRモノリス 直通ガラスエレベーター',
-    topLabel: '38F 展望ロビーへ昇る',
+    topLabel: '38F 展望ロビー(152m)へ昇る',
     bottomLabel: '1F 地上ロビーへ降りる',
     accent: 0x56f8ff
   },
   {
     id: 'tv_lift',
-    x: 66, z: 22, r: 2.8,
-    yBottom: 0.08, yTop: 90.05,
+    x: 180, z: 60, r: 3.6,
+    yBottom: 0.08, yTop: 90.45,
     name: '大通テレビ塔 スカイリフト',
     topLabel: '90m 展望デッキへ昇る',
     bottomLabel: '1F 大通広場へ降りる',
@@ -1973,95 +2339,92 @@ const LIFTS = Object.freeze([
   }
 ]);
 
-// Fast-travel destinations pointing to real coordinates inside the open world
-// (no separate room mode — you can immediately walk or ride right back out!)
 const OPEN_INTERIOR_SPOTS = Object.freeze([
   {
     id: 'station_platform',
     name: 'ネオ札幌駅・3F 1・2番線ホーム',
     short: '駅3F リニアホーム',
-    tag: '駅3F・乗車可',
-    sub: 'ドア開時に近未来列車へそのまま乗車',
-    x: 0, y: PLATFORM_Y + 0.02, z: -269, yaw: 0.0, pitch: 0.05
+    tag: '駅3F・236m実寸',
+    sub: '24.5m実寸車両へドア開時にそのまま乗車',
+    x: 0, y: PLATFORM_Y + 0.02, z: -743, yaw: 0.0, pitch: 0.05
   },
   {
     id: 'station_mall',
     name: '駅ビル2F アトリウム＆乗換回廊',
     short: '駅ビル2F モール',
-    tag: '駅ビル 2F',
+    tag: '駅ビル 2F (+9m)',
     sub: '1Fコンコース・3Fホームとエスカレータ直結',
-    x: 56, y: MEZZANINE_Y + 0.02, z: -233, yaw: 1.57, pitch: 0.06
+    x: 162, y: MEZZANINE_Y + 0.02, z: -636, yaw: 1.57, pitch: 0.06
   },
   {
     id: 'chikaho',
     name: '地下歩行空間 チ・カ・ホ (B1F)',
     short: 'チ・カ・ホ B1F',
-    tag: '地下街 B1F',
-    sub: '駅前通の真下・3階段で地上直結',
-    x: 0, y: CHIKAHO_Y, z: -135, yaw: 0.0, pitch: 0.04
+    tag: '地下街 (-6m)',
+    sub: '左右歩道上の6箇所の出入口と階段で直結',
+    x: 0, y: CHIKAHO_Y, z: -340, yaw: 0.0, pitch: 0.04
   },
   {
     id: 'akarenga_hall',
     name: '赤れんが庁舎・明治大広間',
-    short: '赤れんが庁舎',
+    short: '赤れんが庁舎 (61m実寸)',
     tag: '明治建築 1F/2F',
     sub: 'アカプラ正面アーチから徒歩入館',
-    x: -191, y: 0.08, z: -110, yaw: 1.57, pitch: 0.07
+    x: -528, y: 0.08, z: -300, yaw: 1.57, pitch: 0.07
   },
   {
     id: 'jr_skylobby',
     name: 'JRモノリス・38F展望ロビー',
     short: 'JRモノリス 38F',
-    tag: '展望 +138m',
-    sub: '直通ガラスリフトで1Fロビーへ',
-    x: 66, y: 138.25, z: -238.5, yaw: 0.08, pitch: 0.02
+    tag: '展望 +152m',
+    sub: '実寸JRタワー級パノラマ・直通リフト完備',
+    x: 180, y: 152.05, z: -655.5, yaw: 0.08, pitch: 0.02
   },
   {
     id: 'tv_deck',
     name: '大通テレビ塔・90m展望デッキ',
     short: 'テレビ塔 90m',
-    tag: '展望 +90m',
-    sub: '大通公園と西山連峰のパノラマ',
-    x: 66, y: 90.05, z: 26, yaw: 1.57, pitch: -0.05
+    tag: '展望 +90.4m',
+    sub: '全長1.3km大通公園と西山連峰を一望',
+    x: 180, y: 90.45, z: 65, yaw: 1.57, pitch: -0.05
   },
   {
     id: 'brewery_hall',
     name: '開拓赤煉瓦・量子ビヤホール',
     short: '赤煉瓦ビヤホール',
     tag: '明治産業×近未来',
-    sub: '巨大銅製＆プラズマ醸造釜',
-    x: 229, y: 0.08, z: -154, yaw: -1.57, pitch: 0.08
+    sub: '幅58m煉瓦大ホール＆巨大銅製醸造釜',
+    x: 636, y: 0.08, z: -420, yaw: -1.57, pitch: 0.08
   }
 ]);
 
-// Bounds for rain/snow exclusion & radar X-ray cutaway detection
 const CUTAWAY_ZONES = Object.freeze([
-  {id: 'station_platform',  name: 'ネオ札幌超電導駅・3Fホーム',     minX: -46, maxX: 46, minZ: -301, maxZ: -259, minY: 11.4, maxY: 23.0, floorY: PLATFORM_Y, accent: 0x3ef8ff},
-  {id: 'station_mezzanine', name: 'ネオ札幌駅・2F乗換＆駅ビル',     minX: -40, maxX: 81, minZ: -297, maxZ: -228, minY: 5.2, maxY: 11.3, floorY: MEZZANINE_Y, accent: 0xff3f96},
-  {id: 'station_concourse', name: 'ネオ札幌超電導駅・1Fコンコース', minX: -45, maxX: 52, minZ: -305, maxZ: -226, minY: -0.5, maxY: 5.2, floorY: 0.08, accent: 0x45f8ff},
-  {id: 'jr_lobby_1f',       name: '駅ビル1F ガラスロビー',          minX: 51,  maxX: 81, minZ: -256, maxZ: -228, minY: -0.5, maxY: 5.2, floorY: 0.08, accent: 0x67f8ff},
-  {id: 'jr_skylobby_38f',   name: 'JRモノリス・38F展望スカイロビー', minX: 53,  maxX: 79, minZ: -255, maxZ: -229, minY: 137.0, maxY: 150.0, floorY: 138.2, accent: 0x67f8ff},
-  {id: 'akarenga_hall',     name: '旧道庁・赤れんが庁舎 明治大広間', minX: -209, maxX: -187, minZ: -127, maxZ: -93, minY: -0.5, maxY: 18.0, floorY: 0.08, accent: 0xffc675},
-  {id: 'clock_tower',       name: '電脳時計台・明治演武ホール',       minX: 56,  maxX: 72, minZ: -77,  maxZ: -55,  minY: -0.5, maxY: 12.0, floorY: 0.08, accent: 0x56f7ff},
-  {id: 'brewery_hall',      name: '開拓赤煉瓦・量子ビヤホール',       minX: 224, maxX: 248, minZ: -169, maxZ: -139, minY: -0.5, maxY: 16.5, floorY: 0.08, accent: 0xffa947},
-  {id: 'taisho_hall',       name: '豊平大正公会堂・電脳交響ホール',   minX: -125, maxX: -95, minZ: 229, maxZ: 255,  minY: -0.5, maxY: 18.5, floorY: 0.08, accent: 0x8efaff},
-  {id: 'tv_deck_90m',       name: '大通テレビ塔・90m展望デッキ',      minX: 59.5, maxX: 72.5, minZ: 15.5, maxZ: 28.5, minY: 89.0, maxY: 97.0, floorY: 90.0, accent: 0xff4593}
+  {id: 'station_platform',  name: 'ネオ札幌超電導駅・3Fホーム',     minX: -120, maxX: 120, minZ: -796, maxZ: -728, minY: 14.5, maxY: 30.0, floorY: PLATFORM_Y, accent: 0x3ef8ff},
+  {id: 'station_mezzanine', name: 'ネオ札幌駅・2F乗換＆駅ビル',     minX: -98,  maxX: 224, minZ: -796, maxZ: -616, minY: 6.8,  maxY: 14.4, floorY: MEZZANINE_Y, accent: 0xff3f96},
+  {id: 'station_concourse', name: 'ネオ札幌超電導駅・1Fコンコース', minX: -119, maxX: 120, minZ: -805, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x45f8ff},
+  {id: 'jr_lobby_1f',       name: '駅ビル1F ガラスロビー',          minX: 120,  maxX: 224, minZ: -704, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x67f8ff},
+  {id: 'jr_skylobby_38f',   name: 'JRモノリス・38F展望スカイロビー', minX: 153,  maxX: 207, minZ: -684, maxZ: -636, minY: 150.0, maxY: 165.0, floorY: 152.0, accent: 0x67f8ff},
+  {id: 'akarenga_hall',     name: '旧道庁・赤れんが庁舎 明治大広間', minX: -559, maxX: -521, minZ: -331, maxZ: -269, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffc675},
+  {id: 'clock_tower',       name: '電脳時計台・明治演武ホール',       minX: 149,  maxX: 167, minZ: -195, maxZ: -165, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
+  {id: 'brewery_hall',      name: '開拓赤煉瓦・量子ビヤホール',       minX: 626,  maxX: 674, minZ: -449, maxZ: -391, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffa947},
+  {id: 'taisho_hall',       name: '豊平大正公会堂・電脳交響ホール',   minX: -328, maxX: -272, minZ: 638,  maxZ: 682,  minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0x8efaff},
+  {id: 'tv_deck_90m',       name: '大通テレビ塔・90m展望デッキ',      minX: 169.5, maxX: 190.5, minZ: 49.5, maxZ: 70.5, minY: 89.0, maxY: 98.0, floorY: 90.4, accent: 0xff4593}
 ]);
 
-// Build all static open-world hollow structures, underground Chikaho, stairs, and 3D colliders
 function buildOpenWorld(stationCfg) {
-  const blocks = [];   // Textured architectural blocks {x, y, z, w, h, d, style}
-  const trims = [];    // Colored details/walls/floors/furniture {x, y, z, w, h, d, col, rx, ry, rz}
-  const roofs = [];    // Pyramid pitched roofs {x, y, z, w, h, d, col}
-  const domes = [];    // Octagonal cylinders/columns/kettles {x, y, z, w, h, d, col}
-  const rings = [];    // Glowing holo-rings {x, y, z, r, col}
-  const trees = [];    // Indoor planter trees {x, y, z, s}
-  const colliders = []; // 3D AABB {x, z, w, d, yMin, yMax} (center x,z; full w,d)
-  const slabs = [];     // Walkable horizontal slabs {minX, maxX, minZ, maxZ, y, holes?}
-  const ramps = [];     // Walkable sloped ramps {minX, maxX, minZ, maxZ, yStart, yEnd, axis:'z'|'x'}
-  const labels = [];    // 2D Carol cutaway annotations {x, z, yMin, yMax, text, col}
+  const blocks = [];
+  const trims = [];
+  const roofs = [];
+  const domes = [];
+  const rings = [];
+  const trees = [];
+  const colliders = [];
+  const slabs = [];
+  const ramps = [];
+  const labels = [];
+  const debugNotes = []; // Structured design intent & issue annotations for EVERY open-world object!
 
-  const addCol = (x, z, w, d, yMin = 0, yMax = 200) => colliders.push({x, z, w, d, yMin, yMax});
+  const addCol = (x, z, w, d, yMin = 0, yMax = 240) => colliders.push({x, z, w, d, yMin, yMax});
   const addSlab = (cx, cz, w, d, y) => slabs.push({minX: cx - w * 0.5, maxX: cx + w * 0.5, minZ: cz - d * 0.5, maxZ: cz + d * 0.5, y});
   const addSlabWithHole = (minX, maxX, minZ, maxZ, y, holes = []) => slabs.push({minX, maxX, minZ, maxZ, y, holes});
   const addRamp = (minX, maxX, minZ, maxZ, yStart, yEnd, axis = 'z') => ramps.push({minX, maxX, minZ, maxZ, yStart, yEnd, axis});
@@ -2080,38 +2443,36 @@ function buildOpenWorld(stationCfg) {
   };
   const ring = (x, y, z, r, col) => rings.push({x, y, z, r, col});
   const tree = (x, y, z, s = 1) => trees.push({x, y, z, s});
-  const label = (x, z, text, col, yMin = -10, yMax = 200) => labels.push({x, z, yMin, yMax, text, col});
+  const label = (x, z, text, col, yMin = -10, yMax = 240) => labels.push({x, z, yMin, yMax, text, col});
+  const note = (id, title, area, x, y, z, w, h, d, intent, issue) => {
+    debugNotes.push({id, title, area, x, y, z, w, h, d, intent, issue});
+  };
 
-  // Helper: 4-wall hollow room shell with an open doorway on one side ('e' | 'w' | 'n' | 's' | 'ew' | 'ns' | 'ws')
   function wallWithDoor(cx, cz, y0, H, thick, len, axis, style, doorWidth = 6.4, doorHeight = 4.6) {
     const half = len * 0.5, dh = doorWidth * 0.5;
     const segLen = half - dh;
-    const lintelH = Math.max(0.4, H - doorHeight);
+    const lintelH = Math.max(0.5, H - doorHeight);
     if (axis === 'z') {
-      // Wall extends along Z (East/West face)
       if (segLen > 0.2) {
         texBox(cx, y0 + H * 0.5, cz - half + segLen * 0.5, thick, H, segLen, style, true);
         texBox(cx, y0 + H * 0.5, cz + half - segLen * 0.5, thick, H, segLen, style, true);
       }
       texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, thick, lintelH, doorWidth, style, false);
-      // Glowing doorway frame jambs
-      box(cx, y0 + doorHeight * 0.5, cz - dh, thick + 0.24, doorHeight, 0.32, 0xffd27a);
-      box(cx, y0 + doorHeight * 0.5, cz + dh, thick + 0.24, doorHeight, 0.32, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, thick + 0.28, 0.32, doorWidth + 0.5, 0x4ef8ff);
+      box(cx, y0 + doorHeight * 0.5, cz - dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
+      box(cx, y0 + doorHeight * 0.5, cz + dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
+      box(cx, y0 + doorHeight, cz, thick + 0.32, 0.36, doorWidth + 0.6, 0x4ef8ff);
     } else {
-      // Wall extends along X (North/South face)
       if (segLen > 0.2) {
         texBox(cx - half + segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
         texBox(cx + half - segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
       }
       texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, doorWidth, lintelH, thick, style, false);
-      box(cx - dh, y0 + doorHeight * 0.5, cz, 0.32, doorHeight, thick + 0.24, 0xffd27a);
-      box(cx + dh, y0 + doorHeight * 0.5, cz, 0.32, doorHeight, thick + 0.24, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, doorWidth + 0.5, 0.32, thick + 0.28, 0x4ef8ff);
+      box(cx - dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
+      box(cx + dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
+      box(cx, y0 + doorHeight, cz, doorWidth + 0.6, 0.36, thick + 0.32, 0x4ef8ff);
     }
   }
 
-  // Helper: Draw solid physical stepped staircase geometry matching a ramp collider
   function drawSteps(minX, maxX, minZ, maxZ, yStart, yEnd, count, col, trimCol) {
     const cx = (minX + maxX) * 0.5, w = maxX - minX;
     const dz = (maxZ - minZ) / count;
@@ -2124,284 +2485,301 @@ function buildOpenWorld(stationCfg) {
   }
 
   // -------------------------------------------------------------------------
-  // A. 札幌駅前通・地下歩行空間「チ・カ・ホ」(B1F, y = -5.4m) + 3 Stairwell Portals
+  // A. 1:1 札幌駅前通地下歩行空間「チ・カ・ホ」(B1F, y = -6.0m, 33m wide x 626m long)
+  //    + 6 SIDEWALK ENTRANCE PAVILIONS (100% on East/West sidewalks, zero roadway holes!)
   // -------------------------------------------------------------------------
   {
     const cw = CHIKAHO_MAX_X - CHIKAHO_MIN_X;
     const cd = CHIKAHO_MAX_Z - CHIKAHO_MIN_Z;
     const ccx = (CHIKAHO_MIN_X + CHIKAHO_MAX_X) * 0.5;
     const ccz = (CHIKAHO_MIN_Z + CHIKAHO_MAX_Z) * 0.5;
-    const ceilY = -0.34;
-    const wallH = ceilY - CHIKAHO_Y; // ~5.06m
+    const ceilY = -0.42;
+    const wallH = ceilY - CHIKAHO_Y; // ~5.58m underground structural height!
 
-    // Main underground floor slab
     addSlab(ccx, ccz, cw, cd, CHIKAHO_Y);
-    box(ccx, CHIKAHO_Y - 0.18, ccz, cw + 0.8, 0.36, cd + 0.8, 0x162440);
-    // Glowing directional floor strips running north-south
-    box(-4.2, CHIKAHO_Y + 0.02, ccz, 0.25, 0.04, cd - 4, 0x3cf8ff);
-    box(4.2, CHIKAHO_Y + 0.02, ccz, 0.25, 0.04, cd - 4, 0x3cf8ff);
+    box(ccx, CHIKAHO_Y - 0.2, ccz, cw + 1.0, 0.4, cd + 1.0, 0x162440);
+    box(-5.5, CHIKAHO_Y + 0.02, ccz, 0.3, 0.04, cd - 6, 0x3cf8ff);
+    box(5.5, CHIKAHO_Y + 0.02, ccz, 0.3, 0.04, cd - 6, 0x3cf8ff);
 
-    // Underground perimeter walls (East, West, North end, South end)
-    box(CHIKAHO_MIN_X - 0.4, CHIKAHO_Y + wallH * 0.5, ccz, 0.8, wallH, cd + 0.8, 0x1b2b4a, true);
-    box(CHIKAHO_MAX_X + 0.4, CHIKAHO_Y + wallH * 0.5, ccz, 0.8, wallH, cd + 0.8, 0x1b2b4a, true);
-    box(ccx, CHIKAHO_Y + wallH * 0.5, CHIKAHO_MIN_Z - 0.4, cw + 1.6, wallH, 0.8, 0x142442, true);
-    box(ccx, CHIKAHO_Y + wallH * 0.5, CHIKAHO_MAX_Z + 0.4, cw + 1.6, wallH, 0.8, 0x142442, true);
+    // Outer retaining walls
+    box(CHIKAHO_MIN_X - 0.5, CHIKAHO_Y + wallH * 0.5, ccz, 1.0, wallH, cd + 1.0, 0x1b2b4a, true);
+    box(CHIKAHO_MAX_X + 0.5, CHIKAHO_Y + wallH * 0.5, ccz, 1.0, wallH, cd + 1.0, 0x1b2b4a, true);
+    box(ccx, CHIKAHO_Y + wallH * 0.5, CHIKAHO_MIN_Z - 0.5, cw + 2.0, wallH, 1.0, 0x142442, true);
+    box(ccx, CHIKAHO_Y + wallH * 0.5, CHIKAHO_MAX_Z + 0.5, cw + 2.0, wallH, 1.0, 0x142442, true);
 
-    // Side-ceiling strips outside x in [-3.2, 3.2] (never block stairwell openings!)
-    box(-6.9, ceilY, ccz, 7.2, 0.28, cd, 0x0f1a33);
-    box(6.9, ceilY, ccz, 7.2, 0.28, cd, 0x0f1a33);
-    // Digital signage pillars & cafe/book alcoves along Chikaho
-    for (let pz = -205; pz <= 5; pz += 18) {
-      for (const sx of [-7.2, 7.2]) {
-        box(sx, CHIKAHO_Y + wallH * 0.5, pz, 1.3, wallH, 1.3, 0x223861, true);
-        box(sx, CHIKAHO_Y + 2.4, pz, 1.5, 2.1, 1.5, (pz / 18) % 2 === 0 ? 0x45f8ff : 0xffcb74);
-      }
-      // Overhead LED light rib across underground ceiling
-      box(0, ceilY - 0.2, pz, cw - 2, 0.16, 0.5, 0x8efaff);
+    // Central underground ceiling beneath the 18m asphalt roadway (x ∈ [-10.5, +10.5]) — completely continuous!
+    box(0, ceilY, ccz, 21.0, 0.34, cd, 0x0f1a33);
+    // Sidewalk-zone ceiling segments between the 3 Z-pairs of sidewalk stairwells
+    const sideSegs = [[-606, -576], [-552, -336], [-312, -56], [-32, 20]];
+    for (const [z0, z1] of sideSegs) {
+      box(-13.5, ceilY, (z0 + z1) * 0.5, 6.0, 0.34, z1 - z0, 0x0f1a33);
+      box(13.5, ceilY, (z0 + z1) * 0.5, 6.0, 0.34, z1 - z0, 0x0f1a33);
     }
-    // Underground Kiosk / Cafe pods in side alcoves
-    box(-8.6, CHIKAHO_Y + 1.5, -148, 3.2, 3.0, 12, 0x2c223c, true);
-    box(-6.9, CHIKAHO_Y + 2.3, -148, 0.2, 0.9, 10, 0xffbe66);
-    box(8.6, CHIKAHO_Y + 1.5, -62, 3.2, 3.0, 14, 0x162f4d, true);
-    box(6.9, CHIKAHO_Y + 2.3, -62, 0.2, 0.9, 12, 0x52f7ff);
-    label(0, -148, 'チカホCAFE B1F', '#ffd280', -8, -1.5);
-    label(0, -62, '地下電脳書房 B1F', '#62fbff', -8, -1.5);
-    label(0, -135, '地下歩行空間 チ・カ・ホ', '#8efaff', -8, -1.5);
 
-    // Build 3 Open-Air Stairwell Portals with Glass Balustrades & Physical Ramps!
+    // Digital media pillars & underground rest/cafe spaces
+    for (let pz = -588; pz <= 0; pz += 32) {
+      for (const sx of [-8.8, 8.8]) {
+        box(sx, CHIKAHO_Y + wallH * 0.5, pz, 1.5, wallH, 1.5, 0x223861, true);
+        box(sx, CHIKAHO_Y + 2.5, pz, 1.72, 2.3, 1.72, (Math.round(pz / 32)) % 2 === 0 ? 0x45f8ff : 0xffcb74);
+      }
+      box(0, ceilY - 0.22, pz, 20, 0.18, 0.6, 0x8efaff);
+    }
+    box(-13.6, CHIKAHO_Y + 1.8, -420, 4.8, 3.6, 26, 0x2c223c, true);
+    box(-11.1, CHIKAHO_Y + 2.6, -420, 0.22, 1.1, 24, 0xffbe66);
+    box(13.6, CHIKAHO_Y + 1.8, -190, 4.8, 3.6, 28, 0x162f4d, true);
+    box(11.1, CHIKAHO_Y + 2.6, -190, 0.22, 1.1, 26, 0x52f7ff);
+    label(0, -420, 'チ・カ・ホ カフェラウンジ B1F', '#ffd280', -8, -1.5);
+    label(0, -190, '北1条地下メディア広場 B1F', '#62fbff', -8, -1.5);
+    note('chikaho.main_concourse', `札幌駅前通地下歩行空間「チ・カ・ホ」B1F本通（全長626m×幅33m×天井高5.5m）`, '札幌駅前通・中央街区',
+      0, CHIKAHO_Y + 2.5, -300, 33, 5.5, 626,
+      `実際の札幌駅前通地下歩行空間（札幌駅〜大通間約520m）を実寸スケール（幅33m・天井高5.5m・全長626m）で構築。冬の吹雪を避けて札幌駅南口から北3条・大通までシームレスに地下移動でき、デジタルサイネージ柱と憩いの空間を備える。`,
+      `問題点: 札幌駅1Fコンコースや大通地下鉄コンコースとの地下改札直結は階段経由の地上連絡に整理しており、地下からの直接駅ビルB1F乗入は未開放。`);
+
+    // 6 Sidewalk Glass Entrance Pavilions (|x| ∈ [10.6m, 15.6m] — strictly on pedestrian sidewalks!)
     for (const h of CHIKAHO_HOLES) {
       const hcx = (h.minX + h.maxX) * 0.5;
-      const hw = h.maxX - h.minX;
+      const hw = h.maxX - h.minX;   // 5.0m wide sidewalk pavilion
       const hcz = (h.minZ + h.maxZ) * 0.5;
-      const hd = h.maxZ - h.minZ;
+      const hd = h.maxZ - h.minZ;   // 24.0m stair run (6m drop over 24m = gentle 14° life-size stair slope!)
       const yMinZ = h.dir === 'south' ? 0.0 : CHIKAHO_Y;
       const yMaxZ = h.dir === 'south' ? CHIKAHO_Y : 0.0;
       addRamp(h.minX, h.maxX, h.minZ, h.maxZ, yMinZ, yMaxZ, 'z');
-      drawSteps(h.minX, h.maxX, h.minZ, h.maxZ, yMinZ, yMaxZ, 18, 0x2a3c5e, 0x3b537e);
+      drawSteps(h.minX, h.maxX, h.minZ, h.maxZ, yMinZ, yMaxZ, 24, 0x2a3c5e, 0x3b537e);
 
-      // Side stairwell retaining walls from B1F up to street + 1.05m glowing glass balustrade
-      const totalH = Math.abs(CHIKAHO_Y) + 1.05;
-      const midY = CHIKAHO_Y + totalH * 0.5;
-      box(h.minX - 0.18, midY, hcz, 0.36, totalH, hd + 0.3, 0x284369, true);
-      box(h.maxX + 0.18, midY, hcz, 0.36, totalH, hd + 0.3, 0x284369, true);
-      box(h.minX - 0.18, 1.08, hcz, 0.42, 0.14, hd + 0.3, 0x52f8ff);
-      box(h.maxX + 0.18, 1.08, hcz, 0.42, 0.14, hd + 0.3, 0x52f8ff);
-
-      // Back guard rail at the deep end so pedestrians don't fall from street level into the hole
+      // Life-size Glass-and-Steel Sidewalk Pavilion Enclosure (3.1m tall above sidewalk!)
+      // Side walls (from B1F up to +3.0m pavilion roof!)
+      const wallBot = CHIKAHO_Y;
+      const pavTop = 3.05;
+      const pavH = pavTop - wallBot;
+      const pavMidY = (wallBot + pavTop) * 0.5;
+      box(h.minX - 0.18, pavMidY, hcz, 0.32, pavH, hd + 0.4, 0x234166, true);
+      box(h.maxX + 0.18, pavMidY, hcz, 0.32, pavH, hd + 0.4, 0x234166, true);
+      // Pavilion glass roof hood protecting stairs from snow!
+      box(hcx, pavTop + 0.12, hcz, hw + 0.8, 0.24, hd + 0.6, 0x183254);
+      box(hcx, pavTop + 0.26, hcz, hw + 0.9, 0.10, hd + 0.7, 0x52f8ff);
+      // Back wall closing the deep end of the pavilion above street level
       const backZ = h.dir === 'south' ? h.maxZ + 0.18 : h.minZ - 0.18;
-      box(hcx, 0.55, backZ, hw + 0.5, 1.1, 0.36, 0x365985, true);
-      box(hcx, 1.12, backZ, hw + 0.6, 0.16, 0.42, 0xff4593);
-      // Canopy arch sign at street entrance mouth
+      box(hcx, 1.55, backZ, hw + 0.6, 3.1, 0.34, 0x234166, true);
+      // Open front entrance portal sign beam at 2.65m height (comfortable 1:1 2.5m+ doorway headroom!)
       const entryZ = h.dir === 'south' ? h.minZ : h.maxZ;
-      box(h.minX, 1.9, entryZ, 0.35, 3.8, 0.35, 0x2a466e);
-      box(h.maxX, 1.9, entryZ, 0.35, 3.8, 0.35, 0x2a466e);
-      box(hcx, 3.8, entryZ, hw + 0.6, 0.55, 0.8, 0x10203d);
-      box(hcx, 3.55, entryZ, hw + 0.4, 0.14, 0.86, 0x4dfaff);
+      box(hcx, 2.75, entryZ, hw + 0.8, 0.55, 0.65, 0x0e1e3a);
+      box(hcx, 2.52, entryZ, hw + 0.7, 0.14, 0.72, 0x4dfaff);
       label(hcx, entryZ, h.label, '#62fbff', -2, 6);
-    }
 
-    // Center ceiling segments between stairwell openings
-    const segs = [[-214, -202], [-186, -112], [-96, -14], [2, 12]];
-    for (const [z0, z1] of segs) {
-      box(0, ceilY, (z0 + z1) * 0.5, 6.6, 0.28, z1 - z0, 0x0f1a33);
+      note(`chikaho.portal.${h.id}`, `${h.label}（歩道上ガラス上屋・幅5.0m×奥行24m×高3.1m）`, '札幌駅前通・中央街区',
+        hcx, 1.5, hcz, hw + 0.8, 3.2, hd + 0.8,
+        `車道（中央18m・4車線）を一切阻害しないよう、駅前通の左右歩道（幅7.5m帯の|x|=10.6〜15.6m）上に設置した実寸ガラス屋根付き地下街出入口。積雪を防ぐ高さ3.1mの上屋と24段の緩勾配階段（蹴上25cm）を備える。`,
+        `問題点: 歩道幅7.5mのうち5.0mを出入口上屋が占めるため、上屋横の歩道通過有効幅が建物側約1.1m・車道側約1.6mとややタイトになっている（実物の駅前通歩道出入口と同様の都市構造上の制約）。`);
     }
   }
 
   // -------------------------------------------------------------------------
-  // B + C. Editable Multi-Level Neo Sapporo Station, Station Building Mall & JR Monolith
+  // B + C. 1:1 Life-Size Editable Neo Sapporo Station, Mall & 173m JR Monolith
   // -------------------------------------------------------------------------
   generateNeoStation(stationCfg || loadStationConfig(), {
-    addCol, addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps
+    addCol, addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps, note
   });
 
   // -------------------------------------------------------------------------
-  // D. 旧道庁・赤れんが庁舎 明治大広間 & 2F回廊 (cx = -198, cz = -110, 22x34m)
+  // D. 1:1 旧北海道庁旧本庁舎「赤れんが庁舎」 (cx = -540, cz = -300, 実寸 36m E-W × 61m N-S × ドーム高33.2m!)
   // -------------------------------------------------------------------------
   {
-    const cx = -198, cz = -110, w = 22, d = 34, H = 17.5, th = 1.4;
+    const cx = -540, cz = -300, w = 36, d = 61, H = 19.5, th = 1.6;
     addSlab(cx, cz, w, d, 0.08);
     box(cx, 0.04, cz, w, 0.08, d, 0x3b2220);
-    // Red velvet carpet runner down central East-West axis from open East archway!
-    box(cx + 2, 0.09, cz, 16, 0.04, 5.2, 0x9e1f2c);
-    box(cx + 2, 0.085, cz, 16.4, 0.03, 5.8, 0xe2b96f);
+    // Grand red velvet imperial carpet runner
+    box(cx + 3, 0.09, cz, 26, 0.04, 6.8, 0x9e1f2c);
+    box(cx + 3, 0.085, cz, 26.6, 0.03, 7.5, 0xe2b96f);
 
-    // Solid North, South, West Red-Brick walls + Open East Archway facing Kita-3 Akapla!
     texBox(cx - w * 0.5, H * 0.5, cz, th, H, d, STYLE.MEIJI_BRICK, true);
     texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
     texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    wallWithDoor(cx + w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 6.4, 5.2);
+    wallWithDoor(cx + w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 7.2, 5.4);
 
-    // Classical white columns & warm chandeliers inside Grand Hall
-    for (const tz of [-11, -5.5, 5.5, 11]) {
-      dome(cx - 4.5, 5.6, cz + tz, 0.72, 11.2, 0.72, 0xeeeae0, true);
-      dome(cx + 5.5, 5.6, cz + tz, 0.72, 11.2, 0.72, 0xeeeae0, true);
-      dome(cx, 13.8, cz + tz, 1.0, 0.8, 1.0, 0xffd084);
+    // Classical white Corinthian columns & warm chandeliers inside 61m-wide Grand Hall
+    for (const tz of [-21, -11, 11, 21]) {
+      dome(cx - 7.5, 6.2, cz + tz, 0.9, 12.4, 0.9, 0xeeeae0, true);
+      dome(cx + 8.5, 6.2, cz + tz, 0.9, 12.4, 0.9, 0xeeeae0, true);
+      dome(cx, 15.6, cz + tz, 1.3, 0.95, 1.3, 0xffd084);
     }
 
-    // Centerpiece: Hokkaido 2091 Holographic Globe under octagonal dome!
-    dome(cx + 1.0, 0.75, cz, 2.5, 1.5, 2.5, 0x4f2422, true);
-    ring(cx + 1.0, 1.65, cz, 2.8, 0x48e5c2);
-    ring(cx + 1.0, 3.0, cz, 1.9, 0x62fbff);
-    box(cx + 1.0, 2.6, cz, 2.1, 0.25, 2.1, 0x48e5c2, false, 0.25, 0.78, 0.15);
-    label(cx + 1.0, cz, '北海道2091ホロ地球儀', '#48e5c2', -1, 14);
+    // Centerpiece: Hokkaido 2091 Holographic Topographic Globe
+    dome(cx + 1.5, 0.85, cz, 3.2, 1.7, 3.2, 0x4f2422, true);
+    ring(cx + 1.5, 1.85, cz, 3.6, 0x48e5c2);
+    ring(cx + 1.5, 3.4, cz, 2.5, 0x62fbff);
+    box(cx + 1.5, 2.9, cz, 2.8, 0.3, 2.8, 0x48e5c2, false, 0.25, 0.78, 0.15);
+    label(cx + 1.5, cz, '北海道2091ホロ地球儀', '#48e5c2', -1, 16);
 
-    // Walkable Grand Staircase rising to 2F Mezzanine Balcony (West side, y = 4.2m)
-    addSlab(cx - 7.4, cz, 5.6, 26, 4.2);
-    box(cx - 7.4, 4.0, cz, 5.6, 0.4, 26, 0x5c3224);
-    box(cx - 4.6, 4.85, cz, 0.35, 1.0, 26, 0xe0ba73, true); // Balcony rail
-    // Stairs along South inner wing climbing Westward
-    addRamp(cx - 4.6, cx + 3.4, cz + 7.5, cz + 11.2, 4.2, 0.08, 'x');
-    drawSteps(cx - 4.6, cx + 3.4, cz + 7.5, cz + 11.2, 4.2, 0.08, 10, 0x9e1f2c, 0x633626);
-    label(cx - 7.4, cz - 7, '2F 明治回廊', '#ffd280', -1, 14);
+    // Walkable Grand Imperial Staircase rising to 2F Mezzanine Gallery (y = 5.2m)
+    addSlab(cx - 11.5, cz, 9.6, 52, 5.2);
+    box(cx - 11.5, 4.95, cz, 9.6, 0.5, 52, 0x5c3224);
+    box(cx - 6.7, 5.85, cz, 0.38, 1.1, 52, 0xe0ba73, true);
+    addRamp(cx - 6.7, cx + 6.5, cz + 14.0, cz + 19.2, 5.2, 0.08, 'x');
+    drawSteps(cx - 6.7, cx + 6.5, cz + 14.0, cz + 19.2, 5.2, 0.08, 18, 0x9e1f2c, 0x633626);
+    label(cx - 11.5, cz - 12, '2F 明治記念回廊 (+5.2m)', '#ffd280', -1, 16);
 
-    // Pitched slate roof & Iconic Verdigris-Copper Octagonal Dome!
-    roof(cx, H + 3.6, cz, w + 1.2, 7.2, d + 1.2, 0x2c374b);
-    roof(cx + w * 0.5 + 1.4, H + 1.8, cz, 5.2, 4.8, 10.6, 0x3b8f78);
-    dome(cx + 1.5, H + 5.0, cz, 4.2, 6.0, 4.2, 0x7e2f28);
-    dome(cx + 1.5, H + 10.0, cz, 3.8, 4.6, 3.8, 0x46b094);
-    dome(cx + 1.5, H + 13.4, cz, 1.7, 2.6, 1.7, 0xeae6dc);
-    box(cx + 1.5, H + 17.8, cz, 0.24, 6.4, 0.24, 0xffffff);
-    box(cx + 2.4, H + 20.0, cz, 1.8, 1.1, 0.14, 0x3df5ff);
+    // Pitched slate roof, projecting East pediment & Iconic 33.2m Verdigris-Copper Octagonal Dome!
+    roof(cx, H + 4.2, cz, w + 1.8, 8.4, d + 1.8, 0x2c374b);
+    roof(cx + w * 0.5 + 2.0, H + 2.4, cz, 7.2, 5.8, 15.6, 0x3b8f78);
+    dome(cx + 1.5, H + 5.2, cz, 5.4, 6.2, 5.4, 0x7e2f28);
+    dome(cx + 1.5, H + 10.4, cz, 4.9, 5.2, 4.9, 0x46b094);
+    dome(cx + 1.5, H + 13.8, cz, 2.2, 2.8, 2.2, 0xeae6dc);
+    box(cx + 1.5, H + 18.2, cz, 0.28, 6.6, 0.28, 0xffffff);
+    box(cx + 2.7, H + 20.6, cz, 2.2, 1.3, 0.14, 0x3df5ff);
+
+    note('landmark.akarenga_hall', `北海道庁旧本庁舎「赤れんが庁舎」（実寸：間口61m×奥行36m×ドーム頂部33.2m）`, '北3条アカプラ・赤れんが庁舎',
+      cx, 16.5, cz, w + 4, 34, d + 2,
+      `1888年（明治21年）築のアメリカ風ネオ・バロック様式赤煉瓦庁舎を実物寸法（南北幅61m・東西奥行36m・八角緑青ドーム高約33m）で等身大再現。北3条通（アカプラ）の鏡面軸線のアイストップとなり、東正面アーチから1F大広間・赤絨毯階段・2F回廊までシームレスに徒歩入館可能。`,
+      `問題点: 屋根裏の八角ドーム木骨トラス内部や地下文書庫までは開放しておらず、外壁の微細なレリーフ装飾はプロシージャル赤煉瓦アトラスで表現している。`);
   }
 
   // -------------------------------------------------------------------------
-  // E. 電脳時計台・明治演武ホール (cx = 64, cz = -66, 16x22m)
+  // E. 1:1 電脳時計台・旧札幌農学校演武場 (cx = 158, cz = -180, 実寸 18m × 30m × 鐘楼高21.5m!)
   // -------------------------------------------------------------------------
   {
-    const cx = 64, cz = -66, w = 16, d = 22, H = 11.5, th = 1.2;
+    const cx = 158, cz = -180, w = 18, d = 30, H = 10.8, th = 1.2;
     addSlab(cx, cz, w, d, 0.08);
     box(cx, 0.04, cz, w, 0.08, d, 0x3d3832);
     texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
     texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
     texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.TAISHO_STONE, 5.4, 4.5);
+    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.TAISHO_STONE, 5.2, 4.2);
 
-    // Cyber-pendulum clock core & pioneer holographic displays
-    dome(cx + 1.5, 2.2, cz - 4, 1.6, 4.4, 1.6, 0x263f59, true);
-    ring(cx + 1.5, 3.2, cz - 4, 2.0, 0x56f7ff);
-    box(cx, 1.1, cz + 5, 6.2, 1.2, 1.8, 0x523928, true);
-    box(cx, 2.0, cz + 5, 5.8, 0.25, 1.5, 0xffd285);
-    label(cx, cz, '時計台 演武ホール', '#56f7ff', -1, 14);
+    dome(cx + 2.0, 2.4, cz - 7, 1.9, 4.8, 1.9, 0x263f59, true);
+    ring(cx + 2.0, 3.6, cz - 7, 2.4, 0x56f7ff);
+    box(cx, 1.1, cz + 7, 7.6, 1.2, 2.0, 0x523928, true);
+    box(cx, 2.0, cz + 7, 7.2, 0.25, 1.6, 0xffd285);
+    label(cx, cz, '時計台 演武ホール (実寸)', '#56f7ff', -1, 14);
 
-    // Red pitched roof & clock belfry
-    roof(cx, H + 3.2, cz, w + 1.2, 6.4, d + 1.2, 0x9b2f34);
-    texBox(cx, H + 6.0, cz - 6.8, 6.8, 12, 6.8, STYLE.TAISHO_STONE, false);
-    roof(cx, H + 15.2, cz - 6.8, 7.6, 6.8, 7.6, 0x9b2f34);
-    box(cx, H + 8.5, cz - 6.8, 7.1, 2.8, 2.8, 0x62fbff);
-    box(cx, H + 8.5, cz - 6.8, 2.8, 2.8, 7.1, 0x62fbff);
+    roof(cx, H + 3.0, cz, w + 1.4, 6.0, d + 1.4, 0x9b2f34);
+    texBox(cx - 2.5, H + 5.2, cz - 9.2, 6.4, 10.4, 6.4, STYLE.TAISHO_STONE, false);
+    roof(cx - 2.5, H + 12.6, cz - 9.2, 7.2, 4.8, 7.2, 0x9b2f34);
+    box(cx - 2.5, H + 7.4, cz - 9.2, 6.8, 2.6, 2.6, 0x62fbff);
+    box(cx - 2.5, H + 7.4, cz - 9.2, 2.6, 2.6, 6.8, 0x62fbff);
+
+    note('landmark.clock_tower', `旧札幌農学校演武場「電脳時計台」（実寸：幅18m×奥行30m×鐘楼高21.5m）`, '北1条・電脳時計台街区',
+      cx, 11, cz, w + 2, 22, d + 2,
+      `1878年（明治11年）築の札幌時計台をほぼ1:1実寸（実物約13.5m×28.5m×高19.8m）で再現。周囲の68m〜130m級ガラスオフィスビル群に囲まれて小さく佇む「札幌らしいリアルなスケール感」を意図的に忠実再現し、西側入口から館内演武ホールへ徒歩入館可能。`,
+      `問題点: 等身大で忠実に作った結果、実物の札幌時計台と同様に「周囲の超高層ビルに比べて意外と小さく見つけにくい」という現象まで再現されている（笑）。2F講堂ベンチ階への木造階段は未接続。`);
   }
 
   // -------------------------------------------------------------------------
-  // F. 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 236, cz = -154, 24x30m)
+  // F. 1:1 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 650, cz = -420, 48m × 58m × 煙突54m!)
   // -------------------------------------------------------------------------
   {
-    const cx = 236, cz = -154, w = 24, d = 30, H = 16.0, th = 1.4;
+    const cx = 650, cz = -420, w = 48, d = 58, H = 18.5, th = 1.6;
     addSlab(cx, cz, w, d, 0.08);
     box(cx, 0.04, cz, w, 0.08, d, 0x332420);
     texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.MEIJI_BRICK, true);
     texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
     texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 6.8, 5.2);
+    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 7.6, 5.4);
 
-    // 3 Giant Copper & Cyan-Plasma Brewing Kettles at East Stage!
-    for (const kz of [-8, 0, 8]) {
-      dome(cx + 6.5, 2.6, cz + kz, 2.4, 5.2, 2.4, 0xc86d3b, true);
-      dome(cx + 6.5, 6.2, cz + kz, 1.5, 2.4, 1.5, 0xe0864f);
-      ring(cx + 6.5, 4.4, cz + kz, 2.65, 0x3ef8ff);
-      ring(cx + 6.5, 7.2, cz + kz, 1.7, 0xffa947);
+    for (const kz of [-15, 0, 15]) {
+      dome(cx + 12, 3.4, cz + kz, 3.8, 6.8, 3.8, 0xc86d3b, true);
+      dome(cx + 12, 8.2, cz + kz, 2.4, 3.0, 2.4, 0xe0864f);
+      ring(cx + 12, 5.8, cz + kz, 4.2, 0x3ef8ff);
+      ring(cx + 12, 9.4, cz + kz, 2.8, 0xffa947);
     }
-    // Wooden Beer-Hall Tables
-    for (const tz of [-7, 7]) {
-      box(cx - 4.0, 0.55, cz + tz, 5.6, 1.1, 3.0, 0x6b3e26, true);
-      box(cx - 4.0, 1.15, cz + tz, 5.7, 0.12, 3.1, 0xffc875);
+    for (const tz of [-14, 0, 14]) {
+      box(cx - 8, 0.42, cz + tz, 10.5, 0.84, 2.6, 0x6b3e26, true);
+      box(cx - 8, 0.88, cz + tz, 10.7, 0.10, 2.8, 0xffc875);
     }
-    // Roof trusses & exterior 48m Red-Brick Plasma Chimney!
-    roof(cx, H + 3.6, cz, w + 1.2, 7.2, d + 1.2, 0x3b4459);
-    dome(cx + 13, 24, cz - 14, 2.8, 48, 2.8, 0x823028, true);
-    for (const ry of [18, 28, 38, 46]) ring(cx + 13, ry, cz - 14, 3.1, 0x3cf8ff);
-    label(cx + 5, cz, '銅製×量子醸造釜', '#ffb35c', -1, 16);
+    roof(cx, H + 4.4, cz, w + 1.8, 8.8, d + 1.8, 0x3b4459);
+    dome(cx + 28, 27, cz - 24, 3.6, 54, 3.6, 0x823028, true);
+    for (const ry of [20, 32, 43, 52]) ring(cx + 28, ry, cz - 24, 4.0, 0x3cf8ff);
+    label(cx + 10, cz, '明治銅製×量子醸造釜 (58mホール)', '#ffb35c', -1, 18);
+
+    note('landmark.brewery_hall', `創成イースト・開拓赤煉瓦麦酒工廠＆54mプラズマ煙突（幅48m×奥行58m）`, '創成イースト・赤煉瓦工廠',
+      cx, 18, cz, w + 14, 54, d + 4,
+      `明治期の開拓使麦酒醸造所（サッポロファクトリー赤レンガ館）を実寸大ホール＆高さ54m大煙突で再現。内部には直径7m級の銅製仕込釜3基と超電導冷却リングが並び、西大扉からシームレスに入館可能。`,
+      `問題点: サッポロファクトリー特徴の巨大ガラスアトリウム棟との屋内連絡通路は省略し、独立した大煉瓦ホール＋東隣倉庫群の構成としている。`);
   }
 
   // -------------------------------------------------------------------------
-  // G. 豊平大正公会堂・電脳交響ホール (cx = -110, cz = 242, 30x26m)
+  // G. 1:1 豊平大正公会堂・電脳交響ホール (cx = -300, cz = 660, 56m × 44m × 双塔35m!)
   // -------------------------------------------------------------------------
   {
-    const cx = -110, cz = 242, w = 30, d = 26, H = 17.5, th = 1.4;
+    const cx = -300, cz = 660, w = 56, d = 44, H = 19.0, th = 1.6;
     addSlab(cx, cz, w, d, 0.08);
     box(cx, 0.04, cz, w, 0.08, d, 0x2f2f38);
     texBox(cx - w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
     texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
     texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    wallWithDoor(cx, cz - d * 0.5, 0, H, th, w, 'x', STYLE.TAISHO_STONE, 6.8, 5.2);
+    wallWithDoor(cx, cz - d * 0.5, 0, H, th, w, 'x', STYLE.TAISHO_STONE, 7.6, 5.4);
 
-    // Raised Symphony Stage (y = 1.2m) + Walkable Steps + Quantum Pipe-Organ
-    addSlab(cx, cz + 8.5, 24, 7.5, 1.2);
-    box(cx, 0.6, cz + 8.5, 24, 1.2, 7.5, 0x3b2a28);
-    addRamp(cx - 3.5, cx + 3.5, cz + 3.2, cz + 5.0, 0.08, 1.2, 'z');
-    for (let i = -8; i <= 8; i++) {
-      const ph = 4.2 + Math.abs(Math.cos(i * 0.34)) * 6.4;
-      box(cx + i * 1.1, 1.2 + ph * 0.5, cz + 11.4, 0.6, ph, 0.6, Math.abs(i) % 3 === 0 ? 0x7efaff : 0xe5c17b);
+    addSlab(cx, cz + 14, 42, 12, 1.3);
+    box(cx, 0.65, cz + 14, 42, 1.3, 12, 0x3b2a28);
+    addRamp(cx - 5, cx + 5, cz + 5.5, cz + 8.2, 0.08, 1.3, 'z');
+    for (let i = -12; i <= 12; i++) {
+      const ph = 5.0 + Math.abs(Math.cos(i * 0.28)) * 8.2;
+      box(cx + i * 1.4, 1.3 + ph * 0.5, cz + 19.2, 0.85, ph, 0.85, Math.abs(i) % 3 === 0 ? 0x7efaff : 0xe5c17b);
     }
-    ring(cx, 7.4, cz + 9.8, 4.6, 0x8efaff);
+    ring(cx, 9.2, cz + 16.5, 6.4, 0x8efaff);
 
-    // Velvet auditorium rows
-    for (const rz of [-4.5, 0.0]) {
-      for (const sx of [-6.8, 6.8]) box(cx + sx, 0.5, cz + rz, 7.0, 1.0, 1.8, 0x7a2239, true);
+    for (const rz of [-10, -4, 2]) {
+      for (const sx of [-12, 12]) box(cx + sx, 0.48, cz + rz, 14, 0.96, 2.2, 0x7a2239, true);
     }
-    // Twin Taisho Neo-Renaissance Turrets & Roof
-    roof(cx, H + 4.0, cz, w + 1.4, 8.0, d + 1.4, 0x3e9b82);
-    texBox(cx - 12, 14.5, cz - 9.5, 7.0, 29, 7.0, STYLE.TAISHO_STONE, true);
-    texBox(cx + 12, 14.5, cz - 9.5, 7.0, 29, 7.0, STYLE.TAISHO_STONE, true);
-    dome(cx - 12, 32, cz - 9.5, 3.8, 6.4, 3.8, 0x45ad91);
-    dome(cx + 12, 32, cz - 9.5, 3.8, 6.4, 3.8, 0x45ad91);
-    label(cx, cz + 8, '量子パイプオルガン舞台', '#8efaff', -1, 16);
+    roof(cx, H + 4.5, cz, w + 2.0, 9.0, d + 2.0, 0x3e9b82);
+    texBox(cx - 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
+    texBox(cx + 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
+    dome(cx - 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
+    dome(cx + 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
+    label(cx, cz + 14, '量子パイプオルガン大舞台', '#8efaff', -1, 18);
+
+    note('landmark.taisho_civic_hall', `豊平大正公会堂・電脳交響ホール（実寸：幅56m×奥行44m×双塔高39.6m）`, '南5条・大正白石公会堂',
+      cx, 18, cz, w + 4, 40, d + 4,
+      `豊平館や大正期ネオ・ルネサンス様式公会堂をモチーフにした幅56m・双塔付き大規模音楽堂。北正面の列柱玄関から大ホール客席・高さ14mの量子パイプオルガン舞台まで段差スロープで登壇可能。`,
+      `問題点: オルガン演奏の空間オーディオ自動再生は未実装（リフト・UI操作音のみCarol Sound対応）。2Fバルコニー席は装飾表現。`);
   }
 
   // -------------------------------------------------------------------------
-  // H. 大通2091電脳テレビ塔 & 90m展望スカイデッキ (cx = 66, cz = 22)
+  // H. 1:1 大通2091電脳テレビ塔 & 90.4m展望スカイデッキ (cx = 180, cz = 60, 実寸高 147.2m!)
   // -------------------------------------------------------------------------
   {
-    const cx = 66, cz = 22;
+    const cx = 180, cz = 60;
     for (let lv = 0; lv < 7; lv++) {
       const yL = 6.5 + lv * 12;
-      const spread = 8.5 - lv * 0.88;
+      const spread = 14.0 - lv * 1.15; // 28m base span tapering realistically to 12m waist!
       const col = lv % 2 === 0 ? 0xe62e49 : 0xd9e8fa;
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        box(cx + sx * spread, yL, cz + sz * spread, 1.6, 12.6, 1.6, col, lv === 0);
+        box(cx + sx * spread, yL, cz + sz * spread, 2.2, 12.6, 2.2, col, lv === 0);
       }
-      if (lv > 0 && lv < 6) box(cx, yL + 5.5, cz, spread * 2.1, 0.85, spread * 2.1, 0x26395e);
+      if (lv > 0 && lv < 6) box(cx, yL + 5.5, cz, spread * 2.08, 0.95, spread * 2.08, 0x26395e);
     }
-    // Walkable 90m Panoramic Observation Deck (13x13m, y = 90.0)
-    const dy = 90.0;
-    addSlab(cx, cz, 13, 13, dy);
-    box(cx, dy - 0.35, cz, 13.4, 0.7, 13.4, 0x162445);
-    box(cx, dy - 1.2, cz, 13.6, 1.0, 13.6, 0x4efaff);
-    // Glowing 2091 digital time cube below deck
-    box(cx, 83.2, cz, 7.8, 3.6, 7.8, 0xffbe42);
-    // 1.1m safety rails around deck perimeter
+    const dy = 90.4; // Exact real-world Sapporo TV Tower observation deck height (90.38m)!
+    addSlab(cx, cz, 20, 20, dy);
+    box(cx, dy - 0.4, cz, 20.6, 0.8, 20.6, 0x162445);
+    box(cx, dy - 1.4, cz, 21.0, 1.2, 21.0, 0x4efaff);
+    box(cx, 82.0, cz, 12.5, 4.6, 12.5, 0xffbe42); // Digital clock section at 65-82m
+
     for (const side of [-1, 1]) {
-      box(cx + side * 6.4, dy + 0.55, cz, 0.35, 1.1, 13, 0x3b638f, true);
-      box(cx, dy + 0.55, cz + side * 6.4, 13, 1.1, 0.35, 0x3b638f, true);
-      box(cx + side * 6.4, dy + 1.14, cz, 0.4, 0.12, 13.2, 0xff4593);
-      box(cx, dy + 1.14, cz + side * 6.4, 13.2, 0.12, 0.4, 0xff4593);
+      box(cx + side * 9.8, dy + 0.55, cz, 0.38, 1.1, 20, 0x3b638f, true);
+      box(cx, dy + 0.55, cz + side * 9.8, 20, 1.1, 0.38, 0x3b638f, true);
+      box(cx + side * 9.8, dy + 1.14, cz, 0.44, 0.14, 20.2, 0xff4593);
+      box(cx, dy + 1.14, cz + side * 9.8, 20.2, 0.14, 0.44, 0xff4593);
     }
-    // Sky Lift Beacon on Ground (y=0.08) and Deck (y=90.0)
-    ring(cx, 0.35, cz, 2.8, 0xff4593);
-    ring(cx, 2.2, cz, 2.6, 0xffd76e);
-    ring(cx, dy + 1.8, cz, 2.6, 0xff4593);
-    // Overhead deck roof & antenna spire up to 148m
-    box(cx, dy + 5.8, cz, 11.2, 0.8, 11.2, 0x1c2f54);
-    for (const sx of [-5.2, 5.2]) for (const sz of [-5.2, 5.2]) {
-      box(cx + sx, dy + 2.9, cz + sz, 0.45, 5.8, 0.45, 0x7aa4cc);
+    ring(cx, 0.35, cz, 3.6, 0xff4593);
+    ring(cx, 2.5, cz, 3.3, 0xffd76e);
+    ring(cx, dy + 2.0, cz, 3.3, 0xff4593);
+    box(cx, dy + 6.4, cz, 17.5, 0.9, 17.5, 0x1c2f54);
+    for (const sx of [-8.2, 8.2]) for (const sz of [-8.2, 8.2]) {
+      box(cx + sx, dy + 3.2, cz + sz, 0.55, 6.4, 0.55, 0x7aa4cc);
     }
+    // Upper antenna spire rising cleanly to exact 147.2m summit!
     for (let a = 0; a < 5; a++) {
-      box(cx, dy + 10.6 + a * 9.5, cz, 2.6 - a * 0.38, 9.5, 2.6 - a * 0.38, a % 2 === 0 ? 0xee2e45 : 0xf5faff);
+      box(cx, dy + 11.8 + a * 10.0, cz, 3.4 - a * 0.52, 10.0, 3.4 - a * 0.52, a % 2 === 0 ? 0xee2e45 : 0xf5faff);
     }
-    ring(cx, dy + 6.8, cz, 7.6, 0xff3b94);
-    label(cx, cz, 'テレビ塔 90m展望リフト', '#ff7ab8', -1, 100);
+    ring(cx, dy + 7.4, cz, 11.2, 0xff3b94);
+    label(cx, cz, 'さっぽろ電脳テレビ塔 (147.2m実寸)', '#ff7ab8', -1, 105);
+
+    note('landmark.tv_tower', `大通2091電脳テレビ塔＆地上90.4m展望スカイデッキ（実寸総高147.2m・脚間28m）`, '大通サイバーパーク',
+      cx, 73.6, cz, 28, 147.2, 28,
+      `実物のさっぽろテレビ塔（総高147.2m・展望台高さ90.38m）を1:1実寸で再現。大通公園東端（西1丁目）に立ち、足元の4本脚広場を自由に通り抜けられるほか、中央スカイリフト（Eキー）で地上90.4m展望デッキへリアルタイム昇降し、西へ1.3km伸びる大通公園と円山・手稲連峰を一望できる。`,
+      `問題点: 実物の3Fスカイラウンジ（高さ約23mの中間基壇）は視界抜け優先で省略し、電光時計ボックスの時刻数字は発光カラーブロック表現としている。`);
   }
 
-  return {blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels};
+  return {blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -2415,39 +2793,36 @@ function rebuildOpenWorld(stationCfg) {
   return worldCache;
 }
 
-// Compute nearest physical glass sky-elevator if player is standing near/on it
 function findNearbyLift(x, y, z) {
   for (const lift of LIFTS) {
-    if (Math.hypot(x - lift.x, z - lift.z) <= lift.r + 2.6) {
-      const atTop = Math.abs(y - lift.yTop) < 6;
-      const atBottom = Math.abs(y - lift.yBottom) < 6;
+    if (Math.hypot(x - lift.x, z - lift.z) <= lift.r + 3.2) {
+      const atTop = Math.abs(y - lift.yTop) < 7;
+      const atBottom = Math.abs(y - lift.yBottom) < 7;
       if (atTop || atBottom) return {...lift, atTop, targetY: atTop ? lift.yBottom : lift.yTop};
     }
   }
   return null;
 }
 
-// Find if coordinates sit inside a hollow landmark interior, sky-deck, or Chikaho underground
 function queryLocationZone(x, y, z) {
   if (y < -1.8 && x >= CHIKAHO_MIN_X && x <= CHIKAHO_MAX_X && z >= CHIKAHO_MIN_Z && z <= CHIKAHO_MAX_Z) {
     return {id: 'chikaho', name: '地下歩行空間 チ・カ・ホ', floorTag: 'B1F', isUnderground: true, isIndoors: true, minX: CHIKAHO_MIN_X, maxX: CHIKAHO_MAX_X, minZ: CHIKAHO_MIN_Z, maxZ: CHIKAHO_MAX_Z};
   }
   for (const cz of CUTAWAY_ZONES) {
     if (x >= cz.minX && x <= cz.maxX && z >= cz.minZ && z <= cz.maxZ && y >= cz.minY && y <= cz.maxY) {
-      const fTag = cz.floorY > 100 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 11 ? '3F' : cz.floorY > 4 ? '2F' : (y > 3.2 && cz.id === 'akarenga_hall' ? '2F' : '1F');
+      const fTag = cz.floorY > 120 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && cz.id === 'akarenga_hall' ? '2F' : '1F');
       return {...cz, floorTag: fTag, isUnderground: false, isIndoors: cz.id !== 'tv_deck_90m'};
     }
   }
   return null;
 }
 
-// Compute highest valid walkable floor/ramp/ground height at (x, z) reachable from currentY
 function supportY(x, z, currentY) {
   const ow = getOpenWorld();
-  const maxStep = currentY + 0.92;
+  const maxStep = currentY + 0.95;
   let best = -999;
 
-  // Ground plane y = 0 exists everywhere outside the 3 Chikaho stairwell openings!
+  // Ground plane y = 0 exists everywhere outside the 6 Sidewalk Chikaho openings!
   let inHole = false;
   for (const h of CHIKAHO_HOLES) {
     if (x > h.minX && x < h.maxX && z > h.minZ && z < h.maxZ) {
@@ -2483,10 +2858,8 @@ function supportY(x, z, currentY) {
   return best > -500 ? best : CHIKAHO_Y;
 }
 
-// Test 3D horizontal collision against both regular city block colliders (at ground level)
-// and open-world hollow wall / furniture / parapet colliders at height [y+0.38, y+1.68].
 function isClear3D(x, y, z, radius = 0.65) {
-  const limit = 28 * CELL;
+  const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
   const foot = {x: x - radius, y: z - radius, w: radius * 2, h: radius * 2};
   const yLo = y + 0.38, yHi = y + 1.68;
@@ -2497,14 +2870,13 @@ function isClear3D(x, y, z, radius = 0.65) {
     if (overlaps(foot, {x: c.x - c.w * 0.5, y: c.z - c.d * 0.5, w: c.w, h: c.d})) return false;
   }
 
-  // Regular exterior buildings & canal occupy y in [0, h]
-  if (y > -1.0 && y < 120) {
+  if (y > -1.0 && y < 140) {
     const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
     for (let di = -1; di <= 1; di++) {
       for (let dj = -1; dj <= 1; dj++) {
         const cell = getCell(ci + di, cj + dj);
         for (const col of cell.colliders) {
-          if (y < 60 && overlaps(foot, col)) return false;
+          if (y < 70 && overlaps(foot, col)) return false;
         }
       }
     }
@@ -2512,11 +2884,9 @@ function isClear3D(x, y, z, radius = 0.65) {
   return true;
 }
 
-// Unified seamless open-world movement, stairs/ramps, jumping & glass sky-elevator solver
 function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
-  // Active glass elevator vertical ride
   if (state.liftTargetY !== null && state.liftTargetY !== undefined) {
-    const speed = 42;
+    const speed = 48;
     const diff = state.liftTargetY - state.y;
     const step = Math.sign(diff) * Math.min(Math.abs(diff), speed * dt);
     state.y += step;
@@ -2528,7 +2898,6 @@ function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
     return;
   }
 
-  // Horizontal movement with independent X/Z sliding (while riding train, skip exterior wall block inside car)
   if (state.ridingTrain) {
     state.x += moveX;
     state.z += moveZ;
@@ -2539,12 +2908,11 @@ function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
   if (moveX !== 0 && isClear3D(state.x + moveX, state.y, state.z)) state.x += moveX;
   if (moveZ !== 0 && isClear3D(state.x, state.y, state.z + moveZ)) state.z += moveZ;
 
-  // Vertical floor/ramp support, gravity & Jump
   const floorH = supportY(state.x, state.z, state.y);
-  const grounded = Math.abs(state.y - floorH) < 0.18 && state.vy <= 0.05;
+  const grounded = Math.abs(state.y - floorH) < 0.2 && state.vy <= 0.05;
 
   if (jumpPressed && grounded) {
-    state.vy = 6.6;
+    state.vy = 6.8;
   } else if (grounded) {
     state.y = floorH;
     state.vy = 0;
@@ -2556,21 +2924,21 @@ function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
       state.y = nextFloor;
       state.vy = 0;
     }
-    if (state.vy < 0 && state.y - nextFloor < 0.35 && state.y >= nextFloor) {
+    if (state.vy < 0 && state.y - nextFloor < 0.38 && state.y >= nextFloor) {
       state.y = nextFloor;
       state.vy = 0;
     }
   }
 
-  // Prevent walking up through underground Chikaho ceiling outside stairwell holes
-  if (state.y < -1.0 && state.y > -2.3) {
+  // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
+  if (state.y < -1.0 && state.y > -2.5) {
     let inHole = false;
     for (const h of CHIKAHO_HOLES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {
         inHole = true; break;
       }
     }
-    if (!inHole) { state.y = -2.3; state.vy = Math.min(0, state.vy); }
+    if (!inHole) { state.y = -2.5; state.vy = Math.min(0, state.vy); }
   }
 }
 
@@ -2587,9 +2955,9 @@ function isClearHorizontal(x, y, z, r = 0.4) {
 function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
   const sound = new Sound();
-  const B = 256, D = 208, SX = B / CELL, SY = D / CELL;
+  const B = 264, D = 216, SX = B / CELL, SY = D / CELL;
   let g = screen, W = 400, H = 300;
-  let wx = PLACES[0].x, wy = 0, wz = PLACES[0].z; // Real continuous world meters (x, y, z)!
+  let wx = PLACES[0].x, wy = 0, wz = PLACES[0].z; // Real continuous 1:1 world meters (x, y, z)!
   let t = 0, low = false, mode = 0, paused = false;
   let timeIdx = 0, seasonIdx = 0;
   let stationCfg = loadStationConfig();
@@ -2635,29 +3003,36 @@ function start() {
     const rand = n => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(seed / 4294967296 * n); };
 
     const a = document.createElement('canvas'); a.width = B; a.height = D; g = a.getContext('2d');
-    rect(0, 0, B, D, morning ? '#5f7390' : '#222f52');
-    for (const x of [34, 214]) for (let n = 3; n < 26; n += 5) { rect(x, n, 9, 3, '#b8cce0'); rect(x, D - n - 3, 9, 3, '#b8cce0'); }
+    // 18m Carriageway band (0..20px from tile edges)
+    rect(0, 0, B, D, morning ? '#4e607a' : '#1b2644');
+    // 7.5m Pedestrian Sidewalk band (20..36px in X, 16..30px in Y — hosts the 6 Chikaho sidewalk portals!)
+    const swX = round(9.0 * SX), swY = round(9.0 * SY);
+    const plotX = round(16.5 * SX), plotY = round(16.5 * SY);
+    rect(swX, swY, B - swX * 2, D - swY * 2, morning ? '#8da0b8' : '#2d3d63');
+    for (const x of [plotX + 2, B - plotX - 12]) {
+      for (let n = 2; n < swY - 2; n += 4) { rect(x, n, 9, 2, '#c8dcf0'); rect(x, D - n - 2, 9, 2, '#c8dcf0'); }
+    }
 
     const padCol = cell.zone === ZONE.AKAPLA
       ? (morning ? '#8b838c' : '#181e3b')
       : (cell.zone === ZONE.ODORI || cell.zone === ZONE.FOREST)
         ? (isWinter ? (morning ? '#e3f1ff' : '#9dc0ea') : sn.id === 'autumn' ? '#8c6e3d' : '#3a7d56')
         : (isWinter ? (morning ? '#d7e8fb' : '#96b7e3') : (morning ? '#95a5ba' : '#38486b'));
-    rect(34, 28, 188, 152, morning ? '#3c4c66' : '#131a35');
-    rect(36, 30, 184, 148, padCol);
+    rect(plotX, plotY, B - plotX * 2, D - plotY * 2, morning ? '#3c4c66' : '#131a35');
+    rect(plotX + 2, plotY + 2, B - (plotX + 2) * 2, D - (plotY + 2) * 2, padCol);
 
     if (cell.zone === ZONE.CANAL) {
-      rect(72, 0, 112, D, morning ? '#2d7fb8' : '#152e5c');
-      for (let n = 0; n < 65; n++) rect(76 + rand(95), rand(D), 8 + rand(14), 1, '#62fbff88');
-      rect(70, 0, 3, D, mint); rect(183, 0, 3, D, mint);
-      rect(64, 0, 128, 22, morning ? '#687a96' : '#28385e');
+      rect(92, 0, 80, D, morning ? '#2d7fb8' : '#152e5c');
+      for (let n = 0; n < 65; n++) rect(96 + rand(70), rand(D), 8 + rand(12), 1, '#62fbff88');
+      rect(90, 0, 3, D, mint); rect(171, 0, 3, D, mint);
+      rect(84, 0, 96, 22, morning ? '#687a96' : '#28385e');
     } else if (cell.zone === ZONE.PIT) {
-      rect(48, 40, 160, 128, '#101526');
-      for (let x = 56; x < 200; x += 28) rect(x, 42, 4, 124, '#8a5d42');
-      for (let y = 48; y < 160; y += 28) rect(50, y, 156, 4, '#8a5d42');
-      glow(128, 104, 42, mint);
+      rect(48, 40, 168, 136, '#101526');
+      for (let x = 56; x < 208; x += 28) rect(x, 42, 4, 132, '#8a5d42');
+      for (let y = 48; y < 168; y += 28) rect(50, y, 164, 4, '#8a5d42');
+      glow(132, 108, 44, mint);
       rect(84, 24, 6, 85, '#e83548'); rect(84, 24, 68, 5, '#f2f7ff');
-      rect(168, 36, 5, 75, gold); rect(126, 36, 47, 4, gold);
+      rect(172, 36, 5, 75, gold); rect(130, 36, 47, 4, gold);
     }
 
     const treeTop = isWinter ? '#e8f7ff' : sn.id === 'spring' ? '#f598c4' : sn.id === 'autumn' ? '#f0a824' : '#3eb86d';
@@ -2675,7 +3050,7 @@ function start() {
       const bz = (b.z - b.d * 0.5 - j * CELL) * SY;
       const bw = Math.max(12, b.w * SX);
       const bd = Math.max(10, b.d * SY);
-      const bh = clamp(b.h * 0.52, 10, 74);
+      const bh = clamp(b.h * 0.42, 10, 76);
       const topY = bz - bh * 0.5;
 
       const wall = b.style === STYLE.MEIJI_BRICK ? (morning ? '#9e3e34' : '#732924')
@@ -2694,11 +3069,14 @@ function start() {
       }
     }
 
-    // Draw Chikaho stairwell portals directly on the street median
+    // Draw 6 Chikaho glass stairwell pavilions strictly on the pedestrian sidewalks (|x| ∈ [10.6m, 15.6m])!
     for (const h of CHIKAHO_HOLES) {
       if (h.maxX >= i * CELL && h.minX <= (i + 1) * CELL && h.maxZ >= j * CELL && h.minZ <= (j + 1) * CELL) {
-        rect((h.minX - i * CELL) * SX, (h.minZ - j * CELL) * SY, (h.maxX - h.minX) * SX, (h.maxZ - h.minZ) * SY, '#061028');
-        glow(((h.minX + h.maxX) * 0.5 - i * CELL) * SX, ((h.minZ + h.maxZ) * 0.5 - j * CELL) * SY, 18, mint);
+        const hx = (h.minX - i * CELL) * SX, hy = (h.minZ - j * CELL) * SY;
+        const hw = Math.max(6, (h.maxX - h.minX) * SX), hd = Math.max(10, (h.maxZ - h.minZ) * SY);
+        rect(hx - 1, hy - 1, hw + 2, hd + 2, mint);
+        rect(hx, hy, hw, hd, '#061028');
+        glow(hx + hw * 0.5, hy + hd * 0.5, 16, mint);
       }
     }
 
@@ -2779,10 +3157,10 @@ function start() {
     t += dt;
     const u = dx + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0);
     const v = dy + (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0);
-    const s = (dt * (sprint || keys.ShiftLeft || keys.ShiftRight ? 32 : 16)) / Math.max(1, Math.hypot(u, v));
-    const nx = clamp(wx + u * s, -28 * CELL, 28 * CELL);
-    const nz = clamp(wz + v * s, -28 * CELL, 28 * CELL);
-    walking = Math.hypot(nx - wx, nz - wz) * 6;
+    const s = (dt * (sprint || keys.ShiftLeft || keys.ShiftRight ? 68 : 28)) / Math.max(1, Math.hypot(u, v));
+    const nx = clamp(wx + u * s, -24 * CELL, 24 * CELL);
+    const nz = clamp(wz + v * s, -24 * CELL, 24 * CELL);
+    walking = Math.hypot(nx - wx, nz - wz) * 2.5;
     steps += walking;
     if (u) flipped = u < 0;
     if (walking && (!trail.length || steps - trail[trail.length - 1].s > 6)) {
@@ -2790,11 +3168,11 @@ function start() {
       if (trail.length > 36) trail.shift();
     }
     wx = nx; wz = nz;
-    // Automatically descend/ascend seamlessly when crossing a Chikaho stairwell portal!
+    // Automatically descend/ascend seamlessly when crossing any of the 6 sidewalk Chikaho stairwell portals!
     for (const h of CHIKAHO_HOLES) {
       if (wx >= h.minX && wx <= h.maxX && wz >= h.minZ && wz <= h.maxZ) {
         const p = (wz - h.minZ) / (h.maxZ - h.minZ);
-        wy = (h.dir === 'south' ? p : 1 - p) * -5.4;
+        wy = (h.dir === 'south' ? p : 1 - p) * -6.0;
       }
     }
   }
@@ -2813,8 +3191,8 @@ function start() {
     const zone = queryLocationZone(wx, wy, wz);
     // Draw live underground Chikaho X-ray tube seamlessly when player is underground!
     if (wy < -1.8) {
-      rect(-10.5 * SX - l, -214 * SY - top, 21 * SX, 226 * SY, '#0b1836ee');
-      txt('地下歩行空間 チ・カ・ホ (B1F)', -l, wz * SY - top - 28, 11, '#8efaff');
+      rect(-16.5 * SX - l, -606 * SY - top, 33 * SX, 626 * SY, '#0b1836ee');
+      txt('地下歩行空間 チ・カ・ホ (B1F・歩道6出入口直結)', -l, wz * SY - top - 28, 11, '#8efaff');
     }
     // Always draw 3-level Neo Sapporo Station + open-world hollow footprints & automatic roof cutaway!
     for (const s of ow.slabs) {
@@ -2826,7 +3204,7 @@ function start() {
     }
     for (const trm of ow.trims) {
       if (trm.y > 22 || trm.y < -0.5) continue;
-      if (zone && !zone.isIndoors && trm.y > 14) continue;
+      if (zone && !zone.isIndoors && trm.y > 17) continue;
       const sx0 = (trm.x - trm.w * 0.5) * SX - l, sy0 = (trm.z - trm.d * 0.5) * SY - top;
       const sw = Math.max(2, trm.w * SX), sh = Math.max(2, trm.d * SY);
       if (sx0 + sw < 0 || sx0 > W || sy0 + sh < 0 || sy0 > H) continue;
@@ -2837,7 +3215,7 @@ function start() {
       const ty = TRACK_Z[ti] * SY - top;
       if (ty < -24 || ty > H + 24) return;
       rect(0, ty - 4, W, 8, '#142340');
-      const trainWorldX = TRACK_DIR[ti] * (((t * tr.speed + ti * 380) % 1600) - 800);
+      const trainWorldX = TRACK_DIR[ti] * (((t * tr.speed + ti * 480) % 2400) - 1200);
       const lenPx = tr.cars * (CAR_LENGTH + CAR_GAP) * SX;
       const tx = trainWorldX * SX - lenPx * 0.5 - l;
       rect(tx, ty - 5, lenPx, 10, tr.bodyColor);
@@ -2845,7 +3223,7 @@ function start() {
       glow(tx + lenPx * 0.5, ty, 24, tr.glowColor);
     });
     // Station title label
-    const stY = -242 * SY - top;
+    const stY = -650 * SY - top;
     if (stY > -40 && stY < H + 40) txt(stationCfg.stationTitleJa, -l, stY, 12, stationCfg.accent);
   }
 

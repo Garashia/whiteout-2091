@@ -8,9 +8,9 @@ import {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig} from './stat
 export function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
   const sound = new Sound();
-  const B = 256, D = 208, SX = B / CELL, SY = D / CELL;
+  const B = 264, D = 216, SX = B / CELL, SY = D / CELL;
   let g = screen, W = 400, H = 300;
-  let wx = PLACES[0].x, wy = 0, wz = PLACES[0].z; // Real continuous world meters (x, y, z)!
+  let wx = PLACES[0].x, wy = 0, wz = PLACES[0].z; // Real continuous 1:1 world meters (x, y, z)!
   let t = 0, low = false, mode = 0, paused = false;
   let timeIdx = 0, seasonIdx = 0;
   let stationCfg = loadStationConfig();
@@ -56,29 +56,36 @@ export function start() {
     const rand = n => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return Math.floor(seed / 4294967296 * n); };
 
     const a = document.createElement('canvas'); a.width = B; a.height = D; g = a.getContext('2d');
-    rect(0, 0, B, D, morning ? '#5f7390' : '#222f52');
-    for (const x of [34, 214]) for (let n = 3; n < 26; n += 5) { rect(x, n, 9, 3, '#b8cce0'); rect(x, D - n - 3, 9, 3, '#b8cce0'); }
+    // 18m Carriageway band (0..20px from tile edges)
+    rect(0, 0, B, D, morning ? '#4e607a' : '#1b2644');
+    // 7.5m Pedestrian Sidewalk band (20..36px in X, 16..30px in Y — hosts the 6 Chikaho sidewalk portals!)
+    const swX = round(9.0 * SX), swY = round(9.0 * SY);
+    const plotX = round(16.5 * SX), plotY = round(16.5 * SY);
+    rect(swX, swY, B - swX * 2, D - swY * 2, morning ? '#8da0b8' : '#2d3d63');
+    for (const x of [plotX + 2, B - plotX - 12]) {
+      for (let n = 2; n < swY - 2; n += 4) { rect(x, n, 9, 2, '#c8dcf0'); rect(x, D - n - 2, 9, 2, '#c8dcf0'); }
+    }
 
     const padCol = cell.zone === ZONE.AKAPLA
       ? (morning ? '#8b838c' : '#181e3b')
       : (cell.zone === ZONE.ODORI || cell.zone === ZONE.FOREST)
         ? (isWinter ? (morning ? '#e3f1ff' : '#9dc0ea') : sn.id === 'autumn' ? '#8c6e3d' : '#3a7d56')
         : (isWinter ? (morning ? '#d7e8fb' : '#96b7e3') : (morning ? '#95a5ba' : '#38486b'));
-    rect(34, 28, 188, 152, morning ? '#3c4c66' : '#131a35');
-    rect(36, 30, 184, 148, padCol);
+    rect(plotX, plotY, B - plotX * 2, D - plotY * 2, morning ? '#3c4c66' : '#131a35');
+    rect(plotX + 2, plotY + 2, B - (plotX + 2) * 2, D - (plotY + 2) * 2, padCol);
 
     if (cell.zone === ZONE.CANAL) {
-      rect(72, 0, 112, D, morning ? '#2d7fb8' : '#152e5c');
-      for (let n = 0; n < 65; n++) rect(76 + rand(95), rand(D), 8 + rand(14), 1, '#62fbff88');
-      rect(70, 0, 3, D, mint); rect(183, 0, 3, D, mint);
-      rect(64, 0, 128, 22, morning ? '#687a96' : '#28385e');
+      rect(92, 0, 80, D, morning ? '#2d7fb8' : '#152e5c');
+      for (let n = 0; n < 65; n++) rect(96 + rand(70), rand(D), 8 + rand(12), 1, '#62fbff88');
+      rect(90, 0, 3, D, mint); rect(171, 0, 3, D, mint);
+      rect(84, 0, 96, 22, morning ? '#687a96' : '#28385e');
     } else if (cell.zone === ZONE.PIT) {
-      rect(48, 40, 160, 128, '#101526');
-      for (let x = 56; x < 200; x += 28) rect(x, 42, 4, 124, '#8a5d42');
-      for (let y = 48; y < 160; y += 28) rect(50, y, 156, 4, '#8a5d42');
-      glow(128, 104, 42, mint);
+      rect(48, 40, 168, 136, '#101526');
+      for (let x = 56; x < 208; x += 28) rect(x, 42, 4, 132, '#8a5d42');
+      for (let y = 48; y < 168; y += 28) rect(50, y, 164, 4, '#8a5d42');
+      glow(132, 108, 44, mint);
       rect(84, 24, 6, 85, '#e83548'); rect(84, 24, 68, 5, '#f2f7ff');
-      rect(168, 36, 5, 75, gold); rect(126, 36, 47, 4, gold);
+      rect(172, 36, 5, 75, gold); rect(130, 36, 47, 4, gold);
     }
 
     const treeTop = isWinter ? '#e8f7ff' : sn.id === 'spring' ? '#f598c4' : sn.id === 'autumn' ? '#f0a824' : '#3eb86d';
@@ -96,7 +103,7 @@ export function start() {
       const bz = (b.z - b.d * 0.5 - j * CELL) * SY;
       const bw = Math.max(12, b.w * SX);
       const bd = Math.max(10, b.d * SY);
-      const bh = clamp(b.h * 0.52, 10, 74);
+      const bh = clamp(b.h * 0.42, 10, 76);
       const topY = bz - bh * 0.5;
 
       const wall = b.style === STYLE.MEIJI_BRICK ? (morning ? '#9e3e34' : '#732924')
@@ -115,11 +122,14 @@ export function start() {
       }
     }
 
-    // Draw Chikaho stairwell portals directly on the street median
+    // Draw 6 Chikaho glass stairwell pavilions strictly on the pedestrian sidewalks (|x| ∈ [10.6m, 15.6m])!
     for (const h of CHIKAHO_HOLES) {
       if (h.maxX >= i * CELL && h.minX <= (i + 1) * CELL && h.maxZ >= j * CELL && h.minZ <= (j + 1) * CELL) {
-        rect((h.minX - i * CELL) * SX, (h.minZ - j * CELL) * SY, (h.maxX - h.minX) * SX, (h.maxZ - h.minZ) * SY, '#061028');
-        glow(((h.minX + h.maxX) * 0.5 - i * CELL) * SX, ((h.minZ + h.maxZ) * 0.5 - j * CELL) * SY, 18, mint);
+        const hx = (h.minX - i * CELL) * SX, hy = (h.minZ - j * CELL) * SY;
+        const hw = Math.max(6, (h.maxX - h.minX) * SX), hd = Math.max(10, (h.maxZ - h.minZ) * SY);
+        rect(hx - 1, hy - 1, hw + 2, hd + 2, mint);
+        rect(hx, hy, hw, hd, '#061028');
+        glow(hx + hw * 0.5, hy + hd * 0.5, 16, mint);
       }
     }
 
@@ -200,10 +210,10 @@ export function start() {
     t += dt;
     const u = dx + (keys.KeyD || keys.ArrowRight || 0) - (keys.KeyA || keys.ArrowLeft || 0);
     const v = dy + (keys.KeyS || keys.ArrowDown || 0) - (keys.KeyW || keys.ArrowUp || 0);
-    const s = (dt * (sprint || keys.ShiftLeft || keys.ShiftRight ? 32 : 16)) / Math.max(1, Math.hypot(u, v));
-    const nx = clamp(wx + u * s, -28 * CELL, 28 * CELL);
-    const nz = clamp(wz + v * s, -28 * CELL, 28 * CELL);
-    walking = Math.hypot(nx - wx, nz - wz) * 6;
+    const s = (dt * (sprint || keys.ShiftLeft || keys.ShiftRight ? 68 : 28)) / Math.max(1, Math.hypot(u, v));
+    const nx = clamp(wx + u * s, -24 * CELL, 24 * CELL);
+    const nz = clamp(wz + v * s, -24 * CELL, 24 * CELL);
+    walking = Math.hypot(nx - wx, nz - wz) * 2.5;
     steps += walking;
     if (u) flipped = u < 0;
     if (walking && (!trail.length || steps - trail[trail.length - 1].s > 6)) {
@@ -211,11 +221,11 @@ export function start() {
       if (trail.length > 36) trail.shift();
     }
     wx = nx; wz = nz;
-    // Automatically descend/ascend seamlessly when crossing a Chikaho stairwell portal!
+    // Automatically descend/ascend seamlessly when crossing any of the 6 sidewalk Chikaho stairwell portals!
     for (const h of CHIKAHO_HOLES) {
       if (wx >= h.minX && wx <= h.maxX && wz >= h.minZ && wz <= h.maxZ) {
         const p = (wz - h.minZ) / (h.maxZ - h.minZ);
-        wy = (h.dir === 'south' ? p : 1 - p) * -5.4;
+        wy = (h.dir === 'south' ? p : 1 - p) * -6.0;
       }
     }
   }
@@ -234,8 +244,8 @@ export function start() {
     const zone = queryLocationZone(wx, wy, wz);
     // Draw live underground Chikaho X-ray tube seamlessly when player is underground!
     if (wy < -1.8) {
-      rect(-10.5 * SX - l, -214 * SY - top, 21 * SX, 226 * SY, '#0b1836ee');
-      txt('地下歩行空間 チ・カ・ホ (B1F)', -l, wz * SY - top - 28, 11, '#8efaff');
+      rect(-16.5 * SX - l, -606 * SY - top, 33 * SX, 626 * SY, '#0b1836ee');
+      txt('地下歩行空間 チ・カ・ホ (B1F・歩道6出入口直結)', -l, wz * SY - top - 28, 11, '#8efaff');
     }
     // Always draw 3-level Neo Sapporo Station + open-world hollow footprints & automatic roof cutaway!
     for (const s of ow.slabs) {
@@ -247,7 +257,7 @@ export function start() {
     }
     for (const trm of ow.trims) {
       if (trm.y > 22 || trm.y < -0.5) continue;
-      if (zone && !zone.isIndoors && trm.y > 14) continue;
+      if (zone && !zone.isIndoors && trm.y > 17) continue;
       const sx0 = (trm.x - trm.w * 0.5) * SX - l, sy0 = (trm.z - trm.d * 0.5) * SY - top;
       const sw = Math.max(2, trm.w * SX), sh = Math.max(2, trm.d * SY);
       if (sx0 + sw < 0 || sx0 > W || sy0 + sh < 0 || sy0 > H) continue;
@@ -258,7 +268,7 @@ export function start() {
       const ty = TRACK_Z[ti] * SY - top;
       if (ty < -24 || ty > H + 24) return;
       rect(0, ty - 4, W, 8, '#142340');
-      const trainWorldX = TRACK_DIR[ti] * (((t * tr.speed + ti * 380) % 1600) - 800);
+      const trainWorldX = TRACK_DIR[ti] * (((t * tr.speed + ti * 480) % 2400) - 1200);
       const lenPx = tr.cars * (CAR_LENGTH + CAR_GAP) * SX;
       const tx = trainWorldX * SX - lenPx * 0.5 - l;
       rect(tx, ty - 5, lenPx, 10, tr.bodyColor);
@@ -266,7 +276,7 @@ export function start() {
       glow(tx + lenPx * 0.5, ty, 24, tr.glowColor);
     });
     // Station title label
-    const stY = -242 * SY - top;
+    const stY = -650 * SY - top;
     if (stY > -40 && stY < H + 40) txt(stationCfg.stationTitleJa, -l, stY, 12, stationCfg.accent);
   }
 

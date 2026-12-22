@@ -1,31 +1,92 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 / WHITEOUT 2091</title>
-<meta name="description" content="2091年のオープンワールド札幌を散策。3Dインテリアルマッピング、地下歩行空間チ・カ・ホ、明治・大正建築、リアルタイム書き換え可能なネオ札幌超電導駅＆乗車可能な4線近未来列車。">
+<meta name="description" content="2091年の等身大(1:1)オープンワールド札幌を散策。3Dインテリアルマッピング、歩道直結の地下歩行空間チ・カ・ホ、全エリア全オブジェクト対応3Dデバッグコメント機能、リアルタイム書き換え可能なネオ札幌超電導駅＆乗車可能な4線近未来列車。">
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}
 body{margin:0;background:#091128;color:#fff;font:700 13px system-ui,-apple-system,sans-serif;overflow:hidden;--c:#62fbff;--bg:#071128dc;--bd:#9ff4ff6e}
 body[data-time="morning"]{--c:#00e5ff;--bg:#0a1936d8;--bd:#bfefff99}
 canvas#city{position:absolute;inset:0;width:100%;height:100%;display:block}
-header,nav,footer,#pad,#run,#radarWrap,#enter,#atlas,#stationEditor{position:absolute}
+header,nav,footer,#pad,#run,#radarWrap,#enter,#atlas,#stationEditor,#debugOverlay,#debugPanel{position:absolute}
 header,nav{top:max(14px,env(safe-area-inset-top))}
-header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);backdrop-filter:blur(6px);border-radius:0 8px 8px 0}
+header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);backdrop-filter:blur(6px);border-radius:0 8px 8px 0;z-index:6}
 h1{margin:0;font-size:20px;letter-spacing:2.2px;line-height:1.2}
 small{display:block;color:var(--c);font:700 10px ui-monospace,monospace;letter-spacing:1.6px;margin:2px 0}
-nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:64vw}
+nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:68vw;z-index:12}
 button{background:var(--bg);border:1px solid var(--bd);color:#fff;padding:8px 11px;font:inherit;border-radius:9px;cursor:pointer;backdrop-filter:blur(6px);transition:background .15s,transform .1s}
 button:hover{background:#132a57eb}
 button:active,.active{color:#03152d;background:var(--c);transform:scale(.97)}
+#debugBtn{border-color:#5ef8ffcc;color:#9efbff}
+#debugBtn.active{background:#3ef8ff;color:#03152d;box-shadow:0 0 16px #3ef8ff88}
 #editBtn{border-color:#ffd76ecc;color:#ffe69e}
-#radarWrap{left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 68px);width:134px;height:134px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:#061024cc;box-shadow:0 6px 20px #0008;cursor:pointer}
+#radarWrap{left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 68px);width:134px;height:134px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:#061024cc;box-shadow:0 6px 20px #0008;cursor:pointer;z-index:6}
 #radarWrap span{position:absolute;bottom:4px;right:7px;font:700 9px monospace;color:var(--c);text-shadow:0 1px 3px #000;pointer-events:none}
 #radar{width:100%;height:100%;display:block}
 #enter{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);left:50%;transform:translateX(-50%);background:#10294ef0;border:1.5px solid #ffd76e;color:#ffeaa8;padding:10px 18px;border-radius:99px;box-shadow:0 4px 18px #000a;white-space:nowrap;z-index:8}
 #enter[hidden]{display:none}
-footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid #9ff4ff33;padding:7px 14px;border-radius:7px;font:11.5px ui-monospace,monospace;white-space:nowrap;backdrop-filter:blur(6px)}
-#pad,#run{bottom:max(42px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center}
+footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid #9ff4ff33;padding:7px 14px;border-radius:7px;font:11.5px ui-monospace,monospace;white-space:nowrap;backdrop-filter:blur(6px);z-index:6}
+#pad,#run{bottom:max(42px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center;z-index:7}
 #pad{left:22px;width:104px;height:104px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
 #pad i{border:2px solid #affffc;background:#7ceef879;width:40px;height:40px;border-radius:50%}
 #run{right:22px;width:76px;height:76px;color:var(--c);font:700 14px monospace;letter-spacing:1px}
 #run.active{background:#197089;color:#fff}
+
+/* 3D World-to-Screen Floating Debug Comment Pins */
+#debugOverlay{inset:0;pointer-events:none;overflow:hidden;z-index:9}
+#debugOverlay[hidden]{display:none}
+.dbg-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;max-width:255px;text-align:left;padding:5px 8px;border-radius:8px;background:#051026e8;border:1px solid #53f6ff8c;color:#e9f7ff;box-shadow:0 4px 16px #000c;display:flex;flex-direction:column;gap:2px;font:600 10.5px/1.32 system-ui,-apple-system,sans-serif;backdrop-filter:blur(5px)}
+.dbg-pin::after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);border:5px solid transparent;border-top-color:#53f6ffaa}
+.dbg-pin:hover{background:#0b2149f5;border-color:#fff}
+.dbg-pin.selected{border:1.5px solid #ffd76e;background:#0d234cf7;box-shadow:0 0 0 2px #ffd76e44,0 6px 20px #000e;z-index:3}
+.dbg-pin.selected::after{border-top-color:#ffd76e}
+.dbg-pin.edited{border-color:#ffcf4a}
+.dbg-pin-head{display:flex;align-items:center;gap:4px;font-size:10.5px}
+.dbg-pin-area{background:#3ef8ff2b;color:#7ffaff;border:1px solid #3ef8ff66;padding:0 4px;border-radius:4px;font:700 9px monospace;white-space:nowrap}
+.dbg-pin-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.dbg-pin-head em{font:700 9.5px monospace;color:#9cc8eb;font-style:normal}
+.dbg-pin-intent{color:#bfe9ff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dbg-pin-issue{color:#ffb49a;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:10px}
+
+/* 3D Debug Mode Inspector & All-Areas Comment Editor Drawer */
+#debugPanel{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(435px,95vw);background:#050f24f5;border:1px solid #4ef8ff99;border-radius:14px;padding:12px 13px;overflow-y:auto;z-index:18;backdrop-filter:blur(14px);box-shadow:0 12px 38px #000c;touch-action:pan-y;font-weight:600}
+#debugPanel[hidden]{display:none}
+#debugPanel *{user-select:text;touch-action:pan-y}
+.dbg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid #4ef8ff3d;padding-bottom:8px;margin-bottom:8px}
+.dbg-head h3{margin:0;font-size:14.5px;color:#8efaff;letter-spacing:1px}
+#dbgStats{color:#ffd76e;font:700 10px ui-monospace,monospace;margin-top:3px}
+.dbg-toggles{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px;padding:6px 8px;background:#0a1938;border-radius:8px;font-size:11px;color:#cde7ff}
+.dbg-toggles label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.dbg-editor-box{background:#091836;border:1px solid #58f6ff4d;border-radius:10px;padding:9px 10px;margin-bottom:10px}
+#dbgSelBadge{font:700 10px ui-monospace,monospace;color:#62fbff;margin-bottom:2px;word-break:break-all}
+#dbgSelMeta{font:600 10px ui-monospace,monospace;color:#9cc2e6;margin-bottom:7px}
+#debugPanel input[type="text"],#debugPanel select,#debugPanel textarea{width:100%;background:#051026;border:1px solid #6fe7ff55;color:#fff;padding:6px 8px;border-radius:7px;font:600 12px/1.4 system-ui,-apple-system,sans-serif}
+#debugPanel textarea{min-height:66px;resize:vertical}
+#dbgIssueInput{border-color:#ff8a7066;background:#140e22}
+.dbg-lbl{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#bfe4ff;margin:6px 0 3px}
+.dbg-lbl.warn{color:#ffb199}
+.dbg-btn-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.dbg-btn-row button{flex:1;padding:7px 8px;font-size:11.5px;border-radius:7px}
+#dbgSaveBtn{background:#0f3a56;border-color:#5ef8ff;color:#9ffbff}
+#dbgJumpBtn{background:#182e52;border-color:#ffd76eaa;color:#ffe7a0}
+#dbgToast{margin-top:6px;padding:5px 8px;border-radius:6px;background:#0e3b38;border:1px solid #4dffbe88;color:#9fffe0;font:700 11px monospace}
+#dbgToast[hidden]{display:none}
+.dbg-audit-bar{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:8px}
+#dbgList{display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto;padding-right:2px}
+.dbg-card{background:#091734;border:1px solid #58d8ff38;border-radius:9px;padding:8px 9px;cursor:pointer;transition:border-color .14s,background .14s}
+.dbg-card:hover{background:#0e224b;border-color:#62fbff99}
+.dbg-card.active{border:1.5px solid #ffd76e;background:#102652}
+.dbg-card-top{display:flex;align-items:center;gap:5px;margin-bottom:4px;font-size:10px}
+.dbg-area-tag{background:#3ef8ff24;color:#84faff;padding:1px 5px;border-radius:4px;font:700 9.5px monospace}
+.dbg-status-pill{padding:1px 5px;border-radius:4px;font:700 9px monospace;background:#1d355e;color:#bfe6ff}
+.dbg-status-pill.st-issue{background:#521c2e;color:#ff9eb0}
+.dbg-status-pill.st-ok{background:#124438;color:#7effc8}
+.dbg-status-pill.st-edited,.dbg-status-pill.st-custom{background:#4d3912;color:#ffe082}
+.dbg-dist{margin-left:auto;font:700 9.5px monospace;color:#93badf}
+.dbg-mini-jump{padding:2px 7px;font-size:10px;border-radius:5px;border-color:#ffd76e77;color:#ffe69e}
+.dbg-card-title{font-size:12px;color:#fff;margin-bottom:4px;line-height:1.3}
+.dbg-card-intent{font-size:11px;color:#c7e8ff;line-height:1.38;margin-bottom:3px}
+.dbg-card-intent b{color:#5ef8ff}
+.dbg-card-issue{font-size:10.8px;color:#ffbfa8;line-height:1.36}
+.dbg-card-issue b{color:#ff8b73}
+.dbg-empty,.dbg-more{padding:10px;text-align:center;font-size:11px;color:#9ec4e8;background:#091733;border-radius:8px}
 
 /* Open-World Blueprint Atlas Modal */
 #atlas{inset:0;background:#050c21f2;overflow:auto;touch-action:pan-y;padding:max(18px,3.2vh) 16px;z-index:20;backdrop-filter:blur(10px)}
@@ -70,7 +131,7 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 #edMsg{margin-top:6px;font:600 11px monospace;color:#7effc4;min-height:14px}
 
 @media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
-@media(max-width:860px){.atlas-grid{grid-template-columns:1fr}nav{max-width:58vw}}
+@media(max-width:860px){.atlas-grid{grid-template-columns:1fr}nav{max-width:62vw}}
 @media(max-width:560px){
   nav{top:76px;right:10px;max-width:95vw}
   button{padding:7px 8px;font-size:11.5px}
@@ -83,9 +144,11 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 #atlas *{touch-action:pan-y}
 </style></head><body>
 <canvas id="city"></canvas>
-<header><small>SAPPORO OPEN WORLD / 2091</small><h1 id="zone">ネオ札幌超電導駅</h1><small id="pos"></small></header>
-<div id="radarWrap" title="広域都市ブループリントを開く (M)"><canvas id="radar" width="144" height="144"></canvas><span>CAROL X-RAY</span></div>
+<div id="debugOverlay" hidden></div>
+<header><small>SAPPORO 1:1 OPEN WORLD / 2091</small><h1 id="zone">ネオ札幌超電導駅</h1><small id="pos"></small></header>
+<div id="radarWrap" title="広域都市ブループリントを開く (M)"><canvas id="radar" width="144" height="144"></canvas><span>CAROL 1:1</span></div>
 <nav>
+  <button id="debugBtn" title="全エリア・オブジェクトの意図＆問題点デバッグモード (B)">🔍 デバッグ</button>
   <button id="editBtn" title="ネオ札幌駅・列車をリアルタイム編集 (N)">🛠️ 駅・列車編集</button>
   <button id="time" title="朝 / 夜を切替 (T)">🌙 夜</button>
   <button id="season" title="春 / 夏 / 秋 / 冬を切替 (G)">❄️ 冬</button>
@@ -97,6 +160,63 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 <button id="enter" hidden>🛗 リフト [E]</button>
 <div id="pad"><i></i></div><button id="run">RUN</button>
 <footer id="hint">左で移動　右で視点　RUN 疾走</footer>
+
+<aside id="debugPanel" hidden>
+  <div class="dbg-head">
+    <div>
+      <h3>🔍 3Dオブジェクト意図・問題点デバッグ</h3>
+      <div id="dbgStats">全エリア読み込み中…</div>
+    </div>
+    <button id="dbgCloseBtn" style="padding:4px 9px;font-size:12px">×</button>
+  </div>
+
+  <div class="dbg-toggles">
+    <label><input id="dbgTogglePins" type="checkbox" checked> 3D空間ピン表示</label>
+    <label><input id="dbgToggleBounds" type="checkbox" checked> 実寸バウンディング枠</label>
+    <span style="color:#8ec4ea;font-size:10px">※3D画面クリックで直接選択</span>
+  </div>
+
+  <div class="dbg-editor-box">
+    <div id="dbgSelBadge">エリア • ID</div>
+    <div id="dbgSelMeta">実寸サイズ / 座標</div>
+    <div class="ed-row-2" style="margin-bottom:4px">
+      <div>
+        <div class="dbg-lbl">オブジェクト名称</div>
+        <input id="dbgTitleInput" type="text" maxlength="80">
+      </div>
+      <div>
+        <div class="dbg-lbl">検証ステータス</div>
+        <select id="dbgStatusSelect">
+          <option value="documented">記載済（標準）</option>
+          <option value="edited">✎ コメント編集済</option>
+          <option value="issue">⚠ 問題点・要改善</option>
+          <option value="ok">✓ 実寸・配置確認OK</option>
+        </select>
+      </div>
+    </div>
+    <div class="dbg-lbl"><span>💡 配置・設計の意図（コメント記入・編集可）</span></div>
+    <textarea id="dbgIntentInput" spellcheck="false" placeholder="この建造物・空間の設計意図や配置理由を記入…"></textarea>
+    <div class="dbg-lbl warn"><span>⚠ 問題点・技術的トレードオフ・改善メモ</span></div>
+    <textarea id="dbgIssueInput" spellcheck="false" placeholder="問題点や改善課題があれば記入…"></textarea>
+    <div class="dbg-btn-row">
+      <button id="dbgSaveBtn" type="button">💾 コメントを保存</button>
+      <button id="dbgJumpBtn" type="button">📍 目の前へ移動</button>
+      <button id="dbgResetBtn" type="button">↺ 初期値</button>
+    </div>
+    <div class="dbg-btn-row">
+      <button id="dbgAddPinBtn" type="button">＋ 現在地に新規コメントピン追加</button>
+      <button id="dbgExportBtn" type="button">📄 全件JSON出力</button>
+    </div>
+    <div id="dbgToast" hidden></div>
+  </div>
+
+  <div class="ed-sec">全エリア・全オブジェクト監査一覧（クリックで選択）</div>
+  <div class="dbg-audit-bar">
+    <select id="dbgAreaSelect"></select>
+    <input id="dbgSearch" type="text" placeholder="オブジェクト名・意図・問題点キーワードで検索…">
+  </div>
+  <div id="dbgList"></div>
+</aside>
 
 <aside id="stationEditor" hidden>
   <div class="ed-head">
@@ -117,9 +237,9 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
   </div>
   <div class="ed-row"><label>改札レーン数 <span id="edGatesVal">9</span></label><input id="edGates" type="range" min="5" max="13" step="1"></div>
   <div class="ed-row"><label>1F店舗・キオスク数 <span id="edShopsVal">4</span></label><input id="edShops" type="range" min="2" max="6" step="1"></div>
-  <div class="ed-row"><label>ホーム大屋根アーチ数 <span id="edRibsVal">7</span></label><input id="edRibs" type="range" min="4" max="10" step="1"></div>
+  <div class="ed-row"><label>ホーム大屋根アーチ数 <span id="edRibsVal">8</span></label><input id="edRibs" type="range" min="4" max="10" step="1"></div>
 
-  <div class="ed-sec">4線 近未来列車・ダイヤ編集</div>
+  <div class="ed-sec">4線 近未来列車・ダイヤ編集（実寸24.5m車両）</div>
   <div class="tr-tabs">
     <button class="tr-tab active">1番線</button>
     <button class="tr-tab">2番線</button>
@@ -140,7 +260,7 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
       </select>
     </div>
   </div>
-  <div class="ed-row"><label>巡航速度 <span id="trSpeedVal">281 km/h</span></label><input id="trSpeed" type="range" min="20" max="200" step="2"></div>
+  <div class="ed-row"><label>巡航速度 <span id="trSpeedVal">342 km/h</span></label><input id="trSpeed" type="range" min="20" max="200" step="2"></div>
   <div class="ed-row"><label>停車秒数 (0=ノンストップ通過) <span id="trDwellVal">11秒</span></label><input id="trDwell" type="range" min="0" max="25" step="1"></div>
   <div class="ed-row-2">
     <div class="ed-row"><label>車体カラー</label><input id="trBodyCol" type="color"></div>
@@ -164,7 +284,7 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 <section id="atlas" hidden>
   <div class="atlas-box">
     <div class="atlas-head">
-      <div><small>CAROL ENGINE • SAPPORO 2091 SEAMLESS OPEN WORLD</small><h2>広域都市ブループリント ＆ 立体フロア移動</h2></div>
+      <div><small>CAROL ENGINE • SAPPORO 2091 1:1 HUMAN-SCALE OPEN WORLD</small><h2>広域都市ブループリント ＆ 立体フロア移動</h2></div>
       <button id="back">散策に戻る (ESC)</button>
     </div>
     <div class="atlas-grid">
@@ -175,12 +295,12 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
           <span><b style="background:#ffe29a"></b>大正石造館</span>
           <span><b style="background:#6cf7ff"></b>ガラス摩天楼</span>
           <span><b style="background:#2effd5"></b>近未来構造</span>
-          <span><b style="background:#00e5ff"></b>チカホ階段</span>
+          <span><b style="background:#00e5ff"></b>歩道チカホ出入口</span>
           <span><b style="border:2px solid #ffd66b;background:transparent"></b>屋内/展望</span>
         </div>
       </div>
       <div>
-        <h3 class="sec-title">🗺️ 屋外街区ランドマーク（徒歩でそのまま入館可）</h3>
+        <h3 class="sec-title">🗺️ 屋外街区ランドマーク（すべて実寸・徒歩で入館可）</h3>
         <div id="spots"></div>
         <h3 class="sec-title gold">🏛️ 地下・駅ビル・ホーム・展望階（同一オープンワールド内）</h3>
         <div id="interiors"></div>
