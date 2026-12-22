@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import bpy
 import numpy as np
 from PIL import Image
-from face import sculpt, eyes, paint_skin, paint_eyes
+from face import sculpt, eyes, paint_skin, paint_eyes, fringe_occlusion
 from mathutils import Vector
 
 
@@ -56,21 +56,26 @@ def locks():
         c=mix(c,glint,.28*np.exp(-((u-.24)/.029)**2)+.16*np.exp(-((u-.75)/.018)**2))
         c=mix(c,root,np.maximum(.2-u,u-.74)*1.76)
         if i<4:
-            # Adjacent locks share a broad violet-to-ice gradient. Fine fibres
-            # and a narrower glint run along the local comb direction.
-            v=t+.009*np.sin(u*14)+.006*np.cos(u*23)
-            c=mix(root,top,np.minimum(1,v/.19))
-            c=mix(c,mid,(v-.245)*3.10)
-            c=mix(c,end,(v-.57)*2.4)
-            c=mix(c,glint,.4*np.exp(-((v-.23)/.050)**2))
-            c=mix(c,glint,.46*((v>.209)&(v<.248+.016*np.sin(29*u))&(u>.14)&(u<.9)))
-            c=mix(c,root,.25*np.exp(-((u-.045)/.15)**2)+.23*np.exp(-((u-.965)/.15)**2))
-            c=mix(c,glint,.25*np.exp(-((u-.32)/.038)**2)*np.sin(pi*v))
-            # Tapered streaks break up the wide ribbons without adding geometry.
+            # Soft lacquer, a broken reflection across the crown and a finer
+            # secondary reflection on the lower strands. Keep the edges cool.
+            v=t+.006*np.sin(u*16)+.003*np.cos(u*34)
+            c=mix(root,top,np.minimum(1,v/.21))
+            c=mix(c,mid,(v-.24)*3.35)
+            c=mix(c,end,(v-.54)*2.12)
+            volume=np.sin(np.pi*u)**.8
+            c=mix(c,end,.33*(1-volume)**1.25)
+            c=mix(c,glint,.21*np.exp(-((u-.36+.047*np.sin(t*6))/.16)**2))
+            line=.227+.029*np.sin(7*u)+.015*np.cos(u*18)
+            c=mix(c,glint,.28*np.exp(-((v-line)/.064)**2)*volume)
+            c=mix(c,glint,.64*((v>line-.011)&(v<line+.014+.014*np.cos(44*u)))*volume)
+            c=mix(c,glint,.30*np.exp(-((v-.62-u*.063)/.031)**2)*volume)
+            # Widely separated broken strokes and flyaway wisps of reflected light.
             for j in range(1,10):
-                f=u-j*.1-.021*np.sin(v*5+j)
-                c=mix(c,glint,.24*np.exp(-(f/.009)**2)*np.sin(pi*t))
-                c=mix(c,root,.16*np.exp(-((f-.017)/.013)**2))
+                f=u-j*.094-.030*np.sin(t*6+j*5)
+                strength=.1+.17*np.sin(t*7+j*3.1)**2
+                c=mix(c,glint,strength*np.exp(-(f/.012)**2))
+                c=mix(c,end,.11*np.exp(-((f+.013)/.010)**2))
+            c=mix(c,glint,.39*np.exp(-((u-.70-.06*np.sin(t*5))/.018)**2)*np.sin(pi*t))
         a[:,128*i:128*i+128,:]=c
     return Image.fromarray(np.uint8(a))
 
@@ -107,26 +112,30 @@ def hair_uv(position, u, layer, tail=False):
         t=(1840-z-.115*y+.00085*x*x+3.1*sin(x*.09+y*.044))/314
     return ((layer+.5+.455*u)/8, .986-.972*min(1,max(0,t)))
 
+def crown(a,t,lift=0):
+    """Angle around the head and fraction of the path to the tie. Millimetres."""
+    tilt=.465
+    edge=.99+.07*cos(a)+.055*cos(2*a)
+    b=edge+(pi-.02-edge)*t
+    phase=14*a
+    a+=.17*sin(2*pi*t-.55)*sin(a)+.04*sin(3*a)*sin(b)
+    x=sin(b)*sin(a)
+    z=sin(b)*cos(a)
+    y=cos(b)*cos(tilt)+z*sin(tilt)
+    z=z*cos(tilt)-cos(b)*sin(tilt)
+    swell=sin(b)*(.64*cos(phase*2)+1.95*cos(phase)+1.68*cos(3*a+.7))
+    swell+=lift-5*max(0,1-t*14)
+    return Vector((x*(114+swell),-11+y*(123+swell),1686+z*(132+swell)))
+
 def swept_cap(part):
-    """A single fluted surface from the hairline to the tie, in millimetres."""
-    # Rotated ellipsoid. Longitude follows the pull of the tied hair.
-    tilt=.475
-    cols,rows=112,17
+    """One continuous fluted surface. The root rolls beneath the hairline."""
+    cols,rows=112,18
     for j in range(rows+1):
-        t=j/rows
         for k in range(cols):
             a=2*pi*k/cols
-            edge=1.21+.095*cos(a)+.068*cos(2*a)
-            b=edge+(pi-.02-edge)*t
-            a+=.18*sin(2*pi*t-.55)*sin(a)+.033*sin(3*a)*sin(b)
-            x=sin(b)*sin(a)
-            z=sin(b)*cos(a)
-            y=cos(b)*cos(tilt)+z*sin(tilt)
-            z=z*cos(tilt)-cos(b)*sin(tilt)
-            phase=2*pi*14*k/cols+.41*sin(3*a+t*4)+.26*sin(5*a)
-            swell=sin(b)*(3.7*cos(phase)+1.65*cos(2*phase+.63))
-            p=Vector((x*(113+swell),-11+y*(123+swell),1690+z*(131+swell)))*.001
-            idx=part.add(p,hair_uv(p,sin(.5*phase),0))
+            p=crown(a,j/rows)*.001
+            # Keep the UV along each flute continuous at the rear seam.
+            idx=part.add(p,hair_uv(p,.70*sin(7*a),1))
             if j:
                 nxt=idx+1 if k<cols-1 else idx-k
                 part.faces.append((idx-cols,idx,nxt,nxt-cols))
@@ -171,8 +180,8 @@ def add_head(parent):
     swept_cap(hair)
     for s in (-1,1):
         # The lower locks start inside the volume before separating near the nape.
-        lock(0,[(s*63,38,1751,9,7),(s*86,37,1710,23,18),
-                (s*96,34,1650,14,11),(s*91,33,1608,1,1)],(0,1,0))
+        lock(0,[(s*63,38,1751,9,7),(s*80,40,1710,18,13),
+                (s*89,33,1650,13,9),(s*91,33,1608,1,1)],(0,1,0))
         lock(0,[(s*97,-25,1687,9,5),(s*102,-48,1634,15,8),
                 (s*88,-69,1581,11,7),(s*78,-97,1545,6,3),(s*82,-112,1537,.3,.3)],(0,1,0))
         lock(0,[(s*86,-17,1699,7,6),(s*102,-26,1637,16,7),(s*89,-17,1586,13,9),
@@ -181,44 +190,75 @@ def add_head(parent):
                 (s*74,-72,1556,4,2),(s*76,-67,1545,.3,.3)])
         lock(1,[(s*97,-14,1660,4,3),(s*106,-19,1628,5,4),(s*98,-26,1580,4,3),
                 (s*103,-33,1557,.3,.3)],(0,1,0))
-        # Tuck the locks behind the cheekbone to leave the orbital rim visible.
-        lock(2,[(s*67,62,1743,23,12),(s*92,47,1657,15,9),(s*95,37,1573,14,8),
-                (s*77,56,1494,1,1)])
-        lock(0,[(s*38,60,1771,15,12),(s*80,75,1715,23,14),(s*94,48,1643,15,10),
-                (s*89,42,1569,11,8),(s*75,46,1522+s*23,.5,.5)])
-        lock(3,[(s*98,53,1651,4,3),(s*104,50,1599,5,3),(s*111,62,1558+s*16,.6,.4)])
+        # The two temple sections curve behind the jaw, with one long tapered
+        # lock swinging over the collar. Open a narrow window for the earring.
+        lock(2,[(s*62,60,1755,13,8),(s*83,64,1703,26,14),(s*99,36,1639,16,10),
+                (s*96,40,1568,15,8),(s*77,57,1517,6,4),(s*73,68,1495+s*6,.3,.3)],(0,1,0))
+        lock(0,[(s*36,30,1787,13,6),(s*68,78,1752,23,13),(s*89,71,1693,21,12),
+                (s*102,41,1637,12,9),(s*94,45,1592,13,8),(s*81,72,1544+s*9,6,4),
+                (s*86,80,1527+s*9,.3,.3)],(0,1,0))
+        lock(1,[(s*83,51,1711,9,5),(s*103,48,1672,11,7),(s*111,37,1621,11,6),
+                (s*113,36,1596,6,4),(s*124,39,1581+s*10,.3,.3)],(0,1,0))
+        lock(3,[(s*92,69,1683,2,1),(s*107,55,1658,5,3),(s*109,49,1621,4,3),
+                (s*112,50,1597,2,1),(s*123,48,1587+s*6,.3,.3)],(0,1,0),sides=6)
+        lock(0,[(s*82,73,1680,3,2),(s*92,56,1644,3.2,1.9),(s*86,52,1611,2,1.5),
+                (s*76,61,1587,.4,.3)],sides=6)
+        lock(1,[(s*101,46,1634,3,2),(s*108,49,1589,4,2),(s*93,62,1541,3,1.5),
+                (s*93,73,1517,.4,.3)],sides=6)
         # In-ear receiver, gold setting and ice crystal pendant.
         for c,offset,r in [(2,102,12),(5,105,10),(7,107,8),(6,109,6)]:
             lock(c,[(s*(offset-6),9,1631,r,r),(s*offset,9,1631,r,r),(s*(offset+1),9,1631,r-1,r-1)],(0,1,0),1,12)
         lock(5,[(s*103,13,1614,2,2),(s*108,14,1592,1.2,1.2)],steps=1,sides=5)
         lock(6,[(s*108,14,1595,1,1),(s*109,14,1586,6,6),(s*109,14,1569,.3,.3)],steps=1,sides=5)
-    # An asymmetric part with a loose strand. Leave both brows readable.
-    lock(0,[(-26,-30,1810,15,11),(-21,33,1810,32,15),(-12,77,1790,38,16),(5,106,1745,31,15),
-            (24,112,1706,17,11),(55,100,1673,.3,.3)])
-    lock(0,[(-21,-26,1807,21,11),(-34,24,1807,26,13),(-47,74,1786,32,17),(-54,101,1734,28,17),
-            (-67,89,1692,13,11),(-84,68,1659,.2,.2)])
-    lock(0,[(-8,-12,1812,15,10),(26,34,1805,29,18),(31,68,1790,32,18),(61,96,1746,33,16),
-            (76,89,1702,20,11),(89,60,1659,.4,.4)])
-    lock(0,[(-20,36,1811,15,7),(-29,95,1772,23,16),(-31,115,1736,19,12),
-            (-39,110,1705,17,9),(-69,92,1670,.3,.2)])
-    lock(0,[(-23,62,1799,15,10),(-15,115,1744,16,10),(-5,120,1698,13,8),(9,110,1658,.2,.2)])
-    lock(0,[(-43,74,1784,15,7),(-30,116,1750,11,8),(-16,125,1713,6,5),(-28,111,1671,.3,.3)])
-    lock(3,[(26,86,1774,2,2),(49,108,1745,5,4),(63,112,1716,4,3),(82,93,1685,.3,.3)])
-    lock(0,[(12,74,1792,8,7),(30,107,1742,13,10),(54,112,1708,9,6),(73,94,1656,.4,.3)])
-    lock(0,[(-34,65,1792,10,4),(-54,109,1746,9,7),(-70,98,1688,6,3),(-78,74,1646,.3,.3)])
-    lock(0,[(-14,103,1760,4,4),(4,124,1714,6,4),(17,121,1692,3,3),(40,107,1678,.3,.3)])
+    # Part over her left eye. The underlayers grow from inside the crown.
+    # Each sweep rolls out from the part and bends back in towards the temple.
+    lock(1,[(-11,-5,1797,11,9),(27,34,1802,33,17),(47,76,1779,34,19),
+            (68,91,1741,30,17),(86,75,1697,23,13),(88,46,1643,.3,.3)])
+    lock(0,[(-19,-19,1796,12,8),(-41,30,1802,28,16),(-60,75,1771,31,15),
+            (-65,94,1729,29,17),(-71,88,1689,16,11),(-85,56,1655,.3,.3)])
+    # Soft, high-volume forelock. A gentle reverse curl lifts the end.
+    lock(0,[(-36,-18,1798,10,8),(-23,25,1810,23,14),(-6,77,1797,31,18),
+            (11,110,1761,32,18),(35,118,1728,25,15),(62,99,1702,13,9),
+            (71,82,1674,.3,.3)],steps=4,sides=10)
+    lock(0,[(-13,3,1800,7,5),(-38,45,1809,18,14),(-42,90,1780,25,14),
+            (-36,116,1740,20,14),(-44,113,1709,14,8),(-65,88,1685,.3,.3)],steps=4)
+    lock(1,[(-1,38,1797,12,7),(-13,94,1772,24,13),(-15,112,1733,19,13),
+            (-8,114,1694,12,9),(11,104,1663,.3,.3)])
+    lock(0,[(-30,57,1796,7,4),(-25,96,1778,11,8),(-14,123,1741,13,8),
+            (3,129,1712,12,6),(28,116,1697,5,3),(44,105,1684,.3,.3)],steps=4)
+    lock(0,[(-34,77,1782,4,3),(-24,113,1751,9,6),(-23,124,1720,8,5),
+            (-34,113,1693,4,2),(-35,106,1683,.3,.3)])
+    lock(0,[(8,58,1791,10,6),(38,91,1761,17,9),(62,100,1731,16,9),
+            (81,88,1699,11,6),(86,70,1674,5,3),(82,56,1650,.3,.3)])
+    # Sky blue inlay, and a finer set of split ends crossing the brow.
+    lock(3,[(26,99,1767,1,1),(44,120,1740,4,3),(62,111,1716,4,2),
+            (77,94,1696,.3,.3)],sides=6)
+    lock(0,[(-11,104,1769,2,2),(-2,130,1740,4,2),(19,132,1717,3,1.9),
+            (46,114,1702,2,1),(57,104,1689,.3,.3)],sides=6)
+    lock(0,[(-36,107,1748,2,1),(-49,122,1723,6,3),(-55,114,1692,4,2),
+            (-73,73,1666,.3,.3)],sides=6)
+    lock(1,[(-22,115,1731,2,1),(-18,125,1710,4,2),(-17,117,1686,2,1),
+            (-24,111,1670,.3,.3)],sides=6)
+    lock(0,[(49,97,1740,5,3),(69,111,1719,5,3),(77,100,1690,3,2),
+            (67,89,1668,.3,.3)],sides=6)
     for s in (-1,1):
-        lock(0,[(s*65,81,1748,14,7),(s*80,84,1705,10,6),(s*87,70,1656,7,4),
-                (s*78,60,1615,3,2),(s*80,51,1588,.3,.3)])
-        lock(0,[(s*66,36,1740,6,4),(s*93,45,1702,9,5),(s*103,34,1656,6,4),
-                (s*101,32,1625,3,2),(s*108,22,1605,.3,.3)])
-        # Narrow flyaways trace the sweep into the tie.
-        lock(0,[(s*60,49,1758,5,3),(s*81,34,1765,8,4),(s*96,-20,1759,8,4),
-                (s*76,-91,1760,6,3),(s*15,-130,1754,.4,.3)],(0,0,1))
-        lock(0,[(s*76,48,1707,5,4),(s*102,25,1715,7,4),(s*112,-21,1703,7,4),
-                (s*94,-81,1706,5,3),(s*43,-118,1737,.4,.3)],(0,0,1))
-        lock(0,[(s*89,42,1685,3,2),(s*111,11,1683,4,3),(s*115,-26,1680,4,2.7),
-                (s*101,-76,1692,3,2),(s*56,-108,1723,.4,.3)],(0,0,1))
+        # The main form carries the volume. Fine offsets follow the pull of
+        # the comb, with the ends turning towards the high tie.
+        def swept(points,layer=0):
+            guide=[(*crown(s*a,t,h),w,d) for a,t,h,w,d in points]
+            lock(layer,guide,(0,0,1),steps=3,sides=6)
+        swept([(.65,.02,-6,3,2),(.77,.20,1,6,3),(.79,.43,1,7,3),
+               (.74,.63,3,4,2),(.86,.90,-2,.3,.3)])
+        swept([(1.1,.03,-7,4,2),(1.13,.18,-2,11,5),(1.16,.38,0,9,4),
+               (1.07,.56,2,5,3),(.93,.75,3,.3,.3)])
+        swept([(1.4,.07,-5,3,2),(1.36,.26,-1,7,3),(1.28,.44,3,4,2),
+               (1.25,.56,4,2,1),(1.15,.67,5,.3,.3)],1)
+        swept([(1.52,.03,-4,4,2),(1.53,.18,-1,9,5),(1.57,.42,-2,12,5),
+               (1.48,.61,1,6,2),(1.29,.77,-2,.3,.3)])
+        swept([(1.74,.04,-5,3,2),(1.75,.21,1,4,2),(1.71,.37,1,5,2),
+               (1.61,.57,1,.3,.3)],1)
+        swept([(1.9,.13,-6,2,1),(1.95,.30,1,4,1.5),(1.92,.51,2,3,2),
+               (1.7,.68,-1,.3,.3)])
     # Snow star hair pin in a gilt double chevron frame.
     for j in (0,1):
         lock(5,[(-74,110,1699+j*13,2,2),(-103,77,1711+j*13,2,2)],(0,0,1),1)
@@ -236,6 +276,7 @@ def add_head(parent):
     lock(0,[(-19,-5,1804,4,3),(-12,18,1832,4,3),(8,44,1844,3.4,2),(35,59,1839,2,1.5),(55,64,1820,.3,.3)],steps=5)
     lock(0,[(50,41,1768,4,3),(75,36,1787,2.5,1.5),(94,-11,1786,1.8,1.1),(101,-50,1765,.3,.3)])
     hair.finish()
+    fringe_occlusion(hair,head)
 
     # Flexible high tail. The longest locks arc away from the collar.
     tail=Part('RelayPony',(0,-.138,1.757),head,mat)

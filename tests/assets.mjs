@@ -71,6 +71,22 @@ function inspect(name) {
       assert.equal(pos.type, 'VEC3');
       assert.equal(doc.accessors[p.attributes.NORMAL].count, pos.count);
       assert.equal(doc.accessors[p.attributes.TEXCOORD_0].count, pos.count);
+      if(name==='courier' && ['RelayHead','RelayEyes'].includes(n.name)){
+        // A disconnected Blender color node can leave a synthetic all-white
+        // COLOR_0 while the actual hair shadow is silently written to COLOR_1.
+        const col=doc.accessors[p.attributes.COLOR_0];
+        assert.equal(col.count,pos.count);
+        assert.equal(col.type,'VEC4');
+        assert.equal(col.componentType,5123);
+        const rgba=view(col.bufferView);
+        let hasShade=false;
+        for(let j=0;j<col.count;j++){
+          const at=(col.byteOffset??0)+j*(doc.bufferViews[col.bufferView].byteStride??8);
+          if(rgba.readUInt16LE(at+2)<60000)hasShade=true;
+          assert.equal(rgba.readUInt16LE(at+6),65535);
+        }
+        assert(hasShade,n.name+' missing baked fringe light');
+      }
       const indices = doc.accessors[p.indices];
       assert(indices.count > 0 && indices.count % 3 === 0);
       const indexBytes = view(indices.bufferView);

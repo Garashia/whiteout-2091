@@ -1275,6 +1275,58 @@ export function start() {
       }`
   })));
 
+  // Portrait mode renders only the courier at high resolution. An opaque
+  // black clear and toon.js' zero-alpha ink give inverse coverage after the
+  // multisample resolve. Composite in linear light, keeping partial pixels
+  // along eyelashes, fine hair and the silhouette instead of clipping them.
+  const portraitPost = new T.Scene();
+  const portraitBlack = new T.Color(0);
+  const subject = {value: null};
+  let portraitBuffer = null;
+  portraitPost.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: {subject, backgroundImage: fx.img, px: fx.px},
+    vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
+    fragmentShader: `
+      varying vec2 v;
+      uniform sampler2D subject, backgroundImage;
+      uniform vec2 px;
+      void main() {
+        vec4 fg = texture2D(subject, v);
+        vec3 color = fg.rgb * .94;
+        if (fg.a > 0.) {
+          // Bilinear taps approximate a separable five-pixel Gaussian on
+          // the small background. No halo from sampling the foreground.
+          vec3 sum = vec3(0.);
+          for (int y=-1; y<=1; ++y) for (int x=-1; x<=1; ++x) {
+            vec2 o = vec2(float(x), float(y));
+            float weight = (x==0 ? .5 : .25) * (y==0 ? .5 : .25);
+            sum += texture2D(backgroundImage,v+1.4*px*o).rgb * weight;
+          }
+          color += fg.a * sum * (.58 - .58*dot(v-.5,v-.5));
+        }
+        gl_FragColor=vec4(color,1.);
+        #include <colorspace_fragment>
+      }`
+  })));
+
+  function drawPortrait() {
+    // Layer 1 includes all real scene lights, but no city geometry.
+    const sky = scene.background;
+    const mask = camera.layers.mask;
+    player.visible = false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    player.visible = true;
+    camera.layers.set(1);
+    scene.background = portraitBlack;
+    renderer.setRenderTarget(portraitBuffer);
+    renderer.render(scene, camera);
+    camera.layers.mask = mask;
+    scene.background = sky;
+    renderer.setRenderTarget(null);
+    renderer.render(portraitPost, flat);
+  }
+
   // ---------------------------------------------------------------------------
   // 7. TIME (朝/夜) & SEASON (春/夏/秋/冬) ENVIRONMENT CONTROLLER
   // ---------------------------------------------------------------------------
@@ -1350,8 +1402,13 @@ export function start() {
   function setPortrait(on) {
     portrait = on && !state.ridingTrain;
     if (portrait) {
-      orbit = .39; zoom = .093; elevation = 0;
+      orbit = .39; zoom = camera.aspect < .78 ? .028 : .093; elevation = 0;
       $('elevation').textContent = angles[0][0];
+    }
+    if (!portrait && portraitBuffer) {
+      portraitBuffer.dispose();
+      portraitBuffer = subject.value = null;
+      resize();
     }
     $('portrait').setAttribute('aria-pressed', String(portrait));
     $('portrait').textContent = portrait ? '戻る' : '人物';
@@ -1581,10 +1638,22 @@ export function start() {
     const s = Math.min(1.5, devicePixelRatio, Math.sqrt(budget / Math.max(1, innerWidth * innerHeight)));
     const w = Math.max(2, Math.round(innerWidth * s));
     const h = Math.max(2, Math.round(innerHeight * s));
-    renderer.setSize(w, h, false);
-    target.setSize(w, h);
-    fx.px.value.set(1 / w, 1 / h);
-    camera.aspect = w / h;
+    if (portraitBuffer) {
+      const area = Math.max(1, innerWidth * innerHeight);
+      const pixels = light ? 820000 : quality === 2 ? 1450000 : 1100000;
+      const scale = Math.min(2, Math.sqrt(pixels / area));
+      const output = Math.min(scale, Math.max(1, devicePixelRatio));
+      const width = Math.max(2, Math.round(innerWidth * output));
+      const height = Math.max(2, Math.round(innerHeight * output));
+      renderer.setSize(width, height, false);
+      portraitBuffer.setSize(Math.max(2, Math.round(innerWidth * scale)), Math.max(2, Math.round(innerHeight * scale)));
+      target.setSize(Math.max(2, Math.round(w * .47)), Math.max(2, Math.round(h * .47)));
+    } else {
+      renderer.setSize(w, h, false);
+      target.setSize(w, h);
+    }
+    fx.px.value.set(1 / target.width, 1 / target.height);
+    camera.aspect = canvas.width / canvas.height;
     camera.updateProjectionMatrix();
   }
 
@@ -1869,7 +1938,15 @@ export function start() {
     }
     if (paused) return;
 
-    if (!quality && !light) {
+    if (portrait && !portraitBuffer && player.getObjectByName('RelayHead')) {
+      const samples = Math.min(renderer.capabilities.maxSamples, 4);
+      portraitBuffer = new T.WebGLRenderTarget(1, 1, {samples});
+      subject.value = portraitBuffer.texture;
+      player.traverse(o => o.layers.enable(1));
+      scene.traverse(o => { if (o.isLight) o.layers.enable(1); });
+      resize();
+    }
+    if (!portrait && !quality && !light) {
       slow = frameMs > 38 ? slow + 1 : Math.max(0, slow - 1);
       if (slow > 18) detail(true);
     }
@@ -1906,8 +1983,7 @@ export function start() {
     }
     player.visible = portrait || dist > 1.0;
     fx.portrait.value=portrait;
-    const fov=portrait?30:70;
-    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+    let fov=portrait?30:70;
 
     // True 1:1 human eye height = 1.72m above floor!
     camera.position.set(state.x + sn * dist, state.y + 1.72 + dist * 0.175, state.z + cs * dist);
@@ -1915,20 +1991,30 @@ export function start() {
     if(portrait){
       const angle=facing+Math.PI+orbit;
       const h=1.655-.74*zoom;
-      const radius=(.98+3.1*zoom)*Math.max(1,.78/camera.aspect);
+      // Keep the face close on tall phones without cropping the boots when
+      // zoomed out. These two framings need different aspect corrections.
+      const close=.98*Math.max(1,.46/camera.aspect);
+      const far=4.08*Math.max(1,.78/camera.aspect);
+      const radius=close+(far-close)*zoom;
       const tx=Math.sin(angle),tz=Math.cos(angle);
       let safe=radius;
-      for(let d=.24;d<radius;d+=.12){
-        const x=state.x+tx*d,z=state.z+tz*d;
-        if(!isClearHorizontal(x,state.y,z,.13)||blocked(x,state.y,z,.13)){
-          safe=Math.max(.5,d-.12);break;
+      // Check the endpoint as well as the boom. Leave room for the near
+      // plane even when the player is standing against a shop window.
+      for(let d=.24;d<radius+.12;d+=.12){
+        const r=Math.min(d,radius);
+        const x=state.x+tx*r,z=state.z+tz*r;
+        const y=state.y+Math.max(-.3,h+angles[elevation][1]*r-1.45);
+        if(!isClearHorizontal(x,y,z,.14)||blocked(x,y,z,.14)){
+          safe=Math.max(.28,r-.12);break;
         }
       }
+      if (safe < close) fov=Math.min(75,2*Math.atan(Math.tan(Math.PI/12)*close/safe)*180/Math.PI);
       // Clamp the low camera above ground as we pull back to a full shot.
       const eyeHeight=Math.max(.15,h+angles[elevation][1]*safe);
       camera.position.set(state.x+tx*safe,state.y+eyeHeight,state.z+tz*safe);
       camera.lookAt(state.x,state.y+h,state.z);
     }
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
@@ -1964,10 +2050,14 @@ export function start() {
     const posLabel = `${ns}${ew}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
-    renderer.setRenderTarget(target);
-    renderer.render(scene, camera);
-    renderer.setRenderTarget(null);
-    renderer.render(post, flat);
+    if (portraitBuffer) {
+      drawPortrait();
+    } else {
+      renderer.setRenderTarget(target);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(post, flat);
+    }
 
     radar?.drawMini(state.x, state.y, state.z, yaw);
   }
@@ -1979,13 +2069,15 @@ export function start() {
   }
   // A shareable vantage point can select only a known walkable position.
   // No synthetic clicks or audio activation on a direct page load.
-  const start=spotsById.get(new URLSearchParams(location.search).get('spot'));
+  const query=new URLSearchParams(location.search);
+  const start=spotsById.get(query.get('spot'));
   if(start){
     Object.assign(state,{x:start.x,y:start.y,z:start.z});
     yaw=facing=start.yaw;pitch=start.pitch;
     third=false;
     $('view').textContent='一人称';
   }
+  if (query.get('camera')==='portrait') setPortrait(true);
   const gameLoop = new GameLoop(update, render, 60);
   gameLoop.start();
 }

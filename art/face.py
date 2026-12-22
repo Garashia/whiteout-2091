@@ -9,21 +9,20 @@ from mathutils import Vector
 import numpy as np
 from PIL import Image, ImageDraw
 
-CHIN=1537
-# z, half-width at cheek, front plane, depth of widest point, back of head.
-# The jaw rolls under earlier than the cheek. Keep a little return under the lip.
+CHIN=1542
+# z, half-width, front, depth of widest point and occipital surface.
+# The chin rolls into a curved jaw. The skin at the corners of the mouth
+# recedes without flattening the underside of the nose or the cheekbones.
 PROFILE=[
-    (0,2,75,73,70),(1.8,10,80,70,58),(5,17,81,68,46),
-    (11,27,83,63,30),(18,38,84.6,58,17),(24,47,85,52,7),
-    (29,54,87,47,-3),(33,58,90.6,44,-11),(37,61,92.7,42,-17),
-    (41,64,91.8,40,-23),(44,66,93.9,38,-28),(49,69,94,36,-38),
-    (54,72,93.1,34,-47),(62,77,92.8,32,-60),(69,80,93,30,-69),
-    (78,83,94,27,-77),(90,85.6,95,24,-87),(98,86.7,95,22,-94),
-    (109,87.5,94,20,-104),(120,88.8,95,18,-109),(130,91,98,16,-113),
-    (143,92.8,102,14,-116),(161,94.4,104,9,-118),
-    (180,95.1,99,4,-118),(200,93,91,0,-114),(221,86,79,-4,-108),
-    (241,72,63,-9,-96),(256,53,40,-13,-76),(265,30,14,-16,-52),
-    (268,4,-13,-18,-22)]
+    (0,2,71,69,67),(1,7,77,67,57),(4,14.6,81.4,64,42),
+    (9,24.4,83.6,60,24),(15,34.2,84.2,56,8),(21,44,84,51,-6),
+    (26,51,84.2,46,-16),(33,59.5,85.7,42,-26),(41,66.4,88.6,37,-35),
+    (51,73.2,90.5,34,-49),(62,78.4,91.1,31,-63),(72,81.7,92.3,29,-73),
+    (85,84.8,94.1,25,-85),(98,86.8,94.7,22,-98),(108,87.6,94.5,20,-104),
+    (122,89.9,96.2,17,-111),(138,92.8,101.4,14,-116),
+    (156,94.4,104,9,-118),(175,95.1,99,4,-118),(195,93,91,0,-114),
+    (216,86,79,-4,-108),(236,72,63,-9,-96),(251,53,40,-13,-76),
+    (260,30,14,-16,-52),(263,4,-13,-18,-22)]
 HEIGHT=[row[0] for row in PROFILE]
 
 def limit(x):
@@ -53,66 +52,78 @@ def depth(x,z):
     x=abs(x)
     width,fore,side,_=profile(z)
     t=limit(x/width)
-    power=.75+.21*gaussian(z-43,25)+.32*gaussian(z-112,21)
-    d=side+(fore-side)*max(0,1-t*t)**(power/2)
-    # Brow plane and shallow orbit. Curve accelerates around the temporal edge.
-    d+=2.2*gaussian(x-32,29)*gaussian(z-135,10)
-    d-=2.25*gaussian(x-34,24)*gaussian(z-112,13)
-    d+=4.6*gaussian(x-50,25)*gaussian(z-84,17)
-    # Continuous bridge, alar plane, soft tip and underside.
-    d+=gaussian(x,12.5)*(9.7*gaussian(z-86,20)+3.1*gaussian(z-104,26))
-    d+=gaussian(x,10.5)*(7.45*gaussian(z-77,8)-1.0*gaussian(z-65,4))
-    d+=gaussian(x-7,5)*2.1*gaussian(z-72,5)
-    # Project only the lip centre. Keep some substance under both corners.
-    d-=2.65*gaussian(x-21,13)*gaussian(z-43,9)
+    # Continuous temple turn, shallow orbital socket and malar fat pad.
+    q=2.22+.21*gaussian(z-103,27)-.39*gaussian(z-30,30)
+    d=side+(fore-side)*max(0,1-t**q)**.55
+    d+=2.55*gaussian(x-36,28)*gaussian(z-125,11)
+    d-=3.45*gaussian(x-38,22)*gaussian(z-104,13)
+    d+=3.45*gaussian(x-49,26)*gaussian(z-78,19)
+    # Bridge, rounded tip, underside and alar wings.
+    d+=gaussian(x,13)*(9.8*gaussian(z-82,21)+3.45*gaussian(z-95,25))
+    d+=gaussian(x,10.8)*(6.25*gaussian(z-71.7,8.5)-1.03*gaussian(z-60,5))
+    d+=gaussian(x-7.8,5.8)*2.55*gaussian(z-67.5,4.7)
+    d-=gaussian(x-4.8,2.5)*1.23*gaussian(z-64,1.75)
+    # Bow, vermilion border and the soft transition from the lip to the chin.
+    d+=gaussian(x,17)*(3.1*gaussian(z-41.8,5.1)+2.36*gaussian(z-34.8,4.58))
+    d-=gaussian(x,14)*1.03*gaussian(z-38.9,1.6)
+    d-=2.85*gaussian(x-21,11)*gaussian(z-40,10)
+    d-=gaussian(x,14)*1.16*gaussian(z-26.8,4.8)
     return d
 
 def paint_skin():
-    n=1280
+    n=1536
     y,x=np.mgrid[:n,:n].astype('f')
-    x=(x-n/2)/5
-    z=(n-y)/5-18
+    x=x/6-128
+    z=(n-y)/6-18
     a=np.abs(x)
-    rgb=np.zeros((n,n,3),'f')+[255,230,214]
-    def brush(amount,color):
-        rgb[:]+=amount[...,None]*np.array(color)
+    rgb=np.full((n,n,3),[255,230,211],dtype='f')
+    def paint(amount,color):
+        rgb[:]+=np.clip(amount,0,1)[...,None]*(np.array(color,dtype='f')-rgb)
     def spot(cx,cz,w,h):
         return np.exp(-(((a-cx)/w)**2+((z-cz)/h)**2))
-    brush(np.clip((a-34)/70,0,1)**2,(-7,-32,-21))
-    brush(np.clip((z-120)/46,0,1),(-5,-41,-25))
-    brush(spot(56,87,23,14),(-1,-40,-21))
-    brush(spot(44,82,15,8),(0,-6,-4))
-    brush(spot(47,124,28,9),(-6,-22,-14))
-    brush(spot(0,2,58,7),(-2,-17,-7))
-    brush(spot(41,128,26,10),(-12,-43,-33))
-    brush(spot(44,101,24,6),(-3,-10,-6))
-    brush(spot(2,72,12,7),(-3,-26,-13))
-    brush(spot(0,43,23,8),(-2,-14,-9))
-    brush(spot(0,34,8,1.35),(-7,-20,-14))
-    brush(spot(0,15,20,10),(0,6,5))
-    brush(spot(59,77,9,3),(0,9,7))
-    # Lip glaze and a tapered, slightly asymmetric smile.
-    seam=42.8+2.85*(a/19)**2+.24*np.sin(.22*x)+.35*np.exp(-(a/3.9)**2)
-    lip=np.clip((20-a)/6,0,1)
-    brush(lip*np.exp(-((z-seam-1.5)/2.1)**2),(-5,-35,-24))
-    brush(lip*np.exp(-((z-seam+2.5)/3.3)**2),(-2,-24,-14))
-    brush(lip*np.exp(-((z-seam)/.72)**2),(-122,-134,-121))
-    brush(spot(18,45,1.8,1.35),(-53,-59,-46))
-    brush(spot(0,37.8,5,.77),(0,21,23))
-    # Soft under-plane of the nose, not a white dot at the tip.
-    brush(spot(5,71,2.05,1.14),(-40,-48,-36))
-    brush(spot(0,70,3.2,1.25),(-5,-17,-12))
-    brush(np.exp(-(((x+2)/1.42)**2+((z-79)/1.42)**2)),(0,28,37))
-    brush(np.exp(-(((x+60)/1.03)**2+((z-91)/1.08)**2)),(-147,-128,-103))
+    # Warm side planes, cooler reflected light along the jaw. The pink
+    # half-tone follows the cheekbone rather than a horizontal airbrush band.
+    paint(((a-26)/74)**2*.78,(231,142,130))
+    paint(spot(0,1,74,11)*.44,(255,181,160))
+    paint(spot(23,57,37,45)*.53,(255,240,221))
+    paint((z-106)/45,(224,137,130))
+    paint(spot(55,82,25,13)*.63,(249,161,153))
+    paint(spot(53,84,17,7)*.29,(255,161,165))
+    paint(spot(60,69,13,8)*.46,(255,233,208))
+    paint(spot(45,115,29,12)*.70,(213,113,118))
+    paint(spot(42,119,18,4)*.66,(255,193,157))
+    paint(spot(46,97,26,9)*.51,(242,159,147))
+    paint(spot(40,89,19,2.5)*.38,(255,240,211))
+    paint(spot(0,86,10,15)*.55,(255,244,225))
+    paint(spot(0,69,10,7)*.21,(251,155,141))
+    paint(spot(0,63,6.1,1.86)*.26,(216,117,107))
+    paint(spot(0,39,22,7)*.34,(255,180,159))
+    paint(spot(0,28,8.1,1.64)*.28,(211,123,104))
+    paint(spot(0,16,17,8)*.6,(255,244,220))
+    # Lip line thins towards the centre and curls upward at the corners.
+    q=a/22
+    seam=38.9+3.2*q**3.4+.38*np.sin(x*.12)+.38*np.exp(-(a/3.7)**2)
+    lip=np.clip((22-a)/9,0,1)
+    paint(lip*np.exp(-((z-seam-1.33)/1.76)**2)*.47,(215,116,114))
+    paint(lip*np.exp(-((z-seam+2.9)/2.86)**2)*.64,(250,149,142))
+    paint(lip*np.exp(-((z-seam+4.14)/1.11)**2)*.55,(255,219,194))
+    lineWeight=(.21+.76*np.exp(-((a-15)/8.2)**2))
+    paint(np.clip((22-a)/3,0,1)*np.exp(-((z-seam)/lineWeight)**2)*.96,(96,44,61))
+    paint(spot(19.35,41.12,1.95,1.1)*.88,(126,58,69))
+    paint(spot(0,64,2.72,.74)*.44,(174,87,76))
+    paint(np.exp(-(((x+2.4)/2.08)**2+((z-72.6)/1.7)**2)),(255,252,236))
+    paint(np.exp(-(((x+61)/1.15)**2+((z-85)/1.16)**2)),(99,43,63))
     img=Image.fromarray(np.uint8(np.clip(rgb,0,255)))
     draw=ImageDraw.Draw(img)
     def line(points,color,w):
-        draw.line([(round(640+x*5),round(1190-z*5)) for x,z in points],color,width=w,joint='curve')
-    for s in [-1,1]:
+        draw.line([(round(768+x*6),round(1428-z*6)) for x,z in points],color,width=w,joint='curve')
+    for s in (-1,1):
         for j in range(4):
-            line([(s*(51+j*3),85+j*.47),(s*(53+j*3),88+j*.47)],'#ed9997',2)
-        line([(s*55,94),(s*58,94.8)],'#fff2dd',3)
-    line([(-8,38.3),(-3,37.8),(2,37.9)],'#fff6ec',4)
+            line([(s*(46+j*3.15),79+j*.64),(s*(47.9+j*3.15),82.5+j*.64)],'#ee9391',2)
+        line([(s*54,87),(s*56,87.5)],'#ffe8ce',5)
+        line([(s*57,87.9),(s*57.7,87.9)],'#fff3dc',4)
+    line([(-8,35.2),(-4,34.7),(-1,34.65)],'#fff7e8',5)
+    line([(1,34.64),(2,34.7)],'#fff0d5',4)
     return img
 
 def skin_uv(x,z):
@@ -123,12 +134,15 @@ def point(x,d,z):
 
 def sculpt(part):
     # Densify around the mouth, lower face and orbital silhouette.
-    rings=sorted(set(HEIGHT+list(range(4,135,4))+list(range(140,255,11))))
-    sides=80
+    rings=sorted(set(HEIGHT+list(range(4,135,4))+list(range(140,245,12))+list(range(26,45))+list(range(61,76,2))))
+    sides=104
     for j,z in enumerate(rings):
         width,f,side,back=profile(z)
         for i in range(sides):
             a=2*pi*i/sides
+            # Concentrate samples on the lips and nose. Keep the temple
+            # silhouette round instead of subdividing the hidden occiput.
+            a-=.36*sin(a)+.085*sin(2*a)*gaussian(z-55,41)
             x=sin(a)*width
             c=cos(a)
             if c>=-1e-8:
@@ -171,53 +185,58 @@ def sculpt(part):
         z-=CHIN
         jaw=gaussian(z-39,32)*smooth((z+5)/20)
         # Change the silhouette a few mm without dragging the eye surface.
-        oblique.data[i].co.x-=x*.052*jaw*gaussian(d-25,33)/1000
+        oblique.data[i].co.x-=x*.036*jaw*gaussian(d-25,33)/1000
         oblique.data[i].co.y-=.0014*gaussian(z-44,12)*gaussian(x,23)*smooth((d-34)/40)
         rise.data[i].co.z+=.004*gaussian(z,27)
         down.data[i].co.z-=.003*gaussian(z,23)
-        smile.data[i].co.z+=.0027*gaussian(abs(x)-18,9)*gaussian(z-44,10)*smooth((d-48)/24)
+        smile.data[i].co.z+=.0027*gaussian(abs(x)-20,9)*gaussian(z-40,10)*smooth((d-48)/24)
     return obj
 
 def paint_eyes():
-    """A shared light direction across both irises. Lower strip is a line palette."""
+    """Teal iris, dark limbal ring and a crescent of reflected winter light."""
     h,w=512,1280
     y,x=np.mgrid[:h,:w].astype('f')
     x=x/8-80
     z=142-y/8
-    sx=x-np.where(x<0,-38,38)
-    dz=z-109.7
-    r=np.hypot(sx/13.5,dz/14.4)
+    sx=x-np.where(x<0,-37.35,37.35)
+    dz=z-104.
+    r=np.hypot(sx/13.54,dz/14.58)
     angle=np.arctan2(dz,sx)
-    rgb=np.zeros((h,w,3),'f')+[255,250,246]
+    rgb=np.full((h,w,3),[255,250,241],dtype='f')
     def blend(amount,color):
-        rgb[:]+=np.clip(amount,0,1)[...,None]*(np.array(color)-rgb)
+        rgb[:]+=np.clip(amount,0,1)[...,None]*(np.array(color,dtype='f')-rgb)
     def spot(dx,dy,a,b):
         return ((sx-dx)/a)**2+((dz-dy)/b)**2
-    iris=r<1.
-    blend((z-109)/9,[193,182,202])
-    blend(iris,[34,29,59])
-    blend((r<.907),[37,57,97])
-    blend((r<.86)*(.53-dz/10),[5,154,170])
-    blend((r<.79)*(-.1-dz/10),[97,252,224])
-    blend((r<.82)*(r>.47)*(.4-dz/9)*(.17+.14*np.sin(26*angle)+.09*np.sin(41*angle)),[203,255,229])
-    blend((r<.71)*(r>.58)*(-dz/12),[175,255,210])
-    blend(spot(0,1,6.45,9.45)<1,[19,29,62])
-    blend(spot(0,2,4.2,7.1)<1,[23,20,48])
-    blend(iris*(dz-2)/7,[31,23,63])
-    blend(.49*np.exp(-spot(5,6,4.8,5)),[98,186,255])
-    blend(.85*np.exp(-spot(-4,-9,5,2)),[187,255,218])
-    blend(iris*(spot(-8,1,2.6,1)<1)*.82,[127,172,255])
-    blend(spot(5,5,2.65,2.98)<1,[255,255,254])
-    blend(spot(8.55,1.3,.94,.97)<1,[255,254,248])
-    blend(spot(-6.9,-7.6,1.35,1.42)<1,[255,234,161])
-    blend(spot(-4.4,-9.8,.78,.74)<1,[255,255,255])
-    for i,color in enumerate([[37,24,47],[109,64,75],[99,67,91],[201,116,110],[249,202,176]]):
+    # Upper-lid shadow falls on the cornea and the whites.
+    blend((z-101)/10,[183,164,191])
+    blend((np.abs(sx)-15)/10,[236,180,176])
+    iris=r<1
+    blend(iris,[40,26,57])
+    blend((r<.924),[28,63,94])
+    blend((r<.855)*(.76-dz/14),[16,149,160])
+    blend((r<.81)*(.27-dz/12),[40,228,201])
+    streak=(.22+.16*np.sin(29*angle+r*.56)+.10*np.cos(49*angle)+.07*np.cos(81*angle))
+    blend((r<.86)*(r>.42)*(.56-dz/17)*streak,[200,255,226])
+    blend((r<.73)*(r>.62)*(-dz/10),[236,255,191])
+    blend((r<.59)*(r>.48)*.62,[9,111,156])
+    blend(spot(0,.95,6.2,9.3)<1,[19,36,69])
+    blend(spot(0,1.8,4.85,7.5)<1,[25,20,52])
+    blend(iris*(dz-.6)/7,[37,25,66])
+    blend(iris*np.exp(-spot(-7,4.5,5.8,4.6))*.63,[90,179,248])
+    blend(iris*np.exp(-spot(2,8,8,3))*.45,[160,95,220])
+    blend(iris*np.exp(-spot(4,-8.6,6,2.5))*.6,[182,255,186])
+    blend(iris*(spot(8,-2,3.54,1.25)<1)*.78,[96,203,255])
+    blend(spot(-5.65,4.26,2.93,2.94)<1,[255,255,255])
+    blend(spot(-10,1,1.02,1.04)<1,[255,254,248])
+    blend(spot(7.3,-6.08,1.28,1.4)<1,[255,247,191])
+    blend(spot(5.3,-8.4,.72,.73)<1,[255,255,248])
+    for i,color in enumerate([[38,21,46],[123,57,73],[84,52,81],[191,104,99],[253,196,163]]):
         rgb[-80:,256*i:256*(i+1)]=color
     return Image.fromarray(np.uint8(np.clip(rgb,0,255)))
 
 def eyes(part):
     closed=[]
-    for s in [-1,1]:
+    for s in (-1,1):
         def add(x,z,end,offset,uv,bulge=0):
             x*=s
             closed.append(point(x,depth(x,end)+offset,end))
@@ -226,24 +245,28 @@ def eyes(part):
             for a,b,c,d in zip(left,left[1:],right,right[1:]):
                 part.faces.append((a,b,d,c) if s>0 else (a,c,d,b))
         def aperture(u):
-            arch=sin(pi*u)**.82
-            base=104.8+6.6*u
-            top=base+(13.9+.6*u)*arch
-            low=base-(9.2+2.9*u)*arch
-            shut=base-6.7*arch
+            # Outer canthus upturned, a flatter arc over the pupil and a
+            # nearly horizontal lower lid. Keep the iris tucked under both.
+            arch=sin(pi*u)**.78
+            base=100.6+6.26*u
+            top=base+13.61*arch*(1-.215*u)+.59*sin(pi*u*2)
+            low=base-(9.35+3.6*u)*arch
+            shut=base-5.35*arch
             return top,low,shut
-        for i in range(37):
-            u=i/36
-            x=16.5+46.5*u
+        def eyeX(u):
+            return 14.7+49.2*u
+        for i in range(49):
+            u=i/48
+            x=eyeX(u)
             top,low,shut=aperture(u)
             column=[]
-            for j in range(9):
-                v=j/8
+            for j in range(13):
+                v=j/12
                 z=low*(1-v)+top*v
-                column.append(add(x,z,shut,.77,(.5+s*x/160,(z-78)/64),1.9*sin(pi*u)*sin(pi*v)))
+                column.append(add(x,z,shut,.77,(.5+s*x/160,(z-78)/64),3.3*sin(pi*u)*sin(pi*v)))
             if i:strip(previous,column)
             previous=column
-        def line(fn,ink,offset=1.35,steps=36):
+        def line(fn,ink,offset=1.35,steps=42):
             for i in range(steps+1):
                 x,z,width,end,endwidth=fn(i/steps)
                 column=[add(x,z+t*width,end+t*endwidth,offset,((ink+.5)/5,.078)) for t in (-.5,.5)]
@@ -251,39 +274,86 @@ def eyes(part):
                 previous=column
         def upper(u):
             top,_,shut=aperture(u)
-            w=.25+4.45*sin(pi*u*.73)**1.38+1.85*u**4
-            return 16.5+46.5*u,top+.29*w,w,shut,3.15*sin(pi*u*.86)+.24
+            w=.25+4.44*sin(pi*u*.69)**1.18+2.4*u**5
+            return eyeX(u),top+.345*w,w,shut,3.26*sin(pi*u*.86)+.26
         def lower(u):
             _,low,shut=aperture(u)
-            w=.38+1.67*u**5
-            return 16.5+46.5*u,low-.12,w,shut,w*.5
+            w=.19+.54*(1-u)**8+.96*u**3+1.42*u**10
+            return eyeX(u),low-.12,w,shut,w*.48
         def brow(u):
-            w=3.15*(1-u**2.8)*smooth(u*7)+.22
-            z=132.9+3.7*sin(pi*u*.88)+2.85*u+s*.68
-            return 16+47*u,z,w,z-.85,w
+            w=3.73*(1-u**2.64)*smooth(u*7)+.29
+            z=126.7+5.85*sin(pi*u*.94)+2.85*u+s*.74
+            return 15+49*u,z,w,z-.84,w
         def fold(t):
-            u=.025+.8*t
-            z=aperture(u)[0]+6+1.4*t
-            w=1.10*sin(pi*t)
-            return 16.5+46.5*u,z,w,z-6,w*.36
+            u=.046+.815*t
+            z=aperture(u)[0]+5.85+2.45*t
+            w=1.06*sin(pi*t)**.54
+            return eyeX(u),z,w,z-5,w*.23
         line(lower,1,1.2)
-        line(upper,0,1.55)
+        line(upper,0,1.65)
         line(fold,3)
         line(brow,2)
-        for u,length,rise,w in [(1,7,10,6.6),(.954,6,10,3.7),(.889,4,7.9,2.4)]:
+        # Contour sweeps out into three tapered points. Separate the lower
+        # lashes from their warm waterline so the bottom does not read as ink.
+        for u,length,rise,w in [(1,8.4,5.8,7.37),(.955,6.28,8.27,3.55),(.899,4.24,7.32,2.62)]:
             x,z,_,end,_=upper(u)
             def wing(t):
-                return (x+length*t,z+rise*t*t,w*(1-t),end+rise*.48*t*t,w*.49*(1-t))
-            line(wing,0,1.61,8)
-        # Lip of the lower lid, cropped under the iris to keep the line light.
+                return (x+length*t,z+rise*t*t,w*(1-t),end+rise*.43*t*t,w*.48*(1-t))
+            line(wing,0,1.72,10)
+        for u in [.849,.905,.955]:
+            x,z,_,end,_=lower(u)
+            def lash(t):
+                return x+2.65*t,z-2*t,1.18*(1-t),end-t,0
+            line(lash,1,1.5,6)
         def waterline(t):
-            u=.28+.45*t
-            z=aperture(u)[1]-2
-            return 16.5+46.5*u,z,.72*sin(pi*t),z,0
-        line(waterline,3,1.18,12)
+            u=.27+.49*t
+            z=aperture(u)[1]-1.6
+            return eyeX(u),z,.76*sin(pi*t),z,0
+        line(waterline,3,1.18,16)
     obj=part.finish()
     obj.shape_key_add(name='Basis')
     blink=obj.shape_key_add(name='Blink')
     for i,p in enumerate(closed):
         blink.data[i].co=p-part.base
     return obj
+
+
+def fringe_occlusion(hair,head):
+    """Bake short visibility rays into the head's vertex colour in bind pose.
+    The forehead shadows follow the actual fringe, not a second painted hairline.
+    """
+    from mathutils.bvhtree import BVHTree
+    tree=BVHTree.FromPolygons([hair.base+v for v in hair.verts],hair.faces)
+    directions=[Vector((x,1,z)).normalized() for x,z in [
+        (0,.39),(.14,.33),(-.14,.35),(.06,.16),(-.05,.6),(.26,.5),(-.26,.47)]]
+    origin=head.matrix_world.translation.copy()
+    for obj in [head,*[o for o in head.children if o.name=='RelayEyes']]:
+        mesh=obj.data
+        colors=mesh.color_attributes.new(name='Fringe shade',type='BYTE_COLOR',domain='POINT')
+        for i,vert in enumerate(mesh.vertices):
+            p=origin+vert.co
+            vis=0
+            if p.z>1.583 and p.y>.011:
+                for direction in directions:
+                    distance=tree.ray_cast(p,direction,.066)[3]
+                    if distance is not None:
+                        vis+=1-.72*smooth((distance-.017)/.049)
+                vis*=smooth((p.z-1.583)/.06)*smooth((p.y-.011)/.026)/len(directions)
+                if obj!=head:vis*=.74
+            colors.data[i].color=(1.-.115*vis,1.-.34*vis,1.-.255*vis,1)
+        # Material multiplication is shared by Blender and glTF COLOR_0.
+        tree_nodes=mesh.materials[0].node_tree
+        bsdf=tree_nodes.nodes.get('Principled BSDF')
+        base=bsdf.inputs['Base Color']
+        texture=base.links[0].from_socket
+        shade=tree_nodes.nodes.new('ShaderNodeVertexColor')
+        shade.layer_name=colors.name
+        multiply=tree_nodes.nodes.new('ShaderNodeMixRGB')
+        multiply.blend_type='MULTIPLY'
+        multiply.inputs[0].default_value=1
+        texture.node.location=(-710,350)
+        shade.location=(-690,-80)
+        multiply.location=(-310,280)
+        tree_nodes.links.new(texture,multiply.inputs[1])
+        tree_nodes.links.new(shade.outputs['Color'],multiply.inputs[2])
+        tree_nodes.links.new(multiply.outputs[0],base)

@@ -16,6 +16,8 @@ const errors = [];
 try {
   for(const offline of [false,true]) {
     const page = await browser.newPage({viewport:{width:412,height:850},hasTouch:true});
+    // Software WebGL may still be flushing the previous scene during navigation.
+    page.setDefaultNavigationTimeout(90000);
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{
       if(m.type()==='error' && !(offline && /404|WebGL context/i.test(m.text())))errors.push(m.text());
@@ -33,7 +35,7 @@ try {
       let body=await readFile(path);
       // Drive the real game loop one step at a time, even under software WebGL.
       if(rel==='web/city.js')body=body.toString().replace('gameLoop.start();',
-        'window.inspectCity={update,render,state,player,district,debugInspector,scene,detail,keys,tramLoop};');
+        'window.inspectCity={update,render,state,player,district,debugInspector,scene,detail,keys,tramLoop,portraitTarget:()=>portraitBuffer};');
       await route.fulfill({body,contentType:types[extname(path)],headers:{'Access-Control-Allow-Origin':'*'}});
     });
     await page.goto('http://localhost/whiteout-2091/');
@@ -53,10 +55,13 @@ try {
       if(missing)return 'Simplified geometry';
       const get=name=>t.player.getObjectByName('Relay'+name);
       check(get('Head').material.name==='MioFace','Portrait paint');
+      check(get('Head').material.vertexColors&&get('Eyes').material.vertexColors,'Fringe lighting');
       check(t.scene.getObjectByName('WinterTree').count>0,'Winter branches');
       const tap=id=>document.getElementById(id).click();
       tap('portrait');t.render();
       check(document.body.hasAttribute('data-portrait'),'Portrait camera');
+      const buffer=t.portraitTarget();
+      check(buffer && buffer.width>412 && buffer.height>850,'Dedicated portrait target');
       check(getComputedStyle(document.getElementById('pad')).display==='none','Portrait controls');
       const head=get('Head'), eyes=get('Eyes');
       check(head.morphTargetInfluences[head.morphTargetDictionary.ThreeQuarter]>.01,'Oblique jaw');
@@ -78,6 +83,7 @@ try {
       t.keys.clear();
       check(blink&&partial&&get('Scarf').rotation.x!==start,'Eyes and scarf motion');
       check(!document.body.hasAttribute('data-portrait')&&t.state.y< -4,'Camera exit and stair descent');
+      check(t.portraitTarget()===null,'Dispose portrait buffer when walking');
       tap('view');t.render();check(!t.player.visible,'First-person view');
       tap('season');tap('debugBtn');t.render();
       check(t.scene.getObjectByName('WinterTree').count===0,'Seasonal culling');
@@ -101,9 +107,11 @@ try {
       return 'Character, camera, stairs, seasons, inspector, map, station, arcade and tram';
     },offline);
     if (!offline) {
-      await page.goto('http://localhost/whiteout-2091/?spot=station_link');
+      await page.goto('http://localhost/whiteout-2091/?spot=station_link&camera=portrait');
       await page.waitForFunction(()=>window.inspectCity);
       assert.equal(await page.evaluate(()=>{
+        if(!document.body.hasAttribute('data-portrait'))return false;
+        document.getElementById('portrait').click();
         const t=window.inspectCity;t.update(1/60);t.render();
         return t.state.x===10 && t.state.y===-6 && t.state.z===-613 && !t.player.visible;
       }),true);

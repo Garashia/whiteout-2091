@@ -8,7 +8,7 @@ Requires NumPy and Pillow. Units are metres. Local forward is +Y.
 import sys
 import tempfile
 from pathlib import Path
-from math import pi, sin, cos, copysign, exp
+from math import pi, sin, cos, copysign, exp, asin
 
 import bpy
 import numpy as np
@@ -74,9 +74,9 @@ def create_material():
             # The soft centre shadow fades into the collarbone under the scarf.
             s = (u-.58)/.35
             warmth = .9*np.exp(-((v-.30)/.17)**2) + .72*np.abs(s)**7
-            hollow = np.exp(-(s/(.117+.36*(1-v)))**2) * np.clip((v-.49)*3.5,0,1)
+            hollow = np.exp(-(s/(.128+.39*(1-v)))**2) * np.clip((v-.49)*3.5,0,1)
             light = np.exp(-((abs(s)-.57)/.34)**2 - ((v-.66)/.25)**2)
-            inset = rgb - warmth[:,:,None]*(32,68,58) - hollow[:,:,None]*(48,93,77)
+            inset = rgb - warmth[:,:,None]*(32,68,58) - hollow[:,:,None]*(36,74,64)
             inset += light[:,:,None]*(4,13,14)
             shade[u>.18] = inset[u>.18]
         if i in (NAVY, DENIM, BOOT, TAIL, LINING):
@@ -189,7 +189,7 @@ class Joint:
         self.mesh.materials.append(MATERIAL)
         self.mesh.update()
 
-    def loft(self, rows, tile, n=16, power=1., fold=0, wave=0, neckline=False):
+    def loft(self, rows, tile, n=16, power=1., fold=0, wave=0):
         """Rounded cross-sections (z, x, y, rx, ry). Ring seams face forward."""
         contour = []
         for i in range(n):
@@ -203,11 +203,7 @@ class Joint:
                 scale = 1 + fold * (.54 * sin(6 * t + .78 * j) + .42 * cos(9 * t - j))
                 height = z + wave * sin(2 * t + j * .62)
                 ring.append(len(self.vertices))
-                depth = y + b * ry * scale
-                if neckline and b > 0 and 1.30 < z < 1.45:
-                    # Recess the inner facing behind the two lapels.
-                    depth -= .026 * max(0, 1-(a*rx/.096)**2)
-                self.vertices.append(Vector((x + a * rx * scale, depth, height)))
+                self.vertices.append(Vector((x + a * rx * scale, y + b * ry * scale, height)))
             if rings:
                 for i in range(n):
                     f = (i + 1) % n
@@ -226,13 +222,6 @@ class Joint:
         self.loft([(z + dz, x, y, w / 2 - inset, d / 2 - inset)
                    for dz, inset in [(-h / 2, r), (-h / 2 + r, 0),
                                      (h / 2 - r, 0), (h / 2, r)]], t, n, .28)
-
-    def badge(self, tile, x, y, z, r):
-        circle = [(cos(i*pi/16),sin(i*pi/16)) for i in range(32)]
-        start = len(self.vertices)
-        self.vertices.extend(Vector((x + a*r,y,z + b*r)) for a,b in circle)
-        self.face(range(start,start+32),tile,
-                  [(.5+.5*a,.5+.5*b) for a,b in circle],False)
 
     def cord(self, t, r, coords, n=6):
         path = [Vector(p) for p in coords]
@@ -303,51 +292,227 @@ def star_pin(part, x, y, z, r):
     gem(part,x,y-.005,z,r*.42)
 
 
-def neckline(part):
-    """One curved surface from the tunic opening up through the neck."""
-    # Height, half-width, front depth, sternum inset. The last four
-    # sections roll around the neck inside the scarf.
-    rows = [(1.306,.004,.153,.003), (1.322,.015,.157,.007),
-            (1.342,.027,.154,.009), (1.360,.037,.147,.007),
-            (1.378,.046,.135,.004), (1.397,.055,.121,.0015),
-            (1.418,.064,.106,0), (1.441,.069,.088,0),
-            (1.46,.063,.071,0), (1.479,.050,.057,0),
-            (1.531,.037,.051,0), (1.573,.041,.060,0)]
-    border = []
-    n = 16
-    for j,(z,width,front,dip) in enumerate(rows):
-        ring = []
+# Stations through the tailored coat, measured in millimetres. The front
+# and back have independent profiles to keep the shoulders over the hips.
+#                 height, half-width, front, back
+COAT = np.array([(1180, 121,  94,  88), (1202,132, 103,  95),
+                 (1225, 141, 110, 104), (1252,148, 120, 111),
+                 (1280, 154, 136, 115), (1304,160, 146, 117),
+                 (1328, 166, 149, 119), (1346,170, 147, 120),
+                 (1368, 174, 140, 120), (1392,178, 125, 115),
+                 (1418, 181, 107, 107), (1435,177,  96,  98),
+                 (1450, 160,  86,  88), (1461,133,  78,  77),
+                 (1470, 101,  71,  69), (1478, 73,  64,  62)]) / 1000
+
+
+def section(z):
+    """Cubic Hermite profile, including nonuniform sample spacing."""
+    i = min(len(COAT)-2,max(0,np.searchsorted(COAT[:,0],z)-1))
+    a,b,c,d = COAT[max(0,i-1)],COAT[i],COAT[i+1],COAT[min(i+2,len(COAT)-1)]
+    h = c[0]-b[0]
+    t = (z-b[0])/h
+    m = h*(c-b)/(c[0]-b[0])
+    n = h*(d-b)/(d[0]-b[0])
+    return ((1-t)**2*((1+2*t)*b+t*m) + t*t*((3-2*t)*c-(1-t)*n))[1:]
+
+
+def fit(x,z,width,front):
+    # The fabric bridges the sternum in a single continuous arc. A small
+    # amount of fullness to either side eases out at the ribs and clavicles.
+    ease = .103*exp(-((z-1.333)/.057)**2)
+    return front * max(0,1-(x/width)**2)**.5 * (1+ease*(1-exp(-(x/.057)**2)))
+
+
+def opening(z):
+    return (.059-max(z-1.450,0))*sin(min(pi/2,max(0,(z-1.321)*10.75)))
+
+
+def neckline(part,levels):
+    """Fit the inset to the same section as the lapels, then roll into the neck."""
+    n=14
+    rows=[(z,opening(z)+.0025,None) for z in levels if 1.321<=z<=1.451]
+    rows.extend([(1.463,.060,.063),(1.479,.050,.057),(1.531,.037,.051),(1.573,.041,.060)])
+    for j,(z,r,neck) in enumerate(rows):
+        if neck is None:
+            width,front,_=section(z)
+        ring=[]
         for i in range(n+1):
-            t = 2*i/n-1
-            x = t * width
-            wrap = min(1,max(0,(z-1.434)/.045))
-            depth = front - .006*t*t - dip * exp(-(x/.010)**2)
-            depth += wrap * (.01+(front-.01)*(1-t*t)**.5-depth)
-            ring.append(Vector((x,depth,z)))
-        if j < 9:
-            border.append(ring[-1])
+            t=2*i/n-1
+            x=t*r
+            if neck is None:
+                hollow=.004*exp(-((z-1.346)/.038)**2-(x/.014)**2)
+                y=fit(x,z,width,front)-.0022-hollow
+            else:
+                y=.01+(neck-.01)*max(0,1-t*t)**.5
+            ring.append(Vector((x,y,z)))
         for i in range(1,12):
-            # Exclude the endpoints shared with the front neck arc.
-            a = pi*i/12
-            ring.append(Vector((width*cos(a),.01-width*sin(a),z)))
-        base = len(part.vertices)
+            a=pi*i/12
+            ring.append(Vector((r*cos(a),.01-r*sin(a),z)))
+        base=len(part.vertices)
         part.vertices.extend(ring)
         if not j:
             continue
         for i in range(len(ring)):
-            a,b = base+i, base+(i+1)%len(ring)
-            ids = [a-len(ring),a,b,b-len(ring)]
-            if i < n and j < 9:
-                uv = [(.206+.76*k/n, (part.vertices[q].z-1.306)/.184)
-                      for k,q in zip((i,i,i+1,i+1),ids)]
+            a,b=base+i,base+(i+1)%len(ring)
+            ids=[a-len(ring),a,b,b-len(ring)]
+            if i<n and neck is None:
+                uv=[(.206+.76*k/n,(part.vertices[q].z-1.309)/.178)
+                    for k,q in zip((i,i,i+1,i+1),ids)]
             else:
-                uv = [(.06+.05*(k//2),max(0,(part.vertices[q].z-1.41)/.163))
-                      for k,q in enumerate(ids)]
+                uv=[(.06+.05*(k//2), max(0,(part.vertices[q].z-1.41)/.163))
+                    for k,q in enumerate(ids)]
             part.face(ids,SKIN,uv)
-    for side in (-1,1):
-        # The bound edge overlaps the panel so the inset stays closed in profile.
-        part.cord(NAVY,.011,[(side*(x+.003),y,z) for x,y,z in border],8)
-        part.cord(GOLD,.0028,[(side*(x+.004),y+.010,z) for x,y,z in border])
+
+
+def clasp(part):
+    """A shallow icy brooch on a curved base, with a flush bezel."""
+    center=1.307
+    tiers=[(.017,.022,.002),(.014,.019,.0045),(.008,.015,.006),(.002,.008,.0067)]
+    rings=[]
+    for j,(rx,rz,lift) in enumerate(tiers):
+        ring=[]
+        for i in range(8):
+            t=i*pi/4
+            x=rx*sin(t)/(abs(sin(t))+abs(cos(t)))
+            z=center+rz*cos(t)/(abs(sin(t))+abs(cos(t)))
+            width,front,_=section(z)
+            y=fit(x,z,width,front)+lift
+            if j:
+                y=max(y,.149+lift*.45)
+            ring.append(len(part.vertices))
+            part.vertices.append(Vector((x,y,z)))
+        rings.append(ring)
+    for j,tile in enumerate([GOLD,SKY,ICE]):
+        for i in range(8):
+            k=(i+1)%8
+            part.face([rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i]],
+                      tile,[(.1,.1),(.88,.1),(.88,.86),(.1,.86)],False)
+    part.face(rings[-1],ICE,[(.5+.4*sin(i*pi/4),.5+.4*cos(i*pi/4)) for i in range(8)])
+
+
+def jacket(part):
+    # Each half runs from the bound front opening around the flank to the
+    # back seam. Gold braid is woven directly into the cloth, not a raised
+    # cord. Both colours thus follow the same silhouette and normals.
+    levels=[1.181,1.194,1.202,1.209,1.215,1.221,1.226,1.231,1.235,1.244,
+            1.255,1.267,1.279,1.291,1.302,1.312,1.321,1.331,1.341,1.352,
+            1.363,1.374,1.385,1.396,1.407,1.418,1.428,1.437,1.445,1.451,
+            1.457,1.463,1.469,1.474,1.478]
+    seams={}
+    for side in [-1,1]:
+        prev=[]
+        for j,z in enumerate(levels):
+            width,front,rear=section(z)
+            band=opening(z)
+            spread=min(1,max(0,(z-1.211)/.241))
+            span=.024+.096*spread**2*(3-2*spread)-band
+            span=min(span,.84*width-band)
+            roll=min(1,max(0,(z-1.30)/.021))
+            hem=exp(-((z-1.22)/.015)**2)
+            points=[]
+            for u,edge,colour in [(0,-.0022,NAVY),(.10,.0017,NAVY),(.18,.0022,GOLD),
+                                  (.25,.002,NAVY),(.64,.0018,NAVY),(.78,.0024,GOLD),
+                                  (.93,.001,NAVY),(1,0,NAVY)]:
+                x=band+u*span
+                y=fit(x,z,width,front)
+                points.append((x,y+edge*(roll if u==0 else 1),colour,u))
+            angle=asin((band+span)/width)
+            for k in range(1,14):
+                t=k/13
+                a=angle+(pi/2-angle)*t
+                x=width*sin(a)
+                y=fit(x,z,width,front)
+                # A soft underarm fold is strongest under the stitched hem.
+                y+=.0017*sin(6*pi*t+42*z)*sin(t*pi)**2*hem
+                points.append((x,y,IVORY,t))
+            # Back braid follows the shoulder blades, with the snow crest
+            # mounted on the broad centre panel.
+            center=min(width*.72,.018+.113*min(1,max(0,(z-1.226)/.212)))
+            angle=asin((center+.014)/width)
+            for k in range(1,12):
+                t=k/11
+                a=pi/2+(angle-pi/2)*t
+                points.append((width*sin(a),-rear*cos(a),IVORY,t))
+            for dx,tile in [(.005,NAVY),(-.004,GOLD),(-.014,NAVY)]:
+                x=center+dx
+                points.append((x,-rear*(1-(x/width)**2)**.5,tile,(.014-dx)/.028))
+            for k in range(1,11):
+                t=k/10
+                x=(center-.014)*(1-t)
+                points.append((x,-rear*(1-(x/width)**2)**.5,IVORY,t))
+            ring=[]
+            for i,(x,y,tile,u) in enumerate(points):
+                at_seam=i==len(points)-1 or (not i and band==0)
+                key=(j,i)
+                if at_seam and key in seams:
+                    ring.append(seams[key])
+                else:
+                    ring.append(len(part.vertices))
+                    if at_seam:
+                        seams[key]=ring[-1]
+                    part.vertices.append(Vector((side*x*(1+.016*hem),y*(1+.021*hem),z)))
+                if not i or not j:
+                    continue
+                if z<=1.235:
+                    tile=GOLD if 1.226<z<=1.231 else NAVY
+                uv0=points[i-1][3]
+                if u<uv0:
+                    uv0=0
+                v=(levels[j-1]-levels[0])/(levels[-1]-levels[0])
+                w=(z-levels[0])/(levels[-1]-levels[0])
+                ids=(prev[i-1],ring[i-1],ring[i],prev[i])
+                tex=[(uv0,v),(uv0,w),(u,w),(u,v)]
+                if side<0:
+                    ids=ids[::-1]
+                    tex=tex[::-1]
+                part.face(ids,tile,tex)
+            prev=ring
+    neckline(part,levels)
+    clasp(part)
+
+
+def shoulder_crest(part):
+    """Project the embroidered seal and its raised pin onto the back panel."""
+    start=len(part.vertices)
+    part.vertices.append(Vector((0,-.134,1.334)))
+    rings=[]
+    for radius in [.32,.66,1.0]:
+        ring=[]
+        for i in range(32):
+            a=i*pi/16
+            ring.append(len(part.vertices))
+            part.vertices.append(Vector((.07*radius*cos(a),-.134,1.334+.07*radius*sin(a))))
+        for i in range(32):
+            k=(i+1)%32
+            ids=([rings[-1][i],ring[i],ring[k],rings[-1][k]] if rings
+                 else [start,ring[i],ring[k]])
+            part.face(ids,CREST,[(.5+part.vertices[n].x/.14,.5+(part.vertices[n].z-1.334)/.14) for n in ids])
+        rings.append(ring)
+    star_pin(part,0,-.14,1.332,.058)
+    for p in part.vertices[start:]:
+        width,_,rear=section(p.z)
+        p.y+=.132-rear*(1-(p.x/width)**2)**.5
+
+
+def cowl(part):
+    # The folds are broad overlapping bands, tucked beneath the jaw.
+    profile(part,RUBY,0,[(1.422,.003,.097,.095),(1.428,.005,.116,.101),
+                         (1.44,.005,.128,.107),(1.452,.005,.132,.107),
+                         (1.469,.004,.126,.103),(1.480,.004,.112,.096)],
+            n=36,wave=.008,fold=.02)
+    profile(part,CRIMSON,0,[(1.433,.004,.118,.103),(1.442,.005,.127,.111),
+                            (1.450,.006,.133,.115),(1.459,.007,.131,.115),
+                            (1.469,.008,.126,.112),(1.479,.008,.116,.104),
+                            (1.488,.009,.114,.101),(1.496,.009,.108,.097),
+                            (1.503,.010,.094,.088),(1.504,.009,.084,.082)],
+            n=40,wave=.006,fold=.02)
+    first=len(part.vertices)
+    profile(part,CRIMSON,0,[(1.435,.005,.126,.110),(1.439,.006,.134,.115),
+                            (1.447,.007,.138,.120),(1.456,.008,.137,.119),
+                            (1.462,.007,.133,.116),(1.466,.006,.128,.111)],
+            n=40,wave=.004,fold=.016)
+    for point in part.vertices[first:]:
+        point.z+=.125*point.x+.005*point.y
 
 
 def build():
@@ -362,41 +527,15 @@ def build():
                             (1.008, 0, .157, .113), (1.053, 0, .144, .104),
                             (1.099, 0, .122, .093), (1.129, .004, .116, .085),
                             (1.148, .005, .123, .091), (1.162, .004, .119, .087),
-                            (1.20, .006, .125, .092), (1.25, .008, .14, .102),
-                            (1.309, .02, .157, .123), (1.342, .018, .163, .129),
-                            (1.391, .012, .168, .114), (1.424, 0, .181, .095),
-                            (1.455, -.004, .145, .083), (1.469, .003, .098, .068)],
-            n=28, power=.91, fold=.024, wave=.004, neckline=True)
-    neckline(body)
-    profile(body, IVORY, 0, [(1.211, .005, .149, .112), (1.231, .006, .155, .116),
-                            (1.271, .014, .154, .121), (1.317, .023, .167, .139),
-                            (1.358, .014, .177, .139), (1.412, 0, .18, .115),
-                            (1.437, 0, .174, .099), (1.461, -.006, .133, .076),
-                            (1.469, .003, .084, .068)], n=32, fold=.03, wave=.008, neckline=True)
-    band(body,NAVY,0,.006,1.224,.164,.125,.039,28)
-    band(body,GOLD,0,.005,1.231,.166,.127,.007,28)
-    # Central front seam and lapels taper from the shoulders to the middle clasp.
-    body.cord(NAVY,.021,[(0,.12,1.226),(0,.147,1.292),(0,.149,1.306)],10)
-    gem(body,0,.166,1.291,.033,True)
+                            (1.187, .005, .124, .090), (1.204,.004,.126,.091)],
+            n=32, power=.96, fold=.014, wave=.003)
+    jacket(body)
     for s in (-1,1):
-        path = [(s*.018,.122,1.222),(s*.04,.14,1.292),(s*.061,.151,1.337),
-                (s*.087,.123,1.387),(s*.132,.087,1.44),(s*.128,.028,1.46)]
-        body.cord(NAVY,.018,path,10)
-        body.cord(GOLD,.005,[(x,y+.016,z) for x,y,z in path])
-        body.cord(GOLD,.005,[(s*.048,.112,1.222),(s*.027,.092,1.162),
-                              (s*.051,.088,1.074),(s*.083,.102,.989)])
+        body.cord(GOLD,.0038,[(s*.045,.098,1.215),(s*.027,.092,1.162),
+                               (s*.051,.088,1.074),(s*.083,.102,.989)])
         for k in range(3):
             band(body,GOLD,s*(.034+k*.004),.098,1.114+k*.031,.006,.009,.012,8)
-        # Fine shoulder braid, running beneath the snow crystal badge.
-        body.cord(NAVY,.016,[(s*.14,-.067,1.449),(s*.129,-.093,1.398),
-                              (s*.103,-.11,1.358),(s*.064,-.117,1.297),
-                              (0,-.117,1.229)])
-        body.cord(GOLD,.006,[(s*.14,-.081,1.449),(s*.129,-.105,1.398),
-                              (s*.103,-.123,1.358),(s*.064,-.13,1.297),
-                              (0,-.13,1.229)])
-    body.badge(CREST,0,-.134,1.334,.07)
-    # Round off the crest backing, using a medallion inset.
-    star_pin(body,0,-.14,1.332,.058)
+    shoulder_crest(body)
     # Broad fitted belt with ruby sash and left-hand pouch.
     band(body, LEATHER, 0, 0, 1.04, .163,.121,.075,28)
     for z in [1.007,1.074]:
@@ -421,16 +560,8 @@ def build():
     body.case(RUBY,.161,-.045,1.01,.08,.105,.043)
     body.cord(GOLD,.004,[(0,-.131,1.04),(.052,-.144,.976),(.101,-.13,.957),
                           (.14,-.108,.969),(.165,-.09,1.014)])
-    # Folded high scarf, loop, knot and an icy brooch.
-    profile(body,RUBY,0,[(1.431,.002,.097,.119),(1.448,.006,.133,.133),
-                         (1.461,.01,.134,.113),(1.479,.01,.107,.098)],
-            n=24, wave=.016, fold=.042)
-    profile(body,CRIMSON,0,[(1.435,.01,.135,.133),(1.455,.008,.139,.131),
-                            (1.474,.009,.12,.109),(1.483,.01,.115,.108),
-                            (1.496,.01,.106,.098),(1.502,.01,.087,.086)],
-            n=26, wave=.007, fold=.047)
-    body.cord(CRIMSON,.018,[(.107,.068,1.468),(.059,.126,1.461),(0,.142,1.449),
-                              (-.083,.117,1.433),(-.128,.082,1.45)],10)
+    # Two nested shawl folds slope in opposite directions across the neck.
+    cowl(body)
     body.case(RUBY,-.123,-.092,1.453,.078,.101,.085,.019,16)
     body.case(GOLD,-.129,-.139,1.455,.058,.018,.044,n=8)
     body.cord(GOLD,.009,[(-.048,-.133,1.032),(0,-.15,.991),(.048,-.133,1.032)])
@@ -582,5 +713,6 @@ build()
 if '--blend' in sys.argv:
     bpy.ops.wm.save_as_mainfile(filepath=str(Path(sys.argv[sys.argv.index('--blend') + 1]).resolve()))
 bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', export_animations=False,
+                          export_vertex_color='ACTIVE', export_all_vertex_colors=False,
                           export_cameras=False, export_lights=False, export_yup=True)
 print('Exported courier:', OUT.stat().st_size, 'bytes')

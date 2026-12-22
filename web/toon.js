@@ -114,6 +114,7 @@ export function toon(root, T, composite = false, snow = null) {
     const m = mesh.material;
     const face = m.name === 'MioFace';
     if (m.name === 'MioEyes') {
+      if(m.map)m.map.anisotropy=4;
       eyePaint(m, T, composite);
       continue;
     }
@@ -132,10 +133,10 @@ export function toon(root, T, composite = false, snow = null) {
           float soft = smoothstep(-.25,.81,key);
           float band = smoothstep(-.06,.025,key);
           float rim = 1. - smoothstep(.06,.33,abs(dot(n,normalize(vViewPosition))));
-          vec3 shade = ${face ? 'vec3(.93,.73,.78)' : hair ? 'vec3(.69,.69,.86)' : 'vec3(.44,.45,.63)'};
-          vec3 lit = mix(shade,vec3(1.04,1.015,1.02), ${face?'smoothstep(-.47,.1,key)':hair?'smoothstep(-.34,.55,key)':'band*.75+soft*.25'});
+          vec3 shade = ${face ? 'vec3(.87,.622,.686)' : hair ? 'vec3(.69,.69,.86)' : 'vec3(.44,.45,.63)'};
+          vec3 lit = mix(shade,vec3(1.04,1.015,1.02), ${face?'(.39*smoothstep(.005,.16,key)+.61*smoothstep(-.44,.88,key))':hair?'smoothstep(-.34,.55,key)':'band*.75+soft*.25'});
           vec3 glint = mix(vec3(.12,.35,.54),vec3(.53,.3,.16),smoothstep(-.35,.6,n.x));
-          vec3 accent = min(outgoingLight,vec3(1.5)) * ${face ? '.018' : hair ? '.075' : '.17'};
+          vec3 accent = min(outgoingLight,vec3(1.5)) * ${face ? '.014' : hair ? '.075' : '.17'};
           outgoingLight = diffuseColor.rgb * lit + totalEmissiveRadiance + accent
                         + glint * rim * ${face ? '.06' : hair ? '.18' : '.32'} * max(.15,n.y+.33);
           ${powder ? powderLight : ''}
@@ -147,7 +148,7 @@ export function toon(root, T, composite = false, snow = null) {
     }
     // Reuse the geometry at its joint. Render only the expanded back faces.
     if (!inks.has(group)) {
-      const pen = new T.MeshBasicMaterial({color:face ? 0x773c56 : 0x211d37, side:T.BackSide});
+      const pen = new T.MeshBasicMaterial({color:face ? 0x7f4152 : 0x211d37, side:T.BackSide});
       pen.onBeforeCompile = shader => {
         if (composite) shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
           '#include <opaque_fragment>\n gl_FragColor.a = 0.;');

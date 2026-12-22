@@ -12,7 +12,7 @@
 
 **人物** ボタンか **C** キーで人物カメラに切り替えます。左右のドラッグで回転、上にドラッグすると顔のアップ、下にドラッグすると[全身](docs/screenshots/outfit.jpg)が見られます。もう一度押すか、歩き出すと通常の視点に戻ります。乗車中は車内視点が優先されます。
 
-[人物カメラ](docs/screenshots/mio-mobile.png)の **目線** をタップすると、俯瞰、仰角、目線の順に切り替わります。[一周動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)と[旧版との比較](docs/screenshots/angles.jpg)でも顔の変化を確認できます。
+[人物カメラを直接開く](https://garashia.github.io/whiteout-2091/?camera=portrait)と、**目線** をタップして俯瞰、仰角、目線の順に切り替えられます。[スマホ幅の画面](docs/screenshots/mio-mobile.png)と[6秒の一周動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)もあります。[顔](docs/screenshots/angles.jpg)と[上着](docs/screenshots/tailoring.jpg)の比較は、上段が新版、下段が直前の版です。カメラを同じ位置に置いて5方向から撮影しました。
 
 冬は約1分で積雪が深まります。路肩の吹きだまり、車輪が通る濡れた轍、屋根や街灯の雪を見比べてください。[足跡](docs/screenshots/snow.jpg)は直近12歩まで残り、約22秒で薄れます。髪や肩の雪は屋外で約24秒かけて増え、屋内で最長6秒で消えます。積雪は見た目の効果で、歩行面の高さや衝突形状は変わりません。
 
