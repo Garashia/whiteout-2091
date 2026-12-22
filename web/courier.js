@@ -1,0 +1,88 @@
+import {toon} from './toon.js';
+
+export function createCourier(T, player, load) {
+  const fallback = player.children.slice();
+  let rig, cycle = 0, time = 0, move = 0, sprint = 0, air = 0;
+  load('courier').then(({scene}) => {
+    const joint = name => {
+      const node = scene.getObjectByName('Relay' + name);
+      if (!node?.isMesh) throw Error('Missing courier part ' + name);
+      return node;
+    };
+    const torso = joint('Torso');
+    const sides = ['L','R'].map(id => ({
+      hip:joint('Hip'+id), knee:joint('Knee'+id), ankle:joint('Ankle'+id),
+      arm:joint('Arm'+id), elbow:joint('Elbow'+id)
+    }));
+    rig = {torso, sides, hips:joint('Pelvis'), head:joint('Head'),
+      pony:joint('Pony'), scarf:joint('Scarf'), tails:[joint('TailL'),joint('TailR')]};
+    toon(scene,T,true);
+    player.add(scene);
+    for (const part of fallback) part.visible = false;
+  }).catch(error => {
+    rig = null;
+    console.warn('Courier unavailable. Using the basic player.', error);
+  });
+
+  return (dt, speed, grounded) => {
+    if (!rig) return;
+    const {torso, hips, head, sides, pony, scarf, tails} = rig;
+    const ease = 1 - Math.exp(-13 * dt);
+    const smooth = (a, b) => a + ease * (b - a);
+    const unit = n => Math.max(0, Math.min(n, 1));
+    move = smooth(move, unit(speed / 2.7));
+    sprint = smooth(sprint, unit((speed - 5) / 11));
+    air = smooth(air, grounded ? 0 : 1);
+    time += dt;
+    cycle += dt * (7 + Math.min(4, speed * .9) + sprint * 4.4) * move * (1 - air);
+    const stride = move * (1 - air);
+    const sway = Math.sin(cycle);
+    const breath = Math.sin(2.6 * time);
+    const rotate = Math.cos(cycle) * stride;
+    hips.rotation.y = .085 * rotate;
+    hips.position.x = .019 * sway * stride;
+    torso.rotation.y = -.19 * rotate;
+    torso.rotation.x = -.012 - .011 * breath - .08 * move - .115 * sprint;
+    torso.rotation.z = -.042 * sway * stride;
+    head.rotation.x = -.68 * torso.rotation.x + .02 * Math.sin(time * 1.4);
+    head.rotation.y = .08 * rotate + .075 * Math.sin(time * .89) * (1 - move);
+
+    // Both eyelid paintings share a texture, so a blink changes only the UV offset.
+    const beat = time % 7.8;
+    head.material.map.offset.x = (beat > 2.94 && beat < 3.06) ||
+      (beat > 6.41 && beat < 6.55) || (beat > 6.75 && beat < 6.84) ? .5 : 0;
+    const flutter = Math.sin(time*3.2) * .04;
+    pony.rotation.x = -.075 - .18*move - .26*sprint + .13*air + .058*rotate + flutter;
+    pony.rotation.z = -.11*sway + .04*Math.cos(time*1.8);
+    scarf.rotation.x = -.11 - .21*move - .29*sprint - .08*rotate + flutter;
+    scarf.rotation.z = -.08 + .13*sway + .05*Math.sin(time*2.1);
+    for(let k=0;k<2;k++){
+      const side = k===0 ? -1 : 1;
+      tails[k].rotation.x = -.03 - .18*move - .25*sprint + side*.16*rotate + .4*flutter;
+      tails[k].rotation.z = side * (.04+.086*sprint) - .055*sway;
+    }
+
+    // Keep the extended foot planted on the plane. Blender pivot offsets
+    // include a slight pre-bend at the knee and a heel behind the ankle.
+    let support = 0;
+    for (let i = 0; i < 2; i++) {
+      const side = sides[i], sign = i ? 1 : -1;
+      const swing = sign * Math.cos(cycle);
+      const lift = Math.max(0, -sign * sway);
+      const thigh = .034 + stride * (.16 + swing * (.38 + .18 * sprint)) + air * (.42 + .24 * sign);
+      const knee = -.07 - stride * (.13 + lift * (.86 + sprint * .56)) - air * (.81 - sign * .19);
+      const foot = -.12 * stride * (1 - swing) - air * .26;
+      side.hip.rotation.x = thigh;
+      side.knee.rotation.x = knee;
+      side.ankle.rotation.x = foot - thigh - knee;
+      side.arm.rotation.x = -.11 - swing * stride * (.39 + sprint * .32) - air * .15 * sign;
+      side.arm.rotation.z = sign * (.032 + .09 * stride + air * .5);
+      side.elbow.rotation.x = .23 + .017 * breath + stride * (.28 + .58 * sprint - .2 * swing) + air * .36;
+      const reach = .395 * Math.cos(thigh) - .014 * Math.sin(thigh)
+                  + .407 * Math.cos(thigh + knee) + .026 * Math.sin(thigh + knee)
+                  + .103 * Math.cos(foot) - .19 * Math.sin(foot);
+      support = Math.max(support, reach);
+    }
+    hips.position.y = Math.max(.824, support) * (1 - air) + .905 * air;
+  };
+}

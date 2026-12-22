@@ -1,10 +1,11 @@
 // Sapporo 2091 3D Debug Mode & All-Areas Object Intent / Issue Inspector
-// Covers 100% of 3D objects across every area: landmarks, station facilities, rideable trains,
+// Inspectable objects include landmarks, station facilities, rideable trains,
 // streetcars, sidewalk Chikaho portals, procedural buildings, parks/canals, and horizon peaks.
+import {stationFixtures} from './district.js';
 import {clamp} from './engine.js';
 import {CELL, HALF_GRID, getCell} from './map.js';
 import {LIFTS, getOpenWorld} from './interiors.js';
-import {CAR_WIDTH, CAR_HEIGHT, TRAIN_FLOOR_Y} from './station.js';
+import {TRACK_Z, CAR_WIDTH, CAR_HEIGHT, TRAIN_FLOOR_Y} from './station.js';
 
 export const DEBUG_STORAGE_KEY = 'whiteout2091.debug.v1';
 
@@ -285,6 +286,24 @@ export class DebugInspector {
       });
     }
 
+    // Use the same pivots and angles as the rendered plaza and its colliders.
+    const furniture = {
+      Lamp: ['積雪時の路肩表示灯',.52,8.1,4.02,1.78,'赤白の矢羽根で雪に埋もれた車道端を示す。','照明は夜間のみ。軽量設定では発光面だけを描画する。'],
+      Vendor: ['ホットドリンク自販機',1.12,1.92,.92,0,'缶の陳列、価格表示、硬貨投入口を備えた冬季仕様。','飲料を購入する操作は未対応。'],
+      Shelter: ['南口バス待合所',4.8,3.06,1.86,0,'防風パネル、ベンチ、路線案内と広告を一体化。','時刻表は固定表示。バスの運行は未対応。']
+    };
+    stationFixtures.forEach(([kind,x,z,angle],index)=>{
+      const [title,width,h,depth,offset,intent,issue]=furniture[kind];
+      const c=Math.cos(angle),s=Math.sin(angle);
+      this._register({
+        id:'station.forecourt.'+kind+'.'+index, title:(x<0?'西広場・':'東広場・')+title,
+        area:'札幌中央超電導駅', category:'facility', priority:2,
+        x:x+s*offset, y:h*.5, z:z+c*offset,
+        w:Math.abs(c)*width+Math.abs(s)*depth, h, d:Math.abs(c)*depth+Math.abs(s)*width,
+        intent,issue
+      });
+    });
+
     // 2. Interactive Physical Glass Sky-Elevators
     for (const lift of LIFTS) {
       const spanH = lift.yTop - lift.yBottom + 4.0;
@@ -334,21 +353,21 @@ export class DebugInspector {
         dynamicKind: 'train',
         dynamicIndex: ti,
         x: 0,
-        y: TRAIN_FLOOR_Y + CAR_HEIGHT * 0.5,
-        z: -734.4 - ti * 18.4,
+        y: TRAIN_FLOOR_Y + (CAR_HEIGHT - .925) * .5,
+        z: TRACK_Z[ti],
         w: 150,
-        h: CAR_HEIGHT + 0.6,
-        d: CAR_WIDTH + 0.6,
+        h: CAR_HEIGHT + .925,
+        d: CAR_WIDTH + .191,
         intent: `北海道新幹線・超電導リニア標準の1両全長24.5m・車体幅3.38mの等身大スケールで4路線をリアルタイム運行。停車時にホームドアと車両ドア（高さ2.22m）が同期スライドし、そのまま車内座席通路へ乗り込んで車窓から札幌都心を眺められる。駅エディタから編成両数・先頭形状・最高速度を書き換え可能。`,
-        issue: `問題点: 駅東西±960m以遠の外縁折り返し区間ではダイヤ周期を維持するためループ帰還させており、車内乗車中に外縁ループ点を超えると反対側アプローチへワープする。`
+        issue: `停車列車は駅中心から±1,710m、通過列車は±1,800mで反対側へループする。乗車中も車内の相対位置は保持される。`
       });
     }
 
     // 5. Dynamic Sapporo Streetcars / Cyber-Trams (3 loops in roadway tram lanes)
     const tramSpecs = [
-      {idx: 0, title: '札幌市電2091 駅前通・北行ループ編成（全長13.8m×幅2.65m）', area: '札幌駅前通・中央街区', x: -4.2, z: -180},
-      {idx: 1, title: '札幌市電2091 駅前通・南行ループ編成（全長13.8m×幅2.65m）', area: '札幌駅前通・中央街区', x: 4.2, z: 120},
-      {idx: 2, title: '札幌市電2091 薄野南4条・東西トランジット編成（全長13.8m×幅2.65m）', area: '薄野電脳歓楽街', x: -60, z: 364.2}
+      {idx: 0, title: '札幌市電2091 駅前通・南行ループ編成（全長14.2m×幅2.55m）', area: '札幌駅前通・中央街区', x: -4.2, z: -180},
+      {idx: 1, title: '札幌市電2091 駅前通・北行ループ編成（全長14.2m×幅2.55m）', area: '札幌駅前通・中央街区', x: 4.2, z: 120},
+      {idx: 2, title: '札幌市電2091 薄野南4条・東西トランジット編成（全長14.2m×幅2.55m）', area: '薄野電脳歓楽街', x: -60, z: 364.2}
     ];
     for (const ts of tramSpecs) {
       this._register({
@@ -360,12 +379,12 @@ export class DebugInspector {
         dynamicKind: 'tram',
         dynamicIndex: ts.idx,
         x: ts.x,
-        y: 1.9,
+        y: 1.675,
         z: ts.z,
-        w: ts.idx === 2 ? 14.5 : 3.0,
-        h: 3.6,
-        d: ts.idx === 2 ? 3.0 : 14.5,
-        intent: `札幌の路面電車（M100形〜ポラリス系の連接電停文化）を2091年仕様の2車体連接サイバートラム（全長13.8m・車幅2.65m）として車道内軌道レーン（中心から±4.2m）に配置。歩道（±9.0〜16.5m）やチ・カ・ホ出入口と一切干渉せず車道を走行する。`,
+        w: ts.idx === 2 ? 14.2 : 2.55,
+        h: 3.35,
+        d: ts.idx === 2 ? 2.55 : 14.2,
+        intent: `札幌の路面電車（M100形〜ポラリス系の連接電停文化）を2091年仕様の2車体連接サイバートラム（全長14.2m・車幅2.55m）として車道内軌道レーン（中心から±4.2m）に配置。歩道（±9.0〜16.5m）やチ・カ・ホ出入口と一切干渉せず車道を走行する。`,
         issue: `問題点: 路面電車は景観アニメーション用のため、3F超電導リニア列車と異なりドア開による車内乗車機能は未対応（接触しても押し出されない安全設計）。`
       });
     }
@@ -840,8 +859,8 @@ export class DebugInspector {
         const tr = this.trainFleet.trains[it.dynamicIndex];
         const cfg = this.trainFleet.config?.trains?.[it.dynamicIndex];
         it.x = tr.x;
-        it.y = TRAIN_FLOOR_Y + CAR_HEIGHT * 0.5;
-        it.z = tr.trackZ;
+        it.y = TRAIN_FLOOR_Y + (CAR_HEIGHT - .925) * .5;
+        it.z = tr.trackZ + tr.platSide * .0455;
         it.w = tr.totalLen;
         if (cfg && !it.edited) {
           it.title = `ネオ札幌駅 ${it.dynamicIndex + 1}番線「${cfg.name}」(${cfg.cars}両・全長${Math.round(tr.totalLen)}m・${cfg.dest}行)`;
@@ -850,7 +869,7 @@ export class DebugInspector {
         const tm = this.trams[it.dynamicIndex];
         const pos = (tm.mesh || tm).position;
         it.x = pos.x;
-        it.y = 1.9;
+        it.y = pos.y + 1.675;
         it.z = pos.z;
       }
     }

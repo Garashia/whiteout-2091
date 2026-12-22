@@ -247,12 +247,12 @@ export function generateNeoStation(cfg, api) {
   box(19, 4.5, -618, 0.7, 9.0, 2.2, accent);
   box(0, 9.0, -618, 39.4, 0.45, 2.3, accent);
   // Iconic Sapporo Station South Wall Star Clock (実寸直径5.2mの大時計モチーフ)
-  ring(0, 14.5, -616.8, 3.1, 0xffe07d);
-  dome(0, 14.5, -617.1, 2.7, 0.6, 2.7, 0x102242);
+  // The detailed facade carries a vertical 5.2 m clock. The drawing layer
+  // supplies a simple clock if the GLB is unavailable.
   note('station.south_facade', `${cfg.stationTitleJa} 南口大ガラスファサード＆星の大時計`, area,
     0, 9, -618, 236, 18, 4,
     `実在のJR札幌駅南口ガラスウォールとシンボルの「星の大時計」を幅236m×高18mの等身大スケールで近未来化。中央幅38mの大開口から段差・ロード画面なしで1Fコンコースへ直結。`,
-    `問題点: 星の大時計の針回転アニメーションは省略しホログラムリング表現としている。`);
+    `問題点: 星時計は端末の時刻を日本時間に換算して表示。朝・夜の演出切替とは独立している。`);
 
   // North Rear Transit Facade (z = -804) with 28m open North Exit passage
   texBox(-66, 9.0, -804, 104, 18.0, 1.8, STYLE.STATION_TECH, true);
@@ -506,8 +506,8 @@ export function generateNeoStation(cfg, api) {
       label(0, pl.cz, `${pl.name} (全長236m)`, cfg.accent, 14, 28);
       note(`station.${pl.id}`, `3F ${pl.name}（全長236m×幅14m・地上16.5m）`, area,
         0, PLATFORM_Y + 2, pl.cz, 236, 5, 14,
-        `新幹線・リニア8〜9両編成（1両24.5m）が余裕で収まる全長236m×幅14mの等身大島式ホーム。北海道仕様のガラス待合室と可動ホームドア、点字ブロックを完備。`,
-        `問題点: 列車発車中も可動ホームドアのガラス間柱の間から線路側へジャンプすると軌道敷へ降りられる隙間があるため、高速通過テスト時は注意が必要。`);
+        `最大9両分の乗降口がホーム内に揃う全長236m×幅14mの等身大島式ホーム。北海道仕様のガラス待合室と可動ホームドア、点字ブロックを完備。`,
+        `問題点: 9両編成では先頭部がホーム端から張り出す。停車中に車体とホームの両方の扉が揃って開いた位置から乗降できる。`);
     }
 
     for (let t = 0; t < 4; t++) {
@@ -664,6 +664,14 @@ export class StationSignBoards {
 // ---------------------------------------------------------------------------
 // 3. 1:1 LIFE-SIZE RIDEABLE 4-TRACK FUTURISTIC TRAINS (24.5m x 3.38m x 3.75m per car!)
 // ---------------------------------------------------------------------------
+const DOOR_WIDTH = 1.45;
+const DOOR_HEIGHT = 2.22;
+const PANEL = DOOR_WIDTH / 2;
+const SCREEN_OFFSET = 2.76; // 2.6 m to the platform + 0.16 m to the header
+const RIDER_RADIUS = 0.29;
+const AISLE_HALF = 0.475;
+const CAR_PITCH = CAR_LENGTH + CAR_GAP;
+
 export class NeoTrainFleet {
   constructor(T, scene, cfg) {
     this.T = T;
@@ -677,6 +685,15 @@ export class NeoTrainFleet {
   }
 
   clearGroup() {
+    // The station editor rebuilds this fleet repeatedly. Share the cube and
+    // materials within one fleet, then release each resource exactly once.
+    const owned = new Set();
+    this.group.traverse?.(node => {
+      if (node.isInstancedMesh) node.dispose();
+      if (node.geometry) owned.add(node.geometry);
+      if (node.material) owned.add(node.material);
+    });
+    for (const resource of owned) resource.dispose();
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
@@ -686,13 +703,15 @@ export class NeoTrainFleet {
 
   rebuild(cfg) {
     this.clearGroup();
+    this.config = cfg;
     const T = this.T;
     const cube = new T.BoxGeometry(1, 1, 1);
 
     cfg.trains.forEach((tr, ti) => {
       const dir = TRACK_DIR[ti];
       const trackZ = TRACK_Z[ti];
-      const totalLen = tr.cars * (CAR_LENGTH + CAR_GAP);
+      const noseLen = tr.nose === 'wedge' ? 9.2 : tr.nose === 'stream' ? 7.2 : 3.8;
+      const totalLen = tr.cars * CAR_PITCH - CAR_GAP + 2 * (noseLen - 0.1);
       const tGroup = new T.Group();
       const bodyMat = new T.MeshLambertMaterial({color: tr.bodyColor});
       const glowMat = new T.MeshBasicMaterial({color: tr.glowColor});
@@ -718,7 +737,7 @@ export class NeoTrainFleet {
         bogie.position.set(0, -0.60, 0);
         carG.add(bogie);
 
-        // Life-size 3.45m interior ceiling headroom!
+        // 3.43 m to the ceiling, 3.35 m beneath the strip.
         const roof = new T.Mesh(cube, bodyMat);
         roof.scale.set(CAR_LENGTH, 0.32, CAR_WIDTH);
         roof.position.set(0, CAR_HEIGHT - 0.16, 0);
@@ -727,53 +746,66 @@ export class NeoTrainFleet {
         roofStrip.position.set(0, CAR_HEIGHT - 0.36, 0);
         carG.add(roof, roofStrip);
 
+        function piece(material, x, y, z, w, h, d) {
+          const m = new T.Mesh(cube, material);
+          m.position.set(x, y, z);
+          m.scale.set(w, h, d);
+          carG.add(m);
+          return m;
+        }
+
+        // Split the sill, waist stripe and glass around the actual doorway.
+        // Never open the side facing away from the island platform.
         for (const side of [-1, 1]) {
-          const zWall = side * (CAR_WIDTH * 0.5 - 0.09);
-          const skirt = new T.Mesh(cube, bodyMat);
-          skirt.scale.set(CAR_LENGTH, 1.02, 0.18);
-          skirt.position.set(0, 0.51, zWall);
-          const stripe = new T.Mesh(cube, glowMat);
-          stripe.scale.set(CAR_LENGTH, 0.24, 0.22);
-          stripe.position.set(0, 1.06, zWall + side * 0.03);
-          const header = new T.Mesh(cube, bodyMat);
-          header.scale.set(CAR_LENGTH, 0.62, 0.18);
-          header.position.set(0, CAR_HEIGHT - 0.62, zWall);
-          const win = new T.Mesh(cube, glassMat);
-          win.scale.set(CAR_LENGTH - 3.6, 1.65, 0.06);
-          win.position.set(0, 1.92, zWall);
-          carG.add(skirt, stripe, header, win);
-
-          // Life-size 2.15m-tall x 1.45m-opening sliding boarding doors!
-          const dLeft = new T.Mesh(cube, darkMat);
-          dLeft.scale.set(1.25, 2.22, 0.14);
-          dLeft.position.set(-0.64, 1.12, zWall + side * 0.05);
-          const dRight = new T.Mesh(cube, darkMat);
-          dRight.scale.set(1.25, 2.22, 0.14);
-          dRight.position.set(0.64, 1.12, zWall + side * 0.05);
-          carG.add(dLeft, dRight);
-          doorPanels.push({left: dLeft, right: dRight});
+          const zWall = side * (CAR_WIDTH / 2 - 0.09);
+          const entry = side === platSide;
+          const width = entry ? (CAR_LENGTH - DOOR_WIDTH) / 2 : CAR_LENGTH;
+          const offset = (CAR_LENGTH - width) / 2;
+          for (const x of entry ? [-offset, offset] : [0]) {
+            piece(bodyMat, x, 0.51, zWall, width, 1.02, 0.18);
+            piece(glowMat, x, 1.06, zWall + side * 0.03, width, 0.24, 0.22);
+            piece(glassMat, x, 1.96, zWall, width, 1.56, 0.06);
+          }
+          piece(bodyMat, 0, 3.085, zWall, CAR_LENGTH, 0.69, 0.18);
+          if (entry) {
+            piece(bodyMat, 0, (DOOR_HEIGHT+2.74)/2, zWall, DOOR_WIDTH, 2.74-DOOR_HEIGHT, 0.18);
+            const panelZ = side * (CAR_WIDTH / 2 + 0.101);
+            const leaf = sign => piece(darkMat, sign*PANEL/2, DOOR_HEIGHT/2,
+                                        panelZ, PANEL, DOOR_HEIGHT, 0.08);
+            doorPanels.push({left: leaf(-1), right: leaf(1)});
+          }
         }
 
-        // Life-size passenger seat rows (seat height 0.45m, backrest 0.95m, 0.95m center aisle!)
-        for (let sx = -9.6; sx <= 9.6; sx += 2.4) {
-          if (Math.abs(sx) < 2.2) continue;
-          const sL = new T.Mesh(cube, seatMat);
-          sL.scale.set(0.95, 0.88, 0.92);
-          sL.position.set(sx, 0.44, -1.08);
-          const sR = new T.Mesh(cube, seatMat);
-          sR.scale.set(0.95, 0.88, 0.92);
-          sR.position.set(sx, 0.44, 1.08);
-          carG.add(sL, sR);
+        // The 0.95 m aisle and central vestibule stay clear. Batch all 32
+        // seat bases and backrests for one instanced draw per car.
+        const seats = new T.InstancedMesh(cube, seatMat, 32);
+        const transform = new T.Object3D();
+        seats.count = 0;
+        function seat(x,y,z,w,h,d) {
+          transform.position.set(x,y,z);
+          transform.scale.set(w,h,d);
+          transform.updateMatrix();
+          seats.setMatrixAt(seats.count++,transform.matrix);
         }
+        for (let row=-4; row<=4; row++) {
+          if (!row) continue;
+          for (const side of [-1, 1]) {
+            const sz = side * (AISLE_HALF + 0.51);
+            seat(row*2.4, 0.225, sz, 0.95, 0.45, 1.02);
+            seat(row*2.4 + Math.sign(row)*0.41, 0.70, sz, 0.13, 0.50, 1.02);
+          }
+        }
+        carG.add(seats);
+        // Closed ends bound the walkable interior of each 24.5 m car.
+        for (const side of [-1,1])
+          piece(bodyMat, side*(CAR_LENGTH/2-0.05), 1.715, 0, 0.10, 3.43, CAR_WIDTH);
 
-        // 1:1 Aerodynamic Shinkansen / L0 Maglev Nose Cone (up to 9.5m long!)
         if (cIdx === 0 || cIdx === tr.cars - 1) {
           const endDir = cIdx === tr.cars - 1 ? 1 : -1;
-          const noseLen = tr.nose === 'wedge' ? 9.2 : tr.nose === 'stream' ? 7.2 : 3.8;
           const noseGeo = tr.nose === 'wedge'
             ? new T.ConeGeometry(CAR_WIDTH * 0.58, noseLen, 4)
             : tr.nose === 'stream'
-              ? new T.ConeGeometry(CAR_WIDTH * 0.56, noseLen, 8)
+              ? new T.ConeGeometry(CAR_WIDTH * 0.50, noseLen, 8)
               : new T.BoxGeometry(noseLen, 3.3, CAR_WIDTH * 0.96);
           const nose = new T.Mesh(noseGeo, bodyMat);
           if (tr.nose !== 'cyber') {
@@ -790,27 +822,39 @@ export class NeoTrainFleet {
         tGroup.add(carG);
       }
 
-      // Synchronized Platform Screen Doors along the 236m platform edge (`psdZ = trackZ + platSide * 2.55`)
-      const psdZ = trackZ + platSide * 2.52;
+      // Align both screen doors and their fixed glass with the platform header.
+      const psdZ = trackZ + platSide * SCREEN_OFFSET;
       const trackPsd = [];
-      for (let cIdx = 0; cIdx < tr.cars; cIdx++) {
-        const doorX = (cIdx - (tr.cars - 1) * 0.5) * (CAR_LENGTH + CAR_GAP);
-        if (Math.abs(doorX) > 114) continue;
-        const pL = new T.Mesh(cube, glassMat);
-        pL.scale.set(1.3, 2.25, 0.14);
-        pL.position.set(doorX - 0.66, PLATFORM_Y + 1.15, psdZ);
-        const pR = new T.Mesh(cube, glassMat);
-        pR.scale.set(1.3, 2.25, 0.14);
-        pR.position.set(doorX + 0.66, PLATFORM_Y + 1.15, psdZ);
-        this.group.add(pL, pR);
-        trackPsd.push({left: pL, right: pR, baseX: doorX});
+      let edge = -118;
+      const screen = (x, width, z, depth) => {
+        const pane = new T.Mesh(cube, glassMat);
+        pane.scale.set(width, 2.43, depth);
+        pane.position.set(x, PLATFORM_Y + 2.43/2, z);
+        this.group.add(pane);
+        return pane;
+      };
+      const fixedUntil = end => screen((edge+end)/2, end-edge, psdZ+platSide*0.11, 0.06);
+      for (let cIdx=0; cIdx<tr.cars; cIdx++) {
+        const doorX = (cIdx - (tr.cars-1)/2)*CAR_PITCH;
+        fixedUntil(doorX-PANEL);
+        edge = doorX+PANEL;
+        const left = screen(doorX-PANEL/2, PANEL, psdZ, 0.12);
+        const right = screen(doorX+PANEL/2, PANEL, psdZ, 0.12);
+        const bridge = new T.Mesh(cube, darkMat);
+        const gap = 2.6 - CAR_WIDTH/2;
+        bridge.scale.set(DOOR_WIDTH, 0.08, gap);
+        bridge.position.set(doorX, TRAIN_FLOOR_Y-0.04, trackZ+platSide*(CAR_WIDTH/2+gap/2));
+        bridge.visible = false;
+        this.group.add(bridge);
+        trackPsd.push({left, right, bridge, baseX:doorX});
       }
+      fixedUntil(118);
 
       tGroup.position.set(0, 0, trackZ);
       this.group.add(tGroup);
 
       this.trains.push({
-        cfg: tr, ti, dir, trackZ, totalLen, group: tGroup, doorPanels,
+        cfg: tr, ti, dir, trackZ, platSide, totalLen, group: tGroup, doorPanels,
         psd: trackPsd,
         x: 0,
         doorOpen: 0,
@@ -821,94 +865,103 @@ export class NeoTrainFleet {
   }
 
   update(dt, simTime, playerState) {
-    let riding = null;
     for (let i = 0; i < this.trains.length; i++) {
       const tr = this.trains[i];
       const c = tr.cfg;
-      const prevX = tr.x;
-
+      tr.doorOpen = 0;
+      tr.speed = c.speed;
       if (c.dwell <= 0) {
-        const loopSpan = 3600;
-        const raw = ((simTime * c.speed + i * 760) % loopSpan) - loopSpan * 0.5;
-        tr.x = tr.dir * raw;
-        tr.doorOpen = 0;
-        tr.speed = c.speed;
+        tr.x = tr.dir * (((simTime*c.speed+i*760)%3600)-1800);
         this.status[i] = {label: '高速通過', color: '#ffd84a'};
       } else {
-        const travelDur = 26;
-        const decelDur = 6.0;
-        const accelDur = 6.0;
-        const period = travelDur + c.dwell;
-        const u = (simTime + i * 8.6) % period;
-        const edgeDist = 960;
-
-        if (u < decelDur) {
-          const p = u / decelDur;
-          const ease = 1 - Math.pow(1 - p, 2.2);
-          tr.x = -tr.dir * edgeDist * (1 - ease);
-          tr.speed = c.speed * (1 - p);
-          tr.doorOpen = 0;
-          this.status[i] = {label: 'まもなく到着', color: '#ffb84d'};
-        } else if (u < decelDur + c.dwell) {
-          tr.x = 0;
-          tr.speed = 0;
-          const dT = u - decelDur;
-          if (dT < 1.2) tr.doorOpen = dT / 1.2;
-          else if (dT > c.dwell - 1.2) tr.doorOpen = Math.max(0, (c.dwell - dT) / 1.2);
-          else tr.doorOpen = 1;
-          this.status[i] = {label: '停車中・ドア開', color: '#4dffbe'};
-        } else if (u < decelDur + c.dwell + accelDur) {
-          const p = (u - decelDur - c.dwell) / accelDur;
-          const ease = Math.pow(p, 2.0);
-          tr.x = tr.dir * edgeDist * ease;
-          tr.speed = c.speed * p;
-          tr.doorOpen = 0;
-          this.status[i] = {label: '発車', color: '#ff70a6'};
+        // Integrate the selected speed so that distance, indication and
+        // passenger speed agree. Only the outer loop at ±1710 m wraps.
+        const ramp = 6, end = 1710, rampDistance = c.speed*ramp/2;
+        const period = c.dwell + 2*ramp + 2*(end-rampDistance)/c.speed;
+        const u = (simTime+i*8.6)%period;
+        const t = u-ramp;
+        if (t < 0 || t >= c.dwell) {
+          const arrival = t < 0;
+          const seconds = arrival ? -t : t-c.dwell;
+          tr.speed = c.speed * Math.min(1, seconds/ramp);
+          let distance = seconds < ramp ? seconds*tr.speed/2 : rampDistance+(seconds-ramp)*c.speed;
+          if (distance >= end) distance -= 2*end;
+          tr.x = tr.dir * (arrival ? -distance : distance);
+          this.status[i] = arrival ? {label: 'まもなく到着', color: '#ffb84d'} :
+            seconds < ramp ? {label: '発車', color: '#ff70a6'} : {label: '走行中', color: '#8efaff'};
         } else {
-          const p = (u - decelDur - c.dwell - accelDur) / Math.max(0.1, travelDur - decelDur - accelDur);
-          tr.x = p < 0.5
-            ? tr.dir * (edgeDist + p * 1500)
-            : -tr.dir * (edgeDist + (1 - p) * 1500);
-          tr.speed = c.speed;
-          tr.doorOpen = 0;
-          this.status[i] = {label: '走行中', color: '#8efaff'};
+          tr.x = tr.speed = 0;
+          tr.doorOpen = Math.min(1, t/1.2, (c.dwell-t)/1.2);
+          this.status[i] = tr.doorOpen === 1 ? {label: '停車中・ドア開', color: '#4dffbe'} :
+            {label: t < c.dwell/2 ? 'ドア開放中' : 'ドア閉鎖中', color: '#ffb84d'};
         }
       }
-
       tr.group.position.x = tr.x;
-
-      const slide = tr.doorOpen * 1.15;
+      const offset = PANEL*(0.5+tr.doorOpen);
       for (const dp of tr.doorPanels) {
-        dp.left.position.x = -0.64 - slide;
-        dp.right.position.x = 0.64 + slide;
+        dp.left.position.x = -offset;
+        dp.right.position.x = offset;
       }
-      const psdOpen = (Math.abs(tr.x) < 2.2 ? tr.doorOpen : 0) * 1.18;
       for (const sp of tr.psd) {
-        sp.left.position.x = sp.baseX - 0.66 - psdOpen;
-        sp.right.position.x = sp.baseX + 0.66 + psdOpen;
+        sp.left.position.x = sp.baseX-offset;
+        sp.right.position.x = sp.baseX+offset;
+        sp.bridge.visible = tr.doorOpen > 0;
       }
-
-      const dxTrain = tr.x - prevX;
-      if (playerState && !riding && Math.abs(playerState.y - TRAIN_FLOOR_Y) < 2.1) {
-        const halfTrain = tr.totalLen * 0.5 - 0.6;
-        if (Math.abs(playerState.x - tr.x) < halfTrain && Math.abs(playerState.z - tr.trackZ) < CAR_WIDTH * 0.5 + 0.25) {
-          playerState.x += dxTrain;
-          playerState.y = TRAIN_FLOOR_Y;
-          playerState.vy = 0;
-          const canExit = Math.abs(tr.x) < 2.2 && tr.doorOpen > 0.6;
-          if (!canExit) {
-            playerState.z = clamp(playerState.z, tr.trackZ - (CAR_WIDTH * 0.5 - 0.45), tr.trackZ + (CAR_WIDTH * 0.5 - 0.45));
-            playerState.x = clamp(playerState.x, tr.x - halfTrain + 0.35, tr.x + halfTrain - 0.35);
-          }
-          riding = {
-            track: i + 1,
-            name: c.name,
-            dest: c.dest,
-            speedKmh: Math.round(tr.speed * 3.6)
-          };
-        }
+      const ride = playerState?.ridingTrain;
+      if (ride?.track === i+1) {
+        // Preserve the local car position across the loop and station edits.
+        const carX = tr.psd[Math.min(ride.carIndex, tr.psd.length-1)].baseX;
+        playerState.x += tr.x - ride.trainX + carX - ride.carX;
+        ride.carX = carX;
       }
     }
-    if (playerState) playerState.ridingTrain = riding;
+    if (playerState) this.resolveBoarding(playerState);
+  }
+
+  // Also called immediately after walking so the camera cannot clip a closed
+  // door for one frame. Each rider belongs to one car until disembarking.
+  resolveBoarding(p) {
+    const ride = p.ridingTrain;
+    if (!ride && (Math.abs(p.x) > 118 || p.y < PLATFORM_Y-0.35 || p.y > PLATFORM_Y+2.43)) return;
+    for (const tr of this.trains) {
+      const track = tr.ti+1;
+      if (ride && ride.track !== track) continue;
+      const side = tr.platSide;
+      const depth = (p.z-tr.trackZ)*side;
+      const edge = SCREEN_OFFSET+0.14+RIDER_RADIUS;
+      if (!ride && (depth < 0 || depth > edge)) continue;
+      const opening = PANEL*tr.doorOpen-RIDER_RADIUS;
+      const door = tr.psd.find(d => Math.abs(p.x-d.baseX) <= opening);
+      const canBoard = door && tr.speed === 0 && p.y <= PLATFORM_Y+0.24;
+      if (!ride && !canBoard) {
+        p.z = tr.trackZ + side*edge;
+        return;
+      }
+      if (!ride && depth > SCREEN_OFFSET) return;
+
+      const center = ride ? ride.carX : door.baseX;
+      const across = p.x-tr.x-center;
+      const inside = CAR_WIDTH/2-0.23-RIDER_RADIUS;
+      const leaving = opening >= 0 && tr.speed === 0 && Math.abs(across) <= opening;
+      if (ride && (depth >= SCREEN_OFFSET || (!leaving && depth > 2.13))) {
+        p.z = tr.trackZ + side*(leaving ? SCREEN_OFFSET+0.01 : edge);
+        p.y = PLATFORM_Y;
+        p.vy = 0;
+        p.ridingTrain = null;
+        return;
+      }
+      const intoAisle = Math.abs(across) > 1.925-RIDER_RADIUS;
+      const aisle = AISLE_HALF-RIDER_RADIUS;
+      const extent = CAR_LENGTH/2-0.1-RIDER_RADIUS;
+      p.x = tr.x+center+clamp(across,-extent,extent);
+      p.z = tr.trackZ + side*clamp(depth,intoAisle ? -aisle : -inside,
+        intoAisle ? aisle : leaving ? SCREEN_OFFSET : inside);
+      p.y = TRAIN_FLOOR_Y;
+      p.vy = 0;
+      p.ridingTrain = {track, carX:center, trainX:tr.x,
+                       carIndex:tr.psd.findIndex(d => d.baseX===center), name:tr.cfg.name, dest:tr.cfg.dest,
+                       speedKmh:Math.round(tr.speed*3.6)};
+      return;
+    }
   }
 }

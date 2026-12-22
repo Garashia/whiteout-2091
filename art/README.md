@@ -1,0 +1,57 @@
+# Blender assets for WHITEOUT 2091
+
+[Game and controls](../README.md) · [日本語](README.ja.md)
+
+## Open the models
+
+Download a Blender file from [editable](editable/). The images are packed into each document. If you unpack them, Blender uses the adjacent `textures/` directory. The browser loads the matching [GLBs](../web/assets/) with embedded textures.
+
+| Blender document | What to inspect | Generator |
+| --- | --- | --- |
+| [architecture.blend](editable/architecture.blend) | Station frontage, clock hands, skylights, six Chikaho entrances, shops, projecting signs, snow and lit winter trees | [architecture.py](architecture.py), [district_atlas.py](district_atlas.py), [winter_tree.py](winter_tree.py) |
+| [street.blend](editable/street.blend) | Curved street lamps with snow markers, vertical traffic signals, vending machines and bus shelters | [street.py](street.py), [street_texture.py](street_texture.py) |
+| [tram.blend](editable/tram.blend) | Articulated streetcar, bogies, cab glass, illuminated destination and route lights | [tram.py](tram.py), [tram_texture.py](tram_texture.py) |
+| [courier.blend](editable/courier.blend) | Original adult courier, winter clothing, face, hair and scarf | [courier.py](courier.py) · [portrait.py](portrait.py) |
+
+The game combines textured Blender models with procedural city blocks. [district.js](../web/district.js) places repeated meshes near the player, manages lights and contact shadows, and selects winter details. [courier.js](../web/courier.js) animates the courier and [toon.js](../web/toon.js) applies the ink contours and shading. The browser handles the animation, so a still pose in Blender is expected. The boardable station trains are generated in [station.js](../web/station.js). The tram model is for the separate street routes.
+
+## Editing Mio
+
+The [outfit](../docs/screenshots/outfit.jpg) and [face](../docs/screenshots/mio.jpg) have separate generators. The left half of the face texture shows open eyes and the right half supplies the blink. Each lock of hair follows a sequence of points in millimetres with width and depth radii. The ponytail, scarf and each coat panel rotate on independent pivots. The GLB contains 18 meshes, 33,542 triangles and six packed images. The runtime drives rigid parts with joint rotations, without skinning or cloth simulation.
+
+Design references include [building the body, head and hair separately](https://note.com/tripoaijp/n/n34160927b806), [control points for anime hair](https://arxiv.org/abs/2509.21114) and [MToon shading and outlines](https://vrm.dev/univrm/shaders/shader_mtoon/). The geometry and textures come from the Python sources here. The build requires no hosted generation service or model weights.
+
+## Rebuild all four sets
+
+The Linux build uses Bash, Blender 4.3 with the glTF exporter, and Python 3. Install Pillow and NumPy for both system Python and Blender's Python. The lettering uses Noto Sans CJK Bold, Noto Serif CJK Bold and DejaVu Sans. The default paths follow Debian's `fonts-noto-cjk` and `fonts-dejavu-core` packages. Set `BLENDER` to the executable path if Blender is outside your PATH.
+
+From the repository root, check the Python environments and build the models.
+
+```sh
+python3 -c 'import PIL, numpy'
+"${BLENDER:-blender}" -b --factory-startup --python-exit-code 1 --python-expr 'import PIL, numpy'
+bash art/build.sh
+```
+
+[build.sh](build.sh) runs the generators in a temporary directory, reopens each packed Blender document and checks the GLB headers, meshes and embedded images. It writes four `.blend` and four `.glb` files to `build/art/`. For a different destination, use `bash art/build.sh /path/to/output`. Existing files of the same names in that directory are replaced.
+
+The build reads the Python sources. Save any manual Blender edits separately. To update the checked-in files after reviewing the default build, run the following from the repository root.
+
+```sh
+cp build/art/*.blend art/editable/
+cp build/art/*.glb web/assets/
+python3 -m http.server 8080
+```
+
+Open [localhost:8080](http://localhost:8080/), reload and check the station, winter trees, streetcars and courier in both views. In the browser console, `JSON.parse(document.body.dataset.models)` shows each model's load status. A failed request can leave simplified geometry or missing decorations.
+
+## Editing conventions
+
+- One world unit is one metre. Blender uses Z up and the exported GLB uses Y up.
+- Architecture and street props are laid out for inspection in Blender. Their game exports use local anchors. Preserve the expected mesh names, origins and courier joint hierarchy when replacing assets.
+- Textures include baked lettering, wear and emission. Street signs, the bus timetable and signal colours are fixed artwork. The station's departure boards are driven by the game.
+- For a lasting change, update the relevant generator or maintain a separate manual export. The next scripted build will regenerate that set from code.
+
+## Checks
+
+Run `node tests/assets.mjs`, `node tests/chikaho.mjs` and `node tests/boarding.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.

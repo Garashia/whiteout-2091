@@ -13,6 +13,7 @@ import {
   STATION_PRESETS, StationSignBoards, NeoTrainFleet, PLATFORM_Y
 } from './station.js';
 import {CityRadar} from './radar.js';
+import {installDistrict} from './district.js';
 import {DebugInspector} from './debug.js';
 
 export function start() {
@@ -474,10 +475,12 @@ export function start() {
       float isVertFace = step(abs(vONorm.y), 0.5);
       float isSolidTower = step(3.5, min(vBSize.x, vBSize.z));
 
-      if (isVertFace * isSolidTower > 0.5) {
+      bool stationWing = abs(vSeed.z + 618.) < .1 && abs(abs(vSeed.x) - 78.5) < .1;
+      if (isVertFace > .5 && (isSolidTower > .5 || stationWing)) {
         bool isLobby = vMetricPos.y < 7.4;
         float rW = vStyle > 4.5 ? 4.2 : (abs(vStyle - 3.0) < 0.4 ? 3.8 : 4.4);
         float rH = isLobby ? 7.4 : (vStyle > 4.5 ? 4.6 : 3.8);
+        if(stationWing) { rW = 3.95; rH = 3.52; }
         float rD = 4.6;
         vec3 cellSize = vec3(rW, rH, rD);
         vec3 P0 = vMetricPos - vONorm * 0.004;
@@ -675,7 +678,7 @@ export function start() {
     makeTrain(2, 2.55, 3.35, 6.8, 0x2a1c47, 0xff4996),
     makeTrain(2, 2.55, 3.35, 6.8, 0x18383f, 0xffc44d)
   ];
-  trams[0].rotation.y = Math.PI * 0.5;
+  trams[0].rotation.y = -Math.PI * 0.5;
   trams[1].rotation.y = Math.PI * 0.5;
 
   // ---------------------------------------------------------------------------
@@ -684,7 +687,7 @@ export function start() {
   let lastKey = '';
 
   function rebuild(ci, cj) {
-    const key = [ci, cj, light, seasonIdx, timeIdx].join(':');
+    const key = [ci, cj, light, seasonIdx, timeIdx, district.detailed].join(':');
     if (lastKey === key) return;
     lastKey = key;
     const openWorld = getOpenWorld();
@@ -697,6 +700,7 @@ export function start() {
     const maxDist = (R + 1.8) * CELL;
     const pwx = ci * CELL + CELL * 0.5, pwz = cj * CELL + CELL * 0.5;
 
+    district.startTrees();
     // Stream regular exterior 1:1 city blocks & streetscape details
     for (let i = ci - R; i <= ci + R; i++) {
       for (let j = cj - R; j <= cj + R; j++) {
@@ -704,12 +708,13 @@ export function start() {
         const cx = cell.cx, cz = cell.cz;
 
         for (const b of cell.buildings) {
+          if (district.detailed && b.id.startsWith('station.apia_dome.')) continue;
           if (blocks.count >= MAX_BLOCKS) break;
           blocks.geometry.attributes.variant.setX(blocks.count, b.style);
           put(blocks, b.x, b.y0 + b.h * 0.5, b.z, b.w, b.h, b.d);
 
           if (b.y0 === 0) {
-            put(trim, b.x, 0.16, b.z, b.w + 3.2, 0.32, b.d + 3.2, isWinter ? 0xd9ebff : 0x3f4f6b);
+            put(trim, b.x, 0.16, b.z, b.w + 3.2, 0.32, b.d + 3.2, isWinter ? 0x8da6c3 : 0x3f4f6b);
           }
           put(trim, b.x, b.y0 + b.h + 0.22, b.z, b.w + 0.45, 0.44, b.d + 0.45, isWinter ? 0xe8f5ff : 0x263858);
 
@@ -800,10 +805,11 @@ export function start() {
         for (let tIdx = 0; tIdx < cell.trees.length; tIdx++) {
           const tr = cell.trees[tIdx], s = tr.s;
           if (tr.deciduous) {
+            if (isWinter && tr.led && Math.hypot(tr.x-pwx,tr.z-pwz)<(light?135:208) && district.addTree(tr)) continue;
             const trunkCol = (tr.led && isNight) ? (tIdx % 2 === 0 ? 0x3a88ff : 0x9e4bff) : 0x3b2f2f;
             put(trim, tr.x, 2.6 * s, tr.z, 0.58 * s, 5.2 * s, 0.58 * s, trunkCol);
             if (isWinter) {
-              const ledCol = isNight && tr.led ? ((i + tIdx) % 3 === 1 ? 0xb44cff : 0x3b9eff) : 0xcfe4fa;
+              const ledCol = isNight && tr.led ? ((i + tIdx) % 3 === 1 ? 0x574369 : 0x36557f) : 0x93aecb;
               const cs = (tr.led && isNight ? 1.18 : 0.92) * s;
               put(canopies, tr.x, 6.0 * s, tr.z, cs, cs * 1.18, cs, ledCol);
               if (tr.led && isNight) put(canopies, tr.x + 0.8 * s, 7.3 * s, tr.z - 0.6 * s, cs * 0.68, cs * 0.68, cs * 0.68, 0x76d4ff);
@@ -828,6 +834,7 @@ export function start() {
       put(blocks, b.x, b.y, b.z, b.w, b.h, b.d);
     }
     for (const trm of openWorld.trims) {
+      if (trm.portal && district.detailed) continue;
       if (Math.abs(trm.x - pwx) > maxDist + 160 || Math.abs(trm.z - pwz) > maxDist + 340) continue;
       put(trim, trm.x, trm.y, trm.z, trm.w, trm.h, trm.d, trm.col, trm.rx || 0, trm.ry || 0, trm.rz || 0);
     }
@@ -850,6 +857,7 @@ export function start() {
       put(canopies, tr.x, tr.y + 3.4 * tr.s, tr.z, 0.95 * tr.s, 1.0 * tr.s, 0.95 * tr.s, cCol);
     }
 
+    district.endTrees();
     blocks.geometry.attributes.variant.needsUpdate = true;
     for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, pines, canopies]) {
       m.instanceMatrix.needsUpdate = true;
@@ -868,6 +876,7 @@ export function start() {
     cityMap: {value: cityMapTex},
     trace: {value: true},
     uHoles: {value: holeVecs},
+    uWalker: {value: new T.Vector3()},
     uTime: {value: 0},
     uNight: {value: 1.0},
     uRefBoost: {value: 1.0},
@@ -890,6 +899,7 @@ export function start() {
       uniform sampler2D atlas, cityMap;
       uniform bool trace;
       uniform vec4 uHoles[6];
+      uniform vec3 uWalker;
       uniform float uTime, uNight, uRefBoost, uTreeLed, uCurbSnow, uFogDens;
       uniform vec3 uFogCol, uSkyCol, uParkCol;
       varying vec3 P;
@@ -926,6 +936,9 @@ export function start() {
                   uy = 0.17 + fract((uy - 0.17) / 0.71 * floor(h / 26.0)) * 0.71;
                 }
                 vec3 texC = texture2D(atlas, vec2((style + clamp(0.5 + u / (hw * 2.0), 0.02, 0.98)) * 0.125, uy)).rgb;
+                // The thin station wall is not a square office tower. Suppress the
+                // repeated cyan bands from its proxy on the plaza and track bed.
+                if (style > 6.5) texC = mix(vec3(.015,.033,.06), texC, .14);
                 return texC * mix(0.65, 1.32, uNight) * exp(-t * 0.0045);
               }
             }
@@ -949,37 +962,44 @@ export function start() {
         vec2 q = abs(local);
         float a = min(60.0 - q.x, 60.0 - q.y); // Distance from street centerline (0..60m)
         float b = max(60.0 - q.x, 60.0 - q.y);
-        float grain = hash(floor(P.xz * 20.0));
+        float grain = mix(hash(floor(P.xz * 29.0)),.5, smoothstep(3.,17.,distance(cameraPosition,P)));
+        float slush = .5+.25*sin(P.x*4.6+sin(P.z*1.1))+.25*sin(P.z*3.5+cos(P.x*2.6));
         vec3 V = normalize(P - cameraPosition);
 
         // Default: 18.0m 4-Lane Asphalt Carriageway (a < 9.0m)
         vec3 base = mix(vec3(0.18, 0.21, 0.27), vec3(0.018, 0.028, 0.064), uNight) + grain * 0.018;
-        float wetness = 0.40 + 0.35 * grain;
+        float wetness = 0.34 + 0.12 * grain + .1*slush;
 
         if (a < 9.0) {
           // Centerline, 4-lane divider / tram rail bands, and 5m pedestrian zebra crosswalks
           bool centerDash = a < 0.16 && mod(b, 10.0) < 5.5 && b > 17.5;
           bool laneLine = abs(a - 4.5) < 0.10 && mod(b, 12.0) < 4.5 && b > 17.5;
           bool zebra = b > 16.8 && b < 22.0 && a < 8.3 && mod(a, 1.5) < 0.78;
-          if (centerDash || laneLine || zebra) {
+          // Keep both grooves under the corresponding tread of the Blender wheelset.
+          float rail=min(abs(abs(abs(P.x)-4.2)-.84),abs(abs(P.z-364.2)-.84));
+          if (rail<.093 && (abs(P.z-364.2)<1.0 || (P.z>-585. && P.z<784.))) {
+            base = rail<.046?vec3(.24,.27,.34):vec3(.009,.015,.023);
+            wetness=.8;
+          } else if (centerDash || laneLine || zebra) {
             base += vec3(mix(0.44, 0.30, uNight));
           }
         } else if (a < 16.5) {
           // 7.5m Pedestrian Sidewalk (9.0m .. 16.5m from street center — hosts all 6 Chikaho entrances!)
-          float tileGrid = step(0.93, fract(P.x * 0.8)) + step(0.93, fract(P.z * 0.8));
-          vec3 walkPave = mix(vec3(0.48, 0.52, 0.58), vec3(0.065, 0.095, 0.18), uNight) + tileGrid * 0.022 + grain * 0.02;
+          vec2 tile=fract(P.xz*vec2(1.25,.8));
+          float tileGrid = 1.-smoothstep(.0,.014,min(tile.x,tile.y));
+          vec3 walkPave = mix(vec3(0.48, 0.52, 0.58), vec3(0.034, 0.057, 0.105), uNight) - tileGrid * 0.03 + (grain-.5)*.016;
           if (uCurbSnow > 0.5 && (a < 9.65 || a > 15.8)) {
             // Plowed roadside snow berm along curb edge while heated sidewalk center stays walkable!
             base = mix(vec3(0.84, 0.91, 0.99), vec3(0.42, 0.56, 0.82), uNight) + grain * 0.06;
             wetness = 0.06;
           } else {
             base = walkPave;
-            wetness = 0.34;
+            wetness = 0.13 + slush*.14;
             // Granite curb stone (9.0..9.38m)
             if (a < 9.38) base = mix(vec3(0.62, 0.65, 0.70), vec3(0.14, 0.18, 0.28), uNight);
             // Yellow tactile paving guide strip (点字誘導ブロック) along sidewalk at a ≈ 10.1m!
             if (abs(a - 10.1) < 0.17 && b > 16.5) {
-              base = mix(vec3(0.92, 0.74, 0.14), vec3(0.58, 0.44, 0.08), uNight * 0.55);
+              base = mix(vec3(0.92, 0.74, 0.14), vec3(0.58, 0.44, 0.08), uNight * 0.55) * (.73+.27*step(.32,fract(a*14.)));
             }
           }
         } else {
@@ -1006,7 +1026,7 @@ export function start() {
           } else if (abs(zone - 4.0) < 0.4 || abs(zone - 5.0) < 0.4) {
             float tileG = step(0.92, fract(P.x * 0.4)) + step(0.92, fract(P.z * 0.4));
             base = mix(vec3(0.42, 0.46, 0.54), vec3(0.04, 0.06, 0.13), uNight) + tileG * 0.03;
-            wetness = 0.62;
+            wetness = .27 + slush*.14;
           } else {
             base = uCurbSnow > 0.5
               ? mix(vec3(0.78, 0.86, 0.96), vec3(0.36, 0.49, 0.74), uNight) + grain * 0.08
@@ -1017,10 +1037,10 @@ export function start() {
 
         if (trace && wetness > 0.12) {
           vec3 d = reflect(V, vec3(0.0, 1.0, 0.0));
-          float rough = wetness > 0.85 ? 0.008 : 0.032;
+          float rough = wetness > 0.85 ? 0.006 : 0.014;
           if (abs(zone - 3.0) < 0.4) d.xz += vec2(sin(P.z * 2.5 + uTime * 3.0), cos(P.x * 2.4 - uTime * 2.4)) * 0.025;
-          d.xz += (grain - 0.5) * rough;
-          d.y = max(0.015, d.y + rough * hash(floor(P.xz * vec2(40.0, 12.0))));
+          d.xz += (slush - .5 + .16*(grain-.5)) * rough;
+          d.y = max(0.015, d.y + rough * (.24*grain+.76*slush));
           vec3 refl = bounce(d);
 
           if (abs(zone - 1.0) < 0.4 && uTreeLed > 0.2 && abs(local.y) < 14.0) {
@@ -1029,9 +1049,19 @@ export function start() {
             vec3 ledC = mix(vec3(0.18, 0.56, 1.0), vec3(0.68, 0.24, 1.0), 0.5 + 0.5 * sin(P.x * 0.09));
             refl += ledC * treeWave * edgeGlow * 1.45 * uTreeLed;
           }
-          base = mix(base, base * 0.4 + refl * uRefBoost, wetness * 0.78);
+          float reflectance = wetness * (.41+.37*pow(1.-abs(V.y),2.));
+          base = mix(base, base * 0.4 + refl * uRefBoost, reflectance);
         }
 
+        // Local light spill from the six glass stair entrances.
+        if(abs(P.x)<22. && abs(P.x)>5.){
+          vec2 gate = vec2(abs(P.x)-13.1,min(abs(P.z+552.),min(abs(P.z+336.),abs(P.z+32.))));
+          float pool=exp(-dot(gate*vec2(.35,.24),gate*vec2(.35,.24)));
+          base+=pool*mix(vec3(.043,.112,.147),vec3(.045,.155,.191),uNight)*(.66+.6*grain);
+        }
+        vec2 foot = P.xz - uWalker.xz;
+        float shoe = 1. - smoothstep(.002,.37,dot(foot,foot));
+        base *= 1.-.72*shoe*(1.-smoothstep(.06,1.6,abs(uWalker.y)));
         float dist2 = dot(P - cameraPosition, P - cameraPosition);
         float fogF = 1.0 - exp(-uFogDens * uFogDens * dist2);
         gl_FragColor = vec4(mix(base, uFogCol, clamp(fogF, 0.0, 1.0)), 1.0);
@@ -1046,7 +1076,12 @@ export function start() {
   const MAX_FLAKES = 5500;
   const flakes = new Float32Array(MAX_FLAKES * 3);
   for (let i = 0; i < flakes.length; i++) flakes[i] = Math.random() * 48 - 24;
-  const weatherMat = new T.PointsMaterial({size: 0.075, color: 0xf2fbff, transparent: true, opacity: 0.84, depthWrite: false});
+  const flakeImage=document.createElement('canvas');
+  flakeImage.width=flakeImage.height=32;
+  const brush=flakeImage.getContext('2d'),soft=brush.createRadialGradient(16,16,0,16,16,16);
+  soft.addColorStop(0,'#fff');soft.addColorStop(.35,'#ffffffcc');soft.addColorStop(1,'#ffffff00');
+  brush.fillStyle=soft;brush.fillRect(0,0,32,32);
+  const weatherMat = new T.PointsMaterial({size:.075,map:new T.CanvasTexture(flakeImage),color:0xf2fbff,transparent:true,opacity:.71,depthWrite:false});
   const weather = new T.Points(new T.BufferGeometry(), weatherMat);
   weather.geometry.setAttribute('position', new T.BufferAttribute(flakes, 3));
   weather.frustumCulled = false;
@@ -1067,6 +1102,8 @@ export function start() {
   part(0.40, 0.09, 0.06, 0, 1.04, 0.41, 0x4dfaff);
   const legs = [-1, 1].map(s => part(0.24, 0.66, 0.28, s * 0.17, 0.34, 0, 0x121a34));
 
+  const district = installDistrict(T, scene, player, trams);
+
   const target = new T.WebGLRenderTarget(1, 1);
   const post = new T.Scene();
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -1075,32 +1112,50 @@ export function start() {
     px: {value: new T.Vector2()},
     sun: {value: new T.Vector2()},
     lite: {value: false},
+    portrait: {value: false},
     night: {value: 1.0}
   };
   post.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms: fx,
     vertexShader: `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img; uniform bool lite; uniform float night;
+    fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img; uniform bool lite, portrait; uniform float night;
       void main(){
-        vec3 col = texture2D(img, v).rgb;
-        if (!lite) {
+        // Opaque courier fragments tag the otherwise unused target alpha. This
+        // keeps white silk, skin and snow-lit hair out of the neon bloom pass.
+        vec4 src = texture2D(img, v);
+        vec3 col = src.rgb;
+        if (!lite && src.a > .5) {
+          // Suppress sub-pixel sparkle on the window frames and overhead wires.
+          vec3 neighbors = texture2D(img,v+px*vec2(.72,.0)).rgb + texture2D(img,v-px*vec2(.72,.0)).rgb
+                         + texture2D(img,v+px*vec2(.0,.72)).rgb + texture2D(img,v-px*vec2(.0,.72)).rgb;
+          vec3 avg = .25*neighbors;
+          col = mix(col,avg,.47*smoothstep(.04,.48,length(col-avg)));
           vec3 glow = vec3(0.0);
-          float thresh = mix(0.68, 0.38, night);
+          vec3 blur = vec3(0.);
+          float weight = .001;
+          float thresh = mix(0.68, 0.43, night);
           for (int i = 1; i <= 12; i++) {
             float a = float(i) * 2.4;
             vec2 p = v + vec2(cos(a), sin(a)) * (1.0 + float(i)) * px;
-            glow += max(texture2D(img, p).rgb - thresh, 0.0);
+            vec4 tap = texture2D(img, p);
+            glow += max(tap.rgb - thresh, 0.0)*tap.a;
+            if (portrait) {
+              blur += tap.rgb*tap.a;
+              weight += tap.a;
+            }
           }
-          col += glow * mix(0.065, 0.13, night);
+          if (portrait) col = mix(col,blur/weight,.92)*.63;
+          col += glow * (portrait ? .035 : mix(0.063, 0.102, night));
           if (sun.x >= 0.0 && sun.x <= 1.0 && sun.y >= 0.0 && sun.y <= 1.0) {
             for (int i = 1; i <= 10; i++) {
               vec3 ray = texture2D(img, mix(v, sun, float(i) * 0.085)).rgb;
-              col += max(ray - 0.55, 0.0) * 0.044;
+              float halo=smoothstep(.83,1.,1.-length(mix(v,sun,float(i)*.085)-sun));
+            col += max(ray - 0.68, 0.0) * .018 * halo;
             }
           }
           col.r += 0.045 * night * (texture2D(img, v + (v - 0.5) * 0.006).r - col.r);
         }
-        col *= 1.14 - 0.62 * dot(v - 0.5, v - 0.5);
+        col *= mix(.94,1.14 - 0.62 * dot(v - 0.5, v - 0.5),src.a);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`
@@ -1147,7 +1202,7 @@ export function start() {
     mtnUniforms.uSnowLine.value = 1.0 - sn.mtnSnow;
 
     weatherMat.color.setHex(isNight ? sn.particleColor : sn.particleDay);
-    weatherMat.size = sn.particleSize;
+    weatherMat.size = sn.particleSize*.79;
     fx.night.value = isNight ? 1.0 : 0.0;
 
     if ($('time')) $('time').textContent = (isNight ? '🌙 ' : '☀️ ') + tm.label;
@@ -1169,7 +1224,17 @@ export function start() {
     ridingTrain: null
   };
   let yaw = PLACES[0].yaw, pitch = PLACES[0].pitch;
-  let third = false, paused = false, run = false, stick = null, look = null, dx = 0, dy = 0;
+  let third = true, paused = false, run = false, stick = null, look = null, dx = 0, dy = 0;
+  let facing = yaw;
+  let portrait = false, orbit = 0, zoom = 0;
+  function setPortrait(on) {
+    portrait = on && !state.ridingTrain;
+    if (portrait) { orbit = .39; zoom = .093; }
+    $('portrait').setAttribute('aria-pressed', String(portrait));
+    $('portrait').textContent = portrait ? '戻る' : '人物';
+    document.body.toggleAttribute('data-portrait',portrait);
+  }
+  $('portrait').onclick = () => setPortrait(!portrait);
   let simTime = 0, phase = 0, slow = 0, jumpQueued = false;
   let activeLift = null;
   const keys = new Set();
@@ -1182,6 +1247,8 @@ export function start() {
     state.liftTargetY = null;
     state.ridingTrain = null;
     if (tyaw !== null && tyaw !== undefined) yaw = tyaw;
+    facing = yaw;
+    setPortrait(false);
     if (tpitch !== null && tpitch !== undefined) pitch = tpitch;
     sound.unlock();
     sound.tone(440, 0.14, 'triangle', 880);
@@ -1417,6 +1484,7 @@ export function start() {
 
   $('view').onclick = () => {
     sound.unlock();
+    setPortrait(false);
     third = !third;
     $('view').textContent = third ? '三人称' : '一人称';
     sound.tone(480, 0.06, 'sine', third ? 600 : 420);
@@ -1508,11 +1576,13 @@ export function start() {
         syncEditorUI();
       }
     }
+    if (e.code === 'KeyC' && !e.repeat) setPortrait(!portrait);
     if (e.code === 'KeyT' && !e.repeat && $('time')) $('time').click();
     if (e.code === 'KeyG' && !e.repeat && $('season')) $('season').click();
     if (e.code === 'Space' && !e.repeat && $('atlas').hidden) { e.preventDefault(); jumpQueued = true; }
     if (e.code === 'KeyE' && !e.repeat && $('atlas').hidden) triggerLift();
     if (e.code === 'Escape') {
+      setPortrait(false);
       menu(false);
       if ($('stationEditor')) $('stationEditor').hidden = true;
       if (debugInspector.enabled) debugInspector.setEnabled(false);
@@ -1523,7 +1593,7 @@ export function start() {
   addEventListener('blur', resetInput);
 
   if (!navigator.maxTouchPoints) {
-    $('hint').textContent = 'WASD 移動　Space ジャンプ　E リフト/降車　B デバッグ意図・問題点　N 駅編集　T 朝/夜　G 四季　M 都市図';
+    $('hint').textContent = 'WASD 移動　Space ジャンプ　E リフト/降車　C 人物　B デバッグ　N 駅編集　T 朝/夜　G 四季　M 都市図';
   }
 
   $('run').onpointerdown = e => {
@@ -1539,7 +1609,7 @@ export function start() {
     sound.unlock();
     canvas.setPointerCapture(e.pointerId);
     pointerStart = {id: e.pointerId, x: e.clientX, y: e.clientY};
-    if (e.clientX < innerWidth * 0.5 && e.pointerType !== 'mouse') stick = e;
+    if (!portrait && e.clientX < innerWidth * 0.5 && e.pointerType !== 'mouse') stick = e;
     else look = e;
   };
   canvas.onpointermove = e => {
@@ -1550,8 +1620,13 @@ export function start() {
       $('pad').firstChild.style.transform = `translate(${dx * 32}px,${dy * 32}px)`;
     }
     if (e.pointerId === look?.pointerId) {
-      yaw -= (e.clientX - look.clientX) * 0.005;
-      pitch = clamp(pitch - (e.clientY - look.clientY) * 0.004, -1.15, 1.35);
+      if (portrait) {
+        orbit -= (e.clientX - look.clientX) * .009;
+        zoom = clamp(zoom + (e.clientY-look.clientY)/Math.max(180,innerHeight*.48),0,1);
+      } else {
+        yaw -= (e.clientX - look.clientX) * 0.005;
+        pitch = clamp(pitch - (e.clientY - look.clientY) * 0.004, -1.15, 1.35);
+      }
       look = e;
     }
   };
@@ -1578,7 +1653,7 @@ export function start() {
     simTime += dt;
 
     // Keep all 4 futuristic trains & live LED departure boards animating even while atlas/editor is open!
-    trainFleet.update(dt, simTime, $('atlas').hidden ? state : null);
+    trainFleet.update(dt, simTime, state);
     signBoards.update(stationCfg, trainFleet.status, false);
 
     if (!$('atlas').hidden) {
@@ -1589,13 +1664,24 @@ export function start() {
     const held = (a, b) => Number(keys.has(a) || keys.has(b));
     const u = dx + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     const v = dy + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
+    if (portrait && (u || v || state.ridingTrain || jumpQueued)) setPortrait(false);
     const maxSpd = (run || held('ShiftLeft', 'ShiftRight')) ? 19.5 : 6.4;
     const step = (dt * maxSpd) / Math.max(1, Math.hypot(u, v));
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
 
     const mx = (u * cs + v * sn) * step;
     const mz = (v * cs - u * sn) * step;
-    stepOpenWorldPlayer(state, mx, mz, dt, jumpQueued);
+    const oldX = state.x, oldZ = state.z;
+    const stepX = district.blocks(oldX+mx,state.y,oldZ) ? 0 : mx;
+    const stepZ = district.blocks(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
+    stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
+    trainFleet.resolveBoarding(state);
+    const speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;
+    if (speed > .01) {
+      const turn = Math.atan2(oldX-state.x,oldZ-state.z) - facing;
+      facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-16*dt));
+    }
+    district.animate(dt,speed,Math.abs(state.vy)<.05);
     jumpQueued = false;
 
     activeLift = findNearbyLift(state.x, state.y, state.z);
@@ -1619,9 +1705,9 @@ export function start() {
     legs[1].rotation.x = -legs[0].rotation.x;
 
     // 1:1 Sapporo Streetcars run inside the 18m roadway tram lanes (x = ±4.2m), completely clear of ±[10.6..15.6m] sidewalk portals!
-    trams[0].position.set(-4.2, 0.05, ((simTime * 15) % 1360) - 580);
-    trams[1].position.set(4.2, 0.05, 780 - ((simTime * 14 + 520) % 1360));
-    trams[2].position.set(((simTime * 16) % 1560) - 780, 0.05, 3 * CELL + 4.2);
+    trams[0].position.set(-4.2, 0, ((simTime * 15) % 1360) - 580);
+    trams[1].position.set(4.2, 0, 780 - ((simTime * 14 + 520) % 1360));
+    trams[2].position.set(((simTime * 16) % 1560) - 780, 0, 3 * CELL + 4.2);
 
     const season = SEASONS[seasonIdx];
     const count3 = weather.geometry.drawRange.count * 3;
@@ -1672,16 +1758,43 @@ export function start() {
     mountains.position.set(state.x * 0.25, state.y * 0.08, state.z * 0.25);
 
     player.position.set(state.x, state.y, state.z);
-    player.rotation.y = yaw;
+    player.rotation.y = facing;
+    groundUniforms.uWalker.value.copy(player.position);
 
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
-    let dist = third ? (locZone ? 3.4 : 4.8) : 0;
-    while (dist > 0 && !isClearHorizontal(state.x + sn * dist, state.y, state.z + cs * dist, 0.35)) dist -= 0.25;
-    player.visible = dist > 1.0;
+    // Use the rider's eyes inside a carriage so the camera stays behind the glass.
+    let dist = third && !state.ridingTrain ? (locZone ? 2.85 : 3.42) : 0;
+    // Sweep along the boom so the camera cannot jump over a thin storefront or wall.
+    for (let d=.18;d<=dist+.001;d+=.18) {
+      const u=state.x+sn*d, v=state.z+cs*d;
+      if (!isClearHorizontal(u,state.y,v,.22) || district.blocks(u,state.y,v,.22)) {
+        dist=Math.max(0,d-.18);break;
+      }
+    }
+    player.visible = portrait || dist > 1.0;
+    fx.portrait.value=portrait;
+    const fov=portrait?30:70;
+    if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
 
     // True 1:1 human eye height = 1.72m above floor!
-    camera.position.set(state.x + sn * dist, state.y + 1.72 + dist * 0.28, state.z + cs * dist);
-    camera.rotation.set(pitch - (third ? 0.24 : 0), yaw, 0, 'YXZ');
+    camera.position.set(state.x + sn * dist, state.y + 1.72 + dist * 0.175, state.z + cs * dist);
+    camera.rotation.set(pitch - (dist>1 ? 0.35 : 0), yaw, 0, 'YXZ');
+    if(portrait){
+      const angle=facing+Math.PI+orbit;
+      const h=1.655-.74*zoom;
+      const radius=(.98+3.1*zoom)*Math.max(1,.78/camera.aspect);
+      const tx=Math.sin(angle),tz=Math.cos(angle);
+      let safe=radius;
+      for(let d=.24;d<radius;d+=.12){
+        const x=state.x+tx*d,z=state.z+tz*d;
+        if(!isClearHorizontal(x,state.y,z,.13)||district.blocks(x,state.y,z,.13)){
+          safe=Math.max(.5,d-.12);break;
+        }
+      }
+      camera.position.set(state.x+tx*safe,state.y+h+.072*safe,state.z+tz*safe);
+      camera.lookAt(state.x,state.y+h,state.z);
+    }
+    district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
 
     debugInspector.update({x: state.x, y: state.y, z: state.z, yaw}, simTime);
@@ -1695,6 +1808,9 @@ export function start() {
     fx.sun.value.set(sunProj.z > 1 ? -1 : sunProj.x * 0.5 + 0.5, sunProj.y * 0.5 + 0.5);
 
     // Keep weather falling outside stairwells / windows when underground or indoors
+    const underRoof=CHIKAHO_HOLE_RECTS.some(([x0,z0,x1,z1])=>
+      state.x>x0 && state.x<x1 && state.z>z0 && state.z<z1);
+    weather.visible=!underRoof && !isUnderground && !state.ridingTrain;
     if (isUnderground) {
       weather.position.set(state.x, 12, state.z);
     } else if (locZone && locZone.isIndoors) {

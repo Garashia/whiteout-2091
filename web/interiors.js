@@ -7,8 +7,8 @@ import {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} from './
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
 // completely clear of the 18m asphalt carriageway (x ∈ [-9.0m, +9.0m])!
 export const CHIKAHO_HOLES = Object.freeze([
-  {id: 'station_west', minX: -15.6, minZ: -576, maxX: -10.6, maxZ: -552, dir: 'south', label: '駅南口・西歩道チカホ出入口1'},
-  {id: 'station_east', minX:  10.6, minZ: -576, maxX:  15.6, maxZ: -552, dir: 'south', label: '駅南口・東歩道チカホ出入口2'},
+  {id: 'station_west', minX: -15.6, minZ: -576, maxX: -10.6, maxZ: -552, dir: 'north', label: '駅南口・西歩道チカホ出入口1'},
+  {id: 'station_east', minX:  10.6, minZ: -576, maxX:  15.6, maxZ: -552, dir: 'north', label: '駅南口・東歩道チカホ出入口2'},
   {id: 'akapla_west',  minX: -15.6, minZ: -336, maxX: -10.6, maxZ: -312, dir: 'south', label: '北3条アカプラ・西歩道チカホ出入口3'},
   {id: 'akapla_east',  minX:  10.6, minZ: -336, maxX:  15.6, maxZ: -312, dir: 'south', label: '北3条・東歩道チカホ出入口4'},
   {id: 'odori_west',   minX: -15.6, minZ: -56,  maxX: -10.6, maxZ: -32,  dir: 'north', label: '大通北・西歩道チカホ出入口5'},
@@ -241,6 +241,7 @@ function buildOpenWorld(stationCfg) {
       `問題点: 札幌駅1Fコンコースや大通地下鉄コンコースとの地下改札直結は階段経由の地上連絡に整理しており、地下からの直接駅ビルB1F乗入は未開放。`);
 
     // 6 Sidewalk Glass Entrance Pavilions (|x| ∈ [10.6m, 15.6m] — strictly on pedestrian sidewalks!)
+    // Direction is the direction of descent, matching the classic map.
     for (const h of CHIKAHO_HOLES) {
       const hcx = (h.minX + h.maxX) * 0.5;
       const hw = h.maxX - h.minX;   // 5.0m wide sidewalk pavilion
@@ -253,6 +254,7 @@ function buildOpenWorld(stationCfg) {
 
       // Life-size Glass-and-Steel Sidewalk Pavilion Enclosure (3.1m tall above sidewalk!)
       // Side walls (from B1F up to +3.0m pavilion roof!)
+      const fallbackStart = trims.length;
       const wallBot = CHIKAHO_Y;
       const pavTop = 3.05;
       const pavH = pavTop - wallBot;
@@ -269,12 +271,14 @@ function buildOpenWorld(stationCfg) {
       const entryZ = h.dir === 'south' ? h.minZ : h.maxZ;
       box(hcx, 2.75, entryZ, hw + 0.8, 0.55, 0.65, 0x0e1e3a);
       box(hcx, 2.52, entryZ, hw + 0.7, 0.14, 0.72, 0x4dfaff);
+      // Retain collision, stair geometry and pins when detailed meshes replace the shell.
+      for(let k=fallbackStart;k<trims.length;k++)trims[k].portal=h.id;
       label(hcx, entryZ, h.label, '#62fbff', -2, 6);
 
-      note(`chikaho.portal.${h.id}`, `${h.label}（歩道上ガラス上屋・幅5.0m×奥行24m×高3.1m）`, '札幌駅前通・中央街区',
+      note(`chikaho.portal.${h.id}`, `${h.label}（有効幅5.0m×奥行24m・ガラス上屋）`, '札幌駅前通・中央街区',
         hcx, 1.5, hcz, hw + 0.8, 3.2, hd + 0.8,
-        `車道（中央18m・4車線）を一切阻害しないよう、駅前通の左右歩道（幅7.5m帯の|x|=10.6〜15.6m）上に設置した実寸ガラス屋根付き地下街出入口。積雪を防ぐ高さ3.1mの上屋と24段の緩勾配階段（蹴上25cm）を備える。`,
-        `問題点: 歩道幅7.5mのうち5.0mを出入口上屋が占めるため、上屋横の歩道通過有効幅が建物側約1.1m・車道側約1.6mとややタイトになっている（実物の駅前通歩道出入口と同様の都市構造上の制約）。`);
+        `車道（中央18m・4車線）を一切阻害しないよう、駅前通の左右歩道（幅7.5m帯の|x|=10.6〜15.6m）上に設置した実寸ガラス屋根付き地下街出入口。車道から歩道を渡って進入できる半透明の屋根、手すりと24段の緩勾配階段（蹴上25cm）を備える。`,
+        `問題点: 屋根の張り出しを含めた幅は約6m。側面では柱と縁石の間隔が狭い。GLBを読めない場合は簡易上屋を表示する。`);
     }
   }
 

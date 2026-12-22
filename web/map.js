@@ -1,5 +1,5 @@
 // Sapporo 2091 1:1 Human Life-Size Asymmetric Urban Masterplan
-// 1 world unit = 1.0 meter (player eye height = 1.70m).
+// 1 world unit = 1.0 meter (player eye height = 1.72m).
 // Real Sapporo 1-chome pitch: ~109m plot + ~20-36m avenue -> CELL = 120m
 // Roadway = 18m (4 lanes, ±9.0m from grid line), Sidewalks = 7.5m on each side (9.0m..16.5m),
 // Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
@@ -90,7 +90,7 @@ export const TIMES = Object.freeze([
 
 // Curated 1:1 Life-Size Destinations across Sapporo 2091
 export const PLACES = Object.freeze([
-  {name: '札幌中央超電導駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.5, y: 0, z: -545, yaw: -0.05, pitch: 0.14, tag: '駅・近未来'},
+  {name: '札幌中央超電導駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.7, y: 0, z: -541.8, yaw: 0.05, pitch: 0.085, tag: '駅・近未来'},
   {name: '北3条アカプラ・赤れんが', sub: '実寸61m旧道庁・鏡面並木広場', i: -3, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
   {name: '札幌駅前通・量子コア', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
   {name: '大通サイバーパーク', sub: '147m電脳テレビ塔・噴水回廊', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},

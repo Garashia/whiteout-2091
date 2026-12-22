@@ -2,7 +2,7 @@
 import {Camera, Particles, clamp} from './engine.js';
 import {CELL, HALF_GRID, STYLE, ZONE, PLACES, getCell, isWalkable} from './map.js';
 import {CHIKAHO_HOLES, OPEN_INTERIOR_SPOTS, LIFTS, getOpenWorld, queryLocationZone} from './interiors.js';
-import {TRACK_Z, CAR_LENGTH, CAR_GAP, loadStationConfig} from './station.js';
+import {TRACK_Z, loadStationConfig} from './station.js';
 
 const PX_PER_M_MINI = 0.095;
 const WORLD_EXTENT = HALF_GRID * 2 * CELL;
@@ -275,7 +275,7 @@ export class CityRadar {
     // Live 4-Track Futuristic Trains on 3F Platforms cutaway!
     if (isSt && this.liveTrains && zone.floorY > 10) {
       for (const tr of this.liveTrains) {
-        const half = tr.cfg.cars * (CAR_LENGTH + CAR_GAP) * 0.5;
+        const half = tr.totalLen * 0.5;
         g.fillStyle = tr.cfg.glowColor;
         g.fillRect(toX(tr.x - half), toY(tr.trackZ - 1.5), half * 2 * scale, Math.max(3, 3.0 * scale));
       }
@@ -324,7 +324,7 @@ export class CityRadar {
     // Live 4-Track Trains moving on exterior mini-radar!
     if (this.liveTrains) {
       for (const tr of this.liveTrains) {
-        const half = tr.cfg.cars * (CAR_LENGTH + CAR_GAP) * 0.5;
+        const half = tr.totalLen * 0.5;
         const tx = (tr.x - half + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.x;
         const ty = (tr.trackZ + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.y;
         const tw = Math.max(6, half * 2 * PX_PER_M_MINI);
@@ -372,7 +372,7 @@ export class CityRadar {
     // Live 4-Track Trains on full city blueprint!
     if (this.liveTrains) {
       for (const tr of this.liveTrains) {
-        const half = tr.cfg.cars * (CAR_LENGTH + CAR_GAP) * 0.5;
+        const half = tr.totalLen * 0.5;
         g.fillStyle = tr.cfg.glowColor;
         g.fillRect(toU(tr.x - half), toV(tr.trackZ) - 1.5, Math.max(8, half * 2 * (W / (maxX - minX))), 3);
       }
