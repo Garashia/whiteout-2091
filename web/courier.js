@@ -7,10 +7,19 @@ export function createCourier(T, player, load, snow = null) {
   load('courier').then(({scene}) => {
     const joint = name => {
       const node = scene.getObjectByName('Relay' + name);
-      if (!node?.isMesh) throw Error('Missing courier part ' + name);
+      if (!node) throw Error('Missing courier joint ' + name);
       return node;
     };
     const torso = joint('Torso');
+    // Bind the continuous lining to the same pivots that carry the outer
+    // garments. The Blender bones keep their editable rest axes in the GLB.
+    const suit = scene.getObjectByName('RelaySuit');
+    if (suit?.isSkinnedMesh) {
+      scene.updateMatrixWorld(true);
+      const pivots = suit.skeleton.bones.map(bone => joint(bone.name.slice(3)));
+      suit.bind(new T.Skeleton(pivots));
+      suit.frustumCulled = false;
+    }
     const sides = ['L','R'].map(id => ({
       hem:'Stride'+id, hip:joint('Hip'+id), knee:joint('Knee'+id), ankle:joint('Ankle'+id),
       arm:joint('Arm'+id), elbow:joint('Elbow'+id)
@@ -55,9 +64,19 @@ export function createCourier(T, player, load, snow = null) {
     const blink = Math.min(Math.abs(beat-3), Math.abs(beat-6.48), Math.abs(beat-6.8));
     const closed = unit((.108-blink) / .079);
     const {eyes} = rig;
-    eyes.morphTargetInfluences[eyes.morphTargetDictionary.Blink] = closed*closed*(3-2*closed);
-    eyes.material.userData.gaze.set((1-move)*.009*Math.tanh(3*Math.sin(time*1.08)), .005*breath);
-    head.morphTargetInfluences[head.morphTargetDictionary.Smile] = (1-move)*(.47+.22*breath);
+    const blinkWeight = closed*closed*(3-2*closed);
+    const glance = (1-move)*Math.tanh(3*Math.sin(time*1.08));
+    const smile = rest*(.44+.18*breath);
+    eyes.morphTargetInfluences[eyes.morphTargetDictionary.Blink] = blinkWeight;
+    eyes.material.userData.gaze.set(.013*glance, .008*breath);
+    head.morphTargetInfluences[head.morphTargetDictionary.Smile] = smile;
+    if (head.morphTargetDictionary.Parted !== undefined) {
+      head.morphTargetInfluences[head.morphTargetDictionary.Parted] =
+        .11*rest*Math.max(0,breath)+(.18*move+.4*sprint)*(.81+.19*breath);
+      eyes.morphTargetInfluences[eyes.morphTargetDictionary.BrowLift] =
+        (.47*glance*glance+.3*air)*(1-blinkWeight);
+      eyes.morphTargetInfluences[eyes.morphTargetDictionary.CheekRaise] = smile*(1-blinkWeight);
+    }
     const flutter = Math.sin(time*3.2) * .04;
     pony.rotation.x = -.075 - .18*move - .26*sprint + .13*air + .058*rotate + flutter;
     pony.rotation.z = -.11*sway + .04*Math.cos(time*1.8);

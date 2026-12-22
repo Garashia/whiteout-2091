@@ -17,7 +17,11 @@ blender=${BLENDER:-blender}
 work=$(mktemp -d "${TMPDIR:-/tmp}/whiteout.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{art,web/assets}
-cp "$art"/*.py "$work/art/"
+cp "$art"/*.py "$art"/relay-fit.json "$art"/mio-face.json "$work/art/"
+if [[ -n ${MIO_FACE:-} ]]; then
+  cp -- "$MIO_FACE" "$work/art/mio-face.json"
+fi
+python3 "$work/art/face_spec.py" >/dev/null
 run_blender() {
   "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 "$@"
 }

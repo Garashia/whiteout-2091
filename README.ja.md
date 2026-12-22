@@ -14,7 +14,9 @@
 
 [全身を正面から見る](https://garashia.github.io/whiteout-2091/?camera=full) · [顔に寄る](https://garashia.github.io/whiteout-2091/?camera=portrait) · [スマホ幅の画面](docs/screenshots/mio-mobile.png) · [6秒の一周動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)
 
-**目線** をタップすると俯瞰、仰角、目線の順で切り替わります。[全身の比較](docs/screenshots/stance.jpg)は、上段が現行版、下段が前の版です。左右の袖と上着の裾、歩き始めたときの布の動きにも注目してください。
+**目線** をタップすると俯瞰、仰角、目線の順で切り替わります。[顔の5方向比較](docs/screenshots/angles.jpg)で頬から顎先にかけての輪郭を、[全身の比較](docs/screenshots/stance.jpg)で服を含めたシルエットを確認できます。どちらも上段が新版、下段が旧版です。[表情の変化](docs/screenshots/expressions.jpg)には、まばたきと口を開く途中の形、上下から見た顔を収録しました。
+
+[Blender 制作ガイド](art/README.ja.md#ミオの編集)に、表情の調整方法と防寒着の下地に使った MakeHuman の CC0 メッシュについてまとめています。
 
 冬は約1分で積雪が深まります。路肩の吹きだまり、車輪が通る濡れた轍、屋根や街灯の雪を見比べてください。[足跡](docs/screenshots/snow.jpg)は直近12歩まで残り、約22秒で薄れます。髪や肩の雪は屋外で約24秒かけて増え、屋内で最長6秒で消えます。積雪は見た目の効果で、歩行面の高さや衝突形状は変わりません。
 
@@ -77,4 +79,4 @@
 
 Python 3.10 以上と Node.js 22.12 以上で `python3 tools/map_qa.py --out reports` を実行します。`reports/index.html` で経路を確認でき、AIからは `reports/summary.json` を読めます。[マップ検査とオブジェクト管理](tools/README.md#マップ検査とオブジェクト管理)では街の部品検索や駅の追加備品の配置テストもできます。
 
-[Carol](https://github.com/Garashia/carol-engine) のランタイムを利用しています。[MIT-0ライセンス](LICENSE)
+[Carol](https://github.com/Garashia/carol-engine) のランタイムを利用しています。独自の制作部分は [MIT-0](LICENSE) です。CC0 データの[出典と加工内容](art/README.ja.md#makehuman-の素材)もご覧ください。

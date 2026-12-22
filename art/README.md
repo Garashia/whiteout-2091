@@ -17,22 +17,38 @@ The game combines textured Blender models with procedural city blocks. [district
 
 ## Editing Mio
 
-![Matching camera and lighting, revised head above the previous version](../docs/screenshots/angles.jpg)
+![Mio at five angles, revised head above the previous version](../docs/screenshots/angles.jpg)
 
-This earlier comparison shows the revised head above the original. The cameras are at 0°, 35°, 65°, 90° and −40°. The [turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4) uses the current GLB, shaders, idle pose and walk cycle. The [in-game portrait](../docs/screenshots/mio.jpg) also includes the city and post-processing.
+Compare 0°, 35°, 65°, 90° and −40° from left to right. At 35° and 65° follow the contour from the far eye over the cheek and into the jaw. In profile, check how the lips project from the face and how the lower lip curves back towards the chin. The [expression study](../docs/screenshots/expressions.jpg) shows successive stages of a blink and mouth opening, plus high and low views.
 
-- In [face.py](face.py), each `PROFILE` row gives the height above the chin, half-width, front depth, depth at maximum width and back depth in millimetres. The `depth` function sculpts the eye sockets, cheeks, nose and lips. The eyelids and brows follow the same surface.
-- In Blender, preview `ThreeQuarter`, `LookUp` and `LookDown` on `RelayHead`. The game blends them continuously using the camera direction in head space. The independent `Smile` key raises the mouth corners. The `Blink` key on `RelayEyes` closes the lids. The browser shader keeps the irises from stretching during the blink.
+### Face and expression controls
+
+The [three presets](../docs/screenshots/looks.jpg) use the same cameras and lighting. From top to bottom they are [soft](looks/soft.json), [current](mio-face.json) and [sharp](looks/sharp.json). Preview an alternative with `MIO_FACE=art/looks/soft.json bash art/build.sh build/soft`. The override applies only in the temporary build directory. Inspect `build/soft/courier.blend` or `build/soft/courier.glb` before selecting a design.
+
+- Keep [mio-face.json](mio-face.json) beside [face.py](face.py). Edit its numeric controls for eyes, brows, nose, mouth and jaw, then rebuild the courier. The head profile uses millimetres measured from the chin. The surface function shapes the eye sockets, cheekbones, bridge of the nose and lips together.
+- Check edits from the repository root with `python3 art/face_spec.py`. The [validator](face_spec.py) lists every required key and its range. For example, `jaw.width` is a local scale factor (0.93–1.06), while `mouth.width` is measured in millimetres (36–46).
+- In Blender, move `ThreeQuarter`, `LookUp` and `LookDown` on `RelayHead` one at a time. The game blends these corrections from the camera direction in head space. `ThreeQuarter` narrows the lower jaw and adjusts the depth around the mouth without moving the eyes.
+- On `RelayHead`, `Smile` lifts the corners. `Parted` separates the upper and lower lip edges, exposes the recessed mouth interior and moves the chin down and back. On `RelayEyes`, `Blink` closes the lids, `BrowLift` raises the brows asymmetrically and `CheekRaise` lifts the lower lid area with a smile.
 - In [portrait.py](portrait.py), `swept_cap` creates a continuous surface from the crown to the tie. The fringe and side locks use the same position-based gradient in `hair_uv`. Edit `locks` to change the painted fibres.
 - After editing the bangs, run the courier build again. `fringe_occlusion` in [face.py](face.py) casts seven short rays from each relevant vertex on the face and eyes towards the actual hair. Blender stores this shading in `Fringe shade`, which exports as glTF `COLOR_0`.
-- For the [jacket](../docs/screenshots/tailoring.jpg), edit `COAT` in [courier.py](courier.py). The `jacket` function interpolates 43 cross sections. The braid shares the cloth surface and `fit` controls the curvature of both the cloth and the inset at the neckline. Adjust `hollow` in `neckline` to change the depth at the centre. Changes in vertical hip velocity during ground contact drive the neckline, jacket, braid and clasp in [coat-motion.js](../web/coat-motion.js). Travel is limited to 3.35 mm in either direction. The effect is disabled under reduced motion.
-- The [full-length comparison](../docs/screenshots/stance.jpg) shows the current model on top, at 0°, 35°, 90° and 180°. Edit `RISE` and `peplum` to adjust the lower coat. Preview `StrideL` and `StrideR` on `RelayPelvis` in Blender. In the game, [courier.js](../web/courier.js) drives each side of the hem from the corresponding leg angle.
+
+### Winter suit and coat
+
+- [relay_fit.py](relay_fit.py) reads [relay-fit.json](relay-fit.json) from the same directory. It rotates the arms from the reference A-pose into Mio’s rest pose, fits the suit at a series of heights and blends the sleeves into the shoulders. In Blender, select `RelaySuit` to inspect the quad mesh and its subdivision modifier. Pose the ten bones of `RelayFit` to check bends at the elbows and knees.
+- In [courier.py](courier.py), edit `COAT` for the upper jacket and `RISE` and `peplum` for the lower coat. Preview `StrideL` and `StrideR` on `RelayPelvis`. [courier.js](../web/courier.js) lifts the hem over each advancing leg. [coat-motion.js](../web/coat-motion.js) limits vertical fabric movement to 3.35 mm in either direction and respects reduced motion.
+- Compare the [full-length views](../docs/screenshots/stance.jpg) with the new model on top, then inspect the [walk cycle](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4) and [in-game portrait](../docs/screenshots/mio.jpg).
 
 [Portrait mode](https://garashia.github.io/whiteout-2091/?camera=portrait) draws Mio to a separate render target with up to four MSAA samples. [city.js](../web/city.js) limits its size to roughly 0.82, 1.10 or 1.45 megapixels depending on the quality setting, composites it over a blurred city, then frees the target on exit. The layers do not share depth, so nearby flakes or props can appear behind Mio in this view.
 
-Mio's GLB contains 19 meshes, 69,644 triangles and seven embedded images. The redesign draws on an [artist’s notes about profile, outer eyelids and lip corners](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html) and [Cygames’ account of multi-view character sheets and camera-driven adjustments in Granblue Fantasy: Relink](https://magazine.cygames.co.jp/ja/archives/41937337).
+Mio's GLB contains 18 meshes, 80,428 triangles and seven embedded images. The redesign draws on an [artist’s notes about profile, outer eyelids and lip corners](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html) and [Cygames’ account of multi-view character sheets and camera-driven adjustments in Granblue Fantasy: Relink](https://magazine.cygames.co.jp/ja/archives/41937337).
 
-Design references include [building the body, head and hair separately](https://note.com/tripoaijp/n/n34160927b806), [control points for anime hair](https://arxiv.org/abs/2509.21114) and [MToon shading and outlines](https://vrm.dev/univrm/shaders/shader_mtoon/). The geometry and textures come from the Python sources here. The build requires no hosted generation service or model weights.
+Design references include [building the body, head and hair separately](https://note.com/tripoaijp/n/n34160927b806), [control points for anime hair](https://arxiv.org/abs/2509.21114) and [MToon shading and outlines](https://vrm.dev/univrm/shaders/shader_mtoon/).
+
+### MakeHuman assets
+
+The winter suit uses a cropped section of the `helper-tights` clothing mesh from MakeHuman hm08 [base.obj](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj). We applied the [adult shape target](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/asian-female-young.target), normalized the coordinates and merged [default_weights.mhw](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/rigs/default_weights.mhw) influences into ten Blender bones. The resulting fitting mesh in `relay-fit.json` has 1,873 vertices and 1,820 quads before subdivision. The checked-in data is sufficient for the build.
+
+The MakeHuman team released these assets under [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets). Credits include Data Collection AB, Joel Palmius and Jonas Hauquier, with the original shape target credited to Manuel Bastioni. Mio’s head, hair, outer clothing, accessories and textures were created for WHITEOUT 2091. The project’s [MIT-0 license](../LICENSE) applies to its original code and artwork. The MakeHuman data retains its CC0 designation.
 
 ## Rebuild all four sets
 
@@ -48,7 +64,7 @@ bash art/build.sh
 
 [build.sh](build.sh) runs the generators in a temporary directory, reopens each packed Blender document and checks the GLB headers, meshes and embedded images. It writes four `.blend` and four `.glb` files to `build/art/`. For a different destination, use `bash art/build.sh /path/to/output`. Existing files of the same names in that directory are replaced.
 
-The build reads the Python sources. Save any manual Blender edits separately. To update the checked-in files after reviewing the default build, run the following from the repository root.
+The build reads the Python sources and the adjacent JSON data. Save any manual Blender edits separately. To update the checked-in files after reviewing the default build, run the following from the repository root.
 
 ```sh
 cp build/art/*.blend art/editable/

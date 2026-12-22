@@ -14,7 +14,9 @@ Press **C** or tap **人物** to bring the camera around to Mio. Drag sideways t
 
 [Full-length view](https://garashia.github.io/whiteout-2091/?camera=full) · [Portrait](https://garashia.github.io/whiteout-2091/?camera=portrait) · [Phone layout](docs/screenshots/mio-mobile.png) · [Six-second turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)
 
-Tap **目線** to cycle through high, low and eye-level views. The [four-angle comparison](docs/screenshots/stance.jpg) shows the current model above the previous one. Watch how the sleeves frame the coat and how the hem moves with each step in the clip.
+Tap **目線** to cycle through high, low and eye-level views. Compare the line from cheek to chin in the [five head angles](docs/screenshots/angles.jpg), then check the [full silhouette](docs/screenshots/stance.jpg). Both sheets show the new model above the previous one. The [expression study](docs/screenshots/expressions.jpg) follows a blink and the opening of the lips, with views from above and below.
+
+The [Blender guide](art/README.md#editing-mio) covers facial controls, the winter suit and its CC0 MakeHuman fitting mesh.
 
 Winter snow deepens over one minute. Look for drifts at the curb, wet wheel tracks and snow on roofs and street fixtures. The last 12 [boot prints](docs/screenshots/snow.jpg) fade over 22 seconds. Powder settles on hair and shoulders over 24 seconds outdoors and melts within six seconds under cover. The shader leaves walking heights and collision geometry unchanged.
 
@@ -77,4 +79,4 @@ Edit [web/city.js](web/city.js) for the 3D scene, [web/play.html](web/play.html)
 
 Run `python3 tools/map_qa.py --out reports` with Python 3.10+ and Node.js 22.12+. Open `reports/index.html` to inspect routes or read `reports/summary.json` from a script. The [map tools](tools/README.md) also inspect city objects and test station prop changes offline.
 
-Built with [Carol](https://github.com/Garashia/carol-engine) runtime helpers. [MIT-0 license](LICENSE)
+Built with [Carol](https://github.com/Garashia/carol-engine) runtime helpers. [MIT-0](LICENSE) covers original project work. See [MakeHuman asset credits](art/README.md#makehuman-assets) for the CC0 data.

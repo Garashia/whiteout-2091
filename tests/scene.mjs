@@ -71,8 +71,36 @@ try {
         check(head.morphTargetInfluences[head.morphTargetDictionary[key]]>.1 &&
           head.morphTargetInfluences[head.morphTargetDictionary[opposite]]===0,key);
       }
-      let blink=false, partial=false;
+      let blink=false, partial=false, parted=false, brow=false, cheek=false;
       const pelvis=get('Pelvis');
+      const suit=get('Suit'), ink=suit.getObjectByName('Ink');
+      check(suit.isSkinnedMesh && ink?.isSkinnedMesh && ink.skeleton===suit.skeleton &&
+        ink.geometry===suit.geometry && ink.bindMatrix.equals(suit.bindMatrix),'Skinned suit outline');
+      const {bones}=suit.skeleton;
+      const joints=['Pelvis','Torso','ArmL','ArmR','ElbowL','ElbowR','HipL','HipR','KneeL','KneeR'];
+      check(bones.length===joints.length && joints.every(id=>bones.includes(get(id))),
+        'Suit must use the same animated pivots as the outer garments');
+      // Measure local deformation so simply translating the player cannot pass.
+      const {skinIndex,skinWeight}=suit.geometry.attributes;
+      const samples=bones.map((bone,k)=>{
+        let id=-1, best=.5;
+        for(let i=0;i<skinWeight.count;i++)for(let c=0;c<4;c++){
+          const w=skinWeight.getComponent(i,c);
+          if(skinIndex.getComponent(i,c)===k && w>best){best=w;id=i}
+        }
+        check(id>=0,'Missing weighted vertex for '+bone.name);
+        return {bone,id,rest:suit.getVertexPosition(id,suit.position.clone()),travel:0};
+      });
+      const v=suit.position.clone(), outline=v.clone();
+      function checkPose(){
+        t.player.updateMatrixWorld(true);
+        for(const sample of samples){
+          suit.getVertexPosition(sample.id,v);
+          ink.getVertexPosition(sample.id,outline);
+          check(v.distanceTo(outline)<.00001 && v.length()<2,'Invalid pose for '+sample.bone.name);
+          sample.travel=Math.max(sample.travel,v.distanceTo(sample.rest));
+        }
+      }
       const hem=side=>pelvis.morphTargetInfluences[pelvis.morphTargetDictionary['Stride'+side]];
       check(hem('L')===0 && hem('R')===0,'Hem must rest while standing');
       let left=false, right=false;
@@ -80,13 +108,19 @@ try {
       t.keys.add('KeyW');
       for(let i=0;i<290;i++){
         t.update(1/60);
+        if(i%10===0)checkPose();
         const closure=eyes.morphTargetInfluences[eyes.morphTargetDictionary.Blink];
+        parted ||= head.morphTargetInfluences[head.morphTargetDictionary.Parted]>.1;
+        brow ||= eyes.morphTargetInfluences[eyes.morphTargetDictionary.BrowLift]>.001;
+        cheek ||= eyes.morphTargetInfluences[eyes.morphTargetDictionary.CheekRaise]>.01;
         if(closure>.98)blink=true;
         if(closure>.1 && closure<.9)partial=true;
         left ||= hem('L')>.4 && hem('R')===0;
         right ||= hem('R')>.4 && hem('L')===0;
       }
       t.keys.clear();
+      for(const {bone,travel} of samples)check(travel>.005,'Frozen suit near '+bone.name);
+      check(parted&&brow&&cheek,'Jaw, brow and cheek animation');
       check(blink&&partial&&get('Scarf').rotation.x!==start,'Eyes and scarf motion');
       check(left && right,'Hem follows each leg independently');
       check(!document.body.hasAttribute('data-portrait')&&t.state.y< -4,'Camera exit and stair descent');

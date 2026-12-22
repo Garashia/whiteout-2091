@@ -17,22 +17,38 @@
 
 ## ミオの編集
 
-![同じカメラと照明で撮影。上段が新版、下段が旧版](../docs/screenshots/angles.jpg)
+![ミオの顔を5方向から比較。上段が新版、下段が旧版](../docs/screenshots/angles.jpg)
 
-前回の顔の改修前後を比較した画像です。上段が改修後です。左から正面、35度、65度、90度、反対側の40度です。[一周動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)は現行の GLB、シェーダー、待機・歩行モーションを使った確認用の映像です。[街中の表示](../docs/screenshots/mio.jpg)にはゲームの背景とポストエフェクトが加わります。
+左から正面、35度、65度、90度、反対側の40度です。35度と65度では、奥側の目の下から頬を通って顎に続く輪郭を見比べてください。横顔では唇の出方と、下唇から顎先までのくぼみを確認できます。[表情の変化](../docs/screenshots/expressions.jpg)では、まばたきと口を開く途中の形、俯瞰と仰角での見え方を比較できます。
 
-- [face.py](face.py) の `PROFILE` は顎先を高さゼロとし、高さ、半幅、正面の奥行き、最大幅の位置の奥行き、後頭部の奥行きをミリメートルで指定します。`depth` は目の周り、頬、鼻筋、唇の起伏を決めます。目と眉もこの曲面に沿います。
-- Blender では `RelayHead` の `ThreeQuarter`、`LookUp`、`LookDown` を個別に動かすと角度補正が確認できます。ゲームでは頭を基準にカメラ方向から連続的に合成します。`Smile` は口角を上げる独立したキーです。`RelayEyes` の `Blink` でまぶたを閉じ、ゲームのシェーダーが虹彩のつぶれを防ぎます。
+### 顔と表情の調整
+
+[3種類の比較](../docs/screenshots/looks.jpg)は同じカメラと照明で、上から[丸みのある目元](looks/soft.json)、[ゲーム採用版](mio-face.json)、[切れ長の目元](looks/sharp.json)です。`MIO_FACE=art/looks/soft.json bash art/build.sh build/soft` で別案を試せます。設定の差し替えはビルド用の一時ディレクトリ内だけです。`build/soft/courier.blend` または `build/soft/courier.glb` で仕上がりを確認できます。
+
+- [mio-face.json](mio-face.json) は [face.py](face.py) と同じディレクトリに置きます。目、眉、鼻、口、顎の数値を編集し、ミオを再生成してください。頭の断面は顎先を高さゼロとしたミリメートル単位です。目のくぼみ、頬骨、鼻筋、唇はひと続きの曲面で形を決めます。
+- リポジトリ直下で `python3 art/face_spec.py` を実行すると、必須項目と数値の[範囲](face_spec.py)を確認できます。`jaw.width` は顎付近の幅の倍率（0.93〜1.06）、`mouth.width` は口の幅（36〜46 mm）です。
+- Blender の `RelayHead` で `ThreeQuarter`、`LookUp`、`LookDown` を一つずつ動かすと角度補正が確認できます。ゲームでは頭を基準にカメラの方向に応じて合成します。`ThreeQuarter` は目の位置を保ちつつ、顎の幅を少し狭めて口元の奥行きを調整します。
+- `RelayHead` の `Smile` は口角を上げます。`Parted` は上下の唇を開いて奥にある口内を見せ、顎先も斜め下に引きます。`RelayEyes` の `Blink` でまぶたが閉じ、`BrowLift` で左右の眉が異なる高さまで上がり、`CheekRaise` で笑顔に合わせて下まぶた付近が持ち上がります。
 - [portrait.py](portrait.py) の `swept_cap` は頭頂から結び目まで続く面を作ります。`hair_uv` が髪の位置から共通のグラデーションを引き、前髪と横髪のハイライトをつなぎます。毛流れに沿った筋は `locks` で調整します。
 - 前髪の形を変えたらミオを再生成してください。[face.py](face.py) の `fringe_occlusion` は、顔と目の対象頂点から前髪に向けて7本ずつ短いレイを飛ばし、影を頂点カラーに焼き込みます。Blender での名前は `Fringe shade`、GLB では `COLOR_0` です。
-- [上着](../docs/screenshots/tailoring.jpg)は [courier.py](courier.py) の `COAT` で形を指定し、`jacket` で43段の断面に補間します。金糸は生地と同じ面に織り込み、襟の内側と生地の丸みは共通の `fit` で決めます。胸元の中央のくぼみは `neckline` 内の `hollow` で調整できます。[coat-motion.js](../web/coat-motion.js) は接地時の腰の上下速度の変化から襟元の肌と生地、縁取り、留め具を動かします。変位は上下それぞれ最大3.35 mmで、端末の「視差効果を減らす」設定でこの揺れを止められます。
-- [全身の比較](../docs/screenshots/stance.jpg)は正面、35度、90度、背面の順です。上段が現行版です。服の下部は `RISE` の断面と `peplum` で調整できます。Blender で `RelayPelvis` の `StrideL` と `StrideR` を動かすと、歩幅に応じた裾の変化を確認できます。ゲームでは [courier.js](../web/courier.js) が脚ごとにキーの重みを決めます。
+
+### 防寒着と上着
+
+- [relay_fit.py](relay_fit.py) は同じディレクトリの [relay-fit.json](relay-fit.json) を読みます。元の A ポーズから腕をミオの基本姿勢に合わせて回転し、高さごとに服の幅と奥行きを調整して袖と肩をつなぎます。Blender で `RelaySuit` を選ぶと四角形のメッシュと細分化の設定を確認できます。`RelayFit` の10本のボーンで肘や膝の曲がりを確認してください。
+- [courier.py](courier.py) の `COAT` で上着の上部を、`RISE` と `peplum` で下部を調整します。`RelayPelvis` の `StrideL` と `StrideR` で裾の動きを確認できます。ゲームでは [courier.js](../web/courier.js) が前に出る脚に合わせて裾を持ち上げます。[coat-motion.js](../web/coat-motion.js) による布の上下動は各方向に最大3.35 mmで、端末の「視差効果を減らす」設定で停止します。
+- [全身の比較](../docs/screenshots/stance.jpg)は上段が新版です。[歩行動画](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)と[街中の表示](../docs/screenshots/mio.jpg)も確認できます。
 
 [人物カメラ](https://garashia.github.io/whiteout-2091/?camera=portrait)では、[city.js](../web/city.js) が専用のレンダーテクスチャにミオを描き、対応環境で最大4倍の MSAA を使って輪郭を滑らかにします。画質設定に応じて約82万、110万、145万画素を上限とし、ぼかした街の映像と合成します。通常視点に戻ると専用バッファを解放します。人物と背景の奥行き情報を共有していないため、この視点では手前の雪や小物がミオの後ろに見える場合があります。
 
-ミオの GLB は19メッシュ、三角形69,644枚、内蔵画像7枚です。顔の設計には[正面と側面の整合、目尻と口角の奥行きに関する講座](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html)と、[『グランブルーファンタジー リリンク』の多方向の設定画と角度補正の制作例](https://magazine.cygames.co.jp/ja/archives/41937337)を参考にしました。
+ミオの GLB は18メッシュ、三角形80,428枚、内蔵画像7枚です。顔の設計には[正面と側面の整合、目尻と口角の奥行きに関する講座](https://hiroki-online.com/tutorial/CGW_Event_2021/html/Balance.html)と、[『グランブルーファンタジー リリンク』の多方向の設定画と角度補正の制作例](https://magazine.cygames.co.jp/ja/archives/41937337)を参考にしました。
 
-制作手法の参考にしたのは、[頭・髪・胴体を分割する制作例](https://note.com/tripoaijp/n/n34160927b806)、[制御点でアニメの髪を表現する研究](https://arxiv.org/abs/2509.21114)、[MToonの陰影と輪郭線](https://vrm.dev/univrm/shaders/shader_mtoon/)です。モデルとテクスチャの生成には、このリポジトリの Python スクリプトと Blender を使います。外部の生成サービスや学習済みモデルは不要です。
+制作手法の参考にしたのは、[頭・髪・胴体を分割する制作例](https://note.com/tripoaijp/n/n34160927b806)、[制御点でアニメの髪を表現する研究](https://arxiv.org/abs/2509.21114)、[MToonの陰影と輪郭線](https://vrm.dev/univrm/shaders/shader_mtoon/)です。
+
+### MakeHuman の素材
+
+防寒着の下地には MakeHuman hm08 の [base.obj](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj) から衣服用の `helper-tights` を部分的に切り出して使用しました。[成人の体形データ](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/targets/macrodetails/asian-female-young.target)を適用し、座標を正規化して [default_weights.mhw](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/rigs/default_weights.mhw) のウェイトを Blender の10本のボーンにまとめています。`relay-fit.json` に保存した細分化前のメッシュは1,873頂点、四角形1,820枚です。再生成にはリポジトリに収録したデータを使えます。
+
+MakeHuman チームはこれらの素材を [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/master/LICENSE.md#c-the-license-for-the-bundled-assets) で公開しています。素材のクレジットは Data Collection AB、Joel Palmius、Jonas Hauquier、体形データの原作者は Manuel Bastioni です。ミオの頭部、髪、上着、装飾品、テクスチャは WHITEOUT 2091 用に制作しました。[MIT-0](../LICENSE) はこのプロジェクト独自のコードと制作物に適用し、MakeHuman 由来のデータは CC0 として扱います。
 
 ## 4セットをまとめて生成する
 
@@ -48,7 +64,7 @@ bash art/build.sh
 
 [build.sh](build.sh) は一時ディレクトリでモデルを生成し、Blender ファイルを開き直して画像の内蔵状態を確認します。GLB のヘッダー、メッシュ、埋め込み画像も検査します。出力先は `build/art/` で、`.blend` と `.glb` が各4ファイルできます。別の場所へ出力するには `bash art/build.sh /path/to/output` を実行します。出力先の同名ファイルは上書きされます。
 
-生成元は Python スクリプトです。Blender で手作業の変更を加えた場合は別途保存してください。既定の出力先で生成した内容を確認してから、次の手順でリポジトリ内のファイルを更新できます。
+生成元は Python スクリプトと同じディレクトリの JSON データです。Blender で手作業の変更を加えた場合は別途保存してください。既定の出力先で生成した内容を確認してから、次の手順でリポジトリ内のファイルを更新できます。
 
 ```sh
 cp build/art/*.blend art/editable/

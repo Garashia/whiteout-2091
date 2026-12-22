@@ -27,7 +27,12 @@ function eyePaint(m, T, composite) {
       '#include <morphtarget_vertex>', `#include <morphtarget_vertex>
       if (vMapUv.y < .83) {
         vMapUv.y -= (transformed.y-position.y)/.064;
-        vMapUv += gaze;
+        vec3 look = normalize((cameraPosition - (modelMatrix * vec4(0.,.1,-.09,1.)).xyz)
+                             * mat3(modelMatrix));
+        float forward = smoothstep(.18,.91,-look.z);
+        // Let the eyes follow a nearby front camera for a few degrees.
+        // Only the iris UVs move. The brow and lash palette stays fixed.
+        vMapUv += gaze + vec2(-.046,.071) * look.xy * forward;
       }`);
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',
       `outgoingLight = diffuseColor.rgb;
@@ -158,7 +163,13 @@ export function toon(root, T, composite = false, snow = null) {
       pen.customProgramCacheKey = () => 'mio-ink-' + group + composite;
       inks.set(group,pen);
     }
-    const ink = new T.Mesh(mesh.geometry, inks.get(group));
+    const ink = mesh.isSkinnedMesh
+      ? new T.SkinnedMesh(mesh.geometry, inks.get(group))
+      : new T.Mesh(mesh.geometry, inks.get(group));
+    if (mesh.isSkinnedMesh) {
+      ink.bind(mesh.skeleton, mesh.bindMatrix);
+      ink.frustumCulled = false;
+    }
     ink.name = 'Ink';
     if (mesh.morphTargetInfluences) {
       ink.morphTargetInfluences = mesh.morphTargetInfluences;
