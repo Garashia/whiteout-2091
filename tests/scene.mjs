@@ -10,7 +10,7 @@ const {chromium} = require('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const three = resolve(dirname(require.resolve('three')),'..') + sep;
 assert.equal(JSON.parse(await readFile(three+'package.json')).version,'0.160.0');
-const types = {'.js':'text/javascript','.html':'text/html','.glb':'model/gltf-binary'};
+const types = {'.js':'text/javascript','.html':'text/html','.glb':'model/gltf-binary','.jpg':'image/jpeg'};
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 const errors = [];
 try {
@@ -18,7 +18,7 @@ try {
     const page = await browser.newPage({viewport:{width:412,height:850},hasTouch:true});
     page.on('pageerror',e=>errors.push(String(e)));
     page.on('console',m=>{
-      if(m.type()==='error' && !(offline && m.text().includes('404')))errors.push(m.text());
+      if(m.type()==='error' && !(offline && /404|WebGL context/i.test(m.text())))errors.push(m.text());
     });
     await page.route('**/*',async route=>{
       const url=new URL(route.request().url());
@@ -73,6 +73,25 @@ try {
       check(t.debugInspector.enabled,'Debug panel');
       return 'Character, camera, stairs, seasons and inspector';
     },offline);
+    if (offline) {
+      await page.addInitScript(()=>{
+        const get=HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext=function(name,...args){
+          return name.includes('webgl')?null:get.call(this,name,...args);
+        };
+      });
+      await page.reload();
+      await page.waitForSelector('#gallery');
+      for(const id of ['mio','outfit','station','tram','susukino']){
+        await page.click('[data-shot="'+id+'"]');
+        await page.waitForFunction(name=>{
+          const img=document.getElementById('capture');
+          return img.src.endsWith('/docs/screenshots/'+name+'.jpg')&&img.complete&&img.naturalWidth===1200;
+        },id);
+      }
+      assert.equal(await page.locator('#classic').getAttribute('href'),'http://localhost/whiteout-2091/classic.html');
+      console.log('All five screenshots available with WebGL disabled.');
+    }
     await page.close();
     console.log(result+' passed at 412 × 850.');
   }

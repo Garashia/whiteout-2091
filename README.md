@@ -38,7 +38,7 @@ Station settings and debug notes use browser storage. Export comments as JSON fr
 
 ## Run locally
 
-From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture, tram and courier. If a model fails to load, the affected details may be simplified or absent.
+From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture, tram and courier. If a model fails to load, the affected details may be simplified or absent. If the 3D renderer cannot start, the page shows five in-game screenshots and links to Classic 2D.
 
 [Classic 2D](classic.html) is a self-contained overhead Canvas game. Save the HTML file to play it offline. It uses its own controls and renderer.
 

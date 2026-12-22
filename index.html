@@ -147,6 +147,25 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
   body[data-portrait] #radarWrap{display:none}
 }
 #atlas *{touch-action:pan-y}
+#gallery,#gallery *{touch-action:pan-y}
+#gallery{height:100dvh;overflow:auto;background:radial-gradient(ellipse at 70% 20%,#233451,transparent 72%),#080e1d;font-weight:500}
+.gallery-content{width:min(1120px,94%);margin:auto;padding:clamp(16px,3vh,38px) 0}
+.gallery-bar,.gallery-actions,.gallery-pages{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gallery-bar{justify-content:space-between;margin:0 0 16px}
+#gallery h1{font:italic 850 clamp(22px,3.2vw,36px)/1.1 system-ui;letter-spacing:.035em}
+#gallery h1 span{color:#86ecff}
+#gallery small{font-size:11px;letter-spacing:.13em;margin:8px 0}
+#gallery img{width:100%;height:min(63vh,60vw);display:block;object-fit:contain;background:#070c18;border:1px solid #334667;border-radius:10px}
+#gallery button,#gallery a{display:inline-block;padding:9px 14px;text-decoration:none;color:#deefff;border:1px solid #49637b;border-radius:7px;background:#0c1932;font-weight:650}
+#gallery button:hover,#gallery a:hover{border-color:#8de4fa}
+#gallery a,#gallery button[aria-pressed=true]{background:#98efff;color:#101930;border-color:transparent}
+#gallery p{margin:16px 0 8px;color:#c7d7e8;line-height:1.7}
+.gallery-pages{margin-top:14px}
+@media(max-width:560px){
+  #gallery img{height:auto}
+  .gallery-pages{gap:6px}
+  #gallery button,#gallery a{padding:9px 11px}
+}
 </style></head><body>
 <canvas id="city"></canvas>
 <div id="debugOverlay" hidden></div>
@@ -306,7 +325,7 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
         </div>
       </div>
       <div>
-        <h3 class="sec-title">🗺️ 屋外街区ランドマーク（すべて実寸・徒歩で入館可）</h3>
+        <h3 class="sec-title">🗺️ 屋外街区ランドマーク（屋内に入れるのは一部の施設です）</h3>
         <div id="spots"></div>
         <h3 class="sec-title gold">🏛️ 地下・駅ビル・ホーム・展望階（同一オープンワールド内）</h3>
         <div id="interiors"></div>
@@ -314,10 +333,42 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
     </div>
   </div>
 </section>
+<template id="preview">
+  <main id="gallery">
+    <div class="gallery-content">
+      <div class="gallery-bar">
+        <div><h1>WHITEOUT <span>2091</span></h1><small>雪都札幌　/　ゲーム画面プレビュー</small></div>
+        <div class="gallery-actions"><button id="retry">3Dを再試行</button><a id="classic">2D版で遊ぶ</a></div>
+      </div>
+      <img id="capture" alt="">
+      <div class="gallery-pages" role="group" aria-label="ゲーム画面を選択">
+        <button data-shot="mio">ミオ</button><button data-shot="outfit">全身</button>
+        <button data-shot="station">駅前広場</button><button data-shot="tram">市電</button>
+        <button data-shot="susukino">薄野</button>
+      </div>
+      <p id="reason" role="status"></p>
+    </div>
+  </main>
+</template>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
 <script type="module">
-import('./web/city.js').then(m=>m.start()).catch(e=>{
- console.error(e);
- document.querySelector('footer').innerHTML='<a style="color:white" href="./classic.html">3D 起動失敗 ・ 2D版を開く</a>';
+const entry=new URL('./web/city.js',import.meta.url);
+import(entry.href).then(m=>m.start()).catch(e=>{
+  console.error(e);
+  const root=new URL('../',entry);
+  const $=id=>document.getElementById(id);
+  document.body.replaceChildren($('preview').content.cloneNode(true));
+  $('classic').href=new URL('classic.html',root);
+  $('retry').onclick=()=>location.reload();
+  $('reason').textContent=/webgl/i.test(String(e))
+    ? 'この環境ではWebGLを開始できませんでした。3D版を遊ぶにはWebGL対応のブラウザでハードウェアアクセラレーションを有効にしてください。'
+    : '3D版を起動できませんでした。通信環境を確認して再試行してください。';
+  const shots=document.querySelectorAll('[data-shot]');
+  for(const button of shots)button.onclick=()=>{
+    for(const item of shots)item.setAttribute('aria-pressed',String(item===button));
+    $('capture').alt='ゲーム画面　'+button.textContent;
+    $('capture').src=new URL('docs/screenshots/'+button.dataset.shot+'.jpg',root);
+  };
+  shots[0].click();
 });
 </script></body></html>
