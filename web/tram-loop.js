@@ -15,7 +15,7 @@ const corners = [
 // Each row follows a straight in the positive (inner) direction. The normals
 // point to the outer track, so both stop positions follow from one anchor.
 const locations = [
-  [[-420,'駅前通北'],[-180,'時計台通'],[60,'大通公園'],[300,'薄野']],
+  [[-420,'駅前通北'],[-180,'時計台通'],[60,'大通公園'],[286,'狸小路']],
   [[180,'南三条東']],
   [[300,'創成川南'],[60,'創成川公園'],[-180,'北一条東'],[-420,'駅東口']],
   [[180,'北四条東']]

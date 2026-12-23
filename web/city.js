@@ -1,3 +1,5 @@
+import {createLandmarks} from './landmarks.js';
+import {underSouthRoof} from './south.js';
 import {createTramLoop,tramRailsGLSL} from './tram-loop.js';
 import {createTerminal} from './terminal.js';
 import {createSnow, snowSurface, footprintShader} from './snow.js';
@@ -5,7 +7,7 @@ import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.modul
 import {clamp, GameLoop, Sound} from './engine.js';
 import {
   CELL, MAP_SIZE, STYLE, ZONE, SEASONS, TIMES, PLACES,
-  districtName, getCell, isWalkable, buildCityDataTextureBuffer
+  districtName, gridAddress, getCell, isWalkable, buildCityDataTextureBuffer
 } from './map.js';
 import {
   CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS,
@@ -28,6 +30,7 @@ export function start() {
   const camera = new T.PerspectiveCamera(70, 1, 0.12, 4600);
   const sound = new Sound();
   const snow = createSnow();
+  const drawLandmarks = createLandmarks(T,scene);
   const terminal = createTerminal(T,scene,snow);
 
   let timeIdx = 0;   // 0 = 夜 (Night), 1 = 朝 (Morning)
@@ -724,6 +727,7 @@ export function start() {
         const cx = cell.cx, cz = cell.cz;
 
         for (const b of cell.buildings) {
+          if (b.south) continue;
           if (district.detailed && b.id.startsWith('station.apia_dome.')) continue;
           if (blocks.count >= MAX_BLOCKS) break;
           blocks.geometry.attributes.variant.setX(blocks.count, b.style);
@@ -771,12 +775,7 @@ export function start() {
           }
         }
 
-        if (cell.landmark === 'akarenga_forecourt') {
-          for (const gz of [-20, -8, 8, 20]) {
-            put(trim, cx + 38, 2.3, cz + gz, 2.2, 4.6, 2.2, 0x8a342c);
-            put(trim, cx + 38, 4.8, cz + gz, 2.7, 0.55, 2.7, 0xe6e2d8);
-          }
-        } else if (cell.landmark === 'akapla_avenue' && isWinter) {
+        if (cell.landmark === 'akapla_avenue' && isWinter) {
           for (let s = -40; s <= 40; s += 10) {
             const hBank = 1.25 + rnd(i * 17 + s) * 0.75;
             put(domes, cx + s, hBank * 0.45, cz - 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
@@ -802,13 +801,6 @@ export function start() {
           put(trim, cx + 2, 78, cz - 6, 1.4, 1.4, 1.4, 0xff2b55);
           put(trim, cx + 24, 21, cz - 20, 2.8, 42, 2.8, 0xffae2b);
           put(trim, cx + 34, 46, cz - 10, 1.8, 38, 1.8, 0xffc44d, -0.35, 0.2, -0.62);
-        } else if (cell.landmark === 'odori_dept_cube') {
-          put(trim, cx - 18, 61, cz - 16, 16, 14, 16, 0xf4f8ff);
-          put(trim, cx - 18, 61, cz - 16, 16.8, 5.8, 16.8, 0xff336b);
-        } else if (cell.landmark === 'odori_fountain') {
-          put(domes, cx, 0.55, cz, 12.2, 1.1, 12.2, 0x3b5378);
-          put(holoRings, cx, 1.15, cz, 11.0, 11.0, 1, 0x5bfaff);
-          put(domes, cx, 3.6, cz, 2.4, 6.6, 2.4, isWinter ? 0xdff5ff : 0x72fbff);
         }
 
         if (cell.zone === ZONE.CANAL) {
@@ -1030,11 +1022,16 @@ export function start() {
         float wetness = 0.34 + 0.12 * grain + .1*slush;
         bool exposed = false;
 
+        // Offset tram islands leave the pedestrian axes unobstructed.
+        bool parkWalk=P.x>-1210. && P.x<230. && (abs(P.z-34.)<2. || abs(P.z-86.)<2.);
+        bool arcadeWalk=P.x>-590. && P.x<230. && abs(P.z-300.)<3.;
+        bool kita3=P.x>-525. && P.x< -150. && abs(P.z+300.)<3.;
+        bool crossing=parkWalk||arcadeWalk||kita3;
         if (a < 9.0) {
           // Centerline, 4-lane divider / tram rail bands, and 5m pedestrian zebra crosswalks
-          bool centerDash = a < 0.16 && mod(b, 10.0) < 5.5 && b > 17.5;
-          bool laneLine = abs(a - 4.5) < 0.10 && mod(b, 12.0) < 4.5 && b > 17.5;
-          bool zebra = b > 16.8 && b < 22.0 && a < 8.3 && mod(a, 1.5) < 0.78;
+          bool centerDash = !crossing && a < 0.16 && mod(b, 10.0) < 5.5 && b > 17.5;
+          bool laneLine = !crossing && abs(a - 4.5) < 0.10 && mod(b, 12.0) < 4.5 && b > 17.5;
+          bool zebra = (crossing || (b > 16.8 && b < 22.0)) && a < 8.3 && mod(a, 1.5) < 0.78;
           // Keep both grooves under the corresponding tread of the Blender wheelset.
           float rail=tramRailDistance(P.xz);
           if (rail<.093) {
@@ -1055,7 +1052,7 @@ export function start() {
           // Granite curb stone (9.0..9.38m)
           if (a < 9.38) base = mix(vec3(0.62, 0.65, 0.70), vec3(0.14, 0.18, 0.28), uNight);
           // Yellow tactile paving guide strip (点字誘導ブロック) along sidewalk at a ≈ 10.1m!
-          if (abs(a - 10.1) < 0.17 && b > 16.5) {
+          if ((abs(a - 10.1) < (crossing ? .32 : .17) && b > 16.5) || (crossing && abs(a-9.7)<.32)) {
             base = mix(vec3(0.92, 0.74, 0.14), vec3(0.58, 0.44, 0.08), uNight * 0.55) * (.73+.27*step(.32,fract(a*14.)));
             exposed = true;
           }
@@ -1125,7 +1122,7 @@ export function start() {
             cover = wetness < .1 ? 1.0 : clamp(.70*depth + 1.35*drift, 0., .88);
           }
 
-          if (a < 17.5 && wetness < .85) {
+          if (a < 17.5 && wetness < .85 && !crossing) {
             // Asymmetric light and blue lee sides along both ploughed edges.
             float curb = a < 12.8 ? a - 9.27 : 16.34 - a;
             float face = curb + 1.25*drift;
@@ -1755,6 +1752,7 @@ export function start() {
   addEventListener('keydown', e => {
     sound.unlock();
     if (e.code === 'KeyM' && !e.repeat) menu($('atlas').hidden);
+    if (e.code === 'KeyI' && !e.repeat) $('issuesBtn').click();
     if (e.code === 'KeyB' && !e.repeat) {
       resetInput();
       const next = !debugInspector.enabled;
@@ -1791,7 +1789,7 @@ export function start() {
   addEventListener('blur', resetInput);
 
   if (!navigator.maxTouchPoints) {
-    $('hint').textContent = 'WASD 移動　Space ジャンプ　E リフト/降車　C 人物　B デバッグ　N 駅編集　T 朝/夜　G 四季　M 都市図';
+    $('hint').textContent = 'WASD 移動　Space ジャンプ　E リフト/降車　C 人物　I 課題　B デバッグ　N 駅編集　T 朝/夜　G 四季　M 都市図';
   }
 
   $('run').onpointerdown = e => {
@@ -1829,7 +1827,7 @@ export function start() {
     }
   };
   canvas.onpointerup = e => {
-    if (debugInspector.enabled && pointerStart && pointerStart.id === e.pointerId) {
+    if ((debugInspector.enabled || debugInspector.walkIssues) && !portrait && pointerStart && pointerStart.id === e.pointerId) {
       if (Math.hypot(e.clientX - pointerStart.x, e.clientY - pointerStart.y) < 6) {
         debugInspector.pickAtClientPos(e.clientX, e.clientY);
       }
@@ -1856,6 +1854,8 @@ export function start() {
   let lastDraw = performance.now();
 
   function outdoors(zone) {
+    if (underSouthRoof(state.x,state.y,state.z)) return false;
+    if (Math.abs(state.x-180)<13 && Math.abs(state.z-60)<13 && state.y<29) return false;
     if (state.ridingTrain || state.y < -1.5 || zone?.isIndoors) return false;
     if(state.y>3.65)return true;
     return !CHIKAHO_HOLE_RECTS.some(([x0,z0,x1,z1])=>
@@ -2052,6 +2052,7 @@ export function start() {
       camera.lookAt(state.x,state.y+h,state.z);
     }
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
+    drawLandmarks(state,simTime,timeIdx,seasonIdx,light);
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
@@ -2072,19 +2073,18 @@ export function start() {
 
     const season = SEASONS[seasonIdx];
     const temp = timeIdx === 1 ? season.tempDay : season.tempNight;
-    let zoneLabel = locZone ? locZone.name : districtName(ci, cj);
+    const crossing = !locZone && Math.abs(state.x)<120 && Math.abs(state.z-360)<=18;
+    let zoneLabel = locZone ? locZone.name : crossing ? 'すすきの交差点' : districtName(ci, cj);
     if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
     else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
     else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
     else if (locZone?.id === 'station_mezzanine') zoneLabel = `${stationCfg.stationTitleJa} • 2F/${stationCfg.mallName}`;
     if ($('zone').textContent !== zoneLabel) $('zone').textContent = zoneLabel;
 
-    const ns = cj <= -1 ? `北${Math.abs(cj)}条` : cj === 0 ? '大通' : `南${cj}条`;
-    const ew = ci <= 0 ? `西${Math.abs(ci) + 1}丁目` : `東${ci}丁目`;
     const altText = state.ridingTrain
       ? `${state.ridingTrain.speedKmh}km/h → ${state.ridingTrain.dest}`
       : (Math.abs(state.y) > 0.6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : (locZone ? locZone.floorTag : '地上'));
-    const posLabel = `${ns}${ew}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
+    const posLabel = `${crossing ? '南4条通' : gridAddress(ci,cj)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
     if (portraitBuffer) {
@@ -2099,7 +2099,7 @@ export function start() {
     radar?.drawMini(state.x, state.y, state.z, yaw);
   }
 
-  const spotsById=new Map(OPEN_INTERIOR_SPOTS.map(s=>[s.id,s]));
+  const spotsById=new Map([...OPEN_INTERIOR_SPOTS,...PLACES.filter(p=>p.id)].map(s=>[s.id,s]));
   for(const button of document.querySelectorAll('[data-spot]')){
     const s=spotsById.get(button.dataset.spot);
     if(s)button.onclick=()=>teleportTo(s.x,s.z,s.yaw,s.pitch,s.y);
@@ -2107,6 +2107,7 @@ export function start() {
   // A shareable vantage point can select only a known walkable position.
   // No synthetic clicks or audio activation on a direct page load.
   const query=new URLSearchParams(location.search);
+  if(query.get('issues')==='1')debugInspector.setWalkIssues(true);
   const start=spotsById.get(query.get('spot'));
   if(start){
     Object.assign(state,{x:start.x,y:start.y,z:start.z});

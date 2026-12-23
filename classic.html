@@ -473,13 +473,14 @@ const TIMES = Object.freeze([
 // Curated 1:1 Life-Size Destinations across Sapporo 2091
 const PLACES = Object.freeze([
   {name: '札幌中央超電導駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.7, y: 0, z: -541.8, yaw: 0.05, pitch: 0.085, tag: '駅・近未来'},
-  {name: '北3条アカプラ・赤れんが', sub: '実寸61m旧道庁・鏡面並木広場', i: -3, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
+  {id:'akarenga', name: '赤れんが庁舎・北3条広場', sub: '東門から池の間を抜けて中央階段へ', i: -4, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
   {name: '札幌駅前通・量子コア', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
-  {name: '大通サイバーパーク', sub: '147m電脳テレビ塔・噴水回廊', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
-  {name: '電脳時計台・北1条', sub: '実寸演武場とガラス摩天楼', i: 1, j: -2, x: 142, y: 0, z: -180, yaw: -1.57, pitch: 0.13, tag: '明治・ガラス'},
+  {id:'odori', name: '大通公園・西2丁目', sub: '壁泉から西12丁目のバラ園へ', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
+  {id:'clock', name: '札幌市時計台・旧演武場', sub: '西玄関から木階段で2階の演武場へ', i: 1, j: -2, x: 130, y: 0, z: -180, yaw: -1.57, pitch: .32, tag: '明治・ガラス'},
   {name: '創成イースト赤煉瓦工廠', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
   {name: '駅北口・北大イチョウ並木', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
-  {name: '狸小路・薄野電脳街', sub: '幅14mアーケード・路地裏不夜城', i: -1, j: 3, x: -14, y: 0, z: 340, yaw: 3.12, pitch: 0.14, tag: '電脳歓楽街'},
+  {id:'tanuki', name:'狸小路・3丁目', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
+  {id:'susukino', name:'すすきの・南4条交差点', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
   {name: '豊平大正公会堂', sub: '幅56m双塔ネオルネサンス殿堂', i: -3, j: 5, x: -300, y: 0, z: 608, yaw: 3.14, pitch: 0.12, tag: '大正建築'},
   {name: '創成川サイバー運河', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'}
 ]);
@@ -491,6 +492,10 @@ function hash2(i, j, salt = 0) {
 }
 
 function gridAddress(i, j) {
+  if (j===0 && i>=-11 && i<=1) return '大通西'+(2-i)+'丁目';
+  if (j===2 && i>=-5 && i<=1) return '狸小路'+(2-i)+'丁目';
+  if (i===1 && j===-2) return '北1条西2丁目';
+  if (j===3 && (i===-1 || i===0)) return '南4条西'+(3-i)+'丁目';
   const ns = j <= -1 ? `北${Math.abs(j)}条` : j === 0 ? '大通' : `南${j}条`;
   const ew = i <= 0 ? `西${Math.abs(i) + 1}丁目` : `東${i}丁目`;
   return `${ns}${ew}`;
@@ -501,17 +506,17 @@ function districtName(i, j) {
   if (j >= -7 && j <= -5 && i >= -4 && i <= 3) return '札幌中央超電導駅';
   if (i === 1 && j === -5) return '東一丁目・量子再開発コア';
   if (j === -3 && i >= -5 && i <= -2) return '北3条アカプラ・赤れんが庁舎';
-  if (i === 1 && j === -2) return '北1条・電脳時計台街区';
+  if (i === 1 && j === -2) return '北1条・札幌市時計台';
   if (i === 2) return '創成川サイバー運河';
-  if (i === -9 && j === 0) return '大通西・大正資料館';
-  if (j === 0 && i >= -9 && i <= 1) return '大通サイバーパーク';
+  if (i === -11 && j === 0) return '大通西・大正資料館';
+  if (j === 0 && i >= -11 && i <= 1) return '大通公園';
   if (i >= 4 && i <= 7 && j >= -5 && j <= -3) return '創成イースト・赤煉瓦工廠';
   if (j <= -8 && i <= -4) return '北大イチョウ並木・植物樹海';
   if (j <= -8) return '札幌駅北口・北辰街区';
   if (i <= -6 && j >= -5 && j <= -2) return '旧道庁西・植物園樹海';
-  if (j === 2 && i >= -4 && i <= 1) return '狸小路電脳アーケード';
+  if (j === 2 && i >= -5 && i <= 1) return '狸小路商店街';
   if (i === -3 && j === 5) return '南5条・大正白石公会堂';
-  if (j >= 3 && i >= -4 && i <= 1) return '薄野電脳歓楽街';
+  if (j >= 3 && i >= -4 && i <= 1) return 'すすきの';
   if (i >= 3) return '創成イースト・近未来特区';
   if (i <= -10) return '円山・藻岩山麓樹海';
   return i === -1 || i === 0 ? '札幌駅前通・中央街区' : '北都オフィス街区';
@@ -860,19 +865,8 @@ function buildCell(i, j) {
     out.kind = 'landmark';
     if (i === -4) {
       out.landmark = 'akarenga_forecourt';
-      out.debugZoneNote = {
-        id: 'landmark.akarenga_forecourt',
-        title: '旧道庁前庭・赤煉瓦正門＆イチョウ庭園（西5丁目）',
-        intent: `旧道庁赤れんが庁舎の東正面に広がる実寸前庭と赤煉瓦門柱。アカプラからの一直線の視線（ビスタ）を受け止める緩衝緑地。`,
-        issue: `問題点: 実物の前庭左右にある池（蓮池）は冬季凍結・歩行導線シンプル化のため鏡面石畳と植栽に統合している。`
-      };
-      for (const tz of [-30, -16, 16, 30]) {
-        addTree(cx - 18, cz + tz, 1.4, true, true);
-        addTree(cx + 18, cz + tz, 1.3, false, true);
-      }
       return out;
     }
-    // i === -5, j === -3: 1:1 Life-Size Former Hokkaido Gov Office "Red Brick Hall" (61m wide x 36m deep x 33.2m dome, built hollow in interiors.js!)
     out.landmark = 'akarenga_hall';
     out.openWorld = true;
     out.reflectH = 34;
@@ -1021,19 +1015,19 @@ function buildCell(i, j) {
     return out;
   }
 
-  // 9. Image 4: 1:1 ODORI CYBER-PARK, 147.2m TV SPIRE & TAISHO ARCHIVE CHATEAU (j === 0, i in -9..1)
-  if (j === 0 && i >= -9 && i <= 1) {
+  // Odori Nishi 1 through 12, then the archives at the western end.
+  if (j === 0 && i >= -11 && i <= 1) {
     out.zone = ZONE.ODORI;
     if (i === 1) {
       out.kind = 'landmark';
       out.landmark = 'tv_tower';
       out.openWorld = true;
-      out.reflectH = 148;
+      out.reflectH = 144;
       out.reflectStyle = STYLE.CYBER_MAGENTA;
-      out.reflectW = 16;
+      out.reflectW = 17.5;
       return out;
     }
-    if (i === -9) {
+    if (i === -11) {
       out.kind = 'landmark';
       out.landmark = 'odori_archive';
       addBox(cx - 6, cz, 44, 74, 21, STYLE.TAISHO_STONE, {
@@ -1055,16 +1049,7 @@ function buildCell(i, j) {
       return out;
     }
     out.kind = 'park';
-    out.landmark = (i === -1 || i === -4 || i === -7) ? 'odori_fountain' : 'odori_promenade';
-    out.debugZoneNote = {
-      id: `odori.park.${i}`,
-      title: `大通サイバーパーク（大通西${Math.abs(i) + 1}丁目・幅120m緑地帯）`,
-      intent: `参考画像4の通り、南北の都心ビル群を幅120m×長さ1.3kmにわたって切り開く札幌最大の都市軸。噴水広場・花壇（冬は雪像基壇）・ハルニレ並木を等身大で配置し、西正面に円山・大倉山・手稲連峰を望む。`,
-      issue: `問題点: 夏季の噴水はホロリングと水柱メッシュの静的表現であり、水しぶきシェーダーアニメーションは軽量化のため省略している。`
-    };
-    if (out.landmark === 'odori_fountain') {
-      out.colliders.push({x: cx - 12, y: cz - 12, w: 24, h: 24});
-    }
+    out.landmark = 'odori_promenade';
     for (const tx of [-36, -18, 0, 18, 36]) {
       addTree(cx + tx, cz - 32, 1.35, true, i >= -3);
       addTree(cx + tx, cz + 32, 1.35, true, i >= -3);
@@ -1123,53 +1108,59 @@ function buildCell(i, j) {
     return out;
   }
   if (i === -1 && j === 1) {
-    out.landmark = 'odori_dept_cube';
-    addBox(cx, cz - 4, 76, 68, 54, STYLE.CYBER_CYAN, {
+    out.landmark = 'odori_store';
+    addBox(cx, cz - 4, 76, 68, 54, STYLE.GLASS_CURTAIN, {
       id: 'landmark.odori_south_dept_cube',
-      title: '大通南・屋上キューブ看板百貨店（丸井今井／パルコ系・幅76m×高54m）',
-      roofType: 'stepped', sign: true, accent: 0xff4590,
-      intent: `参考画像4の左手前（大通公園南側）に写る百貨店（丸井今井札幌本店大通館）の特徴的な「屋上広告キューブ塔屋」と大面積商業ファサードを実寸76m幅で再現。`,
-      issue: `問題点: 屋上キューブ看板のロゴ文字は抽象ネオンバンド表現にしており、文字テクスチャは貼っていない。`
+      title: '大通南・公園に面した百貨店',
+      intent: '公園への眺望を確保し、表示を低層のショーウインドーに集約。屋上と中層の広告は設けない。',
+      issue: '店舗の営業内容は架空。屋内の売場には入れない。'
     });
     return out;
   }
 
-  // 12. 1:1 TANUKIKOJI COVERED CYBER-ARCADE (j === 2, i in -4..1)
-  if (j === 2 && i >= -4 && i <= 1) {
-    out.zone = ZONE.ARCADE;
-    out.debugZoneNote = {
-      id: `arcade.tanukikoji.${i}`,
-      title: `狸小路電脳アーケード（${addr}・幅16m全天候ガラス天蓋）`,
-      intent: `札幌名物の狸小路商店街（1〜6丁目、全長約720m）を実寸幅16m・天井高14mの半透明ヴォールト天蓋アーケードとして再現。大雪でも濡れずに東西移動可能。`,
-      issue: `問題点: 天蓋ガラスは不透明メッシュ＋発光リブで表現しているため、アーケード内から真上の空は透けて見えない。`
+  // Building footprints and reflection proxies. The detailed street elevations
+  // and roofs use the same plot boundaries in south.js.
+  if ((j === 2 && i >= -5 && i <= 1) || (j === 3 && (i === -1 || i === 0))) {
+    const mass = (title,x0,x1,z0,z1,h,intent,issue,style=STYLE.GLASS_CURTAIN,y0=0) => {
+      addBox((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,h,style,{title,intent,issue,y0});
+      out.buildings[out.buildings.length-1].south = true;
     };
-    const hN = 32 + Math.floor(r0 * 36);
-    const hS = 28 + Math.floor(r1 * 44);
-    addBox(cx - 14, cz - 26, 48, 28, hN, r2 > 0.5 ? STYLE.CYBER_MAGENTA : STYLE.CYBER_CYAN, {
-      title: `${addr} 狸小路北側商業ビルA（${hN}m）`, sign: true, accent: 0xff3b94,
-      intent: `狸小路アーケード北面を構成する実寸商業雑居ビル。1F店舗看板と上層テナント窓が密集。`
-    });
-    addBox(cx + 25, cz - 26, 26, 28, Math.round(hN * 0.76), STYLE.GLASS_CURTAIN, {
-      title: `${addr} 狸小路北側ガラス商業棟B`, sign: true, accent: 0x45f8ff,
-      intent: `アーケード北東角に非対称に並ぶモダンガラス店舗ビル。`
-    });
-    addBox(cx + 11, cz + 26, 54, 28, hS, STYLE.CYBER_MAGENTA, {
-      title: `${addr} 狸小路南側ネオン商業棟C（${hS}m）`, sign: true, accent: 0xffb83d,
-      intent: `狸小路アーケード南面を彩る飲食店・娯楽テナント複合ビル。`
-    });
-    addBox(cx - 27, cz + 26, 20, 28, Math.round(hS * 1.18), STYLE.NEO_ARCOLOGY, {
-      title: `${addr} 狸小路南西カプセルホテル塔`, sign: true, accent: 0x45f8ff,
-      intent: `細長いペンシル型近未来カプセルホテル棟を角地に差し込み非対称性を強調。`
-    });
-    addBox(cx, cz, 120, 22, 3.2, STYLE.GLASS_CURTAIN, {
-      id: `arcade.canopy.${i}`,
-      title: `${addr} 狸小路アーケード大天蓋（地上14.5m）`,
-      y0: 14.5, solid: false, accent: 0x62fbff,
-      intent: `街区と交差点を連続して覆う全天候型サイバーアーケード屋根。下を徒歩で自由に通行可能。`,
-      issue: `問題点: 交差する南北車道の上も連続天蓋が跨ぐ構造のため、背の高い大型クレーン車等は通過できない高さ設定（14.5m）。`
-    });
+    if (j === 2) {
+      const n = 2-i;
+      out.zone = ZONE.ARCADE;
+      out.debugZoneNote = {
+        id:'arcade.tanukikoji.'+i, title:'狸小路 '+n+'丁目の歩廊',
+        intent:'南北の店先を結ぶ歩廊。商店街の七街区をゲームの街路間隔に合わせた。',
+        issue:'丁目と実際の番地は一致しない。交差部では車道と市電に注意。'
+      };
+      // Central arcade axis z=300 with recessed shopfronts at ±8m.
+      for (const side of [-1,1]) {
+        const heights = [[15,20],[19,24],[27,24],[23,18],[19,16],[16,13],[10,12]][n-1];
+        const z0 = side===-1 ? 258 : 308;
+        const title = '狸小路 '+n+'丁目・'+(side===-1?'北':'南')+'店列';
+        mass(title,cx-42,cx+42,z0,z0+34,heights[side===-1?0:1],
+          '異なる間口の店舗、軒下の陳列窓、上階の作業室をひとつの通りに並べた。',
+          '入れるのは店先まで。店内の奥行きは展示窓のみ。',STYLE.CYBER_CYAN);
+      }
+    } else if (i === -1) {
+      const issue='貫通通路と屋外階段は通行可能。劇場、宿泊階と地下鉄連絡通路は外観のみ。';
+      mass('月寒通・バス待合室西棟',-101,-75,383,424,15,'待合機能と南北の貫通通路を隣接させる。',issue);
+      mass('すすきの南西角・店舗棟',-71,-18,394,424,15,'月寒通から裏通りへ歩行者が抜けられるよう西棟と分離。',issue);
+      mass('交差点に面した映画館とホテルの基壇',-101,-18,378,424,16,'地上の動線と立体広場を下層に確保し上部に劇場を載せる。',issue,STYLE.STATION_TECH,15);
+      mass('交差点南西・宿泊階',-95,-27,390,421,45,'客室階の窓列を通りの壁面から奥へ下げた。',issue,STYLE.GLASS_CURTAIN,31);
+      mass('南側路地・路面飲食店',-101,-18,432,462,13,'荷さばき側の通りを挟んで小さな飲食店が連なる。','荷さばき車両と個別店舗の内装は省略。',STYLE.CYBER_MAGENTA);
+    } else {
+      for (const [title,x0,x1,z0,z1,h] of [
+        ['角地の劇場・袖看板棟',18,53,378,412,34],
+        ['東路地の音楽ホール',59,102,378,412,22],
+        ['駅前通の飲食ビル',18,53,419,461,26],
+        ['東裏通りの食堂街',59,102,419,461,14]
+      ]) mass(title,x0,x1,z0,z1,h,'大通りに面した建物の間へ南北と東西の路地を通す。',
+        '路地を歩けるが店舗と上階の内部には入れない。',STYLE.CYBER_MAGENTA);
+    }
     return out;
   }
+
 
   // 13. 1:1 PROCEDURAL ASYMMETRIC CITY BLOCKS (87m x 87m buildable plot per 120m cell!)
   const isSusukino = j >= 3 && j <= 8 && i >= -4 && i <= 1;
@@ -1389,8 +1380,1860 @@ function buildCityDataTextureBuffer() {
 
 return {CELL, ROAD_HALF, SIDEWALK_OUTER, PLOT_HALF, HALF_GRID, MAP_SIZE, STYLE, STYLE_NAMES, ZONE, SEASONS, TIMES, PLACES, gridAddress, districtName, getCell, isWalkable, buildCityDataTextureBuffer};
 })();
-// tram-loop.js
+// park-red.js
 const module2 = (() => {
+// Local metres. See docs/park-red.md for plan sources, constraints and departures.
+// The same layout drives hit volumes, navigation and rendering. No Three dependency
+// in the map/physics pass. A batch belongs to one block and one visibility range.
+function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
+  const PI=Math.PI, tau=2*PI, sides=[-1,1], {sin,cos}=Math;
+  const stone=0xc0b6a5, iron=0x323d4b, brass=0xd6a349, red=0xb0533c, wood=0x93553b;
+  const windows=0xffd99c, ice=0xd6e1ed, verdigris=0x498578;
+  const sections=[], geometries={}, materials={}, night={value:0}, winter={value:0};
+  const mat=T && new T.Matrix4(), vec=T && new T.Vector3(), scale=T && new T.Vector3();
+  const up=T && new T.Vector3(0,1,0), q=T && new T.Quaternion();
+  let chunk, x0, z0;
+  function district(x,z,name) {
+    x0=x;z0=z;
+    if (!T) return;
+    chunk={x,z,name,batches:new Map()};
+    sections.push(chunk);
+  }
+  function put(x,y,z,w,h,d,col,kind='body',geo='box',angle=0) {
+    if (!T) return;
+    const key=geo+'-'+kind;
+    if (!chunk.batches.has(key)) chunk.batches.set(key,{geo,kind,matrix:[],colors:[]});
+    const batch=chunk.batches.get(key);
+    mat.compose(vec.set(x,y,z), typeof angle==='number' ? q.setFromAxisAngle(up,angle) : angle,scale.set(w,h,d));
+    batch.matrix.push(...mat.elements);
+    batch.colors.push(col);
+  }
+  function beam(a,b,c,x,y,z,r,col,kind='detail') {
+    if (!T) return;
+    const len=vec.set(x-a,y-b,z-c).length();
+    if (len<.0001) return;
+    q.setFromUnitVectors(up,vec.normalize());
+    put((a+x)/2,(b+y)/2,(c+z)/2,r,len+.008,r,col,kind,'box',q);
+  }
+  function solid(x,y,z,w,h,d,c,kind) {
+    put(x,y,z,w,h,d,c,kind);
+    addCol(x0+x,z0+z,w,d,y-h/2,y+h/2);
+  }
+  function plate(x,y,z,w,d,c,kind='body') {
+    put(x,y-.04,z,w,.08,d,c,kind);
+  }
+  function disc(x,y,z,r,h,c,kind='body') {
+    put(x,y,z,r*2,h,r*2,c,kind,'round');
+  }
+  function rail(x1,y1,z1,x2,y2,z2,n) {
+    beam(x1,y1+1.08,z1,x2,y2+1.08,z2,.099,wood);
+    for(let i=0;i<=n;i++) {
+      const s=i/n;
+      put(x1+(x2-x1)*s,y1+(y2-y1)*s+.53,z1+(z2-z1)*s,.061,1.06,.061,iron,'detail');
+    }
+  }
+  district(-540,-300,'赤れんが庁舎');
+  // East and west wings step out from the recessed wall. The tiny arc above
+  // each sash is a relieving arch in masonry. The window itself is rectangular.
+  function sash(x,z,base,side,alongZ=true) {
+    if (!T) return;
+    const part=(u,v,offset,w,h,t,c,kind='detail')=>{
+      if(alongZ)put(x+offset*side,base+v,z+u,t,h,w,c,kind);
+      else put(x+u,base+v,z+offset*side,w,h,t,c,kind);
+    };
+    part(0,1.5,.02,1.86,3.18,.09,0x3a2523,'body');
+    part(0,1.5,.08,1.58,2.94,.05,windows,'light');
+    for(const u of [-.8,0,.8])part(u,1.5,.13,u===0?.055:.115,3,.12,stone);
+    for(let j=0;j<5;j++)part(0,j*.75,.135,1.68,j===2?.105:.055,.13,stone);
+    part(0,-.12,.145,2.04,.19,.42,stone,'body');
+    for(let j=-4;j<=4;j++)part(j*.215,3.29-j*j*.009,.065,.207,.29,.105,j===0?0xc27250:0x86372c);
+  }
+  function mansard(x,z,w,d,h) {
+    // Two roof slopes. Upper hip meets the flat crown at the chimney curb.
+    put(x,14.45+h/2,z,w,h,d,0x425564,'body','mansard');
+    put(x,14.33,z,w,.34,d,0x54453c);
+    put(x,14.10,z,w-.22,.16,d-.22,stone);
+    put(x,14.47+h,z,w*.55,.13,d*.55,0x617384);
+    for(const s of sides)for(const offset of [-.27,0,.27]){
+      const a=x+s*(w*.5-.47),b=z+offset*d;
+      put(a,15.65,b,1.46,2.32,1.5,0x665045);
+      put(a+s*.75,15.64,b,.1,1.48,1.14,windows,'light');
+      put(a+s*.82,15.64,b,.09,1.54,.09,stone,'detail');
+      put(a,16.9,b,1.88,.87,1.93,verdigris,'body','mansard');
+    }
+  }
+  plate(0,.08,0,25,55,0x634539);
+  addSlab(-540,-300,25,55,.08);
+  for(const s of sides) {
+    plate(s*14.95,.08,0,5.9,12,0x6d5549);
+    addSlab(x0+s*14.95,z0,5.9,12,.08);
+    // Ring walls, projecting ends, stone water table and stepped cornice.
+    for (const t of sides) {
+      for (const [xx,zz,len] of [[12.5,11.75,11.5],[15.25,22.5,10]]) {
+        solid(s*(xx-.35),7,t*zz,.7,14,len,red,'brick');
+        put(s*(xx-.25),.48,t*zz,.88,.96,len,0x978b7d);
+        put(s*xx,7,t*zz,.23,.22,len,stone);
+        for (const y of [1.62,8.25]) for (const dz of [-1,0,1]) sash(s*xx,t*zz+dz*len*.29,y,s);
+      }
+      solid(13.87*s,7,17.5*t,2.76,14,.65,red,'brick');
+      solid(15.35*s,7,6*t,5.7,14,.65,red,'brick');
+      plate(s*13.85,.08,t*22.5,2.8,10,0x634539);
+      addSlab(x0+s*13.85,z0+t*22.5,2.8,10,.08);
+      for(const n of [6.55,17.93,27.18]){
+        const xx=(n<10?12.48:15.23)*s;
+        put(xx,7,t*n,.39,14,.48,0x843832);
+        put(xx,13.45,t*n,.65,.55,.89,stone);
+      }
+    }
+    // Projected bays interrupt the long north and south walls.
+    for(const t of sides){
+      solid(t*9.7,7,s*27.15,11.1,14,.7,red,'brick');
+      for(const y of [1.62,8.25]) for(const x of [6.45,9.7,12.95])sash(t*x,s*27.5,y,s,false);
+      solid(4.15*t,7,s*28.7,.64,14,3.15,red,'brick');
+    }
+    solid(0,7,s*30.17,8.9,14,.66,red,'brick');
+    for(const y of [1.62,8.25])for(const x of [-2.6,0,2.6])sash(x,s*30.5,y,s,false);
+    mansard(0,s*22.5,31.65,10.95,5.8);
+    mansard(0,s*29,9.9,4,3);
+    for(const xx of [-8,8]){
+      put(xx,18.8,s*19.8,1.35,6,1.6,red,'brick');
+      put(xx,21.79,s*19.8,1.69,.48,1.9,stone);
+      put(xx,22.05,s*19.8,1.88,.18,2.14,iron);
+    }
+  }
+  mansard(0,0,26.05,35,4.15);
+  // Enter through the east portal, then pass below the three arches at
+  // the foot of the central flight. The collision opening is never glazed.
+  function arches(x,centres,r,spring,c) {
+    for(const z of centres)for(let i=0;i<20;i++){
+      const a=PI*(i+.5)/20;
+      const rot=T && q.setFromAxisAngle(vec.set(1,0,0),-a);
+      put(x,spring+r*sin(a),z+r*cos(a),.61,r*PI/20+.018,.32,i===10?stone:c,'body','box',rot);
+    }
+  }
+  for(const s of sides){
+    solid(17.85*s,3.38,4.35,.7,6.76,3.3,red,'brick');
+    solid(17.85*s,3.38,-4.35,.7,6.76,3.3,red,'brick');
+    put(17.85*s,10.38,0,.7,7.24,12,red,'brick');
+    for(const z of [-3.6,0,3.6])sash(18.2*s,z,8.25,s);
+    // Fill the spandrels below the string course. The radial voussoirs
+    // below overlap the infill by half a stone, hiding the stepped cut.
+    for(let i=0;i<54;i++) {
+      const z=-2.65+.1*i;
+      const bottom=3.92+Math.sqrt(Math.max(0,2.63**2-z*z));
+      put(17.85*s,(6.76+bottom)/2,z,.7,6.76-bottom,.1,red,'brick');
+    }
+    arches(18.26*s,[0],2.63,3.92,0xbf7662);
+    for (const t of sides) {
+      put(17.55*s,1.91,2.43*t,.22,3.82,.22,wood);
+      put(17.58*s,2.01,2.08*t,.15,3.66,.64,wood);
+      for(let i=0;i<3;i++)put(17.67*s,.76+i*1.19,2.08*t,.065,.91,.48,0x6c392b,'detail');
+      put(18.32*s,2.48,3.8*t,.68,.08,.09,iron);
+      put(18.59*s,2.96,3.8*t,.085,.96,.085,iron);
+      put(18.59*s,3.54,3.8*t,.34,.49,.34,windows,'light');
+      put(18.59*s,3.86,3.8*t,.47,.15,.47,iron);
+    }
+    addCol(x0+17.55*s,z0-2.08,.22,.64,0,3.84);
+    addCol(x0+17.55*s,z0+2.08,.22,.64,0,3.84);
+    for(const t of sides){
+      put(18.24*s,1.96,t*2.7,.54,3.92,.52,stone);
+      put(18.24*s,3.9,t*2.7,.7,.25,.74,stone);
+    }
+    put(18.25*s,6.85,0,.77,.42,12.57,stone);
+    mansard(15.55*s,0,6.4,12.88,5.33);
+  }
+  // Arcade and the split stair. Game lobby floor is flush to the forecourt.
+  for(const z of [-5.1,-1.7,1.7,5.1]){
+    solid(6.6,2.25,z,.46,4.5,.46,wood);
+    for(const y of [.25,3.87,4.1])put(6.6,y,z,.78,.22,.73,brass);
+  }
+  arches(6.6,[-3.4,0,3.4],1.7,4.1,wood);
+  plate(11.5,.102,0,13,3.24,0x932939);
+  function flight(lo,hi,z,w,y0,y1,n) {
+    addRamp(x0+lo,x0+hi,z0+z-w*.5,z0+z+w*.5,y0,y1,'x');
+    const d=(hi-lo)/n;
+    for(let i=0;i<n;i++) {
+      const x=lo+d*(i+.5),y=y0+(y1-y0)*(i+.5)/n;
+      put(x,y-.18,z,d+.009,.36,w,wood);
+      put(x,y+.005,z,d,.02,w-.54,0x902132);
+      put(x+(y0>y1?1:-1)*(d*.5-.02),y+.022,z,.03,.03,w-.36,brass,'detail');
+    }
+    for(const s of sides) {
+      rail(lo,y0,z+s*w*.5,hi,y1,z+s*w*.5,n*2);
+      addCol(x0+(lo+hi)/2,z0+z+s*w*.5,hi-lo,.07,Math.min(y0,y1),Math.max(y0,y1)+1);
+    }
+  }
+  flight(-1.5,5,0,3.35,3.23,.08,20);
+  plate(-3,3.23,0,3,11.8,wood);
+  addSlab(x0-3,z0,3.01,11.8,3.23);
+  addCol(x0-3,z0,3,11.8,2.96,3.23);
+  rail(-4.5,3.23,-5.9,-4.5,3.23,5.9,42);
+  addCol(x0-4.5,z0,.12,11.8,3.23,4.33);
+  for(const s of sides){
+    flight(-1.5,5,3.78*s,3.25,3.23,6.38,20);
+    plate(0,6.38,s*16.75,24.6,21.5,wood);
+    addSlab(x0,z0+s*16.75,24.6,21.5,6.38);
+    rail(-12,6.38,6*s,5,6.38,6*s,52);
+    addCol(x0-3.5,z0+6*s,17,.1,6.38,7.5);
+    for(const y of [0,6.3]) for(const dx of [-6.9,6.9]) for(const z of [9,16,23]){
+      solid(dx,y+3.2,z*s,.49,6.4,.58,wood);
+      put(dx,y+6.03,z*s,.89,.55,.94,stone);
+      put(dx,y+6.16,z*s,14,.3,.41,wood);
+    }
+  }
+  plate(8.65,6.38,0,7.3,12,wood);
+  addSlab(x0+8.65,z0,7.3,12,6.38);
+  rail(5,6.38,-1.83,5,6.38,1.83,14);
+  addCol(x0+5,z0,.12,3.66,6.38,7.55);
+  for (const s of sides) {
+    put(0,13.74,s*13.8,24.6,.36,27.6,0xb19672);
+    for(let n=1;n<=5;n++) {
+      put(0,13.37,s*n*5,24.75,.42,.38,wood);
+      put(0,12.8,s*n*5,.05,.85,.05,brass);
+      disc(0,12.27,s*n*5,.58,.26,windows,'light');
+    }
+  }
+  // Fluted octagonal lantern. Rings follow the measured eaves datum at ~25.8m.
+  for(const [y,r,h,c] of [[18.65,5.46,.55,iron],[18.91,5.45,.58,stone],[22.35,5.06,6.36,red],[25.63,5.49,.39,stone],[25.98,5.62,.35,verdigris],[32.46,1.12,1.08,brass]]) {
+    put(0,y,0,2*r,h,2*r,c,'body','eight');
+  }
+  put(0,29.09,0,10.92,6,10.92,verdigris,'body','crown');
+  for(let n=0;n<8;n++){
+    const a=n*PI/4,b=a+PI/8;
+    put(4.69*sin(a),22.45,4.69*cos(a),1.76,3.75,.11,windows,'light','box',a);
+    put(4.8*sin(a),22.45,4.8*cos(a),.11,3.78,.12,stone,'detail','box',a);
+    put(4.8*sin(a),22.45,4.8*cos(a),1.85,.15,.12,stone,'detail','box',a);
+    put(5.06*sin(b),22.38,5.06*cos(b),.32,6.2,.32,stone,'body','box',b);
+    const cap=[[5.46,26.09],[5.05,27.59],[3.82,29.39],[1.47,31.19],[.94,32.09]];
+    for(let i=1;i<cap.length;i++){
+      const [r,y]=cap[i-1],[r2,y2]=cap[i];
+      beam(r*sin(b),y,r*cos(b),r2*sin(b),y2,r2*cos(b),.18,0x2a5e55,'body');
+    }
+  }
+  put(0,35.7,0,.112,5.6,.112,stone);
+  // Two asymmetrical ponds on either side of the procession, outside the
+  // road crossing at -480. Move the planted edges away from the gate.
+  district(-420,-300,'南池・北池');
+  plate(0,.038,0,85,10,0x8f867e);
+  for(const s of sides){
+    for(const z of [6,17]){
+      solid(37,1.73,s*z,1.69,3.46,1.69,red,'brick');
+      put(37,3.56,s*z,2.06,.24,2.06,stone);
+      put(37,3.78,s*z,1.84,.21,1.84,iron);
+    }
+    for(let j=0;j<28;j++) put(37,1.22,s*(6.92+j*.34),.07,2.44,.064,iron,'detail');
+    for(const y of [.33,2.25])put(37,y,s*11.5,.11,.11,9.3,iron);
+    addCol(x0+37,z0+s*11.5,.12,9.45,0,2.5);
+    const lengths=s<0?[10,18,24,21,23,20,13]:[13,17,21,19,16,13,9];
+    for(let i=0;i<7;i++){
+      const x=-29+i*7,l=lengths[i],z=s*(10+l/2);
+      plate(x,.065,z,7,l,0x39717a,'pond');
+      addCol(x0+x,z0+z,7,l,0,.62);
+      for(const t of sides)put(x,.136,z+t*l/2,7,.21,.38,stone);
+    }
+    for(const x of [-25,-9,7,23]){
+      put(x,.07,s*5,.16,.12,.16,windows,'light');
+      put(x,.45,s*6,.33,.9,.33,iron);
+      put(x,.96,s*6,.33,.16,.33,windows,'light');
+    }
+  }
+  note('landmark.akarenga_hall','北海道庁旧本庁舎・正面玄関','北3条',-540,7,-300,36.4,14,61,
+    '東西の玄関を前庭の軸線上に置き、左右の翼部と出窓で壁面を折る。','正面の外階段は省き、車いすで入れる高さを想定して玄関を園路につないだ。地下階と展示室の区画は未収録。');
+  note('akarenga.cupola','八角塔と屋根窓','北3条',-540,25,-300,11.3,16,11.3,
+    '外周の持送りから銅板の八つの稜に続く屋根。旗竿を除く頂部は地上33m。','塔内の鉄骨・換気設備と屋根裏は非公開の外形モデル。');
+  note('akarenga.stair','三連アーチと中央階段','旧道庁',-539,3,-300,12,7,12,
+    '中央を西へ上り、踊り場で折り返し左右いずれからも上階へ。','階段はゲーム用の緩い段差判定。歴史的な階高と手すり割付は推定。');
+  note('landmark.akarenga_forecourt','東門と二つの池','北3条',-420,1,-300,84,4,72,
+    '北と南の池の間に直線の見通しを保つ。','既設の街路を残したため池の輪郭は短縮。水面には建物の実反射なし。');
+
+  // West 2 through 12. Keep both longitudinal paths clear around every
+  // water feature. A continuous edge
+  // light follows each north and south promenade.
+  const titles=['壁泉','噴水池と円形広場','花弁の水盤','聖恩碑の池','野外ステージ','湧水の広場','催事芝生','遊びの水路','歴史の広場','換気塔とマイバウム','バラ園とカナール'];
+  function flowers(x,z,w,d) {
+    plate(x,.16,z,w,d,0x514437);
+    for(const s of sides)put(x,.14,z+s*d/2,w,.24,.18,stone);
+    for(const s of sides)put(x+s*w/2,.14,z,.18,.24,d,stone);
+    const petals=[0xe189ac,0xefbe44,0xe1e8f2,0x9e77db];
+    for(let i=0;i<Math.floor(w/.48);i++){
+      for(const s of sides) {
+        const a=x-w*.5+.3+.48*i,b=z+s*d*.25;
+        put(a,.32,b,.57,.37,d*.48,0x578143,'plant','buds');
+        put(a,.53+.048*sin(i),b,.38,.27,.38,petals[(i+(s+1))%4],'plant','buds');
+      }
+    }
+    plate(x,.38,z,w,d,ice,'snow');
+    addCol(x0+x,z0+z,w,d,0,.57);
+  }
+  function basin(r,h,count){
+    disc(0,h/2,0,r,h,stone);
+    disc(0,h+.018,0,r-.54,.052,0x397587,'pond');
+    for(let i=0;i<64;i++){
+      const a=tau*i/64;
+      put((r-.21)*sin(a),h+.071,(r-.21)*cos(a),r*tau/64-.02,.185,.43,0x8c8e8a,'body','box',a);
+    }
+    for(let i=0;i<count;i++) {
+      const a=tau*i/count;
+      disc((r-1)*sin(a),h+.07,(r-1)*cos(a),.114,.067,0xa4fbff,'light');
+    }
+    // Segment the circular boundary for pedestrians cutting across a corner.
+    for(let j=-5;j<=5;j++){
+      const z=2*r*j/11;
+      addCol(x0,z0+z,2*Math.sqrt(r*r-z*z),2*r/11,0,h+.3);
+    }
+  }
+  function jet(a,from,to,h,lift){
+    const px=t=>(from+(to-from)*t)*sin(a),pz=t=>(from+(to-from)*t)*cos(a);
+    const py=t=>h+t*(1-t)*4*lift;
+    for(let i=1;i<=10;i++){
+      const s=(i-1)/10,t=i/10;
+      beam(px(s),py(s),pz(s),px(t),py(t),pz(t),.092,0xa6ecff,'jet');
+    }
+  }
+  function seat(x,z,s){
+    for(const o of [-1.1,1.1]) {
+      put(x+o,.23,z,.18,.46,.67,iron);
+      put(x+o,.57,z+s*.29,.12,.78,.12,iron);
+    }
+    for(let j=0;j<4;j++)put(x,.473,z+s*(j*.15-.225),2.94,.075,.132,wood);
+    for(let j=0;j<2;j++)put(x,.72+j*.17,z+s*.32,2.94,.15,.062,wood);
+    addCol(x0+x,z0+z,2.94,.69,0,.92);
+  }
+  for(let n=2;n<=12;n++){
+    const cx=60-120*(n-2);
+    district(cx,60,'大通西'+n+'丁目');
+    const narrate=(intent,issue,x=0,z=0,w=26,h=4,d=26)=>
+      note('odori.park.'+(2-n),'西'+n+'丁目・'+titles[n-2],'大通公園',cx+x,h/2,60+z,w,h,d,intent,issue);
+    for(const s of sides) {
+      plate(0,.055,s*26,86,4,0xb2a397);
+      for(const t of sides) {
+        put(0,.063,s*26+t*1.88,86,.025,.1,0x9c6048);
+        seat(t*17,s*28.9,s);
+        put(t*29,.7,s*29,.21,1.4,.21,iron);
+        put(t*29,1.36,s*29,.243,.105,.243,windows,'light');
+        addCol(cx+t*29,60+s*29,.21,.21,0,1.4);
+        if(n!==12)flowers(t*27,s*21.7,13.2,1.75);
+        for(let i=0;i<10;i++)put(t*(4.2*i+2),.073,s*26,.048,.018,3.69,0x716967,'detail');
+      }
+      plate(s*38,.042,0,3.8,48,0xb2a397);
+      // A low strip flush with the stone guides hands-free winter navigation.
+      put(0,.075,s*24.35,86,.023,.056,windows,'light');
+    }
+    if(n===2) {
+      for (let j=0;j<11;j++){
+        const x=-15+j*3;
+        solid(x,.9,-10,2.985,1.8,1.2,0x796f69);
+        for(let i=0;i<4;i++) {
+          put(x,1.45-i*.36,-9.24+i*.45,2.98,.47,.5,stone);
+          put(x,1.7-i*.36,-9.16+i*.45,2.97,.05,.51,0x94e2ea,'flow');
+          put(x,1.52-i*.36,-8.9+i*.45,2.97,.39,.05,0x91c9da,'flow');
+        }
+      }
+      plate(0,.13,-6.85,33,1.82,0x38657a,'pond');
+      addCol(cx,52,33,4,0,1.25);
+      narrate('33mの壁泉から四段を経て細い受水路へ。','中心軸から外した遊歩道側の配置は架空。冬は落水を止める。',0,-8,33,2,5);
+    }
+    if(n===3){
+      basin(12.1,.52,52);
+      for(let i=0;i<24;i++) jet(i*tau/24,9.1,2.2,.6,2.1);
+      for(let i=0;i<12;i++) jet(i*tau/12,1.32,.42,.6,5.8);
+      narrate('直径24.2mの水盤と52灯に合わせた二重の噴流。','実物の15分の演目は省略。噴流の高さの周期を短く設定した。');
+    }
+    if(n===4){
+      basin(10.5,.5,21);
+      disc(0,1.34,0,.7,1.68,0x677b86);
+      for(let i=0;i<7;i++){
+        const a=i*tau/7;
+        put(1.62*sin(a),2.11,1.62*cos(a),2.4,.55,4.1,0xb4c7d1,'body','buds',a);
+      }
+      for(let i=0;i<4;i++)for(const da of [-.071,0,.071])jet(i*PI/2+da,8.7,.45,.57,3.72);
+      put(0,3.5,0,.095,3.2,.095,brass);
+      narrate('直径21m。アルミ水盤の七つの花弁に四方から水を送る。','鶴の風見鶏と実物の制御パターンは未収録。');
+    }
+    if(n===5){
+      plate(0,.29,0,14.6,14.6,0x376773,'pond');
+      addCol(cx,60,14.6,14.6,0,.65);
+      for(const s of sides){
+        put(0,.23,s*7.2,14.6,.46,.22,stone);
+        put(s*7.2,.23,0,.22,.46,14.6,stone);
+        for(const t of sides){
+          disc(7*s,.65,7*t,.35,1.27,0x605958);
+          disc(7*s,1.28,7*t,.64,.23,stone);
+        }
+      }
+      for(let i=0;i<5;i++)put(0,.54+i*.55,0,5-i*.51,.55,5-i*.51,i%2?stone:0x887a69);
+      put(0,5.6,0,1.85,5.8,1.85,0x695c4b);
+      narrate('一辺14.6mの池と四隅の水飲み台。','碑面の銘文は再現していない。池へは進入不可。',0,0,16,9,16);
+    }
+    if(n===6){
+      // Band shell with radial laminated frames, a framed rear wall and an
+      // approach ramp rising 0.7m over 14m. The audience floor stays flat.
+      plate(0,.7,-11,18,9,wood);
+      addSlab(cx,49,18,9,.7);
+      addRamp(cx+9,cx+23,47.5,50.5,.7,0,'x');
+      for(let j=0;j<35;j++)put(9.2+j*.4,.325-j*.02,-11,.404,.74,3,wood);
+      rail(9,.7,-9.5,23,0,-9.5,21);
+      rail(9,.7,-12.5,23,0,-12.5,21);
+      addCol(cx+16,50.5,14,.12,0,1.7);addCol(cx+16,47.5,14,.12,0,1.7);
+      for(let j=-9;j<=9;j++) {
+        solid(j,3.62,-15.45,.96,6,.29,j%2?0xa0714c:0x734630);
+        put(j,3.67,-15.27,.069,5.8,.1,windows,'light');
+      }
+      for(const s of sides)solid(8.82*s,3.7,-7.15,.36,7.4,.36,iron);
+      for(let j=-5;j<=5;j++){
+        const x=1.8*j,h=9.75-.11*j*j;
+        beam(x,6.55,-15.55,x,h,-5.5,.35,wood,'body');
+        if(j<5)beam(x,h,-5.5,x+1.8,9.75-.11*(j+1)**2,-5.5,.27,wood,'body');
+      }
+      put(0,0,0,1,1,1,verdigris,'body','stage');
+      put(0,-.15,0,1,1,1,wood,'body','soffit');
+      for(let i=0;i<4;i++)for(const s of sides)for(let j=0;j<3;j++)seat(s*(3.2+j*3.6),3+i*3,1);
+      narrate('既存の野外ステージを2091年の公演用に再設計。東の斜路から舞台へ進める。','舞台反射板と屋根は架空。音響と屋根への積雪荷重は計算していない。',0,-11,22,10,12);
+    }
+    if(n===7){
+      basin(7.5,.6,0);disc(0,.69,0,1,.17,0xd6f5ff,'flow');
+      for(const t of sides)for(const s of sides)seat(10*t,10*s,s);
+      narrate('直径15m、高さ60cmの水平な湧水盤と対面ベンチ。','インフォメーションセンター内部は対象外。');
+    }
+    if(n===8){
+      for(const s of sides)for(const t of sides){
+        for(const x of [11,24])for(const z of [11,17])solid(s*x,1.77,t*z,.19,3.54,.19,iron);
+        for(let j=0;j<=13;j++)put(s*(11+j),3.58,t*14,.63,.13,7.5,wood);
+        for(const z of [11,17])put(17.5*s,3.39,z*t,14,.2,.21,iron);
+      }
+      narrate('中央を塞がず催事に使える余白を取る。両側は腰掛けや屋台のための木製ルーバー。','雪まつりの雪像や仮設物は含まない。');
+    }
+    if(n===9) {
+      for(let i=0;i<60;i++){
+        const x=i-29.5,z=4*sin(x/8);
+        put(x,.061,z,1.2,.08,1.5,0x69b9c8,'pond','box',-Math.atan(.5*cos(x/8)));
+        for(const s of sides)put(x,.085,z+s*.86,1.17,.11,.27,stone,'body','box',-Math.atan(.5*cos(x/8)));
+      }
+      narrate('浅い流れを東西へ曲げ、両端を遊歩道から離した。','流れは平面で近似し、水深による移動抵抗や遊具の衝突はない。');
+    }
+    if(n===10){
+      for(const s of sides) {
+        plate(s*20,.077,0,10,22,0x918979);
+        for(const t of sides)seat(s*20,8*t,t);
+        for(let j=0;j<4;j++)solid(20*s,.26+j*.52,0,4.5-.5*j,.52,4.5-.5*j,stone);
+        put(20*s,2.12,0,2.8,.12,2.8,0x426750);
+      }
+      narrate('東西の軸線に対して二つの記念台を置き、広場の中央を空けた。','人物彫刻は未収録。記念台の寸法と配置は演出。',0,0,46,3,24);
+    }
+    if(n===11){
+      basin(7.5,.38,0);
+      for(let j=0;j<10;j++)disc(0,.61+j*.34,0,4.92-.19*j,.35,j%2?stone:0x807b79);
+      for(let i=0;i<34;i++){
+        const a=i*tau/34;
+        beam(3.23*sin(a),3.72,3.23*cos(a),5.26*sin(a),.47,5.26*cos(a),.13,0x77bacd,'flow');
+      }
+      addCol(cx+22,60,.67,.67,0,23);
+      for(let i=0;i<46;i++)disc(22,.25+.5*i,0,.235,.5,i%2?0xe5e4d5:0x4484a4);
+      for(let i=0;i<9;i++) {
+        put(22,8+i*1.5,0,.12,.12,5.2,iron);
+        for(const s of sides)put(22,8.41+i*1.5,2*s,.12,.79,.91,[0x9a4130,0x5d7d52,brass][i%3]);
+      }
+      narrate('直径15mの池と石積みの換気塔を囲む落水。東に高さ23mのマイバウム。','地下鉄への通風は未接続。マイバウムの職業装飾は色面に置換。',0,0,49,6,18);
+    }
+    if(n===12) {
+      plate(0,.103,0,82,2.1,0x346070,'pond');
+      addCol(cx,60,82,2.1,0,.54);
+      for(const s of sides) {
+        put(0,.14,s*1.2,82,.27,.3,stone);
+        for (const t of sides)for(let j=0;j<3;j++) {
+          flowers((6+12*j)*s,9*t,9.7,2.7);
+          flowers((6+12*j)*s,16*t,9.7,2.7);
+        }
+        disc(40*s,.21,0,.81,.32,stone);
+        disc(40*s,.45,0,.41,.46,0xa7daef,'flow');
+      }
+      for(let i=0;i<8;i++)jet(tau*i/8,.11,.75,.14,1.13);
+      narrate('82m×2.1mの東西水路の中央に噴水、東西端に湧水口。花壇の間に通路を取る。','沈床庭園の高低差は既存の地表と接続するため花壇の立ち上がりに限定。',0,0,82,2,34);
+    }
+  }
+  if (!T) return;
+  const flowTime={value:0};
+  function profile(levels,count) {
+    const p=[];
+    const v=(j,i)=>{
+      const [radius,y]=levels[j],a=(i+.5)*tau/count;
+      const r=count===4?radius*Math.SQRT2:radius;
+      return [r*sin(a),y,r*cos(a)];
+    };
+    for(let j=1;j<levels.length;j++)for(let i=0;i<count;i++){
+      const a=v(j-1,i),b=v(j-1,i+1),c=v(j,i+1),d=v(j,i);
+      p.push(...a,...b,...c,...a,...c,...d);
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function shell(reverse) {
+    const p=[];
+    for (let i=-5;i<5;i++) {
+      const a=[i*1.8,6.76,-15.65],b=[(i+1)*1.8,6.76,-15.65];
+      const c=[b[0],9.96-.11*(i+1)**2,-5.4],d=[a[0],9.96-.11*i*i,-5.4];
+      if(reverse) p.push(...a,...b,...c,...a,...c,...d);
+      else p.push(...a,...c,...b,...a,...d,...c);
+    }
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  geometries.stage=shell(false);
+  geometries.soffit=shell(true);
+  geometries.box=new T.BoxGeometry();
+  geometries.round=new T.CylinderGeometry(.5,.5,1,36);
+  geometries.eight=new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8);
+  geometries.buds=new T.IcosahedronGeometry(.5,0);
+  geometries.mansard=profile([[.5,-.5],[.436,.23],[.275,.5]],4);
+  geometries.crown=profile([[.5,-.5],[.462,-.25],[.35,.05],[.135,.35],[.086,.5]],8);
+  function surface(kind){
+    if(materials[kind])return materials[kind];
+    const fx=['pond','flow','jet','light'].includes(kind);
+    const m=fx?new T.MeshBasicMaterial():new T.MeshLambertMaterial({emissive:0x0d0a09});
+    m.customProgramCacheKey=()=> 'park-red-'+kind;
+    m.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{winterPR:winter,nightPR:night,tPR:flowTime});
+      if(kind==='jet')shader.vertexShader='uniform float tPR;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+        vec4 pt=instanceMatrix*vec4(transformed,1.);
+        pt.y=.55+(pt.y-.55)*(.84+.16*sin(tPR*1.3+length(pt.xz)*.15));
+        vec4 mvPosition=modelViewMatrix*pt;
+        gl_Position=projectionMatrix*mvPosition;`);
+      if(kind==='brick') {
+        shader.vertexShader='varying vec2 bondUV;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          vec3 bp=(instanceMatrix*vec4(position,1.)).xyz;
+          bondUV=vec2(abs(normal.x)>.5?bp.z:bp.x,bp.y)/vec2(.36,.075);`);
+        shader.fragmentShader='varying vec2 bondUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 uv=bondUV;
+          uv.x+=.5*mod(floor(uv.y),2.);
+          vec2 f=fract(uv),aa=fwidth(uv);
+          float id=step(.66667,f.x);
+          vec2 edge=min(f,1.-f);edge.x=min(edge.x,abs(f.x-.66667));
+          vec2 joint=1.-smoothstep(vec2(.009,.038),vec2(.023,.113)+aa*.45,edge);
+          float shade=fract(52.982*fract(dot(floor(uv)+vec2(id,0.),vec2(.06711,.00584))));
+          vec3 brick=mix(diffuseColor.rgb*(.72+.38*shade),vec3(.43,.29,.2),max(joint.x,joint.y));
+          diffuseColor.rgb=mix(brick,diffuseColor.rgb,smoothstep(.18,.85,aa.y));`);
+      }
+      if(fx) {
+        shader.fragmentShader='uniform float winterPR,nightPR,tPR;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\n'+(kind==='pond'?
+          ' diffuseColor.rgb=mix(diffuseColor.rgb*(.9+.1*sin(gl_FragCoord.y*.37+tPR*2.)),vec3(.61,.73,.83),winterPR);':
+          ' diffuseColor.rgb*=mix(.51,1.,nightPR);'));
+      }
+    };
+    return materials[kind]=m;
+  }
+  for(const part of sections) {
+    const block=new T.Group();
+    block.position.set(part.x,0,part.z);
+    block.name=part.name;
+    group.add(block);
+    part.block=block;
+    for (const b of part.batches.values()){
+      const mesh=new T.InstancedMesh(geometries[b.geo],surface(b.kind),b.colors.length);
+      mesh.instanceMatrix.array.set(b.matrix);
+      b.colors.forEach((col,i)=>mesh.setColorAt(i,new T.Color(col)));
+      mesh.name=b.kind;
+      mesh.computeBoundingSphere();
+      if(b.kind==='jet')mesh.boundingSphere.radius+=3;
+      block.add(mesh);
+    }
+    part.batches.clear();
+  }
+  return ({x,z,time,night:isNight,winter:isWinter})=>{
+    night.value=Number(isNight);
+    winter.value=Number(isWinter);
+    flowTime.value=time;
+    for(const p of sections){
+      const dist=Math.hypot(x-p.x,z-p.z);
+      p.block.visible=dist<(p.x===-540?970:480);
+      if(!p.block.visible)continue;
+      for(const m of p.block.children) {
+        switch(m.name){
+          case 'detail':m.visible=dist<158;break;
+          case 'jet':case 'flow':m.visible=!isWinter;break;
+          case 'snow':m.visible=isWinter;break;
+          case 'plant':m.visible=!isWinter && dist<210;break;
+        }
+      }
+    }
+  };
+}
+
+return {buildParkRed};
+})();
+// clock-hall.js
+const module3 = (() => {
+// City of Sapporo, Clock Tower preservation plan, pp. 2–3 and survey sheets 1–5.
+// Metres from the west door. +x east along the hall, +z south across the wing.
+const X = 149, Z = -180, wing = 8.484, end = wing + 16.362;
+const halfWing = 9.999, halfHall = 6.06, eaves = 8.18, floor = .08, upper = 3.92;
+const ivory = 0xf1ebd3, fascia = 0xfffae8, sill = 0x9b9982, seam = 0xb9bba7;
+const tin = 0xa13732, cap = 0x752d2b, oak = 0x9c613c, walnut = 0x492a1e;
+const brass = 0xc59147, iron = 0x323940, ink = 0x231b1b, lamp = 0xffdf99;
+const stairLow = 2.50, stairHigh = 6.10, landing = 8.30, mid = (floor + upper) / 2;
+
+function buildClockHall({T, group, addCol, addSlab, addSlabWithHole, addRamp, note, label}) {
+  const solid = (x,z,w,d,y0=0,y1=eaves) => addCol(X+x,Z+z,w,d,y0,y1);
+  const rect = (x0,x1,z0,z1) => ({minX:X+x0,maxX:X+x1,minZ:Z+z0,maxZ:Z+z1});
+  const stair = rect(1.75,6.75,-landing,-stairLow);
+  const upperDeck = rect(0,wing,-halfWing,halfWing);
+  const wall = .20;
+  // One plan drives both the collision hull and rendered openings.
+  const sides = [-1,1];
+  const benches = [10.25,11.48,12.71,13.94,15.17,16.4,17.63,18.86];
+  if (!T) {
+    addSlab(X+wing/2,Z,wing,2*halfWing,floor);
+    addSlab(X-1.82,Z,3.64,3.30,floor);
+    addSlabWithHole(upperDeck.minX,upperDeck.maxX,upperDeck.minZ,upperDeck.maxZ,upper,[stair]);
+    for (const y of [floor,upper]) addSlab(X+(wing+end)/2,Z,end-wing,2*halfHall,y);
+    for (const s of sides) {
+      solid(0,s*(halfWing+1.36)/2,wall,halfWing-1.36);
+      solid(wing/2,s*halfWing,wing,wall);
+      solid(wing,s*(halfWing+halfHall)/2,wall,halfWing-halfHall);
+      solid((wing+end)/2,s*halfHall,end-wing,wall);
+      for (const x of [-3.42,-.45]) solid(x,s*1.51,.24,.24,0,3.75);
+      solid(wing,s*3.91,.18,4.30,0,upper);
+      for (const x of benches) solid(x,s*2.89,.58,3.34,upper,upper+.88);
+      for (const x of [11.4,17.4]) solid(x,s*3.65,3.15,.84,floor,floor+1.03);
+    }
+    solid(end,0,wall,2*halfHall);
+    solid(end+2.727,3.3,5.454,3.305,0,7.4);
+    solid(5.6,3.18,3.5,.72,floor,floor+1.05);
+    solid(7.73,3.2,.65,1.65,upper,upper+3.1);
+    // The switchback is intentionally wider than the historic stair. Its
+    // horizontal landing belongs to neither the ground nor the balcony.
+    addRamp(X+1.75,X+4.25,Z-stairHigh,Z-stairLow,mid,floor,'z');
+    addRamp(X+4.25,X+6.75,Z-stairHigh,Z-stairLow,mid,upper,'z');
+    addSlab(X+4.25,Z-(stairHigh+landing)/2,5,landing-stairHigh,mid);
+    for (const x of [1.75,6.75]) solid(x,-5.40,.12,5.80,0,upper+1);
+    solid(4.25,-4.30,.12,3.6,0,upper+1);
+    solid(4.25,-landing,5,.12,0,upper+1);
+    solid(3,-stairLow,2.5,.12,upper-.11,upper+1);
+    // Close the void below the upper run and the opening behind the podium.
+    solid(5.5,-4.30,2.3,3.6,0,mid-.35);
+    solid(22.72,0,3.76,8.4,upper,upper+.48);
+    const area = '北1条・札幌市時計台';
+    note('landmark.clock_tower','旧札幌農学校演武場',area,X+10.6,5.6,Z,28.5,11.2,20,
+      '西玄関のある翼屋から東の演武場へ延びる平面。2階の中央通路から東の舞台が見えます。',
+      '展示室の壁と家具は通路幅に合わせて簡略化。東階段室は外観のみで、出入りは西玄関に限ります。');
+    note('clock.dials','四面時計と鐘楼',area,X-1.75,15.6,Z,3.7,8.4,3.7,
+      '直径1.67mの四つの文字盤を同じ日本時間で駆動。実物の運針用と打鐘用の重りは別系統です。',
+      '時刻は端末時計に依存。塔内部の巻き上げと打鐘音は省略しています。');
+    note('clock.west_stair','西階段・2階ホールへ',area,X+4.25,2,Z-5.4,5,4,5.8,
+      '玄関から左へ進み、奥の踊り場で折り返します。段鼻と手すりを明るくして経路を示しました。',
+      'ゲーム向けに勾配と幅を変更。衝突判定は段をつないだ斜面で、実在の避難経路とは異なります。');
+    note('clock.exhibit','2階の振子時計展示',area,X+7.73,upper+1.5,Z+3.2,.75,3.1,1.7,
+      '2階で別の塔時計を展示する実施設に着想を得た動く展示。西側から振子を観察できます。',
+      '振子の周期は塔上の時計の公表値を例示。展示機の実測値ではありません。');
+    label(X+2,Z,'時計台・西玄関', '#ffe1aa',-1,upper-.1);
+    label(X+15,Z,'2階 演武ホール','#ffe1aa',upper-.1,9);
+    return;
+  }
+
+  // Layers share one unit geometry. Close work (sash bars, flashing, joints)
+  // can disappear independently, without changing the walkable envelope.
+  const origin = new T.Group();
+  origin.position.set(X,0,Z);
+  origin.name = '旧札幌農学校演武場';
+  group.add(origin);
+  const batches = {shell:[], detail:[], inside:[], glass:[], glow:[], snow:[]};
+  const part = (layer,x,y,z,w,h,d,color,rx=0,ry=0,rz=0) =>
+    batches[layer].push([x,y,z,w,h,d,color,rx,ry,rz]);
+  const box = (...a) => part('shell',...a);
+  const trim = (...a) => part('detail',...a);
+  const room = (...a) => part('inside',...a);
+  const light = (...a) => part('glow',...a);
+  const triangles = [], colors = [];
+  function tri(a,b,c,color) {
+    triangles.push(...a,...b,...c);
+    const rgb = new T.Color(color).toArray();
+    colors.push(...rgb,...rgb,...rgb);
+  }
+  function beam(x,y,z,dx,dy,dz,r,color,layer='detail') {
+    // Members are along X or Z in plan.
+    const n = Math.hypot(dx,dy,dz);
+    if (dx) part(layer,x+dx/2,y+dy/2,z,n,r,r,color,0,0,Math.atan2(dy,dx));
+    else part(layer,x,y+dy/2,z+dz/2,r,r,n,color,-Math.atan2(dy,dz));
+  }
+
+  // Four-way elevations share a local along-wall coordinate. Leave real
+  // holes between the piers and seat the sash inside the reveal.
+  function elevation(x,z,dx,dz,span,centres,door=false) {
+    const nx=dz, nz=-dx;
+    const run = (layer,u,v,offset,w,h,d,col) =>
+      part(layer,x+dx*u+nx*offset,v,z+dz*u+nz*offset,dx?w:d,h,dx?d:w,col);
+    const edge = span/2;
+    for (const base of [floor,upper]) {
+      const top = base===floor ? upper : eaves;
+      const lo = base+.91, hi = base+3.06;
+      const cut = door && base===floor;
+      const openings = centres.map(u=>[u-.62,u+.62,false]);
+      if (cut) openings.push([-1.36,1.36,true]);
+      openings.sort((a,b)=>a[0]-b[0]);
+      let u = -edge;
+      for (const [l,r,entry] of openings) {
+        run('shell',(u+l)/2,(base+top)/2,0,l-u,top-base,wall,ivory);
+        const m=(l+r)/2;
+        if (!entry) {
+          run('shell',m,(base+lo)/2,0,r-l,lo-base,wall,ivory);
+          run('glass',m,(lo+hi)/2,0,r-l,hi-lo,.045,0xc2d5d4);
+          for (const k of [-1,0,1]) run('detail',m,(lo+hi)/2+k*.535,0,1.24,k?.034:.076,.13,fascia);
+          for (const k of sides) run('detail',m+k*.207,(lo+hi)/2,0,.042,hi-lo,.13,fascia);
+          run('shell',m,lo,.07,1.55,.128,.29,sill);
+        }
+        run('shell',m,(top+hi)/2,0,r-l,top-hi,wall,ivory);
+        for (const k of [l,r]) run('shell',k,(hi+(entry?base:lo))/2,.035,.12,hi-(entry?base:lo),.23,fascia);
+        run('detail',m,hi+.03,.07,r-l+.32,.145,.265,fascia);
+        run('detail',m,hi+.12,.125,r-l+.4,.05,.24,sill);
+        u = r;
+      }
+      run('shell',(u+edge)/2,(base+top)/2,0,edge-u,top-base,wall,ivory);
+      for (let v=base+.18;v<top;v+=.18) {
+        const gap=(l,r)=>run('detail',(l+r)/2,v,.104,r-l,.017,.012,seam);
+        let left=-edge;
+        for (const [l,r,entry] of openings) {
+          if (v>hi || (!entry && v<lo)) continue;
+          gap(left,l);
+          left=r;
+        }
+        gap(left,edge);
+      }
+      run('shell',0,top-.12,.065,span+.06,.17,.16,fascia);
+    }
+    for (const s of sides) run('shell',s*(edge-.07),4.12,.093,.18,8.10,.116,fascia);
+    if (!door) run('shell',0,.19,.018,span,.24,.24,sill);
+  }
+  elevation(0,0,0,-1,2*halfWing,[-8.26,-5.72,-3.43,3.43,5.72,8.26],true);
+  for (const s of sides) {
+    elevation(wing/2,s*halfWing,-s,0,wing,[-2.59,0,2.59]);
+    elevation(wing,s*(halfWing+halfHall)/2,0,1,halfWing-halfHall,[0]);
+    elevation((wing+end)/2,s*halfHall,-s,0,end-wing,[-6.91,-4.14,-1.38,1.38,4.14,6.91]);
+  }
+  elevation(end,0,0,1,halfHall*2,[-3.24,0,3.24]);
+
+  // Longitudinal gable and transverse wing, with raised folded seams.
+  function pitched(x,z,length,half,base,rise,alongX) {
+    const a=Math.atan2(rise,half), slope=Math.hypot(half,rise);
+    const xyz=(u,v,w)=>alongX?[x+u,v,z+w]:[x+w,v,z+u];
+    for (const s of sides) {
+      const plane=(layer,u,v,w,d,th,col)=>part(layer,...xyz(u,v,w),
+        alongX?d:slope,th,alongX?slope:d,col,alongX?s*a:0,0,alongX?0:-s*a);
+      plane('shell',0,base+rise/2,s*half/2,length,.16,tin);
+      plane('snow',0,base+rise/2+.13,s*half/2,length-.12,.085,0xd4e1eb);
+      for (let u=-length/2+.25;u<length/2;u+=.61) plane('detail',u,base+rise/2+.105,s*half/2,.036,.062,cap);
+      plane('shell',s*(length/2-.075),base+rise/2-.09,s*half/2,.17,.27,fascia);
+      const u=s*(length/2-.48);
+      tri(xyz(u,base-.01,-half),xyz(u,base+rise,0),xyz(u,base-.01,half),ivory);
+      box(...xyz(0,base-.125,s*half),alongX?length:.18,.24,alongX?.18:length,fascia);
+    }
+    box(x,base+rise+.06,z,alongX?length+.08:.21,.16,alongX?.21:length+.08,cap);
+  }
+  pitched(wing/2,0,2*halfWing+.96,wing/2+.48,eaves,2.84,false);
+  pitched((wing+end)/2,0,end-wing+.96,halfHall+.48,eaves,3.89,true);
+  for (const x of [9.6,22.6]) {
+    box(x,11.37,-2.46,.72,2.82,.82,0x79493c);
+    box(x,12.8,-2.46,.91,.22,1.01,cap);
+    box(x,12.95,-2.46,.79,.12,.86,iron);
+  }
+  box(end+2.727,3.67,3.3,5.454,7.34,3.305,0xc6c1ad);
+  pitched(end+2.727,3.3,6.41,2.05,7.34,1.16,true);
+  for (const y of [1.3,3.45,5.6]) for (const x of [26.58,28.65]) {
+    box(x,y,4.966,1.18,1.44,.14,fascia);
+    part('glass',x,y,5.046,.96,1.24,.06,0xc2d5d4);
+    trim(x,y,5.082,.07,1.24,.06,fascia);
+  }
+
+  // Open west porch below the projecting tower.
+  const tx = -1.75;
+  box(-1.82,.04,0,3.64,.08,3.30,0xa69d89);
+  for (const s of sides) {
+    for (const x of [-3.42,-.45]) {
+      box(x,1.95,1.51*s,.24,3.74,.24,fascia);
+      for (const [y,r,h] of [[.26,.35,.4],[.53,.37,.08],[3.32,.29,.09],[3.51,.34,.2],[3.66,.4,.09]]) {
+        trim(x,y,1.51*s,r,h,r,fascia);
+      }
+      beam(x,2.83,1.51*s,0,.78,-.66*s,.115,ivory);
+      beam(x,2.83,1.51*s,x<-1?.72:-.72,.78,0,.115,ivory);
+    }
+    box(-1.89,3.74,1.52*s,3.62,.24,.28,fascia);
+    // Open door leaves return into the vestibule.
+    box(.66,1.57,1.32*s,1.22,2.95,.072,walnut);
+    trim(.66,2.07,1.32*s,.87,1.14,.091,0x47606b);
+    trim(1.12,1.1,1.23*s,.11,.27,.115,brass);
+  }
+  box(tx,6.42,0,3.56,5.10,3.11,ivory);
+  for (let i=0;i<25;i++) trim(-3.537,4+i*.183,0,.02,.018,3.11,seam);
+  box(-3.568,5.64,0,.12,1.63,1.95,fascia);
+  box(-3.637,5.64,0,.03,1.41,1.69,0x4e6160);
+  for (const k of [-1,0,1]) trim(-3.672,5.64,k*.426,.07,1.46,.056,fascia);
+  trim(-3.672,5.64,0,.07,.06,1.75,fascia);
+  for (const y of [3.83,6.76,8.56]) box(tx,y,0,3.84,.21,3.43,fascia);
+  pitched(tx,0,4.54,2.16,8.72,1.29,true);
+  // A small cast five-point star sits in the pediment.
+  for (let k=0;k<10;k++) {
+    const pt=i=>[-3.59,9.14+Math.cos(i*Math.PI/5)*(i%2?.105:.276),Math.sin(i*Math.PI/5)*(i%2?.105:.276)];
+    tri([-3.69,9.14,0],pt(k),pt(k+1),k%2?0xc7372a:0x882820);
+  }
+
+  // Dial case, pilasters, louvres, crown, copper spike.
+  const dialY = 14.48;
+  box(tx,12.97,0,2.98,8.04,2.98,ivory);
+  for (const i of sides) for (const j of sides)
+    box(tx+i*1.44,13.47,j*1.44,.17,7.02,.17,fascia);
+  for (const [y,h,d,c] of [[10.27,.12,3.12,sill],[12.66,.15,3.13,fascia],[13.01,.22,3.31,fascia],
+    [15.88,.15,3.21,fascia],[16.14,.08,3.22,sill],[16.64,.16,3.31,fascia],[16.82,.16,3.62,cap]]) {
+    box(tx,y,0,d,h,d,c);
+  }
+  for (const s of sides) for (const axis of [0,1]) {
+    const panel = (u,y,d,w,h,c) => trim(tx+(axis?u:s*d),y,axis?s*d:u,axis?w:.08,h,axis?.08:w,c);
+    for (const k of [-1,0,1]) {
+      panel(k*.65,11.53,1.5,.54,1.36,sill);
+      for (let j=0;j<10;j++) panel(k*.65,10.96+.127*j,1.55,.47,.076,ivory);
+    }
+    for (let j=-6;j<=6;j++) panel(.214*j,16.43,1.53,.11,.33,fascia);
+  }
+  for (let i=0;i<4;i++) {
+    const corner=(j,r,y)=>[tx+[1,-1,-1,1][j%4]*r,y,[1,1,-1,-1][j%4]*r];
+    tri(corner(i,1.91,16.87),corner(i+1,1.91,16.87),corner(0,0,19.16),i%2?tin:0x8e302f);
+  }
+  box(tx,19.34,0,.081,.97,.081,iron);
+  box(tx,19.23,0,.22,.13,.22,brass);
+  // West-facing panels have separate UVs so the architectural tablet reads
+  // from the street while the two indoor panels guide the return walk.
+  function tablet(x,y,z,w,h,words,front=-1) {
+    if (typeof document==='undefined') return;
+    const canvas = document.createElement('canvas');
+    canvas.width=768; canvas.height=Math.round(768*h/w);
+    const ctx=canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle='#342319'; ctx.fillRect(0,0,768,canvas.height);
+    ctx.strokeStyle=ctx.fillStyle='#ebc281'; ctx.lineWidth=6; ctx.strokeRect(8,8,752,canvas.height-16);
+    ctx.font='bold '+Math.floor(.67*canvas.height)+'px serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText(words,384,canvas.height*.52,690);
+    const map=new T.CanvasTexture(canvas); map.colorSpace=T.SRGBColorSpace;
+    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map}));
+    mesh.position.set(x,y,z); mesh.rotation.y=front*Math.PI/2;
+    origin.add(mesh);
+  }
+  tablet(-3.64,4.27,0,2.10,.66,'場 武 演');
+  tablet(wing-.106,2.02,-3.62,3.10,.58,'← ２階ホール');
+  tablet(wing+.106,2.02,-3.62,2.80,.58,'← 西玄関',1);
+  const dials = [];
+  function dialArtwork() {
+    if (typeof document === 'undefined') return null;
+    const canvas = document.createElement('canvas');
+    canvas.height = canvas.width = 512;
+    const g = canvas.getContext('2d');
+    if (!g) return null;
+    g.translate(256,256);
+    g.fillStyle='#fff5d9'; g.fillRect(-256,-256,512,512);
+    g.fillStyle=g.strokeStyle='#231c17';
+    for (const [r,w] of [[248,9],[218,3],[150,2]]) {
+      g.lineWidth=w; g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.stroke();
+    }
+    g.textAlign='center'; g.textBaseline='middle'; g.font='bold 61px Georgia,serif';
+    const hours=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+    for(let k=0;k<60;k++) {
+      const mark=k%5===0;
+      g.fillRect(mark?-4:-1.5,-245,mark?8:3,mark?26:15);
+      if (mark) g.fillText(hours[k/5],0,-181,80);
+      g.rotate(Math.PI/30);
+    }
+    const map=new T.CanvasTexture(canvas);
+    map.colorSpace=T.SRGBColorSpace;
+    return map;
+  }
+  const disk=new T.CircleGeometry(.835,64);
+  const rim=new T.RingGeometry(.828,.923,64);
+  const handGeo=new T.BoxGeometry(1,1,1);
+  const dialMat=new T.MeshBasicMaterial({map:dialArtwork()});
+  const darkMat=new T.MeshBasicMaterial({color:ink});
+  for(let i=0;i<4;i++) {
+    const frame=new T.Group(), angle=Math.PI/2*i;
+    frame.rotation.y=angle;
+    frame.position.set(tx+Math.sin(angle)*1.56,dialY,Math.cos(angle)*1.56);
+    frame.add(new T.Mesh(disk,dialMat),new T.Mesh(rim,darkMat));
+    origin.add(frame);
+    for (const [length,w,z,period] of [[.63,.079,.028,43200],[.85,.045,.055,3600]]) {
+      const pivot=new T.Group(), bar=new T.Mesh(handGeo,darkMat);
+      bar.scale.set(w,length+.095,.023);
+      bar.position.set(0,(length-.095)/2,z);
+      pivot.add(bar); frame.add(pivot); dials.push({pivot,period});
+    }
+  }
+
+  // The north stairwell cuts the gallery slab, including its half landing.
+  function deck(x0,x1,z0,z1,y,color) {
+    room((x0+x1)/2,y-.09,(z0+z1)/2,x1-x0,.18,z1-z0,color);
+  }
+  for (const y of [floor,upper]) deck(wing,end,-halfHall,halfHall,y,oak);
+  deck(0,wing,-halfWing,halfWing,floor,oak);
+  deck(0,1.75,-halfWing,halfWing,upper,oak);
+  deck(6.75,wing,-halfWing,halfWing,upper,oak);
+  deck(1.75,6.75,-halfWing,-landing,upper,oak);
+  deck(1.75,6.75,-stairLow,halfWing,upper,oak);
+  deck(1.75,6.75,-landing,-stairHigh,mid,oak);
+  for(const s of sides) {
+    const x = s===-1?3:5.5;
+    for(let k=0;k<12;k++) {
+      const z=-(stairLow+.30*(k+.5));
+      const y=s===-1 ? floor+.16*(k+1) : upper-.16*k;
+      room(x,y-.08,z,2.5,.16,.3,oak);
+      room(x,y-.015,z-s*.131,2.5,.035,.038,brass);
+      for(const u of [x-1.20,x+1.20]) room(u,y+.425,z,.065,.88,.065,walnut);
+    }
+    for(const u of [x-1.20,x+1.20]) {
+      beam(u,mid+.95,-stairHigh,0,s*1.92,3.60,.085,brass,'inside');
+      beam(u,mid-.13,-stairHigh,0,s*1.92,3.60,.15,walnut,'inside');
+    }
+  }
+  for(const [x,z,w,d] of [[3,-2.50,2.5,.08],[4.25,-8.3,5,.08],[1.75,-5.4,.08,5.8],[6.75,-5.4,.08,5.8]]) {
+    room(x,upper+.99,z,w,.10,d,walnut);
+    for(let i=-.48;i<=.49;i+=.06) room(x+w*i,upper+.50,z+d*i,.055,1,.055,oak);
+  }
+  // Exhibition cases and a cross-section model of the original two storeys.
+  for (const s of sides) {
+    room(wing,1.93,3.91*s,.18,3.70,4.30,ivory);
+    room(wing,3.55,0,.18,.46,3.52,ivory);
+    for (const x of [11.4,17.4]) {
+      room(x,.52,s*3.65,3.15,.88,.84,walnut);
+      room(x,.99,s*3.65,3.23,.09,.89,brass);
+      light(x,1.05,s*3.65,3.09,.025,.78,0xffe6bd);
+      for (let j=-2;j<=2;j++) {
+        room(x+j*.52,1.1,s*3.64,.43,.07,.52,0xac885c);
+        room(x+j*.52,1.14,s*3.64,.39,.016,.44,ivory);
+        room(x+j*.52,1.15,s*3.64,.30,.016,.27,0x635444);
+      }
+    }
+    for (const x of benches) {
+      room(x,upper+.43,s*2.89,.58,.096,3.34,oak);
+      room(x-.26,upper+.68,s*2.89,.09,.45,3.34,oak);
+      for (const k of [-1,0,1]) room(x,upper+.22,s*2.89+k*1.53,.43,.43,.10,walnut);
+    }
+  }
+  room(5.60,.56,3.18,3.5,1.02,.72,walnut);
+  room(5.60,1.09,3.18,3.6,.075,.82,oak);
+  room(22.72,upper+.24,0,3.76,.48,8.4,walnut);
+  room(22.72,upper+.49,0,3.77,.035,8.44,oak);
+  // Section through the barrel vault. Spring lines sit above the sash heads.
+  const arch=Array.from({length:17},(_,i)=>{
+    const z=(i-8)*halfHall/8;
+    return [z,7.68+1.92*(1-(z/halfHall)**2)];
+  });
+  for (let i=1;i<arch.length;i++) {
+    const [z0,y0]=arch[i-1], [z1,y1]=arch[i];
+    room((wing+end)/2,(y0+y1)/2,(z0+z1)/2,end-wing,.10,Math.hypot(y1-y0,z1-z0)+.02,
+      i%2?0xe4dcc6:0xf0e7cf,-Math.atan2(y1-y0,z1-z0));
+  }
+  for (const x of [10.5,14.6,18.7,22.8]) {
+    room(x,8.73,0,.04,1.74,.04,iron);
+    light(x,7.82,0,.72,.20,.72,lamp);
+    light(x,3.49,0,1.58,.078,.35,lamp);
+  }
+
+  // Floor-mounted cutaway in the upper hall. The separate exhibit has no bell.
+  const pendulum = new T.Group();
+  pendulum.position.set(7.54,upper+2.31,3.2);
+  origin.add(pendulum);
+  const rod = new T.Mesh(handGeo,darkMat);
+  rod.scale.set(.04,1.82,.04); rod.position.y=-.91;
+  const bob = new T.Mesh(new T.CylinderGeometry(.154,.154,.065,20),new T.MeshBasicMaterial({color:brass}));
+  bob.rotation.z=Math.PI/2; bob.position.y=-1.82;
+  pendulum.add(rod,bob);
+  room(7.94,upper+1.51,3.2,.09,2.99,1.6,walnut);
+  for(const z of [2.43,3.97]) room(7.53,upper+1.54,z,.1,3.08,.1,oak);
+  for(const y of [.12,2.31,3]) room(7.73,upper+y,3.2,.65,.21,1.65,oak);
+  for (const [z,r] of [[2.91,.21],[3.26,.14],[3.54,.14]]) {
+    for(let i=0;i<12;i++) {
+      const a=i*Math.PI/6;
+      room(7.53,upper+2.66+r*Math.cos(a),z+r*Math.sin(a),.075,.053,r*.62,brass,a);
+    }
+    for(let i=0;i<3;i++) room(7.53,upper+2.66,z,.055,.025,r*2,brass,i*Math.PI/3);
+  }
+
+  // The west path meets a corner photo stop and the east service walk.
+  box(-7,.015,0,6.72,.03,3.4,0x8c8475);
+  for (const s of sides) {
+    box(-6.22,.016,8.23*s,7.90,.032,12.95,0x617548);
+    box(-8.45,.033,8.22*s,2,.036,13.04,0xa49a83);
+    box(13.9,.018,13.62*s,44.7,.036,2.08,0x8e8474);
+    box(16.6,.018,9.05*s,15.56,.036,5.7,0x647d53);
+    for (let i=0;i<6;i++) {
+      trim(-7.37,.21,s*(2.7+i*1.95),.105,.42,.105,iron);
+      light(-7.37,.44,s*(2.7+i*1.95),.111,.09,.111,lamp);
+    }
+  }
+  for (let k=0;k<10;k++) trim(-9.91+k*.652,.034,0,.021,.01,3.4,iron);
+
+  const gable = new T.BufferGeometry();
+  gable.setAttribute('position',new T.Float32BufferAttribute(triangles,3));
+  gable.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  gable.computeVertexNormals();
+  const roofMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  origin.add(new T.Mesh(gable,roofMat));
+  const paint = new T.MeshLambertMaterial();
+  // A low bounce term preserves paint colour on the north face after sunset.
+  for (const material of [paint,roofMat]) {
+    material.onBeforeCompile=shader=>{
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+        'outgoingLight += .27 * diffuseColor.rgb;\n#include <opaque_fragment>');
+    };
+  }
+  const lit = new T.MeshBasicMaterial(), glazing = new T.MeshBasicMaterial();
+  const geo = new T.BoxGeometry(), matrix = new T.Object3D(), instances={};
+  for (const [id,list] of Object.entries(batches)) {
+    const mesh = new T.InstancedMesh(geo,id==='glass'?glazing:id==='glow'?lit:paint,list.length);
+    mesh.name='clock.'+id;
+    list.forEach(([x,y,z,w,h,d,col,rx,ry,rz],i)=>{
+      matrix.position.set(x,y,z);
+      matrix.scale.set(w,h,d);
+      matrix.rotation.set(rx,ry,rz);
+      matrix.updateMatrix();
+      mesh.setMatrixAt(i,matrix.matrix);
+      mesh.setColorAt(i,new T.Color(col));
+    });
+    origin.add(mesh);
+    instances[id]=mesh;
+  }
+  let lastSecond=-1;
+  function tick({x,z,time,night,winter}) {
+    const distance=Math.hypot(x-X-10,z-Z);
+    instances.detail.visible=distance<100;
+    instances.inside.visible=pendulum.visible=distance<46;
+    instances.snow.visible=winter;
+    glazing.color.setHex(night?0xffb663:0x748e9a);
+    lit.color.setScalar(night?1.24:.68);
+    if (distance>240) return;
+    pendulum.rotation.x=.117*Math.sin(time*2*Math.PI/3.15);
+    const second=Math.floor(Date.now()/1000)+9*3600;
+    if(second!==lastSecond) {
+      for(const {pivot,period} of dials) pivot.rotation.z=-(second%period)*2*Math.PI/period;
+      lastSecond=second;
+    }
+  }
+  tick({x:X,z:Z,time:0,night:false,winter:false});
+  return tick;
+}
+
+return {buildClockHall};
+})();
+// south.js
+const module4 = (() => {
+// Ground in metres. +Z is south. Plan sources and what was adapted: docs/south.md.
+const arcade = [
+  // Each list is a set of fictional frontage widths, not a list of actual tenants.
+  // The different bay widths are used for mullions, awnings and fascia alike.
+  [15,20,[7,8,12,6,8,11,9,7,10,6],'手漉紙 写真室 北の菓子舗 茶房 活版印刷 製本所 織物 珈琲 豆の市 船具','乾物店 硝子工房 季節の花 おむすび 帆布 薬局 味噌蔵 製靴店 古道具 小劇場'],
+  [19,24,[11,8,9,12,7,8,6,14,9],'北海食堂 小樽硝子 雑貨 共同書房 手芸 靴工房 文具 映画館 蕎麦','理髪店 和菓子 手袋 珈琲焙煎 鍵と時計 茶葉屋 組紐 民藝館 漬物'],
+  [27,24,[18,8,10,6,8,14,9,11],'水辺の図書室 天文堂 旅の案内 飴細工 北菓子 食品市場 雪具 装身具','街角劇場 季節の市 旅行鞄 傘屋 音楽堂 毛織物 百貨 茶器'],
+  [23,18,[8,9,13,15,9,8,10,12],'雪まつり堂 生花 竹籠 北海道物産 木彫 魚屋 だし処 森の書店','民具 工芸舎 食の広場 菓子工場 焙煎工房 石鹸 薬房 旅道具'],
+  [19,16,[12,7,8,9,7,9,11,8,7,6],'古本屋 白樺 天然染 春の家 印章店 神具店 鳥焼き 陶器 蕎麦 甘味','旅籠 写真館 古着 鞄工房 珈琲豆 金物店 麺工房 眼鏡 青果店 針店'],
+  [16,13,[8,10,8,9,7,8,6,11,8,9],'洋食 麦の窯 時計修理 北の台所 燻製工房 醸造室 刃物研ぎ 寄席 炭焼 山用品','釣道具 乾物屋 珈琲豆 弁当処 手拭い 絵本 仕立屋 中華そば 土鍋屋 食堂'],
+  [10,12,[6,7,8,6,9,7,6,8,7,6,7,7],'古書室 小料理 洋品店 おでん 古物商 喫茶室 洋裁店 製麺 角の店 豆腐 細工店 版画室','鮮魚 あんみつ 靴直し 炭火焼 画材店 糸屋 お茶 演芸場 食堂 染物 豆菓子 餃子']
+];
+
+// Store labels, case layouts and selectable volumes share the same bay table.
+const displays = [
+  [/書|本|紙|印刷|写真|文具|画材|版画/, 'books', '奥行きの浅い書棚に判型の違う本や紙見本を並べた。','紙面と背表紙は読めない。'],
+  [/菓子|飴|甘味|おむすび|豆腐|餃子|弁当|あんみつ/, 'case', '木枠の低いガラスケースに見本箱を並べた。','見本箱の中身と価格札は省略した。'],
+  [/焙煎|茶|珈琲|豆|醸造|乾物|薬|味噌|漬物/, 'jars', '吊り戸棚の下を照らして陳列瓶の肩と蓋を見せる。','瓶のラベルや調合の工程は再現していない。'],
+  [/劇場|映画|演芸|寄席|音楽|案内/, 'bill', '掲示板を縦に割り、受付脇から案内を読める位置にした。','掲示は架空で、公演や案内の受付機能はない。'],
+  [/織|布|糸|靴|手袋|紐|衣|洋裁|染|古着|洋品|鞄|傘|手拭|仕立|帆布|針|手芸/, 'textile', '高さを変えた吊り桟から生地見本を下げた。','生地の裏面や風による揺れは省略した。'],
+  [/食|麺|そば|蕎麦|焼|料理|台所|だし|炭|おでん/, 'bar', '腰壁を設け、カウンターの上を小さな灯具で照らした。','客席や厨房、配膳動作は再現していない。'],
+  [/.*/, 'goods', '浅い飾り棚の上に展示台を高さ違いで組み合わせた。','棚の奥の在庫や売り場は再現していない。']
+];
+function bays(n,side) {
+  const [, ,widths,northNames,southNames]=arcade[n-1];
+  const names=(side<0?northNames:southNames).split(' ');
+  let left=(2.5-n)*120-42;
+  return (side<0?widths:[...widths].reverse()).map((w,b)=>{
+    const x=left+w/2,name=names[b];
+    left+=w;
+    const [,kind,design,limit]=displays.find(([rule])=>rule.test(name));
+    return {x,w,b,name,kind,design,limit};
+  });
+}
+
+function underSouthRoof(x,y,z) {
+  if (y<0) return false;
+  if (z>=292 && z<=308 && x>=-582 && x<=222 && (x<=-498 || x>=-462))
+    return y<(x<=-498?7:10);
+  return x>=-101 && x<=-18 && z>=378 && z<=424 && y<15;
+}
+
+// Landing locations and step edges are shared by physics and drawing.
+const flights = [
+  {start:-18, end:-28, lo:0, hi:5},
+  {start:-34, end:-44, lo:5, hi:10}
+];
+const stairs=flights.flatMap(({start,end,lo,hi})=>[
+  {start,end:start-4.25,lo,hi:lo+2.5},{start:end+4.25,end,lo:lo+2.5,hi}
+]);
+const platforms = [[-34,-28,378,386,5],[-64,-44,378,393,10],[-23.75,-22.25,380,384,2.5],[-39.75,-38.25,380,384,7.5]];
+const towerPiers = [[-66,379],[-85,379],[-99,379],[-19,392],[-38,392]];
+const terraceRails = [
+  [-31,378,6,.09,5],[-31,386,6,.09,5],[-54,378,20,.09,10],[-64,385.5,.09,15,10],
+  [-54,393,20,.09,10],[-44,389.5,.09,7,10],[-44,379,.09,2,10],
+  [-34,379,.09,2,5],[-34,385,.09,2,5],[-28,379,.09,2,5],[-28,385,.09,2,5]
+];
+
+function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
+  if (!T || !group) {
+    for (let n=1;n<=7;n++) {
+      const cx=(2.5-n)*120;
+      for (let x=cx-42;x<=cx+42;x+=7)
+        for (const z of [293,307]) addCol(x,z,.38,.38,0,10);
+      for (const side of [-1,1]) for (const {x,w,b,name,design,limit} of bays(n,side)) {
+        const street='狸小路'+n+'丁目';
+        note('tanuki.shop.'+n+'.'+(side<0?'north':'south')+'.'+b,
+          street+(side<0?' 北側・':' 南側・')+name,street,x,1.96,300+side*7.43,w-.22,3.64,.76,
+          '間口'+w+'m。'+design,limit+' 架空の店で、入店はできない。');
+      }
+      note('arcade.canopy.'+(2-n),'狸小路 '+n+'丁目・'+(n===7?'切妻の旧架構':'採光帯のある鉄骨天蓋'),
+        '狸小路',cx,n===7?7.5:11,300,84,2,16,
+        n===7?'旧区画に低い切妻屋根と小屋組を残す。':'中央の採光帯に向かって登る左右の屋根梁を柱で支持する。',
+        '実測に基づく断面ではない。開閉機構と雪荷重に対する構造計算は再現していない。');
+    }
+    for (const [x0,x1,z0,z1,y] of platforms) addSlab((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,y);
+    for (const {start,end,lo,hi} of stairs) {
+      addRamp(end,start,380,384,hi,lo,'x');
+    }
+    for (const {start,end,hi} of flights) {
+      for (const z of [380,382,384]) addCol((start+end)/2,z,10,.08,0,hi+1.15);
+      // The stair has a closed soffit. Stop ground-level entry from behind.
+      addCol(end+.09,382,.15,4,0,hi-.4);
+    }
+    for (const [x,z,w,d,h] of terraceRails) addCol(x,z,w,d,h,h+1.14);
+    for (const [x,z] of towerPiers) addCol(x,z,.85,.85,0,15);
+    for (const x of [-62,-46]) addCol(x,391,.66,.66,0,9.46);
+    addCol(-39,382,10,4,0,4.5);
+    addCol(-80,382.3,8,.6,0,1.1);
+    for (const x of [-60,-51]) addCol(x,391,5,.65,10,11);
+    addCol(-39,388,10,4,0,9.8);
+    for(const x of [53.77,58.23])for(const z of [395,440]) {
+      addCol(x,z+(x<56?-5:5),1.52,5.6,0,4.1);
+    }
+    note('south.plaza','南西角・三階の市民広場','すすきの',-54,10,385.5,20,2,15,
+      '約300㎡の広場から交差点を望む。駅前通側から二つの階段と踊り場で連絡する。',
+      '現地の昇降設備は省略。ゲームでは階段の段差を連続勾配として扱う。');
+    note('south.passage','一階の貫通通路と待合席','すすきの',-73,1.5,401,4,3,46,
+      '月寒通の待合室脇から南の搬入路まで建物を南北に通り抜ける。',
+      'ゲームの駅前通に合わせ位置を変更。バスの運行や地下鉄接続はない。');
+    label(-54,385,'3F  交差点広場',0xffc785,8,14);
+    label(-73,401,'月寒通 ↔ 裏通り',0xffc785,0,4);
+    return;
+  }
+  const iron=0x3c515f, zinc=0xadc0c4, stone=0xd5c4aa, oak=0xad713d,
+    glass=0x364c60, ink=0x1c2635, paper=0xffdeb0, teal=0x61c3bd, wine=0xab4746;
+  const cube = new T.BoxGeometry(1,1,1);
+  const solid = new T.MeshLambertMaterial({emissive:0x111017});
+  const lamp = new T.MeshBasicMaterial();
+  const roof = new T.MeshBasicMaterial({transparent:true,opacity:.41,depthWrite:false});
+  const dummy = new T.Object3D(), color = new T.Color();
+  // A single type atlas across the whole district. Exclude cell borders at minification.
+  const atlas = typeof document!=='undefined' ? document.createElement('canvas') : null;
+  if (atlas) { atlas.width=2048; atlas.height=2048; }
+  const ctx=atlas?.getContext('2d');
+  const atlasMap = ctx ? new T.CanvasTexture(atlas) : null;
+  if (atlasMap) atlasMap.colorSpace=T.SRGBColorSpace;
+  const lettering = new T.MeshBasicMaterial({map:atlasMap});
+  const cells = new Map(), clusters=[];
+  let batches, signs, nearby;
+  function begin() {
+    batches = new Map();
+    signs = {xyz:[],uv:[]};
+    nearby = false;
+  }
+  function box(x,y,z,w,h,d,c,mat=solid,rx=0,ry=0,rz=0) {
+    const key = (nearby?3:0)+(mat===solid?0:mat===lamp?1:2);
+    if (!batches.has(key)) batches.set(key,[]);
+    batches.get(key).push([x,y,z,w,h,d,c,rx,ry,rz]);
+  }
+  function flush(name,x,z) {
+    const detail = new T.Group();
+    detail.name=name+' · fittings';
+    group.add(detail);
+    clusters.push({x,z,detail});
+    for (const [k,rows] of batches) {
+      const mesh=new T.InstancedMesh(cube,[solid,lamp,roof][k%3],rows.length);
+      mesh.name=name+' '+k;
+      rows.forEach(([x,y,z,w,h,d,c,rx,ry,rz],i)=>{
+        dummy.position.set(x,y,z); dummy.rotation.set(rx,ry,rz);
+        dummy.scale.set(w,h,d); dummy.updateMatrix();
+        mesh.setMatrixAt(i,dummy.matrix); mesh.setColorAt(i,color.setHex(c));
+      });
+      (k>=3?detail:group).add(mesh);
+    }
+    if (ctx && signs.xyz.length) {
+      const geom=new T.BufferGeometry();
+      geom.setAttribute('position',new T.Float32BufferAttribute(signs.xyz,3));
+      geom.setAttribute('uv',new T.Float32BufferAttribute(signs.uv,2));
+      const signMesh=new T.Mesh(geom,lettering);
+      signMesh.name=name+' · lettering'; group.add(signMesh);
+    }
+  }
+  // Each panel uses two real triangles in its façade plane, never billboards.
+  function sign(x,y,z,w,h,yaw,text,bg='#263544',fg='#fff3d1') {
+    if (!ctx) return;
+    const id=text+bg+fg;
+    if (!cells.has(id)) {
+      const i=cells.size, u=i%8*256, v=Math.floor(i/8)*64;
+      cells.set(id,[u,v]);
+      ctx.fillStyle=bg; ctx.fillRect(u,v,256,64);
+      ctx.strokeStyle=fg; ctx.lineWidth=1.2; ctx.strokeRect(u+7,v+6,242,52);
+      ctx.fillStyle=fg; ctx.font='bold 35px "Noto Sans JP",sans-serif';
+      ctx.textBaseline='middle'; ctx.textAlign='center';
+      ctx.fillText(text,u+128,v+33,230);
+    }
+    const [u,v]=cells.get(id);
+    for (const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
+      signs.xyz.push(x+Math.cos(yaw)*w*(s-.5),y+h*(t-.5),z-Math.sin(yaw)*w*(s-.5));
+      signs.uv.push((u+3+250*s)/2048,1-(v+61-58*t)/2048);
+    }
+  }
+
+  // Three return bays wrap the corner, then a service door and upper offices
+  // continue towards the cross street. Direction is the outward X normal.
+  function avenueCorner(dir,side,h,name,n) {
+    const z0=300+side*8;
+    const panel=(u,y,out,w,height,depth,c,mat=solid)=>
+      box(dir*(18-out),y,z0+u*side,depth,height,w,c,mat);
+    const metal=n===2?zinc:oak;
+    panel(17,2,.08,34,4,.17,ink);
+    panel(17,4.23,.64,34,.28,1.64,metal);
+    panel(17,4.08,1.24,34,.072,.13,paper,lamp);
+    for(let k=0;k<8;k++){
+      const u=2.1+4.25*k;
+      panel(u,1.65,.18,4.07,2.92,.13, k===6?iron:glass);
+      panel(u-1.9,2,.35,.19,4,.52,metal);
+      if(k===6) {
+        for(let l=0;l<10;l++)panel(u,.47+l*.25,.25,3.49,.063,.08,zinc);
+      } else {
+        panel(u,2.64,.28,3.5,.21,.09,k===2?teal:paper,lamp);
+        panel(u,1.04,.32,3.34,.095,.21,metal);
+        for(const m of [-1,1])panel(u+m*.92,1.46,.29,.07,2.55,.11,metal);
+      }
+    }
+    sign(dir*17.67,3.51,z0+4.24*side,7.1,.9,dir*Math.PI/2,name,'#234557');
+    sign(dir*17.67,3.51,z0+17*side,7.9,.9,dir*Math.PI/2,'狸小路  '+n+'丁目   駅前通');
+    for(let y=6.2;y<h-1;y+=3.6) {
+      panel(17,y,.09,33.6,2.55,.21,glass);
+      panel(17,y-1.35,.31,33.9,.22,.61,metal);
+      for(let k=0;k<8;k++)if((Math.round(y)+k*3+side)%5===0)
+        panel(2.1+4.25*k,y,.22,3.73,2.25,.11,n===3?0xba8963:0x769994,lamp);
+    }
+    for(let k=0;k<=16;k++)panel(.18+2.1*k,h/2+2.2,.37,.13,h-4.4,.28,metal);
+  }
+  // Portal frames, valley channels and pinned glazing. Rows stop before the
+  // intersections, where a wider truss spans between the two end frames.
+  for (let n=1;n<=7;n++) {
+    begin();
+    const cx=(2.5-n)*120, old=n===7, eave=old?6.45:8.8, rise=old?1.8:2.15;
+    const [north,south]=arcade[n-1];
+    const tint=old?0x80968e:0x9fb7c5;
+    const rafter=(x,span,side,depth,material,c)=>{
+      const run=old?7:5.7;
+      box(x,eave+rise/2,300+side*(7-run/2),span,depth,Math.hypot(run,rise),c,material,
+        side*Math.atan2(rise,run));
+    };
+    const bridge=n<6;
+    const length=bridge?120:84, mid=bridge?cx-18:cx;
+    for (const side of [-1,1]) {
+      rafter(mid,length,side,.075,roof,old?0xf4e0ae:0x88bfce);
+      box(mid,eave,300+side*7,length,.46,.41,tint);
+      box(mid,eave+.94,300+side*(old?3.5:4.15),length,.14,.15,iron);
+      if (!old) box(mid,eave+rise,300+side*1.3,length,.32,.25,zinc);
+      if (bridge) {
+        box(cx-60,eave-1.15,300+side*7,36,.22,.27,iron);
+        for(let k=0;k<12;k++)box(cx-76.5+3*k,eave-.55,300+side*7,3.2,.14,.18,zinc,solid,0,0,(k%2?1:-1)*.355);
+      }
+    }
+    if (!old) box(mid,eave+rise+.12,300,length,.09,2.6,0xdff7ff,roof);
+    for (let j=0;j<=12;j++) {
+      const x=cx-42+j*7;
+      box(x,eave-.1,300,.15,.16,14,iron);
+      for (const s of [-1,1]) {
+        const z=300+s*7;
+        box(x,eave*.5,z,.32,eave,.32,tint);
+        box(x,.58,z,.42,1.16,.42,iron);
+        box(x,eave-1,z-s*.92,.2,2.8,.2,tint,solid,-s*.76);
+        rafter(x,.19,s,.22,solid,tint);
+        box(x,eave+rise/2,300+s*(old ? .08 : 1.3),.12,rise,.13,zinc);
+        nearby=true;
+        box(x+.18,eave*.5,z,.09,eave,.09,iron);
+        box(x,eave-.35,300+s*4,.36,.21,1.65,paper,lamp);
+        box(x,2.2,z,.19,1.7,.34,0xffecba,lamp);
+        nearby=false;
+      }
+      if (!old) box(x,eave+rise,300,.2,.25,2.65,zinc);
+    }
+    for (const s of [-1,1]) {
+      const x=cx+s*42, h=eave-1.25;
+      box(x,h,300,.24,1.4,6.2,ink);
+      box(x,h+.75,300,.35,.1,6.4,old?paper:teal,lamp);
+      sign(x+s*.13,h,300,6,1.3,s*Math.PI/2,'狸小路  '+n+'丁目',old?'#823c2b':'#155568');
+      for (const z of [298,302]) box(x,h+1.05,z,.09,.8,.09,iron);
+    }
+    // Shop floors, base flashing, reveal shadows, slot drains and tile joints.
+    box(cx,.027,300,84,.047,16,old?0xb9a68f:0xbbbdc0);
+    for (const side of [-1,1]) {
+      const z=300+side*8, h=side<0?north:south;
+      const row=bays(n,side);
+      if (n===2) avenueCorner(-1,side,h,row[0].name,n);
+      if (n===3) avenueCorner(1,side,h,row.at(-1).name,n);
+      box(cx,h/2,300+side*25,84,h,34,old?0x867362:0x858894);
+      box(cx,h,300+side*25,84.25,.32,34.25,zinc);
+      box(cx,.057,300+side*6.42,84,.014,.13,iron);
+      box(cx,.057,300+side*2.2,84,.018,.25,0x90644b);
+      // Rear windows on the streets running parallel to the arcade.
+      for(let floor=1;floor<h/3.7;floor++){
+        box(cx,3.6*floor-1.3,300+side*42.04,83,1.9,.12,glass);
+        box(cx,3.6*floor-2.3,300+side*42.12,84,.14,.35,zinc);
+      }
+      for(const {x,w,b,name,kind} of row){
+        const typ=(b+n+(side>0?2:0))%4;
+        const timber=typ===0||old, frame=timber?oak:typ===1?zinc:iron;
+        const yaw=side<0?0:Math.PI;
+        const front=(dx,y,off,width,height,depth,c,mat=solid)=>
+          box(x+dx,y,z-side*off,width,height,depth,c,mat);
+        front(0,2,.08,w-.12,4,.2,ink);
+        front(0,1.56,.23,w-.52,2.62,.13,typ===1?0x618497:0x896643);
+        front(-w*.5+.14,2.25,.3,.28,4.5,.55,frame);
+        front(0,3.85,.36,w-.16,.35,.84,frame);
+        front(0,5.8,.12,w-.57,2.21,.28,glass);
+        for(let j=8.5;j<h-1;j+=3.6)
+          front(0,j,.13,w-.82,1.85,.3,glass);
+        sign(x,3.31,z-side*.53,Math.min(w-.68,6.7),.91,yaw,name,
+          ['#50282a','#205263','#f2dbb2','#28423d'][typ],typ===2?'#322420':'#ffefd0');
+        nearby=true;
+        const cols=Math.round(w/1.3);
+        for(let k=1;k<cols;k++) {
+          const dx=(k/cols-.5)*w;
+          front(dx,1.54,.42,.07,2.77,.13,frame);
+          front(dx,5.83,.32,.085,2.25,.1,frame);
+          if((k+b)%3) front(dx-.44,2.51,.33,.66,.16,.08,paper,lamp);
+
+        }
+        // One display to the side of each doorway. Keep objects inside the
+        // 65cm player collision margin. The upper fascia stays readable at night.
+        const caseX=(side<0?1:-1)*(w*.5-1.48);
+        const show=(dx,y,width,height,c,mat=solid,off=.53)=>
+          front(caseX+dx,y,off,width,height,.08,c,mat);
+        show(0,1.41,2.07,1.92,kind==='bill'?ink:0x745947,solid,.445);
+        show(0,2.32,1.98,.082,paper,lamp);
+        show(0,.7,1.97,.11,frame);
+        if(kind==='books' || kind==='textile'){
+          if(kind==='books')show(0,1.42,1.96,.086,oak);
+          for(let j=0;j<6;j++){
+            const tall=kind==='books' ? .39+(j%3)*.085:1.32-(j%3)*.19;
+            show((j-2.5)*.3,kind==='books' ? 1.47+tall/2 : 2.22-tall/2,.254,tall,
+              [0x984942,0xbd9566,0x589d91,0xceb888][(j+b)%4],lamp);
+          }
+        }else if(kind==='jars'){
+          for(let j=-1;j<=1;j++){
+            const top=1.33+(j===0 ? .23 : 0);
+            show(j*.57,(top+.76)/2,.39,top-.76,0x9a5e2a,lamp);
+            show(j*.57,top+.074,.23,.148,stone);
+            show(j*.57,1.02,.37,.19,paper,lamp,.58);
+          }
+        }else if(kind==='bill'){
+          for(const j of [-1,1]){
+            show(j*.45,1.5,.8,1.3,j===1?0xe9ba92:0x61a19c,lamp);
+            show(j*.45,1.78,.61,.47,ink,solid,.58);
+            show(j*.45,1.19,.58,.081,iron,solid,.58);
+          }
+        }else if(kind==='bar'){
+          show(0,1.06,1.92,.16,oak);
+          for(const j of [-1,1]){
+            show(j*.47,2.09,.042,.37,ink);
+            show(j*.47,1.76,.34,.41,0xffbb74,lamp);
+          }
+        }else{
+          for(let j=-1;j<=1;j++){
+            const top=kind==='case' ? .94 : 1.18+.15*j;
+            show(j*.56,(top+.76)/2,.51,top-.76,stone);
+            show(j*.56,top+.12,.38,.24,j?0x9d7460:0xffcd86,lamp);
+          }
+          if(kind==='case')show(0,1.38,1.94,.067,zinc);
+        }
+        front(0,.24,.38,w-.35,.38,.35,frame);
+        if(typ===3 || old) {
+          for(let k=0;k<5;k++)front((k-2)*.45,2.22,.62,.41,.72,.08,old?wine:ink);
+          front(0,2.64,.59,2.6,.08,.08,oak);
+        } else if(typ===0) {
+          box(x,2.81,z-side*.84,w-.5,.1,1.24,wine,solid,-side*.24);
+        } else {
+          front(0,2.79,.51,w-.24,.09,.82,paper,lamp);
+          front(0,1.18,.4,.96,2.24,.09,glass);
+          front(.35,1.18,.47,.08,.54,.06,zinc);
+        }
+        if(b%2===0) {
+          front(0,6.16,.6,2.9,.19,.85,iron);
+          for(const dx of [-1.2,1.2])front(dx,5.9,.75,.07,.6,.06,zinc);
+        }
+        nearby=false;
+      }
+    }
+    nearby=true;
+    for(let x=cx-42;x<=cx+42;x+=1.5)box(x,.055,300,.025,.012,12.8,0x717078);
+    for(let z=295;z<=305;z+=2)box(cx,.055,z,84,.013,.026,0x717078);
+    flush('狸小路 '+n+'丁目',cx,300);
+  }
+  begin();
+  const east=Math.PI/2, north=Math.PI;
+  // The public stair rises past the east end of the bus arcade. Piers are
+  // pulled out of its landings and the pedestrian route through the west wing.
+  box(-88,7.5,403.5,26,15,41,iron);
+  box(-44.5,7.5,409,53,15,30,iron);
+  box(-39,4.9,388,10,9.8,4,stone);
+  for(const [x,z] of towerPiers) {
+    box(x,7.5,z,.85,15,.85,zinc);
+    box(x,1,z,.91,2,.91,glass);
+    for(const side of [-1,1]) box(x+side*1.08,13.6,z,.41,3.8,.44,zinc,solid,0,0,-side*.73);
+  }
+  for(const [x0,x1,z0,z1,y] of platforms) {
+    const x=(x0+x1)/2,z=(z0+z1)/2;
+    box(x,y-.18,z,x1-x0,.36,z1-z0,stone);
+    box(x,y-.35,z0-.05,x1-x0,.13,.1,paper,lamp);
+    if(y===10) {
+      for(let m=0;m<6;m++)box(x,y-.58,z0+1+m*2.5,x1-x0,.44,.35,iron);
+      for(const sx of [-62,-46]) {
+        box(sx,4.73,391,.66,9.46,.66,iron);
+
+      }
+    }
+  }
+  for(const {start,end,lo,hi} of stairs) {
+    const depth=(start-end)/15, rise=(hi-lo)/15;
+    for(let i=0;i<15;i++) {
+      const x=start-(i+.5)*depth,top=lo+(i+1)*rise;
+      box(x,top/2,382,depth+.002,top,3.95,stone);
+      box(x+depth/2,top-.03,382,.024,.045,3.94,paper,lamp);
+      if(i%4===0)for(const z of [380,382,384]) box(x,top+.51,z,.056,1.02,.056,iron);
+    }
+    for(const z of [380,382,384]) {
+      for(const off of [.64,1.1])
+        box((start+end)/2,(lo+hi)/2+off,z,Math.hypot(4.25,2.5),.07,.07,iron,solid,0,0,-Math.atan2(2.5,4.25));
+      if(z!==382)box((start+end)/2,(lo+hi)/2+.55,z,4.93,1,.045,0x8cadbc,roof,0,0,-Math.atan2(2.5,4.25));
+    }
+  }
+  for(const x of [-23,-39]) {
+    const y=x===-23?2.5:7.5;
+    box(x,y/2,382,1.5,y,3.95,stone);
+    for(const z of [380,382,384])
+      for(const off of [.64,1.1]) box(x,y+off,z,1.53,.071,.07,iron);
+  }
+  for(const [x,z,w,d,y] of terraceRails) {
+    box(x,y+.56,z,w,1.12,d,0x82bcc6,roof);
+    box(x,y+1.14,z,w,.07,d,iron);
+    const count=Math.ceil(Math.max(w,d)/1.6);
+    for(let j=0;j<=count;j++) {
+      const t=j/count-.5;
+      box(x+t*w,y+.54,z+t*d,.053,1.1,.053,zinc);
+    }
+  }
+  // The upward route is readable from the crossing and from the east pavement.
+  box(-23,5.3,379.86,9.95,.73,.15,ink);
+  sign(-23,5.3,379.77,9.75,.68,north,'階段  ↗   3F  交差点広場');
+  for(const x of [-27.7,-18.4])box(x,2.56,379.86,.09,5.1,.1,iron);
+  box(-18.3,5.3,382,.14,.73,4.25,ink);
+  sign(-18.22,5.3,382,4.22,.68,east,'3F  交差点広場');
+  for(const z of [380,384])box(-18.3,2.56,z,.1,5.1,.1,iron);
+  // A shelter inset from the Tsukisamu-dori frontage, with a clear
+  // north-south connection to the loading lane instead of a blank podium.
+  box(-88,4.74,380.5,26,.42,5,ink);
+  box(-73,4.74,401,4,.42,46,ink);
+  box(-80,.45,382.3,8,.16,.56,oak);
+  for(let x=-83;x<=-77;x+=2)box(x,.21,382.3,.2,.42,.51,iron);
+  box(-80,.89,382.56,8,.62,.1,oak);
+  for(let x=-99;x<=-77;x+=4) box(x,2.1,382.88,3.9,3.7,.17,glass);
+  sign(-80,3.47,382.78,5,.88,north,'月寒通   バス待合室');
+  for(let i=0;i<8;i++) {
+    const z=381+5.65*i;
+    box(-73,4.47,z,2.8,.07,.27,paper,lamp);
+    box(-73,.025,z,4,.035,5.6,0xa99886);
+    box(-73,.051,z,.32,.026,5.6,0xd2ac49);
+  }
+  sign(-73,4.7,377.96,3.99,.69,north,'通り抜け   南口へ');
+  sign(-73,4.7,424.03,3.99,.69,0,'通り抜け   月寒通へ');
+  box(-44.5,4.8,393.95,53,.55,1.04,zinc);
+  for(let k=0;k<8;k++){
+    const x=-67.5+6.5*k;
+    box(x,2.15,393.85,6.34,4,.25,glass);
+    box(x,1.54,393.65,1.55,3.02,.13,0x526068);
+    box(x+2.8,2.12,393.6,.11,4,.1,oak);
+    sign(x,3.68,393.63,4.7,.82,north,['生鮮市場','麺と出汁','喫茶室','パン工房','北の台所','花と本','届け物受付','案内所'][k]);
+  }
+  for(const x of [-60,-51]) {
+    box(x,10.42,391,5,.19,.61,oak);
+    for(const k of [-1,1])box(x+k*2,10.19,391,.19,.38,.5,iron);
+    box(x,10.76,391.26,5,.65,.1,oak);
+  }
+  for(const z of [381,385,389]) box(-54,14.91,z,18,.12,.19,paper,lamp);
+  // The east café frontage returns around the corner. Deep fins give the
+  // deck a sequence of protected recesses along the shop wall.
+  for(let i=0;i<5;i++) {
+    const z=397.31+i*5.85;
+    box(-17.93,2.21,z,.19,4.1,5.55,glass);
+    box(-17.68,4.4,z,.78,.25,5.83,oak);
+    box(-17.79,2,z-2.57,.52,4,.24,zinc);
+    box(-17.79,2.46,z,.14,.12,4.6,paper,lamp);
+    sign(-17.8,3.53,z,4.65,.8,east,['珈琲','市民案内','茶房','北の菓子','食堂'][i]);
+  }
+  for(let i=0;i<3;i++){
+    const x=-60.7+i*6.47;
+    box(x,12.1,393.8,6.21,4,.32,glass);
+    box(x,14.27,393.5,6.21,.43,.8,oak);
+    box(x+2.85,12.1,393.49,.18,4,.73,oak);
+    sign(x,13.37,393.56,4.5,.74,north,['広場喫茶','北窓食堂','案内所'][i]);
+  }
+  // A perforated rain screen conceals the cinema volumes. The two faces
+  // have distinct blade spacings, deep returns and a framed light well.
+  box(-59.5,23,401,83,16,46,0x59463e);
+  box(-59.5,15.42,401,83.4,.82,46.6,oak);
+  box(-59.5,30.5,401,84,1,47,iron);
+  for(let j=0;j<82;j++){
+    const x=-100+j;
+    if(x<-46 || x>-25)box(x,23,377.58,.27,14.1,.84, j%5===0?oak:stone,solid,0,.26);
+    if(j%4===0)box(x,23,424.18,.47,14,.52,iron);
+  }
+  for(let j=0;j<34;j++)box(-17.8,23,378.7+j*1.34,.68,14,.32,j%6?zinc:oak,solid,0,-.4);
+  box(-35.5,23,377.65,21,13,.62,ink);
+  sign(-35.5,24,377.28,19,5.1,north,'S U S U K I N O','#402429','#ffd594');
+  sign(-35.5,19.3,377.28,13.6,2.42,north,'広場  3F    映画  5F','#402429','#ffecc6');
+  for(let h=16;h<30;h+=4.5)box(-59.5,h,377.08,83,.084,.08,paper,lamp);
+  box(-61,53.5,405.5,68,45,31,glass);
+  for(let i=0;i<=12;i++){
+    const y=31+i*3.75;
+    box(-61,y,405.5,68.5,.64,31.5,stone);
+    if(i<12)for(let k=0;k<18;k++){
+      const x=-93.05+k*3.77;
+      if((i*5+k*2)%7<2)box(x,y+1.78,389.91,3.02,2.46,.08,0xb78959,lamp);
+    }
+  }
+  for(let k=0;k<=18;k++)box(-94.9+k*3.77,53.5,405.5,.32,45,31.7,zinc);
+  for(let k=0;k<=8;k++)box(-61,53.5,390+k*3.85,68.85,45,.28,zinc);
+  box(-62,77.8,406,49,3.6,17,iron);
+  for(const x of [-82,-67,-51])box(x,80,409,8,.74,5,glass);
+  // Narrow backstreet lots across from the shared unloading frontage.
+  box(-59.5,6.5,447,83,13,30,0x745c52);
+  for(let j=0;j<12;j++){
+    const x=-97.5+j*6.9;
+    box(x,1.6,431.97,6.3,3,.11,ink);
+    box(x,3.29,431.64,6.54,.36,.78,j%3?wine:teal);
+    for(const y of [5.65,9.65])box(x,y,431.96,4.81,2,.17,glass);
+    for(const s of [-1,1])box(x+s*2.4,2.36,431.51,.32,.71,.32,paper,lamp);
+  }
+  flush('すすきの 南西角',-58,408);
+
+  begin();
+  // The southeast corner is a group of independent tenant buildings. Their
+  // fire stairs face the 6m service alley. Signs fit within the façade height.
+  for(const [x0,x1,z0,z1,h,base] of [
+    [18,53,378,412,34,ink],[59,102,378,412,22,0x70697b],
+    [18,53,419,461,26,0x83615b],[59,102,419,461,14,0x8f775f]
+  ]) {
+    const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0;
+    box(x,h/2,z,w,h,d,base);
+    box(x,h+.2,z,w+.45,.4,d+.45,iron);
+    box(x+2,h+1.25,z+3,9,2.1,7,glass);
+    for(let y=2;y<h-1;y+=4){
+      box(x,y,z0-.08,w-1.1,2.64,.18,glass);
+      box(x0-.08,y,z,.18,2.64,d-1.2,glass);
+      box(x,y+1.52,z,w+.48,.32,d+.48,stone);
+      for(let j=0;j<7;j++) {
+        const dx=(j+.5)*w/7;
+        box(x0+dx,y,z0-.25,.24,3.63,.32,iron);
+        if((j*2+y)%5===1) box(x0+dx-1,y,z0-.2,1.63,2.1,.12,0xe3a472,lamp);
+      }
+    }
+    // A six-metre alley leaves room for two staggered fire stair flights.
+    const side=x0===18?1:-1, edge=side===1?x1:x0;
+    const landingZ=z+(side===1?-5:5);
+    for(const n of [-1,1])box(edge+side*1.48,1.25,landingZ+n*2.72,.09,2.5,.09,iron);
+    box(edge+side*1.48,.59,landingZ,.09,1.18,5.6,iron);
+    for(let y=4;y<h;y+=4) {
+      box(edge+side*.77,y,landingZ,1.52,.16,5.6,iron);
+      box(edge+side*1.48,y+1.03,landingZ,.08,.07,5.6,zinc);
+      box(edge+side*.77,y-2,landingZ,1.36,.18,5.45,iron,solid,(y%8?1:-1)*.82);
+    }
+  }
+  // Two frontages meet in a bilingual playbill and projecting floor directories.
+  const playbills = [
+    ['雪国劇場','劇場  8F','演芸  7F','小劇場  6F','珈琲  5F','食堂  4F','画廊  3F','茶房  2F'],
+    ['薄野座','夜公演','芝居小屋','楽屋口','案内所','切符売場','寄席','食事処']
+  ];
+  const inks=['#872b33','#152b47','#c16235','#076666'];
+  for(let j=0;j<2;j++){
+    const x=22+j*26;
+    box(x,18,377.59,5.8,29,.68,iron);
+    playbills[j].forEach((title,k)=>{
+      const y=30.5-k*3.5;
+      sign(x,y,377.22,5.33,2.65,north,title,inks[(k+j)%4]);
+      box(x,y-1.45,377.2,5.35,.08,.09,paper,lamp);
+    });
+  }
+  box(35,18,377.54,18,24,.75,0x313a4a);
+  for(let k=0;k<9;k++){
+    // A backlit scalloped marquee assembled from blades rather than a logo.
+    const x=27+k*2, h=3+Math.sin(k*Math.PI/8)*3;
+    box(x,28-h/2,377.07,.9,h,.3,k%2?teal:paper,lamp);
+    box(x,9,377.01,.09,4,.1,zinc);
+  }
+  sign(35,18.5,377.07,16.8,4.2,north,'北の舞台','#22313c','#ffdc91');
+  sign(35,14.1,377.06,16.8,3.05,north,'S U S U K I N O','#22313c','#a1e5db');
+  for(const [j,text] of ['劇場入口','洋食店','路地裏','茶屋','夜書店','喫茶店'].entries()) {
+    const z=381.3+j*5.35;
+    sign(17.71,3.05,z,4.88,.86,-east,text,'#5e2d29');
+    box(17.57,3.65,z,.77,.2,5,iron);
+    for(let k=0;k<3;k++)box(17.72,1.5,z-1.45+k*1.45,.12,2.58,.08,zinc);
+  }
+  flush('すすきの 東路地',58,412);
+  return ({x,z,night,winter})=>{
+    for(const c of clusters)c.detail.visible=(x-c.x)**2+(z-c.z)**2<190**2;
+    lamp.color.setScalar(night?1.1:.77);
+    roof.opacity=winter ? .58 : .35;
+  };
+}
+
+return {underSouthRoof, buildSouth};
+})();
+// tv-tower.js
+const module5 = (() => {
+// Odori Nishi 1. The listed 35 m leg spacing, 14 stages and 144 m top
+// constrain this silhouette. Intermediate widths are interpolated by eye.
+function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}) {
+  const x=180, z=60, deck=90.38, span=17.5, signs=[-1,1];
+  if (!T) {
+    const area='大通公園・西1丁目';
+    for (const a of signs) {
+      for(const b of signs) addCol(x+a*span,z+b*span,3.3,3.3,0,4.5);
+      addCol(x+9.8*a,z,.22,19.8,deck,deck+4.5);
+      addCol(x,z+9.8*a,19.8,.22,deck,deck+4.5);
+      addCol(x,z+a*2,4.4,.17,0,deck+3);
+    }
+    addCol(x+2,z,.17,4,0,deck+3);
+    addSlab(x,z,20,20,deck);
+    addSlab(x,z,5,5,.08);
+    // The lounge wraps the open centre. The express car never passes through a floor.
+    addSlabWithHole(x-13,x+13,z-13,z+13,23,[{minX:x-2.4,maxX:x+2.4,minZ:z-2.4,maxZ:z+2.4}]);
+    label(x,z,'さっぽろテレビ塔', '#ffa78e',-1,100);
+    note('landmark.tv_tower','さっぽろテレビ塔・四脚の主塔',area,x,72,z,35,144,35,
+      '西1丁目の東端で、35mの脚間から14節の主塔を絞り、展望台の上にアンテナを載せた。',
+      '各節の高さと鋼材断面は外観からの近似。地階と放送設備の内部は省略。');
+    note('tv.lounge','テレビ塔・下部展望階',area,x,26,z,26,6,26,
+      '四本の主脚の間に窓を連ね、中央を直通昇降路として空けた。',
+      '実際は3階で展望台入場券を購入する。ゲームのリフトは中間階を通過する。');
+    note('tv.observation','テレビ塔・展望回廊',area,x,deck+2,z,20,4,20,
+      '地上90.38mから西の公園と市街の境目を見下ろせる。中央のリフトは西向きに開く。',
+      '窓割りはゲーム用。遠い街区の小物は描画距離で省略する。');
+    note('tv.time','テレビ塔・電光時計',area,x-7,64,z,1,8.5,10,
+      '幅10m、高さ8.5mの時計枠に日本標準時を分単位で表示する。','端末時刻に依存する。照明演出や広告放映は省略。');
+    return;
+  }
+  group.position.set(x,0,z);
+  const steel=0xc04634, dark=0x682c25, edge=0xe16a44, pine=0x286658,
+        mullion=0x284448, concrete=0xa89d8f, white=0xf7e6c8, amber=0xffac4f;
+  const batches=[[],[],[],[]]; // structure, lamps, glazing, secondary steel
+  const o=new T.Object3D(), up=new T.Vector3(0,1,0), delta=new T.Vector3();
+  const add=(color,k)=>{o.updateMatrix();batches[k].push([o.matrix.clone(),color]);};
+  function box(a,b,c,w,h,d,color,k=0){
+    o.position.set(a,b,c);o.scale.set(w,h,d);o.quaternion.identity();add(color,k);
+  }
+  function bar(a,b,r,color,k=0) {
+    delta.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    o.position.set(...a).addScaledVector(delta,.5);
+    o.scale.set(r,delta.length()+r*.28,r);
+    o.quaternion.setFromUnitVectors(up,delta.normalize());
+    add(color,k);
+  }
+  const faces=[(u,y,v)=>[u,y,v],(u,y,v)=>[-v,y,u],(u,y,v)=>[-u,y,-v],(u,y,v)=>[v,y,-u]];
+  for(const a of signs)for(const b of signs) {
+    const u=a*span,v=b*span;
+    box(u,.55,v,3.3,1.1,3.3,concrete);
+    box(u,1.17,v,2.94,.19,2.94,dark);
+    for(const i of signs)for(const j of signs)box(u+1.23*i,1.32,v+1.23*j,.14,.22,.14,mullion,3);
+  }
+  const levels=[[1.2,17.5],[8,15.9],[15,14.5],[22,13.1],[29,11.7],[35,10.4],
+    [41,9.4],[47,8.5],[53,7.7],[59,7],[65,6.4],[71,5.9],[77,5.5],[83,5.2],[89.7,5]];
+  for(let n=0;n<levels.length-1;n++) {
+    const [lo,r]=levels[n],[hi,R]=levels[n+1], t=1.7-n*.08;
+    for(const f of faces){
+      // Three chords per corner. The two inboard chords flank a lattice web.
+      const foot=[f(r,lo,r),f(r-t,lo,r),f(r,lo,r-t)];
+      const top=[f(R,hi,R),f(R-t+.08,hi,R),f(R,hi,R-t+.08)];
+      for(let j=0;j<3;j++){
+        const next=(j+1)%3;
+        bar(foot[j],top[j],j===0 ? .42 : .23,j===0?steel:dark);
+        bar(top[j],top[next],.14,edge);
+        for(let i=0;i<4;i++){
+          const point=(k,p)=>foot[k].map((q,l)=>q+(top[k][l]-q)*p);
+          bar(point(i%2?j:next,i/4),point(i%2?next:j,(i+1)/4),.084,steel,3);
+        }
+      }
+      if(n>=3)bar(f(-R,hi,R),f(R,hi,R),.28,steel);
+      if(n>=4) for(const s of signs) {
+        bar(f(s*r,lo,r),f(0,hi,R),.22,steel);
+        bar(f(s*R,hi,R),f(0,lo,r),.14,edge);
+      }
+      if(n===2)for(const s of signs) {
+        bar(f(s*r,lo,r),f(s*6,hi,R),.39,steel);
+        bar(f(s*r,lo-7,r+1.4),f(s*9,hi,R),.23,dark);
+      }
+    }
+  }
+  // Shaft guide rails, edge glazing and the entrance landing.
+  for(const s of signs){
+    for(const i of signs)box(s*2,47,i*2,.21,94,.21,mullion);
+    box(0,47,s*2,4,94,.06,0x9ec8cf,2);
+    box(-2.08,2,s*2,.08,4,.08,white,1);
+  }
+  box(2,47,0,.06,94,4,0x9ec8cf,2);
+  for(let i=5;i<90;i+=5)for (const f of faces)bar(f(-2,i,2),f(2,i,2),.1,mullion,3);
+  box(0,.035,0,5,.08,5,concrete);
+  box(-2.8,4,0,2.2,.26,5.2,pine);
+  for (const [floor,rise,r,bays] of [[23,5.6,13,16],[deck,4.15,9.8,12]]) {
+    const roof=floor+rise;
+    for(const f of faces){
+      for (const [y,h,c,over,k] of [[floor-.6,1.2,pine,.18,0],[floor+.42,.84,pine,0,0],
+          [floor+.86,.075,white,.04,1],[roof-.4,.8,pine,.22,0],[roof,.11,white,.24,1]]) {
+        bar(f(-r-over,y,r+over),f(r+over,y,r+over),h,c,k);
+      }
+      for(let i=0;i<bays;i++){
+        const u=r*(2*i/bays-1);
+        bar(f(u,floor,r),f(u,roof,r),.116,mullion);
+        bar(f(u,floor+1.12,r-.17),f(u+2*r/bays,floor+1.12,r-.17),.055,white,3);
+      }
+    }
+    for(const side of signs) {
+      box(side*r,floor+rise/2,0,.04,rise,2*r,0x77aab3,2);
+      box(0,floor+rise/2,side*r,2*r,rise,.04,0x77aab3,2);
+    }
+    for(const y of [floor-.16,roof+.16]){
+      if(floor===deck){box(0,y,0,2*r,.32,2*r,pine);continue;}
+      for(const a of signs){
+        box(0,y,a*(r+2.4)/2,2*r,.32,r-2.4,pine);
+        box(a*(r+2.4)/2,y,0,r-2.4,.32,4.8,pine);
+      }
+    }
+    for(let i=-4;i<=4;i++)for(const s of signs)
+      box(i*2.5,roof-.09,s*(r+2.6)/2,1.6,.04,.1,0xffefc6,1);
+  }
+  for(let n=0;n<10;n++) {
+    const y=94.8+n*4, r=4.8-.4*n, R=r-.4, color=n%4<2?steel:white;
+    for(const f of faces){
+      bar(f(r,y,r),f(R,y+4,R),.21,color);
+      bar(f(R,y+4,R),f(-R,y+4,R),.15,color);
+      for(const side of signs)bar(f(side*r,y,r),f(-side*R,y+4,R),.11,color);
+    }
+  }
+  box(0,139.3,0,.44,9,.44,white);
+  box(0,143.9,0,.42,.2,.42,0xff3825,1);
+
+  // Four seven-segment faces share one instanced display. Local time on the
+  // viewing device is converted from the Unix epoch, not read as Japanese time.
+  const slots = [];
+  for(const f of faces) {
+    const [a,,c]=f(0,64,6.94);
+    box(a,64,c,a ? .42 : 10,8.5,c ? .42 : 10,0x142224);
+    for(const s of signs) {
+      bar(f(s*4.75,59.9,6.95),f(s*4.75,59.9,1.5),.27,dark);
+      bar(f(s*4.75,68.1,6.95),f(s*4.75,68.1,1.5),.27,dark);
+      bar(f(-4.92,64+s*4.14,7.16),f(4.92,64+s*4.14,7.16),.16,edge);
+      bar(f(s*4.91,59.9,7.16),f(s*4.91,68.1,7.16),.16,edge);
+      box(...f(0,64+s*.73,7.2),.36,.36,.36,amber,1);
+    }
+    for(const [i,u] of [-3.69,-1.43,1.43,3.69].entries()){
+      const segs=[[0,2.27,1.82,0],[1,1.15,0,1.95],[1,-1.15,0,1.95],[0,-2.27,1.82,0],
+        [-1,-1.15,0,1.95],[-1,1.15,0,1.95],[0,0,1.82,0]];
+      segs.forEach(([du,dy,w,h],j)=>{
+        slots.push([batches[1].length,i,j]);
+        bar(f(u+.85*(du-w/2),64+dy-h/2,7.22),f(u+.85*(du+w/2),64+dy+h/2,7.22),.33,amber,1);
+      });
+    }
+  }
+  const frame=new T.MeshLambertMaterial({emissive:0x35140b});
+  const lit=new T.MeshBasicMaterial();
+  const glass=new T.MeshBasicMaterial({transparent:true,opacity:.15,depthWrite:false});
+  const geometry=new T.BoxGeometry();
+  const meshes=batches.map((batch,i)=>{
+    const mesh=new T.InstancedMesh(geometry,[frame,lit,glass,frame][i],batch.length);
+    batch.forEach(([m,c],j)=>{mesh.setMatrixAt(j,m);mesh.setColorAt(j,new T.Color(c));});
+    group.add(mesh);
+    return mesh;
+  });
+  const digits=[63,6,91,79,102,109,125,7,127,111];
+  let last=-1;
+  return ({x:px,z:pz,night})=>{
+    meshes[3].visible=Math.hypot(px-x,pz-z)<260;
+    frame.emissiveIntensity=night?1.55:.08;
+    const minute=(Math.floor(Date.now()/60000)+540)%1440;
+    if(last===minute)return;
+    last=minute;
+    const four=String(Math.floor(minute/60)*100+minute%60).padStart(4,'0');
+    for(const [idx,i,j] of slots)
+      meshes[1].setColorAt(idx,new T.Color(digits[four[i]]&(1<<j)?amber:0x231b14));
+    meshes[1].instanceColor.needsUpdate=true;
+  };
+}
+
+return {buildTvTower};
+})();
+// landmarks.js
+const module6 = (() => {
+const {buildParkRed} = module2;
+const {buildClockHall} = module3;
+const {buildSouth} = module4;
+const {buildTvTower} = module5;
+
+// Min/max east and south in game metres, then the distance to retain the
+// silhouette. The observation tower remains visible down the length of Odori.
+const places = [
+  ['Odori and Aka-renga',buildParkRed,-1200,120,-360,120,350],
+  ['Clock hall',buildClockHall,120,240,-240,-120,420],
+  ['Tanukikoji and Susukino',buildSouth,-600,240,240,480,350],
+  ['Sapporo TV Tower',buildTvTower,160,200,40,80,1650]
+];
+
+function registerLandmarks(plan) {
+  for (const [,build] of places) build({...plan,T:null,group:null});
+}
+
+function createLandmarks(T,scene) {
+  const noop=()=>{};
+  const drawOnly={T,addCol:noop,addSlab:noop,addSlabWithHole:noop,addRamp:noop,note:noop,label:noop};
+  const layers=places.map(([name,build,x0,x1,z0,z1,range])=>{
+    const group = new T.Group();
+    group.name = name;
+    scene.add(group);
+    let tick;
+    return frame=>{
+      const {x,z}=frame;
+      const distance=Math.hypot(Math.max(x0-x,0,x-x1),Math.max(z0-z,0,z-z1));
+      group.visible=distance<range;
+      if (!group.visible) return;
+      if (!tick) tick=build({...drawOnly,group}) || noop;
+      tick(frame);
+    };
+  });
+  return (player,time,timeIndex,seasonIndex,light)=>{
+    const {x,y,z}=player;
+    const frame={x,y,z,time,night:timeIndex===0,winter:seasonIndex===0,season:(seasonIndex+3)%4,light};
+    for(const draw of layers)draw(frame);
+  };
+}
+
+return {registerLandmarks, createLandmarks};
+})();
+// tram-loop.js
+const module7 = (() => {
 // S06. A single pair of closed tracks shared by the road shader and timetable.
 // Metres, seconds and +X leading end, matching the A17 mesh and fallback.
 const {CELL} = module1;
@@ -1408,7 +3251,7 @@ const corners = [
 // Each row follows a straight in the positive (inner) direction. The normals
 // point to the outer track, so both stop positions follow from one anchor.
 const locations = [
-  [[-420,'駅前通北'],[-180,'時計台通'],[60,'大通公園'],[300,'薄野']],
+  [[-420,'駅前通北'],[-180,'時計台通'],[60,'大通公園'],[286,'狸小路']],
   [[180,'南三条東']],
   [[300,'創成川南'],[60,'創成川公園'],[-180,'北一条東'],[-420,'駅東口']],
   [[180,'北四条東']]
@@ -1557,14 +3400,14 @@ function createTramLoop(trams) {
 return {TRAM_CIRCUIT, TRAM_STOPS, tramRailsGLSL, createTramLoop};
 })();
 // tram-stops.js
-const module3 = (() => {
+const module8 = (() => {
 // S06 passenger islands. All placements follow the timetable's road normals.
 // Local +X points along the passing car. Local +Z faces the track.
-const {TRAM_STOPS} = module2;
+const {TRAM_STOPS} = module7;
 
 const names = {
   '駅前通北':'Ekimae-dori Kita', '時計台通':'Tokeidai-dori', '大通公園':'Odori Park',
-  '薄野':'Susukino', '南三条東':'Minami 3-jo Higashi', '創成川南':'Soseigawa Minami',
+  '狸小路':'Tanukikoji', '南三条東':'Minami 3-jo Higashi', '創成川南':'Soseigawa Minami',
   '創成川公園':'Soseigawa Park', '北一条東':'Kita 1-jo Higashi', '駅東口':'Station East',
   '北四条東':'Kita 4-jo Higashi'
 };
@@ -1703,7 +3546,7 @@ function buildTramStops(b) {
 return {buildTramStops};
 })();
 // underground.js
-const module4 = (() => {
+const module9 = (() => {
 // B1 plan in metres. Negative Z leads to the station, positive Z to Odori.
 // The existing north–south tunnel and its stairwells stay at x = ±16.5.
 // Two additional streets at x = ±32 link back at three 12 m wide crossings.
@@ -2342,7 +4185,7 @@ function buildArcade(b) {
 return {buildArcade};
 })();
 // terminal-front.js
-const module5 = (() => {
+const module10 = (() => {
 // The south face is at z = -618. The star clock, hand animation, main portal
 // steelwork and the 7.9 m curtain-wall grid come from architecture.glb.
 const steel = 0x536676, alloy = 0xb0bfc8, pearl = 0xdce3e4, navy = 0x182d43;
@@ -2733,7 +4576,7 @@ function buildFront(b) {
 return {buildFront};
 })();
 // terminal-concourse.js
-const module6 = (() => {
+const module11 = (() => {
 // Continuous public route from the station square to the two island platforms.
 // Coordinates coincide with station.js ramps. The cut in the 1F slab leads to B1.
 const passage = {minX:7.4,maxX:12.6,minZ:-645,maxZ:-621};
@@ -2978,8 +4821,8 @@ function buildConcourse(b){
 return {passage, gatePositions, buildConcourse};
 })();
 // terminal-hall.js
-const module7 = (() => {
-const {gatePositions} = module6;
+const module12 = (() => {
+const {gatePositions} = module11;
 // 1F, looking north (-Z) from the south entrance. The original gate bodies,
 // west wall cabinets and their colliders belong to generateNeoStation.
 const ink = 0x122536, rubber = 0x0a141f, steel = 0x94a9bb, white = 0xdbe5e7;
@@ -3343,8 +5186,8 @@ function buildGates(b) {
 return {buildGates};
 })();
 // station.js
-const module8 = (() => {
-const {passage,gatePositions} = module6;
+const module13 = (() => {
+const {passage,gatePositions} = module11;
 // 1:1 Human Life-Size Editable Neo Sapporo Station & 24.5m Rideable Futuristic Trains
 // Concourse width = 236m, Platform length = 236m, Train car = 24.5m x 3.38m x 3.75m,
 // JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
@@ -4311,10 +6154,10 @@ class NeoTrainFleet {
 return {STATION_STORAGE_KEY, TRACK_Z, TRACK_DIR, PLATFORM_Y, MEZZANINE_Y, TRAIN_FLOOR_Y, CAR_LENGTH, CAR_GAP, CAR_WIDTH, CAR_HEIGHT, DEFAULT_STATION_CONFIG, STATION_PRESETS, sanitizeStationConfig, loadStationConfig, saveStationConfig, resetStationConfig, generateNeoStation, StationSignBoards, NeoTrainFleet};
 })();
 // terminal-platform.js
-const module9 = (() => {
+const module14 = (() => {
 // Close-up layer only. station.js owns the deck, stair openings, colliders,
 // overhead departure boards, sliding glass, bridge plates and train movement.
-const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module8;
+const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module13;
 
 const center = -762, sides = [-1, 1];
 const frost = 0xe0e8ea, steel = 0x869bae, iron = 0x364956, graphite = 0x182733;
@@ -4703,7 +6546,7 @@ function buildPlatforms(b) {
 return {buildPlatforms};
 })();
 // snow.js
-const module10 = (() => {
+const module15 = (() => {
 // Metre-scale, stationary accumulation. The street, the courier and the trail
 // have different time scales but all stop when the simulation pauses.
 const PRINTS = 12;
@@ -4840,16 +6683,16 @@ function snowSurface(material, snow, {mixed=false, minHeight=-100}={}) {
 return {createSnow, footprintShader, snowSurface};
 })();
 // terminal.js
-const module11 = (() => {
-const {buildTramStops} = module3;
-const {buildArcade} = module4;
+const module16 = (() => {
+const {buildTramStops} = module8;
+const {buildArcade} = module9;
 // The same plan is used for collision tests, the editor and both quality modes.
 // Positive Z faces the station square. All dimensions and sign offsets are metres.
-const {buildFront} = module5;
-const {buildGates} = module7;
-const {buildPlatforms} = module9;
-const {buildConcourse} = module6;
-const {snowSurface} = module10;
+const {buildFront} = module10;
+const {buildGates} = module12;
+const {buildPlatforms} = module14;
+const {buildConcourse} = module11;
+const {snowSurface} = module15;
 
 function terminalPlan(cfg,colliders,addSlab=()=>{}) {
   const batches = new Map(), panels = new Map();
@@ -5031,14 +6874,15 @@ function createTerminal(T,scene,snow) {
 return {terminalPlan, createTerminal};
 })();
 // interiors.js
-const module12 = (() => {
-const {terminalPlan} = module11;
-const {passage} = module6;
+const module17 = (() => {
+const {registerLandmarks} = module6;
+const {terminalPlan} = module16;
+const {passage} = module11;
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
 // Physical Sky-Elevators, Escalators/Stairs, Debug Object Notes, and Unified 3D Physics Solver.
 const {clamp, overlaps} = module0;
 const {CELL, HALF_GRID, STYLE, getCell} = module1;
-const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module8;
+const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module13;
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
 // completely clear of the 18m asphalt carriageway (x ∈ [-9.0m, +9.0m])!
@@ -5073,7 +6917,7 @@ const LIFTS = Object.freeze([
   {
     id: 'tv_lift',
     x: 180, z: 60, r: 3.6,
-    yBottom: 0.08, yTop: 90.45,
+    yBottom: 0.08, yTop: 90.38,
     name: '大通テレビ塔 スカイリフト',
     topLabel: '90m 展望デッキへ昇る',
     bottomLabel: '1F 大通広場へ降りる',
@@ -5117,7 +6961,7 @@ const OPEN_INTERIOR_SPOTS = Object.freeze([
   {
     id: 'akarenga_hall',
     name: '赤れんが庁舎・明治大広間',
-    short: '赤れんが庁舎 (61m実寸)',
+    short: '赤れんが庁舎 正玄関',
     tag: '明治建築 1F/2F',
     sub: 'アカプラ正面アーチから徒歩入館',
     x: -528, y: 0.08, z: -300, yaw: 1.57, pitch: 0.07
@@ -5135,8 +6979,8 @@ const OPEN_INTERIOR_SPOTS = Object.freeze([
     name: '大通テレビ塔・90m展望デッキ',
     short: 'テレビ塔 90m',
     tag: '展望 +90.4m',
-    sub: '全長1.3km大通公園と西山連峰を一望',
-    x: 180, y: 90.45, z: 65, yaw: 1.57, pitch: -0.05
+    sub: '大通公園の軸と西の山並みを一望',
+    x: 180, y: 90.38, z: 65, yaw: 1.57, pitch: -0.05
   },
   {
     id: 'brewery_hall',
@@ -5155,10 +6999,10 @@ const CUTAWAY_ZONES = Object.freeze([
   {id: 'jr_lobby_1f',       name: '駅ビル1F ガラスロビー',          minX: 120,  maxX: 224, minZ: -704, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x67f8ff},
   {id: 'jr_skylobby_38f',   name: 'JRモノリス・38F展望スカイロビー', minX: 153,  maxX: 207, minZ: -684, maxZ: -636, minY: 150.0, maxY: 165.0, floorY: 152.0, accent: 0x67f8ff},
   {id: 'akarenga_hall',     name: '旧道庁・赤れんが庁舎 明治大広間', minX: -559, maxX: -521, minZ: -331, maxZ: -269, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffc675},
-  {id: 'clock_tower',       name: '電脳時計台・明治演武ホール',       minX: 149,  maxX: 167, minZ: -195, maxZ: -165, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
+  {id: 'clock_tower',       name: '札幌市時計台・旧演武場', minX: 149, maxX: 174, minZ: -190, maxZ: -170, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
   {id: 'brewery_hall',      name: '開拓赤煉瓦・量子ビヤホール',       minX: 626,  maxX: 674, minZ: -449, maxZ: -391, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffa947},
   {id: 'taisho_hall',       name: '豊平大正公会堂・電脳交響ホール',   minX: -328, maxX: -272, minZ: 638,  maxZ: 682,  minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0x8efaff},
-  {id: 'tv_deck_90m',       name: '大通テレビ塔・90m展望デッキ',      minX: 169.5, maxX: 190.5, minZ: 49.5, maxZ: 70.5, minY: 89.0, maxY: 98.0, floorY: 90.4, accent: 0xff4593}
+  {id: 'tv_deck_90m',       name: '大通テレビ塔・90m展望デッキ',      minX: 169.5, maxX: 190.5, minZ: 49.5, maxZ: 70.5, minY: 89.0, maxY: 98.0, floorY: 90.38, accent: 0xff4593}
 ]);
 
 function buildOpenWorld(stationCfg) {
@@ -5342,89 +7186,8 @@ function buildOpenWorld(stationCfg) {
   });
 
   // -------------------------------------------------------------------------
-  // D. 1:1 旧北海道庁旧本庁舎「赤れんが庁舎」 (cx = -540, cz = -300, 実寸 36m E-W × 61m N-S × ドーム高33.2m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = -540, cz = -300, w = 36, d = 61, H = 19.5, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x3b2220);
-    // Grand red velvet imperial carpet runner
-    box(cx + 3, 0.09, cz, 26, 0.04, 6.8, 0x9e1f2c);
-    box(cx + 3, 0.085, cz, 26.6, 0.03, 7.5, 0xe2b96f);
+  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,note,label});
 
-    texBox(cx - w * 0.5, H * 0.5, cz, th, H, d, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    wallWithDoor(cx + w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 7.2, 5.4);
-
-    // Classical white Corinthian columns & warm chandeliers inside 61m-wide Grand Hall
-    for (const tz of [-21, -11, 11, 21]) {
-      dome(cx - 7.5, 6.2, cz + tz, 0.9, 12.4, 0.9, 0xeeeae0, true);
-      dome(cx + 8.5, 6.2, cz + tz, 0.9, 12.4, 0.9, 0xeeeae0, true);
-      dome(cx, 15.6, cz + tz, 1.3, 0.95, 1.3, 0xffd084);
-    }
-
-    // Centerpiece: Hokkaido 2091 Holographic Topographic Globe
-    dome(cx + 1.5, 0.85, cz, 3.2, 1.7, 3.2, 0x4f2422, true);
-    ring(cx + 1.5, 1.85, cz, 3.6, 0x48e5c2);
-    ring(cx + 1.5, 3.4, cz, 2.5, 0x62fbff);
-    box(cx + 1.5, 2.9, cz, 2.8, 0.3, 2.8, 0x48e5c2, false, 0.25, 0.78, 0.15);
-    label(cx + 1.5, cz, '北海道2091ホロ地球儀', '#48e5c2', -1, 16);
-
-    // Walkable Grand Imperial Staircase rising to 2F Mezzanine Gallery (y = 5.2m)
-    addSlab(cx - 11.5, cz, 9.6, 52, 5.2);
-    box(cx - 11.5, 4.95, cz, 9.6, 0.5, 52, 0x5c3224);
-    box(cx - 6.7, 5.85, cz, 0.38, 1.1, 52, 0xe0ba73, true);
-    addRamp(cx - 6.7, cx + 6.5, cz + 14.0, cz + 19.2, 5.2, 0.08, 'x');
-    drawSteps(cx - 6.7, cx + 6.5, cz + 14.0, cz + 19.2, 5.2, 0.08, 18, 0x9e1f2c, 0x633626);
-    label(cx - 11.5, cz - 12, '2F 明治記念回廊 (+5.2m)', '#ffd280', -1, 16);
-
-    // Pitched slate roof, projecting East pediment & Iconic 33.2m Verdigris-Copper Octagonal Dome!
-    roof(cx, H + 4.2, cz, w + 1.8, 8.4, d + 1.8, 0x2c374b);
-    roof(cx + w * 0.5 + 2.0, H + 2.4, cz, 7.2, 5.8, 15.6, 0x3b8f78);
-    dome(cx + 1.5, H + 5.2, cz, 5.4, 6.2, 5.4, 0x7e2f28);
-    dome(cx + 1.5, H + 10.4, cz, 4.9, 5.2, 4.9, 0x46b094);
-    dome(cx + 1.5, H + 13.8, cz, 2.2, 2.8, 2.2, 0xeae6dc);
-    box(cx + 1.5, H + 18.2, cz, 0.28, 6.6, 0.28, 0xffffff);
-    box(cx + 2.7, H + 20.6, cz, 2.2, 1.3, 0.14, 0x3df5ff);
-
-    note('landmark.akarenga_hall', `北海道庁旧本庁舎「赤れんが庁舎」（実寸：間口61m×奥行36m×ドーム頂部33.2m）`, '北3条アカプラ・赤れんが庁舎',
-      cx, 16.5, cz, w + 4, 34, d + 2,
-      `1888年（明治21年）築のアメリカ風ネオ・バロック様式赤煉瓦庁舎を実物寸法（南北幅61m・東西奥行36m・八角緑青ドーム高約33m）で等身大再現。北3条通（アカプラ）の鏡面軸線のアイストップとなり、東正面アーチから1F大広間・赤絨毯階段・2F回廊までシームレスに徒歩入館可能。`,
-      `問題点: 屋根裏の八角ドーム木骨トラス内部や地下文書庫までは開放しておらず、外壁の微細なレリーフ装飾はプロシージャル赤煉瓦アトラスで表現している。`);
-  }
-
-  // -------------------------------------------------------------------------
-  // E. 1:1 電脳時計台・旧札幌農学校演武場 (cx = 158, cz = -180, 実寸 18m × 30m × 鐘楼高21.5m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = 158, cz = -180, w = 18, d = 30, H = 10.8, th = 1.2;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x3d3832);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.TAISHO_STONE, 5.2, 4.2);
-
-    dome(cx + 2.0, 2.4, cz - 7, 1.9, 4.8, 1.9, 0x263f59, true);
-    ring(cx + 2.0, 3.6, cz - 7, 2.4, 0x56f7ff);
-    box(cx, 1.1, cz + 7, 7.6, 1.2, 2.0, 0x523928, true);
-    box(cx, 2.0, cz + 7, 7.2, 0.25, 1.6, 0xffd285);
-    label(cx, cz, '時計台 演武ホール (実寸)', '#56f7ff', -1, 14);
-
-    roof(cx, H + 3.0, cz, w + 1.4, 6.0, d + 1.4, 0x9b2f34);
-    texBox(cx - 2.5, H + 5.2, cz - 9.2, 6.4, 10.4, 6.4, STYLE.TAISHO_STONE, false);
-    roof(cx - 2.5, H + 12.6, cz - 9.2, 7.2, 4.8, 7.2, 0x9b2f34);
-    box(cx - 2.5, H + 7.4, cz - 9.2, 6.8, 2.6, 2.6, 0x62fbff);
-    box(cx - 2.5, H + 7.4, cz - 9.2, 2.6, 2.6, 6.8, 0x62fbff);
-
-    note('landmark.clock_tower', `旧札幌農学校演武場「電脳時計台」（実寸：幅18m×奥行30m×鐘楼高21.5m）`, '北1条・電脳時計台街区',
-      cx, 11, cz, w + 2, 22, d + 2,
-      `1878年（明治11年）築の札幌時計台をほぼ1:1実寸（実物約13.5m×28.5m×高19.8m）で再現。周囲の68m〜130m級ガラスオフィスビル群に囲まれて小さく佇む「札幌らしいリアルなスケール感」を意図的に忠実再現し、西側入口から館内演武ホールへ徒歩入館可能。`,
-      `問題点: 等身大で忠実に作った結果、実物の札幌時計台と同様に「周囲の超高層ビルに比べて意外と小さく見つけにくい」という現象まで再現されている（笑）。2F講堂ベンチ階への木造階段は未接続。`);
-  }
-
-  // -------------------------------------------------------------------------
   // F. 1:1 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 650, cz = -420, 48m × 58m × 煙突54m!)
   // -------------------------------------------------------------------------
   {
@@ -5495,53 +7258,19 @@ function buildOpenWorld(stationCfg) {
   }
 
   // -------------------------------------------------------------------------
-  // H. 1:1 大通2091電脳テレビ塔 & 90.4m展望スカイデッキ (cx = 180, cz = 60, 実寸高 147.2m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = 180, cz = 60;
-    for (let lv = 0; lv < 7; lv++) {
-      const yL = 6.5 + lv * 12;
-      const spread = 14.0 - lv * 1.15; // 28m base span tapering realistically to 12m waist!
-      const col = lv % 2 === 0 ? 0xe62e49 : 0xd9e8fa;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        box(cx + sx * spread, yL, cz + sz * spread, 2.2, 12.6, 2.2, col, lv === 0);
-      }
-      if (lv > 0 && lv < 6) box(cx, yL + 5.5, cz, spread * 2.08, 0.95, spread * 2.08, 0x26395e);
-    }
-    const dy = 90.4; // Exact real-world Sapporo TV Tower observation deck height (90.38m)!
-    addSlab(cx, cz, 20, 20, dy);
-    box(cx, dy - 0.4, cz, 20.6, 0.8, 20.6, 0x162445);
-    box(cx, dy - 1.4, cz, 21.0, 1.2, 21.0, 0x4efaff);
-    box(cx, 82.0, cz, 12.5, 4.6, 12.5, 0xffbe42); // Digital clock section at 65-82m
-
-    for (const side of [-1, 1]) {
-      box(cx + side * 9.8, dy + 0.55, cz, 0.38, 1.1, 20, 0x3b638f, true);
-      box(cx, dy + 0.55, cz + side * 9.8, 20, 1.1, 0.38, 0x3b638f, true);
-      box(cx + side * 9.8, dy + 1.14, cz, 0.44, 0.14, 20.2, 0xff4593);
-      box(cx, dy + 1.14, cz + side * 9.8, 20.2, 0.14, 0.44, 0xff4593);
-    }
-    ring(cx, 0.35, cz, 3.6, 0xff4593);
-    ring(cx, 2.5, cz, 3.3, 0xffd76e);
-    ring(cx, dy + 2.0, cz, 3.3, 0xff4593);
-    box(cx, dy + 6.4, cz, 17.5, 0.9, 17.5, 0x1c2f54);
-    for (const sx of [-8.2, 8.2]) for (const sz of [-8.2, 8.2]) {
-      box(cx + sx, dy + 3.2, cz + sz, 0.55, 6.4, 0.55, 0x7aa4cc);
-    }
-    // Upper antenna spire rising cleanly to exact 147.2m summit!
-    for (let a = 0; a < 5; a++) {
-      box(cx, dy + 11.8 + a * 10.0, cz, 3.4 - a * 0.52, 10.0, 3.4 - a * 0.52, a % 2 === 0 ? 0xee2e45 : 0xf5faff);
-    }
-    ring(cx, dy + 7.4, cz, 11.2, 0xff3b94);
-    label(cx, cz, 'さっぽろ電脳テレビ塔 (147.2m実寸)', '#ff7ab8', -1, 105);
-
-    note('landmark.tv_tower', `大通2091電脳テレビ塔＆地上90.4m展望スカイデッキ（実寸総高147.2m・脚間28m）`, '大通サイバーパーク',
-      cx, 73.6, cz, 28, 147.2, 28,
-      `実物のさっぽろテレビ塔（総高147.2m・展望台高さ90.38m）を1:1実寸で再現。大通公園東端（西1丁目）に立ち、足元の4本脚広場を自由に通り抜けられるほか、中央スカイリフト（Eキー）で地上90.4m展望デッキへリアルタイム昇降し、西へ1.3km伸びる大通公園と円山・手稲連峰を一望できる。`,
-      `問題点: 実物の3Fスカイラウンジ（高さ約23mの中間基壇）は視界抜け優先で省略し、電光時計ボックスの時刻数字は発光カラーブロック表現としている。`);
-  }
-
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
-  return {terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  // Put each obstacle in every sector touched by its footprint. Rebuilt
+  // with the terminal plan, so edits never retain a stale collision index.
+  const sectors = new Map();
+  for (const c of colliders) {
+    for(let i=Math.floor((c.x-c.w/2)/32); i<=Math.floor((c.x+c.w/2)/32); i++)
+      for(let j=Math.floor((c.z-c.d/2)/32); j<=Math.floor((c.z+c.d/2)/32); j++) {
+        const key=i*1024+j;
+        if (!sectors.has(key)) sectors.set(key,[]);
+        sectors.get(key).push(c);
+      }
+  }
+  return {sectors, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -5573,9 +7302,10 @@ function queryLocationZone(x, y, z) {
     return {id: 'chikaho', name: '地下歩行空間 チ・カ・ホ', floorTag: 'B1F', isUnderground: true, isIndoors: true, minX: CHIKAHO_MIN_X, maxX: CHIKAHO_MAX_X, minZ: CHIKAHO_MIN_Z, maxZ: CHIKAHO_MAX_Z};
   }
   for (const cz of CUTAWAY_ZONES) {
+    if (cz.id==='clock_tower' && x>157.484 && Math.abs(z+180)>6.06) continue;
     if (x >= cz.minX && x <= cz.maxX && z >= cz.minZ && z <= cz.maxZ && y >= cz.minY && y <= cz.maxY) {
-      const fTag = cz.floorY > 120 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && cz.id === 'akarenga_hall' ? '2F' : '1F');
-      return {...cz, floorTag: fTag, isUnderground: false, isIndoors: cz.id !== 'tv_deck_90m'};
+      const fTag = cz.floorY > 120 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && ['akarenga_hall','clock_tower'].includes(cz.id) ? '2F' : '1F');
+      return {...cz, floorTag: fTag, isUnderground: false, isIndoors: true};
     }
   }
   return null;
@@ -5629,10 +7359,15 @@ function isClear3D(x, y, z, radius = 0.65) {
   const yLo = y + 0.38, yHi = y + 1.68;
 
   const ow = getOpenWorld();
-  for (const c of ow.colliders) {
-    if (yHi < c.yMin || yLo > c.yMax || Math.abs(x-c.x)>c.w*.5+radius || Math.abs(z-c.z)>c.d*.5+radius) continue;
-    if (overlaps(foot, {x: c.x - c.w * 0.5, y: c.z - c.d * 0.5, w: c.w, h: c.d})) return false;
-  }
+  for (let i=Math.floor((x-radius)/32);i<=Math.floor((x+radius)/32);i++)
+    for (let j=Math.floor((z-radius)/32);j<=Math.floor((z+radius)/32);j++) {
+      const sector=ow.sectors.get(i*1024+j);
+      if(!sector) continue;
+      for (const c of sector) {
+        if (yHi >= c.yMin && yLo <= c.yMax &&
+            Math.abs(x-c.x)<c.w*.5+radius && Math.abs(z-c.z)<c.d*.5+radius) return false;
+      }
+    }
 
   if (y > -1.0 && y < 140) {
     const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
@@ -5713,14 +7448,14 @@ function isClearHorizontal(x, y, z, r = 0.4) {
 return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, supportY, stepOpenWorldPlayer, isClearHorizontal};
 })();
 // game.js
-const module13 = (() => {
+const module18 = (() => {
 // Carol 2D Seamless Open-World Classic Mode — automatic roof-cutaway interiors,
 // Chikaho B1F underground tunnel cutaway, and shared live Neo Sapporo Station config!
 const {clamp, GameLoop, Sound} = module0;
 const {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} = module1;
-const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module12;
-const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module8;
-const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module2;
+const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module17;
+const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module13;
+const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module7;
 
 function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
@@ -6175,5 +7910,5 @@ function start() {
 
 return {start};
 })();
-module13.start();
+module18.start();
 </script></body></html>

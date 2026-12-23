@@ -111,7 +111,11 @@ export class DebugInspector {
 
     this._projVec = new T.Vector3();
     this._rayDir = new T.Vector3();
-    this._pinSignature = '';
+    this._viewDir = new T.Vector3();
+    this.hit = null;
+    this.pins = new Map();
+    this.walkIssues = false;
+    this.expanded = null;
 
     this._bindDom();
     this.rebuildCatalog();
@@ -123,6 +127,17 @@ export class DebugInspector {
   }
 
   _bindDom() {
+    this.issuesEl = document.getElementById('issuesBtn');
+    this.issuesEl?.addEventListener('click', () => {
+      this.setWalkIssues(!this.walkIssues);
+      if (this.enabled) this.setEnabled(false);
+    });
+    document.getElementById('dbgWalk')?.addEventListener('click', () => {
+      this.setWalkIssues(true);
+      this.setEnabled(false);
+      this.expanded = this.selectedId;
+      this.reading = this.selectedId;
+    });
     this.btnEl = document.getElementById('debugBtn');
     this.overlayEl = document.getElementById('debugOverlay');
     this.panelEl = document.getElementById('debugPanel');
@@ -149,7 +164,7 @@ export class DebugInspector {
 
     document.getElementById('dbgTogglePins')?.addEventListener('change', e => {
       this.showPins = e.target.checked;
-      if (!this.showPins && this.overlayEl) this.overlayEl.innerHTML = '';
+      this._syncOverlay();
     });
     document.getElementById('dbgToggleBounds')?.addEventListener('change', e => {
       this.showBounds = e.target.checked;
@@ -169,7 +184,10 @@ export class DebugInspector {
       const pin = e.target.closest('[data-dbg-id]');
       if (!pin) return;
       e.stopPropagation();
-      this.select(pin.dataset.dbgId, true);
+      const id = pin.dataset.dbgId;
+      const collapse = this.expanded === id;
+      if (!collapse) this.select(id);
+      this.expanded = collapse ? null : id;
     });
 
     this.listEl?.addEventListener('click', e => {
@@ -191,14 +209,31 @@ export class DebugInspector {
     this.setEnabled(typeof force === 'boolean' ? force : !this.enabled);
   }
 
+  get visiblePins() {
+    return this.enabled ? this.showPins : this.walkIssues;
+  }
+
+  setWalkIssues(on) {
+    this.walkIssues = Boolean(on);
+    this.issuesEl?.setAttribute('aria-pressed',String(this.walkIssues));
+    if (!on) this.expanded = this.reading = null;
+    this._syncOverlay();
+  }
+
+  _syncOverlay() {
+    if (!this.overlayEl) return;
+    this.overlayEl.hidden = !this.visiblePins;
+    if (!this.visiblePins) {
+      this.overlayEl.replaceChildren();
+      this.pins.clear();
+    }
+  }
+
   setEnabled(on) {
     this.enabled = Boolean(on);
     this.btnEl?.classList.toggle('active', this.enabled);
     if (this.panelEl) this.panelEl.hidden = !this.enabled;
-    if (this.overlayEl) {
-      this.overlayEl.hidden = !this.enabled;
-      if (!this.enabled) this.overlayEl.innerHTML = '';
-    }
+    this._syncOverlay();
     if (this.enabled) {
       if (!this.selectedId || !this.byId.has(this.selectedId)) {
         const nearest = this._findNearestItem(this.playerState.x, this.playerState.y, this.playerState.z);
@@ -304,7 +339,7 @@ export class DebugInspector {
       this._register({
         id: `lift.${lift.id}`,
         title: `${lift.name}（地上${lift.yBottom.toFixed(1)}m ⇄ 地上${lift.yTop.toFixed(1)}m）`,
-        area: lift.id === 'jr_lift' ? '札幌中央超電導駅' : '大通サイバーパーク',
+        area: lift.id === 'jr_lift' ? '札幌中央超電導駅' : '大通公園',
         category: 'facility',
         priority: 3,
         x: lift.x,
@@ -443,38 +478,7 @@ export class DebugInspector {
             intent: '2020〜30年代の札幌駅前再開発ラッシュの記憶を2091年の量子炉建設ピットへ昇華。斜めにせり出す2基の大型クレーンブームが駅前通の垂直ビル群に斜線のコントラストを与える。',
             issue: '問題点: クレーンのジブ旋回アニメーションは固定角度で表現しており、ワイヤーロープ先端の吊り荷揺れは省略している。'
           });
-        } else if (cell.landmark === 'odori_fountain') {
-          this._register({
-            id: `sub.${i}.${j}.fountain`,
-            title: `${cell.addr} 大通公園・円形サイバー噴水盤（直径24m・氷晶ウォータージェット）`,
-            area: cell.area,
-            category: 'facility',
-            priority: 2,
-            x: cell.cx,
-            y: 2.2,
-            z: cell.cz,
-            w: 24,
-            h: 4.8,
-            d: 24,
-            intent: '実物の大通公園（西3・西4・西7丁目など）の噴水広場を直径24mの花崗岩水盤＋発光水柱として再現。東西1.3kmの通景軸のアイストップとして機能。',
-            issue: '問題点: 冬季（-12°C）でもサイバー凍結防止ヒーター稼働という設定で発光水柱を維持しており、季節別の完全水抜き養生シート状態への切替は未実装。'
-          });
-        } else if (cell.landmark === 'akarenga_forecourt') {
-          this._register({
-            id: `sub.${i}.${j}.gate_pillars`,
-            title: '旧道庁赤れんが前庭・煉瓦門柱＆アカプラ境界ゲート（高さ4.8m×4基）',
-            area: cell.area,
-            category: 'facility',
-            priority: 2,
-            x: cell.cx + 38,
-            y: 2.4,
-            z: cell.cz,
-            w: 4.5,
-            h: 5.0,
-            d: 40,
-            intent: '北3条広場（アカプラ）の現代的な鏡面並木から明治21年築の赤れんが庁舎敷地へ足を踏み入れる結界として、実寸スケールの赤煉瓦門柱と冠頭灯を配置。',
-            issue: '問題点: 実物の前庭にある池（北・南の瓢箪池）と鉄柵は歩行者の回遊動線を広く取るため省略している。'
-          });
+
         }
       }
     }
@@ -577,6 +581,8 @@ export class DebugInspector {
     const item = this.byId.get(id);
     if (!item) return;
     this.selectedId = id;
+    this.expanded = id;
+    this.reading = this.hit = null;
     if (openPanel && !this.enabled) this.setEnabled(true);
     this._populateEditor(item);
     this._syncHighlight();
@@ -593,7 +599,7 @@ export class DebugInspector {
       this.selBadgeEl.textContent = `${item.area} • ${item.id}`;
     }
     if (this.selMetaEl) {
-      this.selMetaEl.textContent = `実寸: 幅 ${item.w.toFixed(1)}m × 奥行 ${item.d.toFixed(1)}m × 高さ ${item.h.toFixed(1)}m  |  中心座標: (${item.x.toFixed(1)}, ${item.y.toFixed(1)}, ${item.z.toFixed(1)})`;
+      this.selMetaEl.textContent = `マップ上の幅 ${item.w.toFixed(1)}m × 奥行 ${item.d.toFixed(1)}m × 高さ ${item.h.toFixed(1)}m  |  中心座標: (${item.x.toFixed(1)}, ${item.y.toFixed(1)}, ${item.z.toFixed(1)})`;
     }
     this.titleInputEl.value = item.title;
     this.statusSelectEl.value = item.status || 'documented';
@@ -651,7 +657,6 @@ export class DebugInspector {
     this._rebuildAreaDropdown();
     this._updateStatsText();
     this.renderAuditList();
-    this._pinSignature = '';
     this._saveChanges('✓ コメント（意図・問題点）を保存しました');
   }
 
@@ -671,7 +676,6 @@ export class DebugInspector {
     this._rebuildAreaDropdown();
     this._updateStatsText();
     this.renderAuditList();
-    this._pinSignature = '';
     this._saveChanges('↺ 初期記載コメントに戻しました');
   }
 
@@ -708,6 +712,12 @@ export class DebugInspector {
   teleportToSelected() {
     const item = this.byId.get(this.selectedId);
     if (!item || !this.onTeleport) return;
+    if (item.id.startsWith('tanuki.shop.')) {
+      return this.onTeleport({x:item.x, y:0, z:300, yaw:item.z<300?0:Math.PI, pitch:.08});
+    }
+    if (item.id.startsWith('arcade.canopy.') || item.id.startsWith('arcade.tanukikoji.')) {
+      return this.onTeleport({x:item.x-24, y:0, z:300, yaw:-Math.PI/2, pitch:.18});
+    }
     const dist = clamp(Math.max(item.w, item.d) * 0.62 + 8.0, 8.0, 140.0);
     // Prefer approaching from South (+Z) or towards Ekimae-dori centerline
     const dirX = item.x > 40 ? -0.35 : item.x < -40 ? 0.35 : 0.0;
@@ -824,7 +834,7 @@ export class DebugInspector {
 
   // Click-to-inspect raycast in 3D canvas
   pickAtClientPos(clientX, clientY) {
-    if (!this.enabled || !this.canvas) return false;
+    if (!(this.enabled || this.walkIssues) || !this.canvas) return false;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return false;
     const ndcX = ((clientX - rect.left) / rect.width) * 2 - 1;
@@ -834,20 +844,26 @@ export class DebugInspector {
     const ox = this.camera.position.x, oy = this.camera.position.y, oz = this.camera.position.z;
     const dx = this._rayDir.x, dy = this._rayDir.y, dz = this._rayDir.z;
 
-    let best = null, bestScore = Infinity;
+    let best = null, bestScore = Infinity, hitDistance = 0;
     for (const it of this.catalog) {
+      if (!this.enabled && !it.issue?.trim()) continue;
       const t = intersectRayAABB(ox, oy, oz, dx, dy, dz, it);
       if (t === Infinity || t > 3800) continue;
       // Slightly prefer compact specific facilities over huge enclosing concourse/zone boxes when both are hit
       const volPenalty = Math.log10(Math.max(10, it.w * it.h * it.d)) * 2.4;
-      const score = t + volPenalty;
+      // Broad zone boxes surround the player. Prefer the object at the tap.
+      const inside = Math.abs(ox-it.x)<it.w/2 && Math.abs(oy-it.y)<it.h/2 && Math.abs(oz-it.z)<it.d/2;
+      const score = t + volPenalty + (inside ? 95 : 0);
       if (score < bestScore) {
         bestScore = score;
         best = it;
+        hitDistance = t;
       }
     }
     if (best) {
       this.select(best.id, false);
+      // Keep the clicked face in view if the centre of a large object is off screen.
+      this.hit = {x:ox+dx*hitDistance-best.x, y:oy+dy*hitDistance-best.y, z:oz+dz*hitDistance-best.z};
       return true;
     }
     return false;
@@ -906,7 +922,7 @@ export class DebugInspector {
       this.playerState.yaw = playerState.yaw;
     }
     this._syncDynamicTransforms();
-    if (!this.enabled) return;
+    if (!this.enabled && !this.walkIssues) return;
 
     if (this.highlightGroup.visible) {
       const pulse = 0.08 + Math.sin(timeSec * 4.2) * 0.035;
@@ -915,70 +931,100 @@ export class DebugInspector {
       if (selected?.dynamicKind) {
         this._syncHighlight();
         if (this.selMetaEl) {
-          this.selMetaEl.textContent = `実寸: 幅 ${selected.w.toFixed(1)}m × 奥行 ${selected.d.toFixed(1)}m × 高さ ${selected.h.toFixed(1)}m  |  現在座標: (${selected.x.toFixed(1)}, ${selected.y.toFixed(1)}, ${selected.z.toFixed(1)})`;
+          this.selMetaEl.textContent = `マップ上の幅 ${selected.w.toFixed(1)}m × 奥行 ${selected.d.toFixed(1)}m × 高さ ${selected.h.toFixed(1)}m  |  現在座標: (${selected.x.toFixed(1)}, ${selected.y.toFixed(1)}, ${selected.z.toFixed(1)})`;
         }
       }
     }
 
-    if (!this.showPins || !this.overlayEl || !this.canvas) return;
+    if (!this.visiblePins || !this.overlayEl || !this.canvas) return;
+    this.drawIssues();
+  }
 
-    const w = this.canvas.clientWidth || window.innerWidth;
-    const h = this.canvas.clientHeight || window.innerHeight;
-    const camPos = this.camera.position;
-
-    // Project candidate nearby objects to 3D screen space
-    const candidates = [];
-    for (const it of this.catalog) {
-      const dx = it.x - camPos.x;
-      const dy = it.y - camPos.y;
-      const dz = it.z - camPos.z;
-      const dist = Math.hypot(dx, dy, dz);
-      const maxDist = it.id === this.selectedId ? 4200 : it.category === 'horizon' ? 3800 : it.priority >= 3 ? 520 : 280;
-      if (dist > maxDist) continue;
-
-      const anchorY = it.y + Math.min(it.h * 0.36, 26);
-      this._projVec.set(it.x, anchorY, it.z).project(this.camera);
-      if (this._projVec.z < -1 || this._projVec.z > 1) continue;
-
-      const sx = (this._projVec.x * 0.5 + 0.5) * w;
-      const sy = (-this._projVec.y * 0.5 + 0.5) * h;
-      if (sx < 24 || sx > w - 24 || sy < 56 || sy > h - 64) continue;
-
-      const centerBias = Math.hypot(this._projVec.x, this._projVec.y) * 55;
-      const score = (it.id === this.selectedId ? -9000 : 0) + dist + centerBias - it.priority * 65 - (it.edited ? 90 : 0);
-      candidates.push({it, sx, sy, dist, score});
-    }
-
-    candidates.sort((a, b) => a.score - b.score);
-
-    // De-overlap screen pins so 3D comments stay clean and legible
+  drawIssues() {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    const right = this.enabled && this.panelEl ? this.panelEl.getBoundingClientRect().left-8 : w-8;
+    const top = Math.max(64, (document.querySelector('nav')?.getBoundingClientRect().bottom || 0)+6);
+    const bottom = h-(w<600 && h>490 ? 154 : 49);
+    const available = right-8;
+    const cam = this.camera.position;
     const chosen = [];
-    for (const c of candidates) {
-      if (chosen.length >= 14) break;
-      let crowded = false;
-      if (c.it.id !== this.selectedId) {
-        for (const p of chosen) {
-          if (Math.abs(c.sx - p.sx) < 175 && Math.abs(c.sy - p.sy) < 64) {
-            crowded = true;
-            break;
-          }
+    if (available>=168 && bottom-top>=66) {
+      const projected = [];
+      const view = this.camera.getWorldDirection(this._viewDir);
+      for (const it of this.catalog) {
+        const open = this.expanded === it.id;
+        const dx=cam.x-it.x, dz=cam.z-it.z;
+        const limit = open ? 4000 : it.priority>=3 ? 320 : 165;
+        if (dx*dx + dz*dz > limit*limit || (!this.enabled && !it.issue?.trim())) continue;
+        // Keep a street-level anchor on the visible face even for tall blocks.
+        const fraction = Math.min(1,it.w*.49/Math.max(.01, Math.abs(dx)),it.d*.49/Math.max(.01, Math.abs(dz)));
+        const at = Math.min(.85,fraction);
+        let ax=it.x+dx*at, az=it.z+dz*at;
+        let y=clamp(cam.y+2.5, it.y-it.h*.4,it.y+it.h*.4);
+        if (open && this.hit) {
+          ax=it.x+this.hit.x;
+          y=it.y+this.hit.y;
+          az=it.z+this.hit.z;
+        } else if (fraction===1 && Math.max(it.w,it.d)>12) {
+          // Inside a plaza or under a canopy, label the part ahead of the viewer.
+          ax=clamp(cam.x+view.x*21,it.x-it.w*.48,it.x+it.w*.48);
+          az=clamp(cam.z+view.z*21,it.z-it.d*.48,it.z+it.d*.48);
         }
+        const p=this._projVec.set(ax,y,az).project(this.camera);
+        if (!Number.isFinite(p.x+p.y+p.z) || Math.abs(p.z)>1 || Math.abs(p.x)>1 || Math.abs(p.y)>1) continue;
+        const x=(1+p.x)*w*.5, sy=(1-p.y)*h*.5;
+        if (x>right || sy<top-24 || sy>bottom+60) continue;
+        const dist=Math.hypot(cam.x-ax,cam.z-az,cam.y-y);
+        if (dist>limit) continue;
+        const score=dist+Math.abs(p.x)*38-it.priority*10-(it.edited?42:0)-(it.status==='issue'?24:0);
+        projected.push({it,x,sy,dist,open,score:open?-10000:score});
       }
-      if (!crowded) chosen.push(c);
+      // The editor also lists distant objects. Keep an explicitly requested
+      // comment readable without teleporting the player or pointing at a wall.
+      if (!this.enabled && this.reading && this.expanded===this.reading && !projected.some(c=>c.open)) {
+        const it=this.byId.get(this.reading);
+        if(it)projected.push({it,x:w*.5,sy:top,dist:Math.hypot(cam.x-it.x,cam.z-it.z),
+          open:true,detached:true,score:-10000});
+      }
+      projected.sort((a,b)=>a.score-b.score);
+      for (const c of projected) {
+        const width=Math.min(available,c.open?334:w<600?194:230);
+        const lines = c.open ? (c.it.issue || '').split('\n').reduce((n,s)=>
+          n+Math.max(1, Math.ceil(s.length/Math.max(1,Math.floor((width-22)/13)))),0) : 2;
+        const height=Math.min(bottom-top,c.open?Math.min(208,61+lines*19):78);
+        const left=clamp(c.x-width/2,8,right-width);
+        const y=clamp(c.sy-height-14,top,bottom-height);
+        if (chosen.some(a=>left<a.left+a.width+6 && left+width+6>a.left &&
+              y<a.y+a.height+6 && y+height+6>a.y)) continue;
+        chosen.push({...c,width,height,left,y});
+        if (chosen.length >= (w<650?2:6)) break;
+      }
     }
-
-    const html = chosen.map(({it, sx, sy, dist}) => {
-      const sel = it.id === this.selectedId ? ' selected' : '';
-      const edited = it.edited ? ' edited' : '';
-      const shortIntent = it.intent.length > 44 ? it.intent.slice(0, 44) + '…' : it.intent;
-      const shortIssue = it.issue.length > 42 ? it.issue.slice(0, 42) + '…' : it.issue;
-      return `<button type="button" class="dbg-pin${sel}${edited}" data-dbg-id="${escapeHtml(it.id)}" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px">
-        <span class="dbg-pin-head"><span class="dbg-pin-area">${escapeHtml(it.area)}</span><b>${escapeHtml(it.title)}</b><em>${Math.round(dist)}m</em></span>
-        <span class="dbg-pin-intent">意図: ${escapeHtml(shortIntent)}</span>
-        <span class="dbg-pin-issue">⚠ ${escapeHtml(shortIssue)}</span>
-      </button>`;
-    }).join('');
-
-    this.overlayEl.innerHTML = html;
+    // Retain nodes between frames so taps, keyboard focus and long comments
+    // survive camera motion, passing vehicles and the regular render loop.
+    for(const [id,el] of this.pins) if(!chosen.some(c=>c.it.id===id)){
+      el.remove();
+      this.pins.delete(id);
+    }
+    for(const {it,x,sy,dist,open,width,height,left,y,detached} of chosen) {
+      let pin=this.pins.get(it.id);
+      if(!pin) {
+        pin=document.createElement('button');
+        pin.type='button';
+        pin.dataset.dbgId=it.id;
+        pin.innerHTML='<span class="dbg-pin-head"><span></span><b></b><em></em></span><span class="dbg-pin-issue"></span>';
+        this.pins.set(it.id,pin);
+        this.overlayEl.append(pin);
+      }
+      const head=pin.firstElementChild;
+      const put=(element,value)=>{if(element.textContent!==value)element.textContent=value;};
+      put(head.children[0], detached?'画面外':it.status==='ok'?'確認済':it.edited?'編集済':'課題');
+      put(head.children[1],it.title);
+      put(head.children[2],Math.round(dist)+'m');
+      put(pin.lastElementChild,it.issue?.trim()||'課題の記入なし');
+      pin.className='dbg-pin'+(open?' selected':'')+(it.edited?' edited':'')+(detached?' detached':'');
+      pin.setAttribute('aria-expanded',String(open));
+      pin.style.cssText='left:'+left+'px;top:'+y+'px;width:'+width+'px;height:'+height+'px;--tip:'+clamp(x-left,7,width-7)+'px;--stem:'+clamp(sy-y-height,0,36)+'px';
+    }
   }
 }

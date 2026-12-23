@@ -91,13 +91,14 @@ export const TIMES = Object.freeze([
 // Curated 1:1 Life-Size Destinations across Sapporo 2091
 export const PLACES = Object.freeze([
   {name: '札幌中央超電導駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.7, y: 0, z: -541.8, yaw: 0.05, pitch: 0.085, tag: '駅・近未来'},
-  {name: '北3条アカプラ・赤れんが', sub: '実寸61m旧道庁・鏡面並木広場', i: -3, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
+  {id:'akarenga', name: '赤れんが庁舎・北3条広場', sub: '東門から池の間を抜けて中央階段へ', i: -4, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
   {name: '札幌駅前通・量子コア', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
-  {name: '大通サイバーパーク', sub: '147m電脳テレビ塔・噴水回廊', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
-  {name: '電脳時計台・北1条', sub: '実寸演武場とガラス摩天楼', i: 1, j: -2, x: 142, y: 0, z: -180, yaw: -1.57, pitch: 0.13, tag: '明治・ガラス'},
+  {id:'odori', name: '大通公園・西2丁目', sub: '壁泉から西12丁目のバラ園へ', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
+  {id:'clock', name: '札幌市時計台・旧演武場', sub: '西玄関から木階段で2階の演武場へ', i: 1, j: -2, x: 130, y: 0, z: -180, yaw: -1.57, pitch: .32, tag: '明治・ガラス'},
   {name: '創成イースト赤煉瓦工廠', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
   {name: '駅北口・北大イチョウ並木', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
-  {name: '狸小路・薄野電脳街', sub: '幅14mアーケード・路地裏不夜城', i: -1, j: 3, x: -14, y: 0, z: 340, yaw: 3.12, pitch: 0.14, tag: '電脳歓楽街'},
+  {id:'tanuki', name:'狸小路・3丁目', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
+  {id:'susukino', name:'すすきの・南4条交差点', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
   {name: '豊平大正公会堂', sub: '幅56m双塔ネオルネサンス殿堂', i: -3, j: 5, x: -300, y: 0, z: 608, yaw: 3.14, pitch: 0.12, tag: '大正建築'},
   {name: '創成川サイバー運河', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'}
 ]);
@@ -109,6 +110,10 @@ function hash2(i, j, salt = 0) {
 }
 
 export function gridAddress(i, j) {
+  if (j===0 && i>=-11 && i<=1) return '大通西'+(2-i)+'丁目';
+  if (j===2 && i>=-5 && i<=1) return '狸小路'+(2-i)+'丁目';
+  if (i===1 && j===-2) return '北1条西2丁目';
+  if (j===3 && (i===-1 || i===0)) return '南4条西'+(3-i)+'丁目';
   const ns = j <= -1 ? `北${Math.abs(j)}条` : j === 0 ? '大通' : `南${j}条`;
   const ew = i <= 0 ? `西${Math.abs(i) + 1}丁目` : `東${i}丁目`;
   return `${ns}${ew}`;
@@ -119,17 +124,17 @@ export function districtName(i, j) {
   if (j >= -7 && j <= -5 && i >= -4 && i <= 3) return '札幌中央超電導駅';
   if (i === 1 && j === -5) return '東一丁目・量子再開発コア';
   if (j === -3 && i >= -5 && i <= -2) return '北3条アカプラ・赤れんが庁舎';
-  if (i === 1 && j === -2) return '北1条・電脳時計台街区';
+  if (i === 1 && j === -2) return '北1条・札幌市時計台';
   if (i === 2) return '創成川サイバー運河';
-  if (i === -9 && j === 0) return '大通西・大正資料館';
-  if (j === 0 && i >= -9 && i <= 1) return '大通サイバーパーク';
+  if (i === -11 && j === 0) return '大通西・大正資料館';
+  if (j === 0 && i >= -11 && i <= 1) return '大通公園';
   if (i >= 4 && i <= 7 && j >= -5 && j <= -3) return '創成イースト・赤煉瓦工廠';
   if (j <= -8 && i <= -4) return '北大イチョウ並木・植物樹海';
   if (j <= -8) return '札幌駅北口・北辰街区';
   if (i <= -6 && j >= -5 && j <= -2) return '旧道庁西・植物園樹海';
-  if (j === 2 && i >= -4 && i <= 1) return '狸小路電脳アーケード';
+  if (j === 2 && i >= -5 && i <= 1) return '狸小路商店街';
   if (i === -3 && j === 5) return '南5条・大正白石公会堂';
-  if (j >= 3 && i >= -4 && i <= 1) return '薄野電脳歓楽街';
+  if (j >= 3 && i >= -4 && i <= 1) return 'すすきの';
   if (i >= 3) return '創成イースト・近未来特区';
   if (i <= -10) return '円山・藻岩山麓樹海';
   return i === -1 || i === 0 ? '札幌駅前通・中央街区' : '北都オフィス街区';
@@ -478,19 +483,8 @@ function buildCell(i, j) {
     out.kind = 'landmark';
     if (i === -4) {
       out.landmark = 'akarenga_forecourt';
-      out.debugZoneNote = {
-        id: 'landmark.akarenga_forecourt',
-        title: '旧道庁前庭・赤煉瓦正門＆イチョウ庭園（西5丁目）',
-        intent: `旧道庁赤れんが庁舎の東正面に広がる実寸前庭と赤煉瓦門柱。アカプラからの一直線の視線（ビスタ）を受け止める緩衝緑地。`,
-        issue: `問題点: 実物の前庭左右にある池（蓮池）は冬季凍結・歩行導線シンプル化のため鏡面石畳と植栽に統合している。`
-      };
-      for (const tz of [-30, -16, 16, 30]) {
-        addTree(cx - 18, cz + tz, 1.4, true, true);
-        addTree(cx + 18, cz + tz, 1.3, false, true);
-      }
       return out;
     }
-    // i === -5, j === -3: 1:1 Life-Size Former Hokkaido Gov Office "Red Brick Hall" (61m wide x 36m deep x 33.2m dome, built hollow in interiors.js!)
     out.landmark = 'akarenga_hall';
     out.openWorld = true;
     out.reflectH = 34;
@@ -639,19 +633,19 @@ function buildCell(i, j) {
     return out;
   }
 
-  // 9. Image 4: 1:1 ODORI CYBER-PARK, 147.2m TV SPIRE & TAISHO ARCHIVE CHATEAU (j === 0, i in -9..1)
-  if (j === 0 && i >= -9 && i <= 1) {
+  // Odori Nishi 1 through 12, then the archives at the western end.
+  if (j === 0 && i >= -11 && i <= 1) {
     out.zone = ZONE.ODORI;
     if (i === 1) {
       out.kind = 'landmark';
       out.landmark = 'tv_tower';
       out.openWorld = true;
-      out.reflectH = 148;
+      out.reflectH = 144;
       out.reflectStyle = STYLE.CYBER_MAGENTA;
-      out.reflectW = 16;
+      out.reflectW = 17.5;
       return out;
     }
-    if (i === -9) {
+    if (i === -11) {
       out.kind = 'landmark';
       out.landmark = 'odori_archive';
       addBox(cx - 6, cz, 44, 74, 21, STYLE.TAISHO_STONE, {
@@ -673,16 +667,7 @@ function buildCell(i, j) {
       return out;
     }
     out.kind = 'park';
-    out.landmark = (i === -1 || i === -4 || i === -7) ? 'odori_fountain' : 'odori_promenade';
-    out.debugZoneNote = {
-      id: `odori.park.${i}`,
-      title: `大通サイバーパーク（大通西${Math.abs(i) + 1}丁目・幅120m緑地帯）`,
-      intent: `参考画像4の通り、南北の都心ビル群を幅120m×長さ1.3kmにわたって切り開く札幌最大の都市軸。噴水広場・花壇（冬は雪像基壇）・ハルニレ並木を等身大で配置し、西正面に円山・大倉山・手稲連峰を望む。`,
-      issue: `問題点: 夏季の噴水はホロリングと水柱メッシュの静的表現であり、水しぶきシェーダーアニメーションは軽量化のため省略している。`
-    };
-    if (out.landmark === 'odori_fountain') {
-      out.colliders.push({x: cx - 12, y: cz - 12, w: 24, h: 24});
-    }
+    out.landmark = 'odori_promenade';
     for (const tx of [-36, -18, 0, 18, 36]) {
       addTree(cx + tx, cz - 32, 1.35, true, i >= -3);
       addTree(cx + tx, cz + 32, 1.35, true, i >= -3);
@@ -741,53 +726,59 @@ function buildCell(i, j) {
     return out;
   }
   if (i === -1 && j === 1) {
-    out.landmark = 'odori_dept_cube';
-    addBox(cx, cz - 4, 76, 68, 54, STYLE.CYBER_CYAN, {
+    out.landmark = 'odori_store';
+    addBox(cx, cz - 4, 76, 68, 54, STYLE.GLASS_CURTAIN, {
       id: 'landmark.odori_south_dept_cube',
-      title: '大通南・屋上キューブ看板百貨店（丸井今井／パルコ系・幅76m×高54m）',
-      roofType: 'stepped', sign: true, accent: 0xff4590,
-      intent: `参考画像4の左手前（大通公園南側）に写る百貨店（丸井今井札幌本店大通館）の特徴的な「屋上広告キューブ塔屋」と大面積商業ファサードを実寸76m幅で再現。`,
-      issue: `問題点: 屋上キューブ看板のロゴ文字は抽象ネオンバンド表現にしており、文字テクスチャは貼っていない。`
+      title: '大通南・公園に面した百貨店',
+      intent: '公園への眺望を確保し、表示を低層のショーウインドーに集約。屋上と中層の広告は設けない。',
+      issue: '店舗の営業内容は架空。屋内の売場には入れない。'
     });
     return out;
   }
 
-  // 12. 1:1 TANUKIKOJI COVERED CYBER-ARCADE (j === 2, i in -4..1)
-  if (j === 2 && i >= -4 && i <= 1) {
-    out.zone = ZONE.ARCADE;
-    out.debugZoneNote = {
-      id: `arcade.tanukikoji.${i}`,
-      title: `狸小路電脳アーケード（${addr}・幅16m全天候ガラス天蓋）`,
-      intent: `札幌名物の狸小路商店街（1〜6丁目、全長約720m）を実寸幅16m・天井高14mの半透明ヴォールト天蓋アーケードとして再現。大雪でも濡れずに東西移動可能。`,
-      issue: `問題点: 天蓋ガラスは不透明メッシュ＋発光リブで表現しているため、アーケード内から真上の空は透けて見えない。`
+  // Building footprints and reflection proxies. The detailed street elevations
+  // and roofs use the same plot boundaries in south.js.
+  if ((j === 2 && i >= -5 && i <= 1) || (j === 3 && (i === -1 || i === 0))) {
+    const mass = (title,x0,x1,z0,z1,h,intent,issue,style=STYLE.GLASS_CURTAIN,y0=0) => {
+      addBox((x0+x1)/2,(z0+z1)/2,x1-x0,z1-z0,h,style,{title,intent,issue,y0});
+      out.buildings[out.buildings.length-1].south = true;
     };
-    const hN = 32 + Math.floor(r0 * 36);
-    const hS = 28 + Math.floor(r1 * 44);
-    addBox(cx - 14, cz - 26, 48, 28, hN, r2 > 0.5 ? STYLE.CYBER_MAGENTA : STYLE.CYBER_CYAN, {
-      title: `${addr} 狸小路北側商業ビルA（${hN}m）`, sign: true, accent: 0xff3b94,
-      intent: `狸小路アーケード北面を構成する実寸商業雑居ビル。1F店舗看板と上層テナント窓が密集。`
-    });
-    addBox(cx + 25, cz - 26, 26, 28, Math.round(hN * 0.76), STYLE.GLASS_CURTAIN, {
-      title: `${addr} 狸小路北側ガラス商業棟B`, sign: true, accent: 0x45f8ff,
-      intent: `アーケード北東角に非対称に並ぶモダンガラス店舗ビル。`
-    });
-    addBox(cx + 11, cz + 26, 54, 28, hS, STYLE.CYBER_MAGENTA, {
-      title: `${addr} 狸小路南側ネオン商業棟C（${hS}m）`, sign: true, accent: 0xffb83d,
-      intent: `狸小路アーケード南面を彩る飲食店・娯楽テナント複合ビル。`
-    });
-    addBox(cx - 27, cz + 26, 20, 28, Math.round(hS * 1.18), STYLE.NEO_ARCOLOGY, {
-      title: `${addr} 狸小路南西カプセルホテル塔`, sign: true, accent: 0x45f8ff,
-      intent: `細長いペンシル型近未来カプセルホテル棟を角地に差し込み非対称性を強調。`
-    });
-    addBox(cx, cz, 120, 22, 3.2, STYLE.GLASS_CURTAIN, {
-      id: `arcade.canopy.${i}`,
-      title: `${addr} 狸小路アーケード大天蓋（地上14.5m）`,
-      y0: 14.5, solid: false, accent: 0x62fbff,
-      intent: `街区と交差点を連続して覆う全天候型サイバーアーケード屋根。下を徒歩で自由に通行可能。`,
-      issue: `問題点: 交差する南北車道の上も連続天蓋が跨ぐ構造のため、背の高い大型クレーン車等は通過できない高さ設定（14.5m）。`
-    });
+    if (j === 2) {
+      const n = 2-i;
+      out.zone = ZONE.ARCADE;
+      out.debugZoneNote = {
+        id:'arcade.tanukikoji.'+i, title:'狸小路 '+n+'丁目の歩廊',
+        intent:'南北の店先を結ぶ歩廊。商店街の七街区をゲームの街路間隔に合わせた。',
+        issue:'丁目と実際の番地は一致しない。交差部では車道と市電に注意。'
+      };
+      // Central arcade axis z=300 with recessed shopfronts at ±8m.
+      for (const side of [-1,1]) {
+        const heights = [[15,20],[19,24],[27,24],[23,18],[19,16],[16,13],[10,12]][n-1];
+        const z0 = side===-1 ? 258 : 308;
+        const title = '狸小路 '+n+'丁目・'+(side===-1?'北':'南')+'店列';
+        mass(title,cx-42,cx+42,z0,z0+34,heights[side===-1?0:1],
+          '異なる間口の店舗、軒下の陳列窓、上階の作業室をひとつの通りに並べた。',
+          '入れるのは店先まで。店内の奥行きは展示窓のみ。',STYLE.CYBER_CYAN);
+      }
+    } else if (i === -1) {
+      const issue='貫通通路と屋外階段は通行可能。劇場、宿泊階と地下鉄連絡通路は外観のみ。';
+      mass('月寒通・バス待合室西棟',-101,-75,383,424,15,'待合機能と南北の貫通通路を隣接させる。',issue);
+      mass('すすきの南西角・店舗棟',-71,-18,394,424,15,'月寒通から裏通りへ歩行者が抜けられるよう西棟と分離。',issue);
+      mass('交差点に面した映画館とホテルの基壇',-101,-18,378,424,16,'地上の動線と立体広場を下層に確保し上部に劇場を載せる。',issue,STYLE.STATION_TECH,15);
+      mass('交差点南西・宿泊階',-95,-27,390,421,45,'客室階の窓列を通りの壁面から奥へ下げた。',issue,STYLE.GLASS_CURTAIN,31);
+      mass('南側路地・路面飲食店',-101,-18,432,462,13,'荷さばき側の通りを挟んで小さな飲食店が連なる。','荷さばき車両と個別店舗の内装は省略。',STYLE.CYBER_MAGENTA);
+    } else {
+      for (const [title,x0,x1,z0,z1,h] of [
+        ['角地の劇場・袖看板棟',18,53,378,412,34],
+        ['東路地の音楽ホール',59,102,378,412,22],
+        ['駅前通の飲食ビル',18,53,419,461,26],
+        ['東裏通りの食堂街',59,102,419,461,14]
+      ]) mass(title,x0,x1,z0,z1,h,'大通りに面した建物の間へ南北と東西の路地を通す。',
+        '路地を歩けるが店舗と上階の内部には入れない。',STYLE.CYBER_MAGENTA);
+    }
     return out;
   }
+
 
   // 13. 1:1 PROCEDURAL ASYMMETRIC CITY BLOCKS (87m x 87m buildable plot per 120m cell!)
   const isSusukino = j >= 3 && j <= 8 && i >= -4 && i <= 1;

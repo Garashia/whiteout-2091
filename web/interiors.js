@@ -1,3 +1,4 @@
+import {registerLandmarks} from './landmarks.js';
 import {terminalPlan} from './terminal.js';
 import {passage} from './terminal-concourse.js';
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
@@ -39,7 +40,7 @@ export const LIFTS = Object.freeze([
   {
     id: 'tv_lift',
     x: 180, z: 60, r: 3.6,
-    yBottom: 0.08, yTop: 90.45,
+    yBottom: 0.08, yTop: 90.38,
     name: '大通テレビ塔 スカイリフト',
     topLabel: '90m 展望デッキへ昇る',
     bottomLabel: '1F 大通広場へ降りる',
@@ -83,7 +84,7 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
   {
     id: 'akarenga_hall',
     name: '赤れんが庁舎・明治大広間',
-    short: '赤れんが庁舎 (61m実寸)',
+    short: '赤れんが庁舎 正玄関',
     tag: '明治建築 1F/2F',
     sub: 'アカプラ正面アーチから徒歩入館',
     x: -528, y: 0.08, z: -300, yaw: 1.57, pitch: 0.07
@@ -101,8 +102,8 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
     name: '大通テレビ塔・90m展望デッキ',
     short: 'テレビ塔 90m',
     tag: '展望 +90.4m',
-    sub: '全長1.3km大通公園と西山連峰を一望',
-    x: 180, y: 90.45, z: 65, yaw: 1.57, pitch: -0.05
+    sub: '大通公園の軸と西の山並みを一望',
+    x: 180, y: 90.38, z: 65, yaw: 1.57, pitch: -0.05
   },
   {
     id: 'brewery_hall',
@@ -121,10 +122,10 @@ export const CUTAWAY_ZONES = Object.freeze([
   {id: 'jr_lobby_1f',       name: '駅ビル1F ガラスロビー',          minX: 120,  maxX: 224, minZ: -704, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x67f8ff},
   {id: 'jr_skylobby_38f',   name: 'JRモノリス・38F展望スカイロビー', minX: 153,  maxX: 207, minZ: -684, maxZ: -636, minY: 150.0, maxY: 165.0, floorY: 152.0, accent: 0x67f8ff},
   {id: 'akarenga_hall',     name: '旧道庁・赤れんが庁舎 明治大広間', minX: -559, maxX: -521, minZ: -331, maxZ: -269, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffc675},
-  {id: 'clock_tower',       name: '電脳時計台・明治演武ホール',       minX: 149,  maxX: 167, minZ: -195, maxZ: -165, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
+  {id: 'clock_tower',       name: '札幌市時計台・旧演武場', minX: 149, maxX: 174, minZ: -190, maxZ: -170, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
   {id: 'brewery_hall',      name: '開拓赤煉瓦・量子ビヤホール',       minX: 626,  maxX: 674, minZ: -449, maxZ: -391, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffa947},
   {id: 'taisho_hall',       name: '豊平大正公会堂・電脳交響ホール',   minX: -328, maxX: -272, minZ: 638,  maxZ: 682,  minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0x8efaff},
-  {id: 'tv_deck_90m',       name: '大通テレビ塔・90m展望デッキ',      minX: 169.5, maxX: 190.5, minZ: 49.5, maxZ: 70.5, minY: 89.0, maxY: 98.0, floorY: 90.4, accent: 0xff4593}
+  {id: 'tv_deck_90m',       name: '大通テレビ塔・90m展望デッキ',      minX: 169.5, maxX: 190.5, minZ: 49.5, maxZ: 70.5, minY: 89.0, maxY: 98.0, floorY: 90.38, accent: 0xff4593}
 ]);
 
 function buildOpenWorld(stationCfg) {
@@ -308,89 +309,8 @@ function buildOpenWorld(stationCfg) {
   });
 
   // -------------------------------------------------------------------------
-  // D. 1:1 旧北海道庁旧本庁舎「赤れんが庁舎」 (cx = -540, cz = -300, 実寸 36m E-W × 61m N-S × ドーム高33.2m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = -540, cz = -300, w = 36, d = 61, H = 19.5, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x3b2220);
-    // Grand red velvet imperial carpet runner
-    box(cx + 3, 0.09, cz, 26, 0.04, 6.8, 0x9e1f2c);
-    box(cx + 3, 0.085, cz, 26.6, 0.03, 7.5, 0xe2b96f);
+  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,note,label});
 
-    texBox(cx - w * 0.5, H * 0.5, cz, th, H, d, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    wallWithDoor(cx + w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 7.2, 5.4);
-
-    // Classical white Corinthian columns & warm chandeliers inside 61m-wide Grand Hall
-    for (const tz of [-21, -11, 11, 21]) {
-      dome(cx - 7.5, 6.2, cz + tz, 0.9, 12.4, 0.9, 0xeeeae0, true);
-      dome(cx + 8.5, 6.2, cz + tz, 0.9, 12.4, 0.9, 0xeeeae0, true);
-      dome(cx, 15.6, cz + tz, 1.3, 0.95, 1.3, 0xffd084);
-    }
-
-    // Centerpiece: Hokkaido 2091 Holographic Topographic Globe
-    dome(cx + 1.5, 0.85, cz, 3.2, 1.7, 3.2, 0x4f2422, true);
-    ring(cx + 1.5, 1.85, cz, 3.6, 0x48e5c2);
-    ring(cx + 1.5, 3.4, cz, 2.5, 0x62fbff);
-    box(cx + 1.5, 2.9, cz, 2.8, 0.3, 2.8, 0x48e5c2, false, 0.25, 0.78, 0.15);
-    label(cx + 1.5, cz, '北海道2091ホロ地球儀', '#48e5c2', -1, 16);
-
-    // Walkable Grand Imperial Staircase rising to 2F Mezzanine Gallery (y = 5.2m)
-    addSlab(cx - 11.5, cz, 9.6, 52, 5.2);
-    box(cx - 11.5, 4.95, cz, 9.6, 0.5, 52, 0x5c3224);
-    box(cx - 6.7, 5.85, cz, 0.38, 1.1, 52, 0xe0ba73, true);
-    addRamp(cx - 6.7, cx + 6.5, cz + 14.0, cz + 19.2, 5.2, 0.08, 'x');
-    drawSteps(cx - 6.7, cx + 6.5, cz + 14.0, cz + 19.2, 5.2, 0.08, 18, 0x9e1f2c, 0x633626);
-    label(cx - 11.5, cz - 12, '2F 明治記念回廊 (+5.2m)', '#ffd280', -1, 16);
-
-    // Pitched slate roof, projecting East pediment & Iconic 33.2m Verdigris-Copper Octagonal Dome!
-    roof(cx, H + 4.2, cz, w + 1.8, 8.4, d + 1.8, 0x2c374b);
-    roof(cx + w * 0.5 + 2.0, H + 2.4, cz, 7.2, 5.8, 15.6, 0x3b8f78);
-    dome(cx + 1.5, H + 5.2, cz, 5.4, 6.2, 5.4, 0x7e2f28);
-    dome(cx + 1.5, H + 10.4, cz, 4.9, 5.2, 4.9, 0x46b094);
-    dome(cx + 1.5, H + 13.8, cz, 2.2, 2.8, 2.2, 0xeae6dc);
-    box(cx + 1.5, H + 18.2, cz, 0.28, 6.6, 0.28, 0xffffff);
-    box(cx + 2.7, H + 20.6, cz, 2.2, 1.3, 0.14, 0x3df5ff);
-
-    note('landmark.akarenga_hall', `北海道庁旧本庁舎「赤れんが庁舎」（実寸：間口61m×奥行36m×ドーム頂部33.2m）`, '北3条アカプラ・赤れんが庁舎',
-      cx, 16.5, cz, w + 4, 34, d + 2,
-      `1888年（明治21年）築のアメリカ風ネオ・バロック様式赤煉瓦庁舎を実物寸法（南北幅61m・東西奥行36m・八角緑青ドーム高約33m）で等身大再現。北3条通（アカプラ）の鏡面軸線のアイストップとなり、東正面アーチから1F大広間・赤絨毯階段・2F回廊までシームレスに徒歩入館可能。`,
-      `問題点: 屋根裏の八角ドーム木骨トラス内部や地下文書庫までは開放しておらず、外壁の微細なレリーフ装飾はプロシージャル赤煉瓦アトラスで表現している。`);
-  }
-
-  // -------------------------------------------------------------------------
-  // E. 1:1 電脳時計台・旧札幌農学校演武場 (cx = 158, cz = -180, 実寸 18m × 30m × 鐘楼高21.5m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = 158, cz = -180, w = 18, d = 30, H = 10.8, th = 1.2;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x3d3832);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.TAISHO_STONE, 5.2, 4.2);
-
-    dome(cx + 2.0, 2.4, cz - 7, 1.9, 4.8, 1.9, 0x263f59, true);
-    ring(cx + 2.0, 3.6, cz - 7, 2.4, 0x56f7ff);
-    box(cx, 1.1, cz + 7, 7.6, 1.2, 2.0, 0x523928, true);
-    box(cx, 2.0, cz + 7, 7.2, 0.25, 1.6, 0xffd285);
-    label(cx, cz, '時計台 演武ホール (実寸)', '#56f7ff', -1, 14);
-
-    roof(cx, H + 3.0, cz, w + 1.4, 6.0, d + 1.4, 0x9b2f34);
-    texBox(cx - 2.5, H + 5.2, cz - 9.2, 6.4, 10.4, 6.4, STYLE.TAISHO_STONE, false);
-    roof(cx - 2.5, H + 12.6, cz - 9.2, 7.2, 4.8, 7.2, 0x9b2f34);
-    box(cx - 2.5, H + 7.4, cz - 9.2, 6.8, 2.6, 2.6, 0x62fbff);
-    box(cx - 2.5, H + 7.4, cz - 9.2, 2.6, 2.6, 6.8, 0x62fbff);
-
-    note('landmark.clock_tower', `旧札幌農学校演武場「電脳時計台」（実寸：幅18m×奥行30m×鐘楼高21.5m）`, '北1条・電脳時計台街区',
-      cx, 11, cz, w + 2, 22, d + 2,
-      `1878年（明治11年）築の札幌時計台をほぼ1:1実寸（実物約13.5m×28.5m×高19.8m）で再現。周囲の68m〜130m級ガラスオフィスビル群に囲まれて小さく佇む「札幌らしいリアルなスケール感」を意図的に忠実再現し、西側入口から館内演武ホールへ徒歩入館可能。`,
-      `問題点: 等身大で忠実に作った結果、実物の札幌時計台と同様に「周囲の超高層ビルに比べて意外と小さく見つけにくい」という現象まで再現されている（笑）。2F講堂ベンチ階への木造階段は未接続。`);
-  }
-
-  // -------------------------------------------------------------------------
   // F. 1:1 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 650, cz = -420, 48m × 58m × 煙突54m!)
   // -------------------------------------------------------------------------
   {
@@ -461,53 +381,19 @@ function buildOpenWorld(stationCfg) {
   }
 
   // -------------------------------------------------------------------------
-  // H. 1:1 大通2091電脳テレビ塔 & 90.4m展望スカイデッキ (cx = 180, cz = 60, 実寸高 147.2m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = 180, cz = 60;
-    for (let lv = 0; lv < 7; lv++) {
-      const yL = 6.5 + lv * 12;
-      const spread = 14.0 - lv * 1.15; // 28m base span tapering realistically to 12m waist!
-      const col = lv % 2 === 0 ? 0xe62e49 : 0xd9e8fa;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        box(cx + sx * spread, yL, cz + sz * spread, 2.2, 12.6, 2.2, col, lv === 0);
-      }
-      if (lv > 0 && lv < 6) box(cx, yL + 5.5, cz, spread * 2.08, 0.95, spread * 2.08, 0x26395e);
-    }
-    const dy = 90.4; // Exact real-world Sapporo TV Tower observation deck height (90.38m)!
-    addSlab(cx, cz, 20, 20, dy);
-    box(cx, dy - 0.4, cz, 20.6, 0.8, 20.6, 0x162445);
-    box(cx, dy - 1.4, cz, 21.0, 1.2, 21.0, 0x4efaff);
-    box(cx, 82.0, cz, 12.5, 4.6, 12.5, 0xffbe42); // Digital clock section at 65-82m
-
-    for (const side of [-1, 1]) {
-      box(cx + side * 9.8, dy + 0.55, cz, 0.38, 1.1, 20, 0x3b638f, true);
-      box(cx, dy + 0.55, cz + side * 9.8, 20, 1.1, 0.38, 0x3b638f, true);
-      box(cx + side * 9.8, dy + 1.14, cz, 0.44, 0.14, 20.2, 0xff4593);
-      box(cx, dy + 1.14, cz + side * 9.8, 20.2, 0.14, 0.44, 0xff4593);
-    }
-    ring(cx, 0.35, cz, 3.6, 0xff4593);
-    ring(cx, 2.5, cz, 3.3, 0xffd76e);
-    ring(cx, dy + 2.0, cz, 3.3, 0xff4593);
-    box(cx, dy + 6.4, cz, 17.5, 0.9, 17.5, 0x1c2f54);
-    for (const sx of [-8.2, 8.2]) for (const sz of [-8.2, 8.2]) {
-      box(cx + sx, dy + 3.2, cz + sz, 0.55, 6.4, 0.55, 0x7aa4cc);
-    }
-    // Upper antenna spire rising cleanly to exact 147.2m summit!
-    for (let a = 0; a < 5; a++) {
-      box(cx, dy + 11.8 + a * 10.0, cz, 3.4 - a * 0.52, 10.0, 3.4 - a * 0.52, a % 2 === 0 ? 0xee2e45 : 0xf5faff);
-    }
-    ring(cx, dy + 7.4, cz, 11.2, 0xff3b94);
-    label(cx, cz, 'さっぽろ電脳テレビ塔 (147.2m実寸)', '#ff7ab8', -1, 105);
-
-    note('landmark.tv_tower', `大通2091電脳テレビ塔＆地上90.4m展望スカイデッキ（実寸総高147.2m・脚間28m）`, '大通サイバーパーク',
-      cx, 73.6, cz, 28, 147.2, 28,
-      `実物のさっぽろテレビ塔（総高147.2m・展望台高さ90.38m）を1:1実寸で再現。大通公園東端（西1丁目）に立ち、足元の4本脚広場を自由に通り抜けられるほか、中央スカイリフト（Eキー）で地上90.4m展望デッキへリアルタイム昇降し、西へ1.3km伸びる大通公園と円山・手稲連峰を一望できる。`,
-      `問題点: 実物の3Fスカイラウンジ（高さ約23mの中間基壇）は視界抜け優先で省略し、電光時計ボックスの時刻数字は発光カラーブロック表現としている。`);
-  }
-
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
-  return {terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  // Put each obstacle in every sector touched by its footprint. Rebuilt
+  // with the terminal plan, so edits never retain a stale collision index.
+  const sectors = new Map();
+  for (const c of colliders) {
+    for(let i=Math.floor((c.x-c.w/2)/32); i<=Math.floor((c.x+c.w/2)/32); i++)
+      for(let j=Math.floor((c.z-c.d/2)/32); j<=Math.floor((c.z+c.d/2)/32); j++) {
+        const key=i*1024+j;
+        if (!sectors.has(key)) sectors.set(key,[]);
+        sectors.get(key).push(c);
+      }
+  }
+  return {sectors, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -539,9 +425,10 @@ export function queryLocationZone(x, y, z) {
     return {id: 'chikaho', name: '地下歩行空間 チ・カ・ホ', floorTag: 'B1F', isUnderground: true, isIndoors: true, minX: CHIKAHO_MIN_X, maxX: CHIKAHO_MAX_X, minZ: CHIKAHO_MIN_Z, maxZ: CHIKAHO_MAX_Z};
   }
   for (const cz of CUTAWAY_ZONES) {
+    if (cz.id==='clock_tower' && x>157.484 && Math.abs(z+180)>6.06) continue;
     if (x >= cz.minX && x <= cz.maxX && z >= cz.minZ && z <= cz.maxZ && y >= cz.minY && y <= cz.maxY) {
-      const fTag = cz.floorY > 120 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && cz.id === 'akarenga_hall' ? '2F' : '1F');
-      return {...cz, floorTag: fTag, isUnderground: false, isIndoors: cz.id !== 'tv_deck_90m'};
+      const fTag = cz.floorY > 120 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && ['akarenga_hall','clock_tower'].includes(cz.id) ? '2F' : '1F');
+      return {...cz, floorTag: fTag, isUnderground: false, isIndoors: true};
     }
   }
   return null;
@@ -595,10 +482,15 @@ function isClear3D(x, y, z, radius = 0.65) {
   const yLo = y + 0.38, yHi = y + 1.68;
 
   const ow = getOpenWorld();
-  for (const c of ow.colliders) {
-    if (yHi < c.yMin || yLo > c.yMax || Math.abs(x-c.x)>c.w*.5+radius || Math.abs(z-c.z)>c.d*.5+radius) continue;
-    if (overlaps(foot, {x: c.x - c.w * 0.5, y: c.z - c.d * 0.5, w: c.w, h: c.d})) return false;
-  }
+  for (let i=Math.floor((x-radius)/32);i<=Math.floor((x+radius)/32);i++)
+    for (let j=Math.floor((z-radius)/32);j<=Math.floor((z+radius)/32);j++) {
+      const sector=ow.sectors.get(i*1024+j);
+      if(!sector) continue;
+      for (const c of sector) {
+        if (yHi >= c.yMin && yLo <= c.yMax &&
+            Math.abs(x-c.x)<c.w*.5+radius && Math.abs(z-c.z)<c.d*.5+radius) return false;
+      }
+    }
 
   if (y > -1.0 && y < 140) {
     const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);

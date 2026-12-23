@@ -18,7 +18,13 @@ Winter snow deepens over one minute. Look for drifts at the curb, wet wheel trac
 
 Start in third person outside the station. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.
 
-Open **都市図** for 10 outdoor landmarks and 15 more destinations, including the station, arcade and tram. The four shortcuts at the top fit a phone screen.
+Open **都市図** for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. The top row offers nine shortcuts.
+
+### Walking the city centre
+
+Explore the fountains and rose garden in [Odori Park](https://garashia.github.io/whiteout-2091/?spot=odori), then ride the TV tower lift for a view along the park. Follow [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki) to the tram tracks and walk south to the stairs on the southwest corner of [Susukino](https://garashia.github.io/whiteout-2091/?spot=susukino). Both the [Red Brick Office](https://garashia.github.io/whiteout-2091/?spot=akarenga) and [Clock Tower](https://garashia.github.io/whiteout-2091/?spot=clock) have walkable stairs to the second floor.
+
+Use **課題** to show object comments while walking. Tap a bubble to expand it or tap again to collapse. Save changes in **デバッグ** and choose **地図で読む** to read the selected comment in the world. [Try the Clock Tower with comments](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [References, adaptations and route tests in Japanese](docs/neo-sapporo.md)
 
 ### From the shops to the trains
 
@@ -36,7 +42,7 @@ Two 236 m island platforms serve the four tracks on 3F. Walk through an open pla
 
 ### Streetcar loop
 
-Watch a departure from [Ekimae-dori Kita](https://garashia.github.io/whiteout-2091/?spot=tram_station) towards [Susukino](docs/screenshots/susukino.jpg). Three streetcars run in both directions around a fictional double-track loop, stopping for six seconds at each of ten stops. Look for the pink route and moving dots on the map. Car bodies push pedestrians clear. View-dependent [cabin interiors](docs/screenshots/cabin.jpg) are visible through the windows. Streetcar boarding and traffic signal control are not implemented.
+Watch a departure from [Ekimae-dori Kita](https://garashia.github.io/whiteout-2091/?spot=tram_station) towards [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki). Three streetcars run in both directions around a fictional double-track loop, stopping for six seconds at each of ten stops. Look for the pink route and moving dots on the map. Car bodies push pedestrians clear. View-dependent [cabin interiors](docs/screenshots/cabin.jpg) are visible through the windows. Streetcar boarding and traffic signal control are not implemented.
 
 ![Streetcar beside a glass windbreak at the first stop](docs/screenshots/tram.jpg)
 
@@ -55,6 +61,7 @@ The map and timetable are fictional. Design references include [JR Hokkaido’s 
 | Lift or return to platform | E | Context button |
 | Morning / night and seasons | T and G | Time and season buttons |
 | Station and train editor | N | 駅・列車編集 |
+| Show issue comments in 3D | I | 課題 |
 | Inspect objects and add notes | B | デバッグ |
 
 Station settings and debug notes use browser storage. Export comments as JSON from the debug panel before clearing site data.

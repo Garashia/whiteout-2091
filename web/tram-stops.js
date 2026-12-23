@@ -4,7 +4,7 @@ import {TRAM_STOPS} from './tram-loop.js';
 
 const names = {
   '駅前通北':'Ekimae-dori Kita', '時計台通':'Tokeidai-dori', '大通公園':'Odori Park',
-  '薄野':'Susukino', '南三条東':'Minami 3-jo Higashi', '創成川南':'Soseigawa Minami',
+  '狸小路':'Tanukikoji', '南三条東':'Minami 3-jo Higashi', '創成川南':'Soseigawa Minami',
   '創成川公園':'Soseigawa Park', '北一条東':'Kita 1-jo Higashi', '駅東口':'Station East',
   '北四条東':'Kita 4-jo Higashi'
 };

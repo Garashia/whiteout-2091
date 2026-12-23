@@ -21,16 +21,17 @@ function fixtures(i,j,put) {
   const x=i*CELL, z=j*CELL;
   const c=getCell(i,j);
   if (c.zone===ZONE.FOREST || c.zone===ZONE.STATION || c.kind==='forest') return;
+  const through = (j===2 && i>=-5 && i<=2) || (j===-3 && i>=-4 && i<=-1);
   const side=(i+j)%2===0?1:-1;
   put('Signal',x-9.46,z+15.3,0);
   put('Signal',x+9.46,z-15.3,FULL);
   for (const s of [-1,1]) {
     for (const offset of [26,61,94]) {
-      put('Lamp',x+9.46*s,z+offset,-s*HALF);
+      if(!through || offset!==61)put('Lamp',x+9.46*s,z+offset,-s*HALF);
       put('Lamp',x+offset,z+9.46*s,s>0?FULL:0);
     }
   }
-  if (i!==0 && (i+j)%2===0) put('Shelter',x+side*14.8,z+57,-side*HALF);
+  if (!through && i!==0 && (i+j)%2===0) put('Shelter',x+side*14.8,z+57,-side*HALF);
   if (i!==0 || (j!==-3 && j!==-1)) put('Vendor',x+side*15.82,z+76,-side*HALF);
 }
 const extents={Lamp:[.22,.22],Signal:[.22,.22],Vendor:[.57,.455],Shelter:[2.4,.91]};
@@ -251,7 +252,7 @@ export function installDistrict(T,scene,player,trams,snow) {
       }
       if(cell.openWorld||cell.zone===ZONE.FOREST)continue;
       for(const b of cell.buildings){
-        if(b.y0!==0||b.h<5||b.style>=STYLE.MEIJI_BRICK)continue;
+        if(b.south||b.y0!==0||b.h<5||b.style>=STYLE.MEIJI_BRICK)continue;
         const sx=b.x<cell.cx?-1:1,sz=b.z<cell.cz?-1:1;
         const seed=Math.floor(b.x*3+b.z*11)+i+3*j;
         if(Math.abs(b.x-cell.cx)+b.w/2>29)

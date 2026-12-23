@@ -85,7 +85,27 @@ try {
       check(t.scene.getObjectByName('WinterTree').count===0,'Seasonal culling');
       check(t.debugInspector.enabled,'Debug panel');
       tap('debugBtn');
-      check(document.querySelectorAll('#spots button, #interiors button').length===25,'Atlas stops');
+      check(document.querySelectorAll('#spots button, #interiors button').length===26,'Atlas stops');
+      const inspector=t.debugInspector;
+      check(inspector.catalog.filter(n=>n.id.startsWith('tanuki.shop.')).length===134,'Storefront notes');
+      tap('issuesBtn');
+      for(const [id,layer] of [['odori','Odori and Aka-renga'],['tanuki','Tanukikoji and Susukino'],
+          ['susukino','Tanukikoji and Susukino'],['akarenga','Odori and Aka-renga'],['clock','Clock hall']]){
+        tap('map');
+        document.querySelector('[data-spot="'+id+'"]').click();
+        t.update(1/60);t.render();
+        check(t.scene.getObjectByName(layer)?.visible && !inspector.enabled,'Location '+id);
+        check(inspector.pins.size>0,'Walk comments '+id);
+      }
+      const pin=inspector.pins.get('landmark.clock_tower');
+      check(pin,'Clock hall comment');
+      pin.click();t.render();
+      check(pin.isConnected && pin.getAttribute('aria-expanded')==='true','Stable expanded pin');
+      check(pin.lastElementChild.textContent===inspector.byId.get(pin.dataset.dbgId).issue,'Full issue');
+      pin.click();t.render();
+      check(pin.getAttribute('aria-expanded')==='false','Collapse comment');
+      tap('issuesBtn');t.render();
+      check(!inspector.pins.size && document.getElementById('debugOverlay').hidden,'Hide walk comments');
       for(const [id,x,y,z] of [['station_gates',0,.08,-661],['station_platform',0,16.5,-743],
           ['arcade_east',31.1,-6,-169],['tram_station',7.8,0,-410]]){
         tap('map');t.update(1/60);t.render();

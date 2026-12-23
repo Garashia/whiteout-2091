@@ -3,7 +3,7 @@ import {passage} from './terminal-concourse.js';
 // Carol Canvas 2D Continuous Open-World Urban Blueprint Minimap & Automatic X-Ray Cutaway Radar
 import {Camera, Particles, clamp} from './engine.js';
 import {CELL, HALF_GRID, STYLE, ZONE, PLACES, getCell, isWalkable} from './map.js';
-import {CHIKAHO_HOLES, OPEN_INTERIOR_SPOTS, LIFTS, getOpenWorld, queryLocationZone} from './interiors.js';
+import {CHIKAHO_HOLES, OPEN_INTERIOR_SPOTS, LIFTS, getOpenWorld, isClearHorizontal, queryLocationZone} from './interiors.js';
 import {TRACK_Z, loadStationConfig} from './station.js';
 
 const PX_PER_M_MINI = 0.095;
@@ -184,7 +184,7 @@ export class CityRadar {
         for (let a = 0; a < 8; a++) {
           const ang = (a / 8) * Math.PI * 2;
           const tx = wx + Math.cos(ang) * r, tz = wz + Math.sin(ang) * r;
-          if (isWalkable(tx, tz, 1.0)) {
+          if (isWalkable(tx, tz, 1.0) && isClearHorizontal(tx,0,tz,.7)) {
             this.onTeleport(tx, tz, null, null, 0);
             return;
           }
@@ -432,7 +432,7 @@ export class CityRadar {
       const label = p.name.replace(/・.*/, '');
       const tw = g.measureText(label).width;
       const lx = clamp(ux + 8, 6, W - tw - 10);
-      const ly = clamp(uy - 9, 12, H - 12);
+      const ly = clamp(uy + (p.id==='susukino'?11:-9), 12, H - 12);
       g.fillStyle = this.morning ? 'rgba(10,22,48,0.82)' : 'rgba(6,13,34,0.84)';
       g.fillRect(lx - 3, ly - 8, tw + 6, 15);
       g.fillStyle = active ? '#ffffff' : (heritage ? '#ffd28a' : '#9ffbff');

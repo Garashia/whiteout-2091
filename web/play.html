@@ -34,19 +34,21 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 /* 3D World-to-Screen Floating Debug Comment Pins */
 #debugOverlay{inset:0;pointer-events:none;overflow:hidden;z-index:9}
 #debugOverlay[hidden]{display:none}
-.dbg-pin{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;max-width:255px;text-align:left;padding:5px 8px;border-radius:8px;background:#051026e8;border:1px solid #53f6ff8c;color:#e9f7ff;box-shadow:0 4px 16px #000c;display:flex;flex-direction:column;gap:2px;font:600 10.5px/1.32 system-ui,-apple-system,sans-serif;backdrop-filter:blur(5px)}
-.dbg-pin::after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);border:5px solid transparent;border-top-color:#53f6ffaa}
-.dbg-pin:hover{background:#0b2149f5;border-color:#fff}
-.dbg-pin.selected{border:1.5px solid #ffd76e;background:#0d234cf7;box-shadow:0 0 0 2px #ffd76e44,0 6px 20px #000e;z-index:3}
-.dbg-pin.selected::after{border-top-color:#ffd76e}
-.dbg-pin.edited{border-color:#ffcf4a}
-.dbg-pin-head{display:flex;align-items:center;gap:4px;font-size:10.5px}
-.dbg-pin-area{background:#3ef8ff2b;color:#7ffaff;border:1px solid #3ef8ff66;padding:0 4px;border-radius:4px;font:700 9px monospace;white-space:nowrap}
-.dbg-pin-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
-.dbg-pin-head em{font:700 9.5px monospace;color:#9cc8eb;font-style:normal}
-.dbg-pin-intent{color:#bfe9ff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.dbg-pin-issue{color:#ffb49a;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:10px}
-
+.dbg-pin.detached::before,.dbg-pin.detached::after{display:none}
+@media(max-width:560px){body:has(#debugOverlay:not([hidden])) #radarWrap{display:none}}
+#issuesBtn[aria-pressed=true]{color:#201a0e;background:#ffcf76;border-color:#ffcf76}
+.dbg-pin{position:absolute;pointer-events:auto;text-align:left;padding:8px 10px;border-radius:8px;background:#08172bf2;border:1px solid #9ec5dc88;color:white;box-shadow:0 3px 10px #0006;display:flex;flex-direction:column;gap:4px;font:500 12px/1.45 system-ui}
+.dbg-pin::after{content:"";position:absolute;top:100%;left:var(--tip);height:var(--stem);border-left:1px solid #ffd584}
+.dbg-pin::before{content:"";position:absolute;left:calc(var(--tip) - 3px);top:calc(100% + var(--stem) - 2px);width:6px;height:6px;border-radius:50%;background:#ffd584;box-shadow:0 0 0 2px #08172bc9}
+.dbg-pin:hover,.dbg-pin.selected{background:#0d2039;border-color:#ffd584;color:white}
+.dbg-pin-head{display:flex;flex-shrink:0;align-items:baseline;gap:6px;font-size:12px;width:100%}
+.dbg-pin-head span{color:#ffcc84;white-space:nowrap;font-weight:bold;font-size:11px}
+.dbg-pin-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dbg-pin-head em{font:11px monospace;color:#a9c6df}
+.dbg-pin-issue{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#f2f4fb;overflow-wrap:anywhere}
+.dbg-pin.selected .dbg-pin-head b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dbg-pin.selected .dbg-pin-issue{display:block;min-height:0;overflow-y:auto;white-space:pre-wrap;touch-action:pan-y;overscroll-behavior:contain;font-size:13px;user-select:text}
+body[data-portrait] #debugOverlay{display:none}
 /* 3D Debug Mode Inspector & All-Areas Comment Editor Drawer */
 #debugPanel{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(435px,95vw);background:#050f24f5;border:1px solid #4ef8ff99;border-radius:14px;padding:12px 13px;overflow-y:auto;z-index:18;backdrop-filter:blur(14px);box-shadow:0 12px 38px #000c;touch-action:pan-y;font-weight:600}
 #debugPanel[hidden]{display:none}
@@ -175,6 +177,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
 <header><small>SAPPORO 1:1 OPEN WORLD / 2091</small><h1 id="zone">ネオ札幌超電導駅</h1><small id="pos"></small></header>
 <div id="radarWrap" title="広域都市ブループリントを開く (M)"><canvas id="radar" width="144" height="144"></canvas><span>CAROL 1:1</span></div>
 <nav>
+  <button id="issuesBtn" aria-pressed="false" title="散策中に課題を表示。吹き出しで全文を開く (I)">課題</button>
   <button id="debugBtn" title="全エリア・オブジェクトの意図＆問題点デバッグモード (B)">🔍 デバッグ</button>
   <button id="editBtn" title="ネオ札幌駅・列車をリアルタイム編集 (N)">🛠️ 駅・列車編集</button>
   <button id="time" title="朝 / 夜を切替 (T)">🌙 夜</button>
@@ -196,12 +199,13 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
       <h3>🔍 3Dオブジェクト意図・問題点デバッグ</h3>
       <div id="dbgStats">全エリア読み込み中…</div>
     </div>
+    <button type="button" id="dbgWalk">地図で読む</button>
     <button id="dbgCloseBtn" style="padding:4px 9px;font-size:12px">×</button>
   </div>
 
   <div class="dbg-toggles">
-    <label><input id="dbgTogglePins" type="checkbox" checked> 3D空間ピン表示</label>
-    <label><input id="dbgToggleBounds" type="checkbox" checked> 実寸バウンディング枠</label>
+    <label><input id="dbgTogglePins" type="checkbox" checked> 課題の吹き出し</label>
+    <label><input id="dbgToggleBounds" type="checkbox" checked> 対象の範囲</label>
     <span style="color:#8ec4ea;font-size:10px">※3D画面クリックで直接選択</span>
   </div>
 
@@ -316,7 +320,12 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
       <div><small>CAROL ENGINE • SAPPORO 2091 1:1 HUMAN-SCALE OPEN WORLD</small><h2>広域都市ブループリント ＆ 立体フロア移動</h2></div>
       <button id="back">散策に戻る (ESC)</button>
     </div>
-    <div id="express" role="group" aria-label="駅・地下街・市電へ移動">
+    <div id="express" role="group" aria-label="主な行き先">
+      <button data-spot="odori">大通公園</button>
+      <button data-spot="tanuki">狸小路</button>
+      <button data-spot="susukino">すすきの</button>
+      <button data-spot="akarenga">赤れんが</button>
+      <button data-spot="clock">時計台</button>
       <button data-spot="station_gates">中央改札</button>
       <button data-spot="station_platform">3Fホーム</button>
       <button data-spot="arcade_east">北一条地下街</button>
