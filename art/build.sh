@@ -17,20 +17,14 @@ blender=${BLENDER:-blender}
 work=$(mktemp -d "${TMPDIR:-/tmp}/whiteout.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{art,web/assets}
-cp "$art"/*.py "$art"/relay-fit.json "$art"/mio-face.json "$work/art/"
-if [[ -n ${MIO_FACE:-} ]]; then
-  cp -- "$MIO_FACE" "$work/art/mio-face.json"
-fi
-python3 "$work/art/face_spec.py" >/dev/null
+cp "$art"/*.py "$work/art/"
 run_blender() {
   "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 "$@"
 }
 python3 "$work/art/tram_texture.py" "$work/s06.jpg"
 run_blender -P "$work/art/tram.py" -- "$work/s06.jpg" "$work/tram.blend"
 run_blender -P "$work/art/architecture.py" -- "$work/architecture.blend"
-for model in street courier; do
-  run_blender -P "$work/art/$model.py" -- --blend "$work/$model.blend"
-done
+run_blender -P "$work/art/street.py" -- --blend "$work/street.blend"
 rm "$work/s06.jpg"
 
 # Reopen the saved documents after removing all standalone generated textures.
@@ -41,7 +35,7 @@ from pathlib import Path
 import bpy
 
 root = Path(__file__).resolve().parent
-for name in ("architecture", "courier", "street", "tram"):
+for name in ("architecture", "street", "tram"):
     bpy.ops.wm.open_mainfile(filepath=str(root / (name + ".blend")), load_ui=False)
     images = [im for im in bpy.data.images if im.source == "FILE" and im.users]
     if not images or not all(im.packed_file and im.packed_file.size for im in images):
@@ -70,4 +64,4 @@ PY
 run_blender -P "$work/verify.py"
 mkdir -p -- "$output"
 cp "$work"/*.blend "$work"/web/assets/*.glb "$output/"
-echo "Built four Blender documents and four GLBs in $output"
+echo "Built three Blender documents and three GLBs in $output"

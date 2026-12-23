@@ -1234,7 +1234,7 @@ export function start() {
     vertexShader: `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img; uniform bool lite, portrait; uniform float night;
       void main(){
-        // Opaque courier fragments tag the otherwise unused target alpha. This
+        // Opaque avatar fragments tag the otherwise unused target alpha. This
         // keeps white silk, skin and snow-lit hair out of the neon bloom pass.
         vec4 src = texture2D(img, v);
         vec3 col = src.rgb;
@@ -1275,8 +1275,8 @@ export function start() {
       }`
   })));
 
-  // Portrait mode renders only the courier at high resolution. An opaque
-  // black clear and toon.js' zero-alpha ink give inverse coverage after the
+  // Portrait mode renders only the avatar at high resolution. An opaque
+  // black clear and avatar.js' zero-alpha output give inverse coverage after the
   // multisample resolve. Composite in linear light, keeping partial pixels
   // along eyelashes, fine hair and the silhouette instead of clipping them.
   const portraitPost = new T.Scene();
@@ -1957,7 +1957,7 @@ export function start() {
     }
     if (paused) return;
 
-    if (portrait && !portraitBuffer && player.getObjectByName('RelayHead')) {
+    if (portrait && !portraitBuffer && player.userData.avatarReady) {
       const samples = Math.min(renderer.capabilities.maxSamples, 4);
       portraitBuffer = new T.WebGLRenderTarget(1, 1, {samples});
       subject.value = portraitBuffer.texture;
@@ -2012,7 +2012,7 @@ export function start() {
     let fov = portrait ? 30 : (dist > 0.95 ? 56 : 70);
 
     if (dist > 0.95) {
-      // True spherical orbit camera around Mio's upper chest/shoulder focus so pitching up/down always keeps Mio framed!
+      // True spherical orbit camera around Shibu's upper chest/shoulder focus so pitching up/down always keeps Shibu framed!
       const focusY = state.y + 1.38;
       const camHoriz = dist * Math.cos(orbitPitch);
       const rawCamY = focusY - dist * Math.sin(orbitPitch);

@@ -1,7 +1,0 @@
-{
-  "jaw": {"width": 0.974},
-  "eyes": {"inner": 16.0, "width": 45.8, "rise": 3.9, "height": 1.035, "iris": 1.018},
-  "brows": {"offset": -0.8, "arch": 5.0, "thickness": 3.75},
-  "nose": {"bridge": 0.93, "tip": 0.91},
-  "mouth": {"width": 41.0, "corners": 2.1, "fullness": 0.94}
-}

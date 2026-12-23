@@ -6,23 +6,17 @@
 
 Explore a fictional Sapporo at street level. Follow the illuminated winter trees to the station, take the stairs into the Chikaho underground walkway, or catch the last light above Odori Park. There are no missions or time limits.
 
-## Meet Mio, the winter courier
+## VRoid avatar
 
-![In-game portrait of Mio against the lights of Susukino](docs/screenshots/mio.jpg)
+Explore as pixiv’s [Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1, CC0). Press **C** or tap **人物** to orbit the character. Drag vertically to zoom and tap **目線** to change elevation. Start walking to exit.
 
-Press **C** or tap **人物** to bring the camera around to Mio. Drag sideways to orbit, up for a close-up or down for the [full outfit](docs/screenshots/outfit.jpg). Toggle again or start walking to return to play. The camera stays inside the carriage when riding a train.
-
-[Full-length view](https://garashia.github.io/whiteout-2091/?camera=full) · [Portrait](https://garashia.github.io/whiteout-2091/?camera=portrait) · [Phone layout](docs/screenshots/mio-mobile.png) · [Six-second turntable](https://garashia.github.io/whiteout-2091/docs/screenshots/mio-orbit.mp4)
-
-Tap **目線** to cycle through high, low and eye-level views. Compare the line from cheek to chin in the [five head angles](docs/screenshots/angles.jpg), then check the [full silhouette](docs/screenshots/stance.jpg). Both sheets show the new model above the previous one. The [expression study](docs/screenshots/expressions.jpg) follows a blink and the opening of the lips, with views from above and below.
-
-The [Blender guide](art/README.md#editing-mio) covers facial controls, the winter suit and its CC0 MakeHuman fitting mesh.
+[Portrait](https://garashia.github.io/whiteout-2091/?camera=portrait) · [Full length](https://garashia.github.io/whiteout-2091/?camera=full) · [Model source and conversion](art/README.md#vroid)
 
 Winter snow deepens over one minute. Look for drifts at the curb, wet wheel tracks and snow on roofs and street fixtures. The last 12 [boot prints](docs/screenshots/snow.jpg) fade over 22 seconds. Powder settles on hair and shoulders over 24 seconds outdoors and melts within six seconds under cover. The shader leaves walking heights and collision geometry unchanged.
 
 ## A first walk
 
-Start in third person outside the station. Drag the camera around the courier to see the hair and scarf move. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.
+Start in third person outside the station. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.
 
 Open **都市図** for 10 outdoor landmarks and 15 more destinations, including the station, arcade and tram. The four shortcuts at the top fit a phone screen.
 
@@ -69,7 +63,7 @@ Station settings and debug notes use browser storage. Export comments as JSON fr
 
 ## Run locally
 
-From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture, tram and courier. If a model fails to load, the affected details may be simplified or absent. If the 3D renderer cannot start, the page shows nine in-game screenshots and links to Classic 2D.
+From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture and tram. If a model fails to load, the affected details may be simplified or absent. If the 3D renderer cannot start, the page shows seven archived screenshots and links to Classic 2D.
 
 [Classic 2D](classic.html) is a self-contained overhead Canvas game. Save the HTML file to play it offline. It uses its own controls and renderer.
 
@@ -79,4 +73,4 @@ Edit [web/city.js](web/city.js) for the 3D scene, [web/play.html](web/play.html)
 
 Run `python3 tools/map_qa.py --out reports` with Python 3.10+ and Node.js 22.12+. Open `reports/index.html` to inspect routes or read `reports/summary.json` from a script. The [map tools](tools/README.md) also inspect city objects and test station prop changes offline.
 
-Built with [Carol](https://github.com/Garashia/carol-engine) runtime helpers. [MIT-0](LICENSE) covers original project work. See [MakeHuman asset credits](art/README.md#makehuman-assets) for the CC0 data.
+Built with [Carol](https://github.com/Garashia/carol-engine) runtime helpers. [MIT-0](LICENSE) covers original project work.

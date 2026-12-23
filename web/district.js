@@ -3,7 +3,7 @@ import {snowSurface} from './snow.js';
 // Blender libraries. All placements use the game's right-handed, metre-scale frame.
 import {CELL, STYLE, ZONE, getCell} from './map.js';
 import {CHIKAHO_HOLES} from './interiors.js';
-import {createCourier} from './courier.js';
+import {createAvatar} from './avatar.js';
 
 const HALF = Math.PI * .5;
 const FULL = Math.PI;
@@ -53,8 +53,6 @@ export function installDistrict(T,scene,player,trams,snow) {
     try {
       const {GLTFLoader}=await module;
       const url=new URL('./assets/'+name+'.glb',import.meta.url);
-      // Keep cached copies of the previous rig out of this animated revision.
-      if (name==='courier') url.searchParams.set('v','mio2091v2');
       const model=await new GLTFLoader().loadAsync(url.href);
       status(name,'ready');
       return model;
@@ -63,7 +61,7 @@ export function installDistrict(T,scene,player,trams,snow) {
       throw error;
     }
   }
-  const animate=createCourier(T,player,load,snow);
+  const animate=createAvatar(player,load,snow,status);
   load('tram').then(({scene:car})=>{
     installTramInterior(T,car);
     trams.forEach((group,i)=>{

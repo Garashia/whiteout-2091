@@ -53,9 +53,7 @@ try {
       check(t.district.blocks(-16.85,0,-552.7)!==missing,'Vending machine collider');
       check(t.debugInspector.catalog.filter(n=>n.id.startsWith('station.forecourt')).length===9,'Station notes');
       if(missing)return 'Simplified geometry';
-      const get=name=>t.player.getObjectByName('Relay'+name);
-      check(get('Head').material.name==='MioFace','Portrait paint');
-      check(get('Head').material.vertexColors&&get('Eyes').material.vertexColors,'Fringe lighting');
+      check(t.player.userData.avatarReady,'VRoid loaded');
       check(t.scene.getObjectByName('WinterTree').count>0,'Winter branches');
       const tap=id=>document.getElementById(id).click();
       tap('portrait');t.render();
@@ -63,66 +61,23 @@ try {
       const buffer=t.portraitTarget();
       check(buffer && buffer.width>412 && buffer.height>850,'Dedicated portrait target');
       check(getComputedStyle(document.getElementById('pad')).display==='none','Portrait controls');
-      const head=get('Head'), eyes=get('Eyes');
-      check(head.morphTargetInfluences[head.morphTargetDictionary.ThreeQuarter]>.01,'Oblique jaw');
-      check(eyes.material.name==='MioEyes','Eyeline');
-      for(const [key,opposite] of [['LookDown','LookUp'],['LookUp','LookDown']]){
-        tap('elevation'); t.render();
-        check(head.morphTargetInfluences[head.morphTargetDictionary[key]]>.1 &&
-          head.morphTargetInfluences[head.morphTargetDictionary[opposite]]===0,key);
-      }
-      let blink=false, partial=false, parted=false, brow=false, cheek=false;
-      const pelvis=get('Pelvis');
-      const suit=get('Suit'), ink=suit.getObjectByName('Ink');
-      check(suit.isSkinnedMesh && ink?.isSkinnedMesh && ink.skeleton===suit.skeleton &&
-        ink.geometry===suit.geometry && ink.bindMatrix.equals(suit.bindMatrix),'Skinned suit outline');
-      const {bones}=suit.skeleton;
-      const joints=['Pelvis','Torso','ArmL','ArmR','ElbowL','ElbowR','HipL','HipR','KneeL','KneeR'];
-      check(bones.length===joints.length && joints.every(id=>bones.includes(get(id))),
-        'Suit must use the same animated pivots as the outer garments');
-      // Measure local deformation so simply translating the player cannot pass.
-      const {skinIndex,skinWeight}=suit.geometry.attributes;
-      const samples=bones.map((bone,k)=>{
-        let id=-1, best=.5;
-        for(let i=0;i<skinWeight.count;i++)for(let c=0;c<4;c++){
-          const w=skinWeight.getComponent(i,c);
-          if(skinIndex.getComponent(i,c)===k && w>best){best=w;id=i}
-        }
-        check(id>=0,'Missing weighted vertex for '+bone.name);
-        return {bone,id,rest:suit.getVertexPosition(id,suit.position.clone()),travel:0};
-      });
-      const v=suit.position.clone(), outline=v.clone();
-      function checkPose(){
-        t.player.updateMatrixWorld(true);
-        for(const sample of samples){
-          suit.getVertexPosition(sample.id,v);
-          ink.getVertexPosition(sample.id,outline);
-          check(v.distanceTo(outline)<.00001 && v.length()<2,'Invalid pose for '+sample.bone.name);
-          sample.travel=Math.max(sample.travel,v.distanceTo(sample.rest));
-        }
-      }
-      const hem=side=>pelvis.morphTargetInfluences[pelvis.morphTargetDictionary['Stride'+side]];
-      check(hem('L')===0 && hem('R')===0,'Hem must rest while standing');
-      let left=false, right=false;
-      const start=get('Scarf').rotation.x;
+      const bone=name=>t.player.getObjectByProperty('name','J_Bip_'+name);
+      let eyes;
+      t.player.traverse(n=>{if(n.morphTargetDictionary?.Blink===0)eyes=n});
+      check(eyes?.isSkinnedMesh && bone('C_Head'),'Skinned face');
+      let blink=false, partial=false, left=false, right=false;
       t.keys.add('KeyW');
       for(let i=0;i<290;i++){
         t.update(1/60);
-        if(i%10===0)checkPose();
-        const closure=eyes.morphTargetInfluences[eyes.morphTargetDictionary.Blink];
-        parted ||= head.morphTargetInfluences[head.morphTargetDictionary.Parted]>.1;
-        brow ||= eyes.morphTargetInfluences[eyes.morphTargetDictionary.BrowLift]>.001;
-        cheek ||= eyes.morphTargetInfluences[eyes.morphTargetDictionary.CheekRaise]>.01;
-        if(closure>.98)blink=true;
-        if(closure>.1 && closure<.9)partial=true;
-        left ||= hem('L')>.4 && hem('R')===0;
-        right ||= hem('R')>.4 && hem('L')===0;
+        const closure=eyes.morphTargetInfluences[0];
+        blink ||= closure>.98;
+        partial ||= closure>.1 && closure<.9;
+        const stride=bone('L_UpperLeg').rotation.x-bone('R_UpperLeg').rotation.x;
+        left ||= stride>.3;
+        right ||= stride<-.3;
       }
       t.keys.clear();
-      for(const {bone,travel} of samples)check(travel>.005,'Frozen suit near '+bone.name);
-      check(parted&&brow&&cheek,'Jaw, brow and cheek animation');
-      check(blink&&partial&&get('Scarf').rotation.x!==start,'Eyes and scarf motion');
-      check(left && right,'Hem follows each leg independently');
+      check(blink&&partial&&left&&right,'Blink and alternating strides');
       check(!document.body.hasAttribute('data-portrait')&&t.state.y< -4,'Camera exit and stair descent');
       check(t.portraitTarget()===null,'Dispose portrait buffer when walking');
       tap('view');t.render();check(!t.player.visible,'First-person view');
@@ -166,7 +121,7 @@ try {
       });
       await page.reload();
       await page.waitForSelector('#gallery');
-      for(const id of ['mio','outfit','terminal','gates','platform','arcade','tram','cabin','susukino']){
+      for(const id of ['terminal','gates','platform','arcade','tram','cabin','susukino']){
         await page.click('[data-shot="'+id+'"]');
         await page.waitForFunction(name=>{
           const img=document.getElementById('capture');
@@ -174,7 +129,7 @@ try {
         },id);
       }
       assert.equal(await page.locator('#classic').getAttribute('href'),'http://localhost/whiteout-2091/classic.html');
-      console.log('All nine screenshots available with WebGL disabled.');
+      console.log('All seven screenshots available with WebGL disabled.');
     }
     await page.close();
     console.log(result+' passed at 412 × 850.');

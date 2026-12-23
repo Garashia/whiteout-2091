@@ -1,4 +1,4 @@
-// Asset contracts used by district.js and courier.js. No WebGL, Blender or npm.
+// Asset contracts used by district.js and avatar.js. No WebGL, Blender or npm.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
@@ -44,32 +44,24 @@ function inspect(name) {
   assert(painted.length, name + ': no textured material');
   for (const m of painted) {
     texture(m.pbrMetallicRoughness.baseColorTexture);
-    if (name === 'courier' && ['MioFace','MioEyes','MioStrands'].includes(m.name)) continue;
     texture(m.emissiveTexture);
     if (name !== 'tram') texture(m.pbrMetallicRoughness.metallicRoughnessTexture);
-    if (name === 'courier') texture(m.normalTexture);
   }
 
-  // Blender exports baked axes, with translations for the courier pivots.
+  // Blender exports baked axes, with local translations.
   // Read the actual vertex data so stale accessor bounds cannot hide scale errors.
   const nodes = new Map();
   let triangles = 0;
   function visit(index, parent, offset) {
     const n = doc.nodes[index];
-    const bone = name === 'courier' && /^Fit(Pelvis|Torso|(Arm|Elbow|Hip|Knee)[LR])$/.test(n.name);
     assert(!nodes.has(n.name), name + ': duplicate node ' + n.name);
-    assert(!n.matrix && (bone || (!n.rotation && !n.scale)), name + ': apply object transforms before export');
-    if (bone) {
-      assert.equal(n.mesh, undefined);
-      if (n.rotation) near(Math.hypot(...n.rotation), 1, .0001);
-      for (const scale of n.scale ?? []) near(scale, 1, .0001);
-    }
+    assert(!n.matrix && !n.rotation && !n.scale, name + ': apply object transforms before export');
+
     const pivot = offset.map((v, axis) => v + (n.translation?.[axis] ?? 0));
     const mesh = doc.meshes[n.mesh];
     if (!mesh) {
       assert.equal(n.mesh, undefined);
-      assert(bone || (name === 'courier' && /^Relay(Fit|(Arm|Hip)[LR])$/.test(n.name)),
-        name + ': missing mesh ' + n.name);
+      assert.fail(name + ': missing mesh ' + n.name);
     }
     // Instanced templates need a Mesh, not a multi-material GLTFLoader Group.
     if (mesh && name !== 'tram') assert.equal(mesh.primitives.length, 1, n.name);
@@ -82,22 +74,7 @@ function inspect(name) {
       assert.equal(pos.type, 'VEC3');
       assert.equal(doc.accessors[p.attributes.NORMAL].count, pos.count);
       assert.equal(doc.accessors[p.attributes.TEXCOORD_0].count, pos.count);
-      if(name==='courier' && ['RelayHead','RelayEyes'].includes(n.name)){
-        // A disconnected Blender color node can leave a synthetic all-white
-        // COLOR_0 while the actual hair shadow is silently written to COLOR_1.
-        const col=doc.accessors[p.attributes.COLOR_0];
-        assert.equal(col.count,pos.count);
-        assert.equal(col.type,'VEC4');
-        assert.equal(col.componentType,5123);
-        const rgba=view(col.bufferView);
-        let hasShade=false;
-        for(let j=0;j<col.count;j++){
-          const at=(col.byteOffset??0)+j*(doc.bufferViews[col.bufferView].byteStride??8);
-          if(rgba.readUInt16LE(at+2)<60000)hasShade=true;
-          assert.equal(rgba.readUInt16LE(at+6),65535);
-        }
-        assert(hasShade,n.name+' missing baked fringe light');
-      }
+
       const indices = doc.accessors[p.indices];
       assert(indices.count > 0 && indices.count % 3 === 0);
       const indexBytes = view(indices.bufferView);
@@ -163,108 +140,16 @@ near(car.max[1], 3.35, .25);
 near(car.max[2] - car.min[2], 2.55, .2);
 assert(car.mesh.primitives.some(p => tram.doc.materials[p.material].name === 'RouteLight'));
 
-const courier = inspect('courier');
-checkSuit(courier);
-assert.equal(courier.get('RelayTorso').parent, 'RelayPelvis');
-assert.equal(courier.get('RelayHead').parent, 'RelayTorso');
-const hip = courier.get('RelayPelvis');
-near(hip.max[0]-hip.min[0], .45, .025);
-near(courier.get('RelayHead').max[1], 1.805, .015);
-near(courier.get('RelayCrown').max[1], 1.846, .025);
-for (const piece of ['RelayCrown','RelayPony','RelayEyes']) assert.equal(courier.get(piece).parent, 'RelayHead');
-for (const piece of ['RelayScarf','RelayTailL','RelayTailR']) assert.equal(courier.get(piece).parent, 'RelayTorso');
-for (const [part,keys] of [['Head',['ThreeQuarter','LookUp','LookDown','Smile','Parted']], ['Eyes',['Blink','CheekRaise','BrowLift']], ['Pelvis',['StrideL','StrideR']]]) {
-  const mesh = courier.get('Relay'+part).mesh;
-  const prim = mesh.primitives[0];
-  for (const key of keys) {
-    const i = mesh.extras.targetNames.indexOf(key);
-    assert(i >= 0, 'Missing ' + key);
-    const delta = courier.doc.accessors[prim.targets[i].POSITION];
-    assert.equal(delta.count, courier.doc.accessors[prim.attributes.POSITION].count);
-    assert([...delta.min, ...delta.max].some(v => Math.abs(v) > .0001), key);
-  }
+const file = readFileSync(new URL('../web/assets/shibu.glb', import.meta.url));
+assert.equal(file.readUInt32LE(8), file.length);
+const doc = JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
+assert.equal(doc.asset.extras.license,'CC0');
+const bones = new Set(doc.nodes.map(n=>n.extras?.humanBone));
+for (const bone of ['hips','spine','head']) assert(bones.has(bone));
+for (const side of ['left','right']) {
+  for (const part of ['UpperArm','LowerArm','UpperLeg','LowerLeg','Foot']) assert(bones.has(side+part));
 }
-for (const name of ['MioFace','MioEyes','MioStrands']) {
-  assert(courier.doc.materials.find(m => m.name===name)?.pbrMetallicRoughness.baseColorTexture);
-}
-for (const s of ['L', 'R']) {
-  assert.equal(courier.get('RelayArm' + s).parent, 'RelayTorso');
-  assert.equal(courier.get('RelayElbow' + s).parent, 'RelayArm' + s);
-  assert.equal(courier.get('RelayHip' + s).parent, 'RelayPelvis');
-  assert.equal(courier.get('RelayKnee' + s).parent, 'RelayHip' + s);
-  const foot = courier.get('RelayAnkle' + s);
-  assert.equal(foot.parent, 'RelayKnee' + s);
-  near(foot.min[1], 0, .01);
-}
-console.log('GLB geometry, rig, materials and texture contracts passed.');
-
-function checkSuit({doc, get, view}) {
-  const suit = get('RelaySuit');
-  assert.equal(suit.parent, 'RelayFit');
-  const skin = doc.skins[suit.node.skin];
-  const expected = ['Pelvis','Torso','HipL','HipR','KneeL','KneeR','ArmL','ArmR','ElbowL','ElbowR'];
-  const names = skin.joints.map(i => doc.nodes[i].name);
-  assert.deepEqual([...names].sort(), expected.map(k => 'Fit'+k).sort());
-
-  // Read interleaved or tightly packed data from Blender's GLB.
-  function read(id, type, count, types) {
-    const a = doc.accessors[id], bytes = view(a.bufferView);
-    const width = {5121:1,5123:2,5125:4,5126:4}[a.componentType];
-    const size = {SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[type];
-    assert(types.includes(a.componentType) && a.type === type && a.count === count && !a.normalized);
-    const stride = doc.bufferViews[a.bufferView].byteStride ?? size*width;
-    return i => Array.from({length:size}, (_, j) => {
-      const offset = (a.byteOffset ?? 0) + i*stride + j*width;
-      return a.componentType === 5126 ? bytes.readFloatLE(offset) : bytes.readUIntLE(offset, width);
-    });
-  }
-  const inverse = read(skin.inverseBindMatrices,'MAT4',names.length,[5126]);
-  for (const [i, bone] of names.entries()) {
-    const joint = get('Relay'+bone.slice(3));
-    assert.equal(get(bone).parent, joint.parent?.replace('Relay','Fit') ?? 'RelayFit');
-    // Inverse bind matrices take the matching world-space pivot to bone origin.
-    const matrix = inverse(i);
-    assert(matrix.every(Number.isFinite));
-    for (let row=0; row<3; row++) {
-      near(joint.pivot.reduce((v,x,k) => v+x*matrix[4*k+row],matrix[12+row]),0,.0001);
-    }
-  }
-
-  const {attributes,indices} = suit.mesh.primitives[0];
-  const count = doc.accessors[attributes.POSITION].count;
-  const position = read(attributes.POSITION,'VEC3',count,[5126]);
-  const joints = read(attributes.JOINTS_0,'VEC4',count,[5121,5123]);
-  const weights = read(attributes.WEIGHTS_0,'VEC4',count,[5126]);
-  const used = new Set(), shared = new Set(), points = [], welded = new Map();
-  for (let i=0; i<count; i++) {
-    const ids = joints(i), w = weights(i), xyz = position(i), key = xyz.join(',');
-    assert(ids.every(j => j < names.length) && w.every(x => x >= 0 && x <= 1));
-    near(w.reduce((a,b) => a+b),1,.00001);
-    for (const [k,id] of ids.entries()) {
-      if (w[k] > .5) {
-        used.add(id);
-        if (names[id].endsWith('L')) assert(xyz[0] < 0, names[id]);
-        if (names[id].endsWith('R')) assert(xyz[0] > 0, names[id]);
-      }
-      if (w[k] > .05 && w[k] < .95) shared.add(id);
-    }
-    // Duplicate UV vertices must move together throughout a stride.
-    if (welded.has(key)) assert.deepEqual(welded.get(key).skin, [ids,w], 'Suit seam weights');
-    else welded.set(key,{skin:[ids,w], neighbors:new Set()});
-    points.push(welded.get(key));
-  }
-  assert.equal(used.size, names.length, 'Unused suit joint');
-  assert.equal(shared.size, names.length, 'Rigid suit joint');
-
-  // A single connected surface after welding UV seams. Open cuffs are allowed.
-  const length = doc.accessors[indices].count;
-  const index = read(indices,'SCALAR',length,[5121,5123,5125]);
-  for (let i=0; i<length; i+=3) {
-    const [a,b,c] = [0,1,2].map(j => points[index(i+j)[0]]);
-    a.neighbors.add(b); b.neighbors.add(c); c.neighbors.add(a);
-  }
-  const reached = new Set([points[0]]);
-  for (const point of reached) for (const next of point.neighbors) reached.add(next);
-  assert.equal(reached.size, welded.size, 'Disconnected suit panels');
-  console.log('Suit:', welded.size, 'connected positions,', names.length, 'weighted pivots.');
-}
+assert(doc.images.every(image=>doc.bufferViews[image.bufferView]));
+const face = doc.meshes.find(m=>m.extras?.targetNames?.[0]==='Blink');
+assert(face.primitives.every(p=>p.targets.length===1 && doc.accessors[p.targets[0].POSITION]));
+console.log('City assets and VRoid skeleton, textures and blink passed.');
