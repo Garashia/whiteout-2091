@@ -8,7 +8,7 @@ canvas#city{position:absolute;inset:0;width:100%;height:100%;display:block}
 header,nav,footer,#pad,#run,#radarWrap,#enter,#atlas,#stationEditor,#debugOverlay,#debugPanel{position:absolute}
 header,nav{top:max(14px,env(safe-area-inset-top))}
 header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);backdrop-filter:blur(6px);border-radius:0 8px 8px 0;z-index:6}
-h1{margin:0;font-size:20px;letter-spacing:2.2px;line-height:1.2}
+h1{margin:0;font-size:clamp(15px,1.7vw,20px);letter-spacing:2.2px;line-height:1.2}
 small{display:block;color:var(--c);font:700 10px ui-monospace,monospace;letter-spacing:1.6px;margin:2px 0}
 nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:68vw;z-index:12}
 button{background:var(--bg);border:1px solid var(--bd);color:#fff;padding:8px 11px;font:inherit;border-radius:9px;cursor:pointer;backdrop-filter:blur(6px);transition:background .15s,transform .1s}
@@ -20,10 +20,16 @@ button:active,.active{color:#03152d;background:var(--c);transform:scale(.97)}
 #debugBtn.active{background:#3ef8ff;color:#03152d;box-shadow:0 0 16px #3ef8ff88}
 #editBtn{border-color:#ffd76ecc;color:#ffe69e}
 #radarWrap{left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 68px);width:134px;height:134px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:#061024cc;box-shadow:0 6px 20px #0008;cursor:pointer;z-index:6}
-#radarWrap span{position:absolute;bottom:4px;right:7px;font:700 9px monospace;color:var(--c);text-shadow:0 1px 3px #000;pointer-events:none}
 #radar{width:100%;height:100%;display:block}
 #enter{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);left:50%;transform:translateX(-50%);background:#10294ef0;border:1.5px solid #ffd76e;color:#ffeaa8;padding:10px 18px;border-radius:99px;box-shadow:0 4px 18px #000a;white-space:nowrap;z-index:8}
 #enter[hidden]{display:none}
+#floors{position:absolute;right:max(14px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:#d5d7d8;border:1px solid #f4f5f5;box-shadow:0 6px 22px #0009;z-index:9}
+#floors[hidden]{display:none}
+#floors button{display:flex;align-items:center;gap:10px;min-width:210px;padding:7px 12px 7px 7px;border-radius:9px;background:#eceded;border:1px solid #a9adaf;color:#1d2226;text-align:left}
+#floors b{display:grid;place-items:center;min-width:46px;height:38px;border-radius:19px;background:#fafafa;border:2px solid #9ca1a4;font-size:14px}
+#floors span{font-size:12px;line-height:1.3}
+#floors button[aria-pressed=true] b,#floors .here b{border-color:#d9822b;color:#b35f10;box-shadow:0 0 8px #f2a24f}
+#floors button:disabled{opacity:.55}
 footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid #9ff4ff33;padding:7px 14px;border-radius:7px;font:11.5px ui-monospace,monospace;white-space:nowrap;backdrop-filter:blur(6px);z-index:6}
 #pad,#run{bottom:max(42px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center;z-index:7}
 #pad{left:22px;width:104px;height:104px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
@@ -98,14 +104,23 @@ body[data-portrait] #debugOverlay{display:none}
 #express{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:6px;margin:0 0 14px}
 #express button{padding:9px 3px;min-height:44px;border-color:#74dac2;color:#cafff6;background:#102b3c}
 #express button:is(:hover,:focus-visible){color:#102b3c;background:#8ff9e8}
-.atlas-box{max-width:1120px;margin:0 auto}
+.atlas-box{max-width:1440px;margin:0 auto}
 .atlas-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;border-bottom:1px solid #8ceeff33;padding-bottom:10px}
 .atlas-head h2{margin:2px 0 0;font-size:19px;letter-spacing:2px}
-.atlas-grid{display:grid;grid-template-columns:1.05fr 1fr;gap:16px;align-items:start}
+.atlas-grid{display:grid;grid-template-columns:1.62fr 1fr;gap:16px;align-items:start}
 .map-card{background:#08132ee6;border:1px solid #8ceeff4d;border-radius:12px;padding:10px}
-#blueprint{width:100%;height:auto;aspect-ratio:552/504;display:block;border-radius:8px;cursor:crosshair;background:#071024}
-.legend{display:flex;flex-wrap:wrap;gap:9px;margin-top:8px;font:600 11px system-ui;color:#cde7ff}
-.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#blueprint{width:100%;height:auto;aspect-ratio:46/42;display:block;border-radius:6px;cursor:grab;background:#e9e4d9}
+.map-stage{position:relative}
+#mapTools{position:absolute;right:8px;top:74px;display:grid;gap:5px}
+#mapTools button{width:36px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border-radius:6px;border:1px solid #0003;background:#fbf8f0;color:#2c3137;box-shadow:0 1px 4px #0004}
+#mapTools button:is(:hover,:focus-visible){background:#fff;color:#c2452d}
+#mapTools svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#mapLevels{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}
+#mapLevels button{padding:6px 2px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:6px;border-color:#ffffff2e;background:#18222e;color:#e8ecec}
+#mapLevels strong{font-size:12px}#mapLevels small{font:500 10px system-ui;margin:0;letter-spacing:0;color:#a9b6bf}
+#mapLevels button[aria-pressed=true]{background:#fbf8f0;color:#2c3137;border-color:#fbf8f0}#mapLevels button[aria-pressed=true] small{color:#6f6a5e}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font:500 11px system-ui;color:#d5dde2}
+.legend b{display:inline-block;width:13px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .sec-title{margin:0 0 7px;font-size:12px;letter-spacing:1.4px;color:var(--c)}
 .sec-title.gold{color:#ffd76e;margin-top:14px}
 #spots,#interiors{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -152,6 +167,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
   #radarWrap{top:152px;width:78px;height:78px}
 }
 #atlas *{touch-action:pan-y}
+#atlas #blueprint{touch-action:none}
 #gallery,#gallery *{touch-action:pan-y}
 #gallery{height:100dvh;overflow:auto;background:radial-gradient(ellipse at 70% 20%,#233451,transparent 72%),#080e1d;font-weight:500}
 .gallery-content{width:min(1120px,94%);margin:auto;padding:clamp(16px,3vh,38px) 0}
@@ -175,7 +191,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
 <canvas id="city"></canvas>
 <div id="debugOverlay" hidden></div>
 <header><small>SAPPORO 1:1 OPEN WORLD / 2091</small><h1 id="zone">ネオ札幌超電導駅</h1><small id="pos"></small></header>
-<div id="radarWrap" title="広域都市ブループリントを開く (M)"><canvas id="radar" width="144" height="144"></canvas><span>CAROL 1:1</span></div>
+<div id="radarWrap" title="都市図を開く (M)"><canvas id="radar" width="134" height="134"></canvas></div>
 <nav>
   <button id="issuesBtn" aria-pressed="false" title="散策中に課題を表示。吹き出しで全文を開く (I)">課題</button>
   <button id="debugBtn" title="全エリア・オブジェクトの意図＆問題点デバッグモード (B)">🔍 デバッグ</button>
@@ -189,7 +205,8 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
   <button id="quality">自動</button>
   <button id="pause">Ⅱ</button>
 </nav>
-<button id="enter" hidden>🛗 リフト [E]</button>
+<button id="enter" hidden>🛗 エレベーター [E]</button>
+<div id="floors" role="group" aria-label="行き先階" hidden></div>
 <div id="pad"><i></i></div><button id="run">RUN</button>
 <footer id="hint">左で移動　右で視点　RUN 疾走</footer>
 
@@ -317,7 +334,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
 <section id="atlas" hidden>
   <div class="atlas-box">
     <div class="atlas-head">
-      <div><small>CAROL ENGINE • SAPPORO 2091 1:1 HUMAN-SCALE OPEN WORLD</small><h2>広域都市ブループリント ＆ 立体フロア移動</h2></div>
+      <div><small>SAPPORO 2091　1:1</small><h2>ネオ札幌都市図</h2></div>
       <button id="back">散策に戻る (ESC)</button>
     </div>
     <div id="express" role="group" aria-label="主な行き先">
@@ -333,21 +350,31 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
     </div>
     <div class="atlas-grid">
       <div class="map-card">
-        <canvas id="blueprint" width="552" height="504"></canvas>
+        <div id="mapLevels" role="group" aria-label="地図の階"></div>
+        <div class="map-stage">
+          <canvas id="blueprint" width="1104" height="1008" role="img" aria-label="ネオ札幌の都市図。右の一覧からも移動できます"></canvas>
+          <div id="mapTools" role="group" aria-label="地図の操作">
+            <button type="button" data-map="in" aria-label="拡大" title="拡大"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
+            <button type="button" data-map="out" aria-label="縮小" title="縮小"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>
+            <button type="button" data-map="here" aria-label="現在地" title="現在地"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="5"/><path d="M10 1v4M10 15v4M1 10h4M15 10h4"/></svg></button>
+            <button type="button" data-map="all" aria-label="全体" title="全体"><svg viewBox="0 0 20 20"><path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/></svg></button>
+          </div>
+        </div>
         <div class="legend">
-          <span><b style="background:#ff9b4e"></b>明治赤煉瓦</span>
-          <span><b style="background:#ffe29a"></b>大正石造館</span>
-          <span><b style="background:#6cf7ff"></b>ガラス摩天楼</span>
-          <span><b style="background:#2effd5"></b>近未来構造</span>
-          <span><b style="background:#00e5ff"></b>歩道チカホ出入口</span>
-          <span><b style="border:2px solid #ffd66b;background:transparent"></b>駅・地下街・展望</span>
-          <span><b style="background:#ff91bc"></b>市電環状線</span>
+          <span><b style="background:#c98a6c"></b>歴史的建造物</span>
+          <span><b style="background:#b9b2a6"></b>高層ビル</span>
+          <span><b style="background:#c3d9a9"></b>公園・緑地</span>
+          <span><b style="background:#a5cbdd"></b>水面</span>
+          <span><b style="height:4px;vertical-align:2px;background:repeating-linear-gradient(90deg,#59626b 0 4px,#fff 4px 8px)"></b>鉄道</span>
+          <span><b style="height:4px;vertical-align:2px;background:#2f8a5b"></b>市電環状線</span>
+          <span><b style="background:#8d7fc0"></b>地下通路・出入口</span>
+          <span>ドラッグで移動、ホイールかピンチで拡大。印か地面を選ぶとそこへ移動します</span>
         </div>
       </div>
       <div>
-        <h3 class="sec-title">🗺️ 屋外街区ランドマーク（屋内に入れるのは一部の施設です）</h3>
+        <h3 class="sec-title">街の行き先</h3>
         <div id="spots"></div>
-        <h3 class="sec-title gold">🏛️ 駅・地下街・市電・展望階</h3>
+        <h3 class="sec-title gold">駅・地下街・館内</h3>
         <div id="interiors"></div>
       </div>
     </div>

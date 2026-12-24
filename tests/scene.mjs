@@ -10,7 +10,7 @@ const {chromium} = require('playwright');
 const root = fileURLToPath(new URL('../', import.meta.url));
 const three = resolve(dirname(require.resolve('three')),'..') + sep;
 assert.equal(JSON.parse(await readFile(three+'package.json')).version,'0.160.0');
-const types = {'.js':'text/javascript','.html':'text/html','.glb':'model/gltf-binary','.jpg':'image/jpeg'};
+const types = {'.js':'text/javascript','.html':'text/html','.glb':'model/gltf-binary','.jpg':'image/jpeg','.webp':'image/webp'};
 const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 const errors = [];
 try {
@@ -41,20 +41,24 @@ try {
     await page.goto('http://localhost/whiteout-2091/');
     await page.waitForFunction(()=>window.inspectCity&&document.body.dataset.models&&
       !document.body.dataset.models.includes('loading'));
+    // The first drawn frame asks for the models around the start; wait for those too.
+    await page.evaluate(()=>{const t=window.inspectCity;t.detail(true);t.update(1/60);t.render()});
+    await page.waitForFunction(()=>!document.body.dataset.models.includes('loading'),null,{timeout:90000});
     const result=await page.evaluate(missing=>{
       const t=window.inspectCity;
       const check=(test,msg)=>{if(!test)throw Error(msg)};
+      const drawn=name=>{let n=0;t.scene.traverse(o=>{if(o.name===name)n+=o.count});return n};
       t.detail(true);
       t.update(1/60);t.render();
       const status=Object.values(JSON.parse(document.body.dataset.models));
-      check(status.length===4&&status.every(s=>s===(missing?'fallback':'ready')),'Model status');
+      check(status.length>=4&&status.every(s=>s===(missing?'fallback':'ready')),'Model status '+document.body.dataset.models);
       check(t.player.visible,'Initial view');
       check(!t.district.blocks(-13.1,0,-552),'Portal mouth obstructed');
       check(t.district.blocks(-16.85,0,-552.7)!==missing,'Vending machine collider');
       check(t.debugInspector.catalog.filter(n=>n.id.startsWith('station.forecourt')).length===9,'Station notes');
       if(missing)return 'Simplified geometry';
       check(t.player.userData.avatarReady,'VRoid loaded');
-      check(t.scene.getObjectByName('WinterTree').count>0,'Winter branches');
+      check(drawn('Tree twigs')>0,'Winter branches');
       const tap=id=>document.getElementById(id).click();
       tap('portrait');t.render();
       check(document.body.hasAttribute('data-portrait'),'Portrait camera');
@@ -82,7 +86,7 @@ try {
       check(t.portraitTarget()===null,'Dispose portrait buffer when walking');
       tap('view');t.render();check(!t.player.visible,'First-person view');
       tap('season');tap('debugBtn');t.render();
-      check(t.scene.getObjectByName('WinterTree').count===0,'Seasonal culling');
+      check(drawn('Tree twigs')===0&&drawn('Tree foliage')>0,'Seasonal foliage');
       check(t.debugInspector.enabled,'Debug panel');
       tap('debugBtn');
       check(document.querySelectorAll('#spots button, #interiors button').length===26,'Atlas stops');

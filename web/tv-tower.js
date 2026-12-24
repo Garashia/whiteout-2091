@@ -1,7 +1,27 @@
 // Odori Nishi 1. The listed 35 m leg spacing, 14 stages and 144 m top
 // constrain this silhouette. Intermediate widths are interpolated by eye.
-export function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}) {
+import {createKit} from './kit.js';
+import {createLifts, liftLandings} from './lift-view.js';
+
+// Glazed car with real doors, west side. Same solver as the station lifts.
+function towerLift(plan) {
+  const {T}=plan, group=T ? new T.Group() : null;
+  if (T) plan.group.add(group);
+  const kit=createKit({...plan,group}), {put,hit}=kit;
+  kit.place(180,60,'Tower lift',{near:120,far:500,rooms:120,inside:true});
+  for (const y of [.08,90.38]) {
+    for (const m of [-1,1]) {put(-1.62,y+1.14,m*1.5,.12,2.28,1.06,0x8d9296,'in-steel');hit(-1.62,y+1.14,m*1.5,.12,2.3,1.06);}
+    put(-1.62,y+2.85,0,.12,1.16,4.06,0x8d9296,'in-steel');
+  }
+  liftLandings(kit,'tv_lift');
+  createLifts(kit,['tv_lift']);
+  return {group,draw:kit.finish()};
+}
+
+export function buildTvTower(plan) {
+  const {T,group,addCol,addSlab,addSlabWithHole,note,label}=plan;
   const x=180, z=60, deck=90.38, span=17.5, signs=[-1,1];
+  const lift=towerLift(plan);
   if (!T) {
     const area='大通公園・西1丁目';
     for (const a of signs) {
@@ -12,7 +32,7 @@ export function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}
     }
     addCol(x+2,z,.17,4,0,deck+3);
     addSlab(x,z,20,20,deck);
-    addSlab(x,z,5,5,.08);
+    addSlab(x-1.5,z,8,5,.08);
     // The lounge wraps the open centre. The express car never passes through a floor.
     addSlabWithHole(x-13,x+13,z-13,z+13,23,[{minX:x-2.4,maxX:x+2.4,minZ:z-2.4,maxZ:z+2.4}]);
     label(x,z,'さっぽろテレビ塔', '#ffa78e',-1,100);
@@ -30,6 +50,7 @@ export function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}
     return;
   }
   group.position.set(x,0,z);
+  lift.group.position.set(-x,0,-z);
   const steel=0xc04634, dark=0x682c25, edge=0xe16a44, pine=0x286658,
         mullion=0x284448, concrete=0xa89d8f, white=0xf7e6c8, amber=0xffac4f;
   const batches=[[],[],[],[]]; // structure, lamps, glazing, secondary steel
@@ -88,7 +109,7 @@ export function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}
   }
   box(2,47,0,.06,94,4,0x9ec8cf,2);
   for(let i=5;i<90;i+=5)for (const f of faces)bar(f(-2,i,2),f(2,i,2),.1,mullion,3);
-  box(0,.035,0,5,.08,5,concrete);
+  box(-1.5,.035,0,8,.08,5,concrete);
   box(-2.8,4,0,2.2,.26,5.2,pine);
   for (const [floor,rise,r,bays] of [[23,5.6,13,16],[deck,4.15,9.8,12]]) {
     const roof=floor+rise;
@@ -162,7 +183,9 @@ export function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}
   });
   const digits=[63,6,91,79,102,109,125,7,127,111];
   let last=-1;
-  return ({x:px,z:pz,night})=>{
+  return frameState=>{
+    const {x:px,z:pz,night}=frameState;
+    lift.draw(frameState);
     meshes[3].visible=Math.hypot(px-x,pz-z)<260;
     frame.emissiveIntensity=night?1.55:.08;
     const minute=(Math.floor(Date.now()/60000)+540)%1440;

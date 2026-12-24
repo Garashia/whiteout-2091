@@ -1,452 +1,207 @@
-import {TRAM_STOPS, TRAM_CIRCUIT} from './tram-loop.js';
-import {passage} from './terminal-concourse.js';
-// Carol Canvas 2D Continuous Open-World Urban Blueprint Minimap & Automatic X-Ray Cutaway Radar
-import {Camera, Particles, clamp} from './engine.js';
-import {CELL, HALF_GRID, STYLE, ZONE, PLACES, getCell, isWalkable} from './map.js';
-import {CHIKAHO_HOLES, OPEN_INTERIOR_SPOTS, LIFTS, getOpenWorld, isClearHorizontal, queryLocationZone} from './interiors.js';
-import {TRACK_Z, loadStationConfig} from './station.js';
+// The corner map and the city atlas. Both draw chart.js; this file owns the
+// view, the live layer on top (trains, trams, the player) and the input.
+import {TRAM_CIRCUIT} from './tram-loop.js';
+import {Particles, clamp} from './engine.js';
+import {CELL, PLACES, isWalkable} from './map.js';
+import {OPEN_INTERIOR_SPOTS, isClear3D, isClearHorizontal, queryLocationZone, supportY} from './interiors.js';
+import {loadStationConfig} from './station.js';
+import {LEVELS, FONT, themeOf, drawChart, drawNames, drawFrame} from './chart.js';
 
-const PX_PER_M_MINI = 0.095;
-const WORLD_EXTENT = HALF_GRID * 2 * CELL;
-const WORLD_OFFSET = HALF_GRID * CELL;
-
-function styleColor(style, morning) {
-  switch (style) {
-    case STYLE.MEIJI_BRICK: return morning ? '#d85b38' : '#ff9b4e';
-    case STYLE.TAISHO_STONE: return morning ? '#d9c48c' : '#ffe29a';
-    case STYLE.GLASS_CURTAIN: return morning ? '#3aa6d8' : '#6cf7ff';
-    case STYLE.JR_MONOLITH: return morning ? '#2979b8' : '#3ac8ff';
-    case STYLE.NEO_ARCOLOGY: return morning ? '#1f9d9c' : '#2effd5';
-    case STYLE.CYBER_MAGENTA: return morning ? '#c93b7b' : '#ff4499';
-    case STYLE.STATION_TECH: return morning ? '#486694' : '#89b4ff';
-    default: return morning ? '#3d6ea8' : '#4fa8ff';
-  }
-}
+const REACH = {x0: -13 * CELL, x1: 10 * CELL, z0: -12 * CELL, z1: 9 * CELL};
+const MINI = {street: .40, indoor: 1.25};
+const MARKS = {station: '駅', tram: '電', arcade: '地', chikaho: '地', jr: '展', tv: '展', akarenga: '館', brewery: '館'};
+const NAMES = {
+  station_south: '南口広場', arcade_west: '地下街 西通り', arcade_east: '地下街 東通り', tram_station: '市電 駅前通北', station_link: '駅への直結階段', station_gates: '中央改札', station_transfer: '乗換コンコース',
+  station_platform_b: '3・4番線', station_platform: '1・2番線', station_mall: '駅ビル', chikaho: 'チ・カ・ホ', akarenga_hall: '庁舎 大広間', jr_skylobby: '展望室 T38', tv_deck: 'テレビ塔', brewery_hall: 'ビヤホール'
+};
+const spots = [
+  ...PLACES.map(p => ({...p, y: 0, level: 0, text: p.label || p.name, detail: p.sub})),
+  ...OPEN_INTERIOR_SPOTS.map(p => ({...p, level: p.y > 20 ? 0 : LEVELS.reduce((a, l) => Math.abs(l.y - p.y) < Math.abs(a - p.y) ? l.y : a, 0), text: NAMES[p.id] || p.name, detail: p.name, mark: MARKS[p.id.split('_')[0]] || '館', inside: true}))
+];
 
 export class CityRadar {
   constructor(miniCanvas, atlasCanvas, onTeleport) {
-    this.mini = miniCanvas;
-    this.miniCtx = miniCanvas.getContext('2d');
-    this.atlas = atlasCanvas;
-    this.atlasCtx = atlasCanvas.getContext('2d');
+    this.mini = miniCanvas; this.miniCtx = miniCanvas.getContext('2d');
+    this.atlas = atlasCanvas; this.atlasCtx = atlasCanvas?.getContext('2d');
     this.onTeleport = onTeleport;
-
-    const span = WORLD_EXTENT * PX_PER_M_MINI;
-    this.bounds = {width: span, height: span};
-    this.camera = new Camera(miniCanvas.width, miniCanvas.height);
-    this.particles = new Particles();
-    this.atlasParticles = new Particles();
-    this.hoverPlace = null;
-    this.morning = false;
-    this.season = 0;
-    this.stationCfg = loadStationConfig();
-    this.liveTrains = null;
-
-    this.layerNight = this.bakeBlueprint(false);
-    this.layerDay = this.bakeBlueprint(true);
-
+    this.particles = new Particles(); this.atlasParticles = new Particles();
+    this.hoverPlace = null; this.morning = false; this.season = 0;
+    this.stationCfg = loadStationConfig(); this.liveTrains = null;
+    this.level = 0; this.view = {x: (REACH.x0 + REACH.x1) / 2, z: (REACH.z0 + REACH.z1) / 2, s: 0};
+    this.sheet = document.createElement('canvas'); this.tile = document.createElement('canvas');
+    this.sheetKey = this.tileKey = '';
+    this.revision = 0;
     this.bindAtlasInteraction();
   }
+  setStationConfig(cfg) { this.stationCfg = cfg; this.revision++; }
+  setLiveTrains(trains) { this.liveTrains = trains; }
 
-  setStationConfig(cfg) {
-    this.stationCfg = cfg;
-    this.layerNight = this.bakeBlueprint(false);
-    this.layerDay = this.bakeBlueprint(true);
+  // Fit the whole city; also the lower limit of the zoom.
+  fit() { const r = this.atlas.getBoundingClientRect(); return Math.min(r.width / (REACH.x1 - REACH.x0), r.height / (REACH.z1 - REACH.z0)) || .2; }
+  hold() {
+    const v = this.view, least = this.fit(), r = this.atlas.getBoundingClientRect(); v.s = clamp(v.s || least, least, 9);
+    const hx = r.width / 2 / v.s, hz = r.height / 2 / v.s, mid = (a, b, h, q) => b - a <= 2 * h ? (a + b) / 2 : clamp(q, a + h, b - h);
+    v.x = mid(REACH.x0, REACH.x1, hx, v.x); v.z = mid(REACH.z0, REACH.z1, hz, v.z);
   }
-
-  setLiveTrains(trains) {
-    this.liveTrains = trains;
+  zoom(k, cx, cy) {
+    const r = this.atlas.getBoundingClientRect(), v = this.view, dx = (cx ?? r.width / 2) - r.width / 2, dy = (cy ?? r.height / 2) - r.height / 2;
+    const x = v.x + dx / v.s, z = v.z + dy / v.s, s = clamp(v.s * k, this.fit(), 9);
+    v.x = x - dx / s; v.z = z - dy / s; v.s = s; this.hold();
   }
-
-  bakeBlueprint(morning) {
-    const cv = document.createElement('canvas');
-    const S = Math.round(WORLD_EXTENT * PX_PER_M_MINI);
-    cv.width = cv.height = S;
-    const g = cv.getContext('2d');
-
-    g.fillStyle = morning ? '#d7e5f2' : '#071024';
-    g.fillRect(0, 0, S, S);
-
-    const toPx = w => (w + WORLD_OFFSET) * PX_PER_M_MINI;
-
-    for (let j = -HALF_GRID; j < HALF_GRID; j++) {
-      for (let i = -HALF_GRID; i < HALF_GRID; i++) {
-        const cell = getCell(i, j);
-        const x0 = toPx(i * CELL), y0 = toPx(j * CELL), cs = CELL * PX_PER_M_MINI;
-
-        if (cell.zone === ZONE.CANAL) {
-          g.fillStyle = morning ? '#56a8dc' : '#12467a';
-          g.fillRect(x0 + cs * 0.25, y0, cs * 0.5, cs);
-        } else if (cell.zone === ZONE.ODORI || cell.zone === ZONE.FOREST) {
-          g.fillStyle = morning ? '#8bc49e' : '#103338';
-          g.fillRect(x0 + 1, y0 + 1, cs - 2, cs - 2);
-        } else if (cell.zone === ZONE.AKAPLA) {
-          g.fillStyle = morning ? '#c9b7b0' : '#251c3a';
-          g.fillRect(x0 + 1, y0 + 1, cs - 2, cs - 2);
-        } else if (cell.zone === ZONE.STATION) {
-          g.fillStyle = morning ? '#bccde0' : '#142447';
-          g.fillRect(x0, y0, cs, cs);
-        } else if (cell.zone === ZONE.PIT) {
-          g.fillStyle = morning ? '#8a725c' : '#2d1c24';
-          g.fillRect(x0 + 1.5, y0 + 1.5, cs - 3, cs - 3);
-        } else if (cell.zone === ZONE.ARCADE) {
-          g.fillStyle = morning ? '#b5d6e6' : '#1c234d';
-          g.fillRect(x0, y0 + cs * 0.35, cs, cs * 0.3);
-        } else {
-          g.fillStyle = morning ? '#c4d4e4' : '#0d1936';
-          g.fillRect(x0 + 1.2, y0 + 1.2, cs - 2.4, cs - 2.4);
-        }
-
-        for (const b of cell.buildings) {
-          const bx = toPx(b.x - b.w * 0.5);
-          const bz = toPx(b.z - b.d * 0.5);
-          const bw = Math.max(1.5, b.w * PX_PER_M_MINI);
-          const bd = Math.max(1.5, b.d * PX_PER_M_MINI);
-          g.fillStyle = styleColor(b.style, morning);
-          g.globalAlpha = b.y0 > 6 ? 0.45 : clamp(0.55 + b.h / 180, 0.55, 1.0);
-          g.fillRect(bx, bz, bw, bd);
-          if (b.h > 85) {
-            g.strokeStyle = morning ? '#ffffffaa' : '#ffffffcc';
-            g.lineWidth = 0.7;
-            g.strokeRect(bx, bz, bw, bd);
-          }
-        }
-        g.globalAlpha = 1;
-      }
-    }
-
-    // Draw real hollow open-world landmark walls & station floors from getOpenWorld()
-    const ow = getOpenWorld();
-    for (const s of ow.slabs) {
-      if (s.y < -1 || s.y > 40) continue;
-      g.fillStyle = morning ? '#e2ecf5' : '#17294d';
-      g.fillRect(toPx(s.minX), toPx(s.minZ), (s.maxX - s.minX) * PX_PER_M_MINI, (s.maxZ - s.minZ) * PX_PER_M_MINI);
-    }
-    for (const b of ow.blocks) {
-      if (b.y > 30) continue;
-      g.fillStyle = styleColor(b.style, morning);
-      g.fillRect(toPx(b.x - b.w * 0.5), toPx(b.z - b.d * 0.5), Math.max(1, b.w * PX_PER_M_MINI), Math.max(1, b.d * PX_PER_M_MINI));
-    }
-
-    // Draw 4-Track Maglev Rail Corridor lines
-    g.strokeStyle = morning ? '#1976d2' : this.stationCfg.accent;
-    g.lineWidth = 0.8;
-    for (const tz of TRACK_Z) {
-      const ry = toPx(tz);
-      g.beginPath();
-      g.moveTo(0, ry);
-      g.lineTo(S, ry);
-      g.stroke();
-    }
-
-    // Highlight 6 Sidewalk Chikaho underground stairwell portals along Ekimae-dori!
-    for (const h of CHIKAHO_HOLES) {
-      g.fillStyle = '#00e5ff';
-      g.fillRect(toPx(h.minX), toPx(h.minZ), Math.max(2, (h.maxX - h.minX) * PX_PER_M_MINI), Math.max(3, (h.maxZ - h.minZ) * PX_PER_M_MINI));
-    }
-
-    return cv;
-  }
+  setLevel(y) { this.level = y; this.hoverPlace = null; for (const b of this.levelButtons || []) b.setAttribute('aria-pressed', +b.dataset.y === y); }
+  focus(x, z, s, y = 0) { Object.assign(this.view, {x, z, s}); this.setLevel(LEVELS.reduce((a, l) => Math.abs(l.y - y) < Math.abs(a - y) ? l.y : a, 0)); this.hold(); }
 
   bindAtlasInteraction() {
-    if (!this.atlas) return;
-    const getPos = e => {
-      const rect = this.atlas.getBoundingClientRect();
-      const ux = (e.clientX - rect.left) / rect.width;
-      const uy = (e.clientY - rect.top) / rect.height;
-      const minX = -13 * CELL, maxX = 10 * CELL, minZ = -12 * CELL, maxZ = 9 * CELL;
-      return {
-        wx: minX + ux * (maxX - minX),
-        wz: minZ + uy * (maxZ - minZ),
-        px: ux * this.atlas.width,
-        py: uy * this.atlas.height
-      };
+    const el = this.atlas;
+    if (!el) return;
+    const pointers = new Map(), at = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    let moved = 0;
+    const pick = (a, b) => {
+      const r = el.getBoundingClientRect(), v = this.view; let best = null, least = 15;
+      for (const p of spots) { if (p.level !== this.level) continue; const d = Math.hypot((p.x - v.x) * v.s + r.width / 2 - a, (p.z - v.z) * v.s + r.height / 2 - b); if (d < least) { best = p; least = d; } }
+      return best;
     };
-
-    this.atlas.addEventListener('pointermove', e => {
-      const {wx, wz} = getPos(e);
-      let best = null, bestD = 96;
-      for (const p of PLACES) {
-        const d = Math.hypot(p.x - wx, p.z - wz);
-        if (d < bestD) { best = p; bestD = d; }
+    el.addEventListener('pointerdown', e => { el.setPointerCapture?.(e.pointerId); if (!pointers.size) moved = 0; pointers.set(e.pointerId, at(e)); });
+    el.addEventListener('pointermove', e => {
+      const now = at(e), was = pointers.get(e.pointerId);
+      if (!was) { this.hoverPlace = pick(...now); el.style.cursor = this.hoverPlace ? 'pointer' : 'grab'; return; }
+      const others = [...pointers].filter(([id]) => id !== e.pointerId);
+      if (others.length) {
+        const o = others[0][1], before = Math.hypot(was[0] - o[0], was[1] - o[1]), after = Math.hypot(now[0] - o[0], now[1] - o[1]);
+        moved = 99; if (before > 8) this.zoom(after / before, (now[0] + o[0]) / 2, (now[1] + o[1]) / 2);
+      } else {
+        moved += Math.hypot(now[0] - was[0], now[1] - was[1]);
+        if (moved > 5) { this.view.x -= (now[0] - was[0]) / this.view.s; this.view.z -= (now[1] - was[1]) / this.view.s; this.hold(); el.style.cursor = 'grabbing'; }
       }
-      this.hoverPlace = best;
+      pointers.set(e.pointerId, now);
     });
-
-    this.atlas.addEventListener('pointerdown', e => {
-      const {wx, wz, px, py} = getPos(e);
-      this.atlasParticles.emit(px, py, this.stationCfg.accent, 18);
-      if (this.hoverPlace) {
-        this.onTeleport(this.hoverPlace.x, this.hoverPlace.z, this.hoverPlace.yaw, this.hoverPlace.pitch, 0);
-        return;
-      }
-      for (let r = 0; r <= 64; r += 6) {
-        for (let a = 0; a < 8; a++) {
-          const ang = (a / 8) * Math.PI * 2;
-          const tx = wx + Math.cos(ang) * r, tz = wz + Math.sin(ang) * r;
-          if (isWalkable(tx, tz, 1.0) && isClearHorizontal(tx,0,tz,.7)) {
-            this.onTeleport(tx, tz, null, null, 0);
-            return;
-          }
-        }
-      }
+    const leave = e => { pointers.delete(e.pointerId); el.style.cursor = 'grab'; };
+    el.addEventListener('pointercancel', e => { moved = 99; leave(e); });
+    el.addEventListener('pointerup', e => {
+      const held = pointers.has(e.pointerId); leave(e);
+      if (!held || moved > 5 || pointers.size) return;
+      const [a, b] = at(e), place = pick(a, b), r = el.getBoundingClientRect(), v = this.view;
+      if (place) { this.onTeleport(place.x, place.z, place.yaw, place.pitch, place.y); return; }
+      this.goNear(v.x + (a - r.width / 2) / v.s, v.z + (b - r.height / 2) / v.s);
     });
+    el.addEventListener('wheel', e => { e.preventDefault(); this.zoom(Math.exp(-clamp(e.deltaY, -160, 160) * .0022), ...at(e)); }, {passive: false});
+    const tools = document.getElementById('mapTools'), tabs = document.getElementById('mapLevels');
+    tools?.addEventListener('click', e => {
+      const act = e.target.closest('button')?.dataset.map, p = this.player;
+      if (act === 'in') this.zoom(1.6); if (act === 'out') this.zoom(1 / 1.6);
+      if (act === 'here' && p) this.focus(p.x, p.z, Math.max(this.view.s, 1.1), p.y > 20 ? 0 : p.y);
+      if (act === 'all') { this.setLevel(0); this.view.s = 0; this.hold(); }
+    });
+    if (tabs) {
+      this.levelButtons = LEVELS.map(l => {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.y = l.y; b.setAttribute('aria-pressed', l.y === this.level);
+        const strong = document.createElement('strong'), small = document.createElement('small'); strong.textContent = l.label; small.textContent = l.note; b.append(strong, small);
+        // Upper floors exist only around the station, the passages only under the avenue.
+        b.onclick = () => { this.setLevel(l.y); const v = this.view; if (l.y > 0 && (v.s < 1.2 || v.x < -160 || v.x > 260 || v.z < -840 || v.z > -580)) this.focus(l.id.startsWith('mall') ? 180 : 40, l.id.startsWith('mall') ? -645 : -715, Math.min(3, this.atlas.clientWidth / (l.id.startsWith('mall') ? 130 : 330)), l.y); if (l.y < 0 && v.s < .4) this.focus(0, -330, .8, l.y); };
+        tabs.append(b); return b;
+      });
+    }
+  }
+  // Closest free floor around the point that was clicked.
+  goNear(x, z) {
+    const y = this.level;
+    for (let r = 0; r <= 64; r += y ? 2 : 6) for (let a = 0; a < 8; a++) {
+      const tx = x + Math.cos(a * Math.PI / 4) * r, tz = z + Math.sin(a * Math.PI / 4) * r;
+      if (y ? Math.abs(supportY(tx, tz, y + .1) - y) < .3 && isClear3D(tx, y + .05, tz) : isWalkable(tx, tz, 1) && isClearHorizontal(tx, 0, tz, .7)) { this.onTeleport(tx, tz, null, null, y); return; }
+    }
   }
 
-  ping(x, z, color = '#62fbff') {
-    const px = (x + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.x;
-    const py = (z + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.y;
-    this.particles.emit(px, py, color, 14);
+  ping() { this.pinged = performance.now(); }
+  update(dt, x, y, z, morning, season) { this.morning = morning; this.season = season; this.player = {x, y, z}; }
+
+  // Trams, trains and the player, redrawn every frame over the cached sheet.
+  live(g, view, dpr, level) {
+    const c = themeOf(this.morning), {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2;
+    if (level === 0 || level === 16.5) for (const t of this.liveTrains || []) {
+      if (level === 0 && s / dpr > .9 && t.x > -128 && t.x < 235) continue;
+      const l = Math.max(9 * dpr, t.totalLen * s), d = Math.max(2.6 * dpr, 2.9 * s);
+      g.fillStyle = t.cfg.glowColor; g.strokeStyle = c.panel; g.lineWidth = dpr * .8; g.beginPath(); g.roundRect(X(t.x) - l / 2, Z(t.trackZ) - d / 2, l, d, d * .4); g.fill(); g.stroke();
+    }
+    if (level === 0) for (const t of this.trams || []) {
+      const r = Math.max(2.4 * dpr, 1.4 * s); g.fillStyle = c.tram; g.strokeStyle = c.panel; g.lineWidth = dpr; g.beginPath(); g.arc(X(t.x), Z(t.z), r, 0, 7); g.fill(); g.stroke();
+    }
   }
-
-  update(dt, px, py, pz, morning, seasonIdx) {
-    this.morning = morning;
-    this.season = seasonIdx;
-    const targetX = (px + WORLD_OFFSET) * PX_PER_M_MINI;
-    const targetY = (pz + WORLD_OFFSET) * PX_PER_M_MINI;
-    const blend = 1 - Math.exp(-10 * dt);
-    this.camera.lookAt(
-      this.camera.x + (targetX - this.camera.width * 0.5 - this.camera.x) * blend,
-      this.camera.y + (targetY - this.camera.height * 0.5 - this.camera.y) * blend,
-      this.bounds
-    );
-    this.particles.update(dt);
-    this.atlasParticles.update(dt);
+  drawPlayer(g, x, y, yaw, dpr, reach) {
+    const a = Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), glow = g.createRadialGradient(x, y, 0, x, y, reach);
+    g.save(); glow.addColorStop(0, 'rgba(214,69,46,.42)'); glow.addColorStop(1, 'rgba(214,69,46,0)'); g.fillStyle = glow; g.beginPath(); g.moveTo(x, y); g.arc(x, y, reach, a - .5, a + .5); g.fill();
+    g.translate(x, y); g.rotate(a + Math.PI / 2); g.scale(dpr, dpr); g.fillStyle = '#d6452e'; g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(0, -7.5); g.lineTo(5.4, 5.6); g.lineTo(0, 2.6); g.lineTo(-5.4, 5.6); g.closePath(); g.stroke(); g.fill(); g.restore();
   }
-
-  // Draw crisp zoomed X-Ray cutaway when inside Chikaho B1F, Neo Sapporo Station 1F/2F/3F, or a hollow landmark!
-  drawXRayCutaway(g, W, H, zone, px, py, pz, yaw) {
-    const isSt = zone.id.startsWith('station') || zone.id === 'jr_lobby_1f';
-    const minX = isSt ? -132 : zone.minX - 10;
-    const maxX = isSt ? 232 : zone.maxX + 10;
-    const minZ = isSt ? -818 : zone.minZ - 10;
-    const maxZ = isSt ? -608 : zone.maxZ + 10;
-    const scale = Math.min(W / (maxX - minX), H / (maxZ - minZ));
-    const cx = W * 0.5, cy = H * 0.5;
-    const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
-    const toX = wx => cx + (wx - midX) * scale;
-    const toY = wz => cy + (wz - midZ) * scale;
-
-    g.fillStyle = this.morning ? '#dce9f5' : '#050d20';
-    g.fillRect(0, 0, W, H);
-
-    // Subtle elevation grid
-    const ow = getOpenWorld();
-    const yLo = py - 3.2, yHi = py + 4.2;
-
-    if (zone.isUnderground) {
-      const scU = W / 124;
-      const uX = wx => cx + (wx - px) * scU;
-      const uY = wz => cy + (wz - pz) * scU;
-      const rect = b => g.fillRect(uX(b.minX),uY(b.minZ),(b.maxX-b.minX)*scU,(b.maxZ-b.minZ)*scU);
-      g.fillStyle = '#125469';
-      for (const slab of ow.slabs) if (slab.y === -6) rect(slab);
-      g.fillStyle = '#89bab6';
-      for (const c of ow.colliders) {
-        if (c.yMin>-3 || c.yMax<-5.8 || Math.abs(c.z-pz)>70+c.d/2) continue;
-        g.fillRect(uX(c.x-c.w/2),uY(c.z-c.d/2),Math.max(.8,c.w*scU),Math.max(.8,c.d*scU));
-      }
-      g.fillStyle = '#ffd76e';
-      for (const h of CHIKAHO_HOLES) rect(h);
-      rect(passage);
-      this.drawPlayerCone(g, cx, cy, yaw, 16);
-      g.fillStyle = '#8efaff';
-      g.font = 'bold 9px monospace';
-      g.fillText(zone.id==='arcade'?'B1F 北一条地下街':'B1F チ・カ・ホ', 6, 13);
-      return;
-    }
-
-    // Slabs matching current floor elevation
-    for (const s of ow.slabs) {
-      if (Math.abs(s.y - zone.floorY) > 1.8) continue;
-      g.fillStyle = this.morning ? '#eef6fc' : '#13274a';
-      g.fillRect(toX(s.minX), toY(s.minZ), (s.maxX - s.minX) * scale, (s.maxZ - s.minZ) * scale);
-      g.strokeStyle = this.stationCfg.accent;
-      g.lineWidth = 1;
-      g.strokeRect(toX(s.minX), toY(s.minZ), (s.maxX - s.minX) * scale, (s.maxZ - s.minZ) * scale);
-    }
-
-    // Walls/furniture/escalators near player height
-    for (const t of ow.trims) {
-      if (t.y + t.h * 0.5 < yLo || t.y - t.h * 0.5 > yHi) continue;
-      if (t.x < minX - 10 || t.x > maxX + 10 || t.z < minZ - 10 || t.z > maxZ + 10) continue;
-      g.fillStyle = '#' + t.col.toString(16).padStart(6, '0');
-      g.fillRect(toX(t.x - t.w * 0.5), toY(t.z - t.d * 0.5), Math.max(1.2, t.w * scale), Math.max(1.2, t.d * scale));
-    }
-
-    // Live 4-Track Futuristic Trains on 3F Platforms cutaway!
-    if (isSt && this.liveTrains && zone.floorY > 10) {
-      for (const tr of this.liveTrains) {
-        const half = tr.totalLen * 0.5;
-        g.fillStyle = tr.cfg.glowColor;
-        g.fillRect(toX(tr.x - half), toY(tr.trackZ - 1.5), half * 2 * scale, Math.max(3, 3.0 * scale));
-      }
-    }
-
-    this.drawPlayerCone(g, toX(px), toY(pz), yaw, 16);
-    g.fillStyle = '#ffd76e';
-    g.font = 'bold 9px monospace';
-    g.fillText(`${zone.floorTag} X-RAY`, 6, 13);
-  }
-
-  drawPlayerCone(g, px, py, yaw, radius) {
-    const ang = Math.atan2(-Math.cos(yaw), -Math.sin(yaw));
-    g.save();
-    g.fillStyle = 'rgba(98, 251, 255, 0.28)';
-    g.beginPath();
-    g.moveTo(px, py);
-    g.arc(px, py, radius, ang - 0.52, ang + 0.52);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#ff3879';
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.arc(px, py, 3.4, 0, Math.PI * 2);
-    g.fill();
-    g.stroke();
-    g.restore();
-  }
-
-  drawTrams(g,x,z,atlas=false) {
-    if (!this.trams) return;
-    const {west,east,north,south,radius}=TRAM_CIRCUIT;
-    const W=x(east)-x(west),H=z(south)-z(north);
-    if (x(east)<-6 || z(south)<-6 || x(west)>g.canvas.width+6 || z(north)>g.canvas.height+6) return;
-    g.save();
-    g.beginPath();
-    if(g.roundRect)g.roundRect(x(west),z(north),W,H,x(radius)-x(0));
-    else g.rect(x(west),z(north),W,H);
-    g.lineWidth=atlas?2:1;
-    g.strokeStyle='#ff91bc';g.stroke();
-    if(atlas){
-      g.fillStyle='#ff91bc';
-      for (const stop of TRAM_STOPS) g.fillRect(x(stop.x)-2,z(stop.z)-2,4,4);
-    }
-    for (const car of this.trams) {
-      g.fillStyle=car.dir===1?'#54ffe0':'#ffcc63';
-      g.strokeStyle='#12182f';g.lineWidth=1;
-      g.beginPath(); g.arc(x(car.x),z(car.z),atlas?3.8:2.3,0,2*Math.PI);
-      g.fill(); g.stroke();
-    }
-    g.restore();
+  drawPlace(g, p, x, y, dpr, active) {
+    const c = themeOf(this.morning), r = (active ? 10.5 : 8.6) * dpr;
+    g.fillStyle = p.inside ? c.lift : p.mark === '園' || p.mark === '学' ? (this.morning ? '#4e7a42' : '#5f9a62') : p.mark === '館' ? (this.morning ? '#a4553a' : '#c9785a') : c.text;
+    g.strokeStyle = c.panel; g.lineWidth = 1.6 * dpr; g.beginPath(); p.inside ? g.roundRect(x - r, y - r, r * 2, r * 2, r * .5) : g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = c.panel; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '0px'; g.font = `700 ${r * 1.12}px ${FONT}`; g.fillText(p.mark || '所', x, y + r * .06);
   }
 
   drawMini(px, py, pz, yaw) {
-    const g = this.miniCtx;
-    const W = this.mini.width, H = this.mini.height;
-    const zone = queryLocationZone(px, py, pz);
-
-    if (zone) {
-      this.drawXRayCutaway(g, W, H, zone, px, py, pz, yaw);
-      this.particles.draw(g);
-      return;
+    const el = this.mini, dpr = Math.min(3, devicePixelRatio || 1), size = el.clientWidth || 134, W = Math.round(size * dpr);
+    if (el.width !== W) { el.width = el.height = W; this.tileKey = ''; }
+    const zone = queryLocationZone(px, py, pz), high = py > 20, level = high ? 0 : LEVELS.reduce((a, l) => Math.abs(l.y - py) < Math.abs(a - py) ? l.y : a, 0);
+    const s = (zone && !high ? MINI.indoor : MINI.street) * dpr, step = 60 * (MINI.street * dpr / s), cx = Math.round(px / step) * step, cz = Math.round(pz / step) * step;
+    const key = [cx, cz, s, level, this.morning, this.season, W, this.revision].join();
+    if (key !== this.tileKey) {
+      // One tile a little larger than the window, redrawn after a short walk.
+      this.tileKey = key; this.tile.width = this.tile.height = Math.ceil(W + step * s * 1.05); this.tileView = {x: cx, z: cz, s, w: this.tile.width, h: this.tile.height};
+      drawChart(this.tile.getContext('2d'), this.tileView, {morning: this.morning, season: this.season, level, dpr});
     }
-
-    const src = this.morning ? this.layerDay : this.layerNight;
-    g.clearRect(0, 0, W, H);
-    g.drawImage(src, this.camera.x, this.camera.y, W, H, 0, 0, W, H);
-
-    this.drawTrams(g,v=>(v+WORLD_OFFSET)*PX_PER_M_MINI-this.camera.x,
-      v=>(v+WORLD_OFFSET)*PX_PER_M_MINI-this.camera.y);
-
-    // Live 4-Track Trains moving on exterior mini-radar!
-    if (this.liveTrains) {
-      for (const tr of this.liveTrains) {
-        const half = tr.totalLen * 0.5;
-        const tx = (tr.x - half + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.x;
-        const ty = (tr.trackZ + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.y;
-        const tw = Math.max(6, half * 2 * PX_PER_M_MINI);
-        if (ty > -8 && ty < H + 8) {
-          g.fillStyle = tr.cfg.glowColor;
-          g.fillRect(tx, ty - 1, tw, 2.2);
-        }
-      }
-    }
-
-    // Sky-lift markers
-    for (const lf of LIFTS) {
-      const lx = (lf.x + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.x;
-      const ly = (lf.z + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.y;
-      if (lx >= 4 && lx <= W - 4 && ly >= 4 && ly <= H - 4) {
-        g.strokeStyle = '#ffd76e';
-        g.lineWidth = 1.2;
-        g.strokeRect(lx - 3, ly - 3, 6, 6);
-      }
-    }
-
-    this.drawPlayerCone(g, (px + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.x, (pz + WORLD_OFFSET) * PX_PER_M_MINI - this.camera.y, yaw, 22);
-    this.particles.draw(g);
+    const g = this.miniCtx, view = {x: px, z: pz, s, w: W, h: W};
+    g.drawImage(this.tile, (cx - px) * s + W / 2 - this.tile.width / 2, (cz - pz) * s + W / 2 - this.tile.height / 2);
+    this.live(g, view, dpr, level);
+    this.drawPlayer(g, W / 2, W / 2, yaw, dpr * .95, 34 * dpr);
+    const c = themeOf(this.morning), tag = zone?.floorTag || (level < 0 ? 'B1F' : '');
+    g.textAlign = 'left'; g.textBaseline = 'middle'; g.letterSpacing = '0px'; g.lineJoin = 'round'; g.strokeStyle = c.halo; g.lineWidth = 3 * dpr; g.fillStyle = c.text;
+    if (tag) { g.font = `700 ${11 * dpr}px ${FONT}`; g.strokeText(tag, 7 * dpr, 12 * dpr); g.fillText(tag, 7 * dpr, 12 * dpr); }
+    g.textAlign = 'center'; g.font = `700 ${9.5 * dpr}px ${FONT}`; g.strokeText('N', W - 11 * dpr, 20 * dpr); g.fillText('N', W - 11 * dpr, 20 * dpr);
+    g.beginPath(); g.moveTo(W - 11 * dpr, 5 * dpr); g.lineTo(W - 7.4 * dpr, 13 * dpr); g.lineTo(W - 14.6 * dpr, 13 * dpr); g.closePath(); g.stroke(); g.fill();
   }
 
   drawAtlas(px, py, pz, yaw) {
-    if (!this.atlas) return;
-    const g = this.atlasCtx;
-    const W = this.atlas.width, H = this.atlas.height;
-
-    const src = this.morning ? this.layerDay : this.layerNight;
-    const minX = -13 * CELL, maxX = 10 * CELL;
-    const minZ = -12 * CELL, maxZ = 9 * CELL;
-    const sx = (minX + WORLD_OFFSET) * PX_PER_M_MINI;
-    const sy = (minZ + WORLD_OFFSET) * PX_PER_M_MINI;
-    const sw = (maxX - minX) * PX_PER_M_MINI;
-    const sh = (maxZ - minZ) * PX_PER_M_MINI;
-
-    g.clearRect(0, 0, W, H);
-    g.drawImage(src, sx, sy, sw, sh, 0, 0, W, H);
-
-    const toU = wx => ((wx - minX) / (maxX - minX)) * W;
-    const toV = wz => ((wz - minZ) / (maxZ - minZ)) * H;
-
-    this.drawTrams(g,toU,toV,true);
-
-    // Live 4-Track Trains on full city blueprint!
-    if (this.liveTrains) {
-      for (const tr of this.liveTrains) {
-        const half = tr.totalLen * 0.5;
-        g.fillStyle = tr.cfg.glowColor;
-        g.fillRect(toU(tr.x - half), toV(tr.trackZ) - 1.5, Math.max(8, half * 2 * (W / (maxX - minX))), 3);
+    const el = this.atlas;
+    if (!el || !el.clientWidth) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(el.clientWidth * dpr), H = Math.round(el.clientHeight * dpr);
+    if (el.width !== W || el.height !== H) { el.width = W; el.height = H; this.hold(); }
+    if (!this.view.s) this.hold();
+    const v = this.view, view = {x: v.x, z: v.z, s: v.s * dpr, w: W, h: H}, level = this.level, options = {morning: this.morning, season: this.season, level, dpr};
+    const key = [v.x, v.z, v.s, W, H, level, this.morning, this.season, this.revision].join();
+    const X = q => (q - v.x) * view.s + W / 2, Z = q => (q - v.z) * view.s + H / 2, shown = spots.filter(p => p.level === level);
+    if (key !== this.sheetKey) {
+      this.sheetKey = key; this.sheet.width = W; this.sheet.height = H;
+      const g = this.sheet.getContext('2d'), c = themeOf(this.morning), taken = [[0, 0, W, 17 * dpr], [0, 0, 17 * dpr, H]];
+      drawChart(g, view, options);
+      // Pins close to one already placed wait for a closer look.
+      const kept = this.pins = [];
+      for (const p of shown) {
+        const x = X(p.x), y = Z(p.z); if (x < 0 || y < 0 || x > W || y > H || kept.some(q => Math.hypot(q[1] - x, q[2] - y) < 19 * dpr)) continue;
+        kept.push([p, x, y]); taken.push([x - 10 * dpr, y - 10 * dpr, x + 10 * dpr, y + 10 * dpr]);
       }
+      g.lineJoin = 'round'; g.textBaseline = 'middle';
+      for (const [p, x, y] of kept) {
+        this.drawPlace(g, p, x, y, dpr, false);
+        g.font = `700 ${10.5 * dpr}px ${FONT}`; const tw = g.measureText(p.text).width, th = 7 * dpr;
+        const options2 = [[x + 13 * dpr, y], [x - 13 * dpr - tw, y], [x - tw / 2, y + 18 * dpr], [x - tw / 2, y - 18 * dpr]];
+        const spot = options2.find(([a, b]) => a > 18 * dpr && a + tw < W - 4 && !taken.some(q => q[0] < a + tw && q[2] > a && q[1] < b + th && q[3] > b - th));
+        if (!spot) continue;
+        taken.push([spot[0], spot[1] - th, spot[0] + tw, spot[1] + th]);
+        g.textAlign = 'left'; g.strokeStyle = c.halo; g.lineWidth = 3.4 * dpr; g.fillStyle = c.text; g.strokeText(p.text, ...spot); g.fillText(p.text, ...spot);
+      }
+      drawNames(g, view, {...options, taken}); drawFrame(g, view, options);
     }
-
-    // Highlight Chikaho stairwell openings
-    for (const h of CHIKAHO_HOLES) {
-      g.fillStyle = '#00e5ff';
-      g.fillRect(toU(h.minX) - 2, toV(h.minZ) - 2, 6, 8);
+    const g = this.atlasCtx; g.drawImage(this.sheet, 0, 0);
+    this.live(g, view, dpr, level);
+    const hot = this.hoverPlace;
+    if (hot) {
+      const x = X(hot.x), y = Z(hot.z), c = themeOf(this.morning); this.drawPlace(g, hot, x, y, dpr, true);
+      g.font = `700 ${12 * dpr}px ${FONT}`; const a = g.measureText(hot.name).width; g.font = `500 ${10 * dpr}px ${FONT}`; const b = g.measureText(hot.detail || '').width, bw = Math.max(a, b) + 20 * dpr, bh = 42 * dpr;
+      const bx = clamp(x - bw / 2, 20 * dpr, W - bw - 6 * dpr), by = y - bh - 15 * dpr < 20 * dpr ? y + 15 * dpr : y - bh - 15 * dpr;
+      g.fillStyle = c.panel; g.strokeStyle = c.edge; g.lineWidth = dpr; g.beginPath(); g.roundRect(bx, by, bw, bh, 5 * dpr); g.fill(); g.stroke();
+      g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = c.text; g.font = `700 ${12 * dpr}px ${FONT}`; g.fillText(hot.name, bx + 10 * dpr, by + 14 * dpr); g.fillStyle = c.soft; g.font = `500 ${10 * dpr}px ${FONT}`; g.fillText(hot.detail || '', bx + 10 * dpr, by + 30 * dpr);
     }
-
-    g.font = 'bold 11px system-ui, sans-serif';
-    g.textBaseline = 'middle';
-    for (const p of PLACES) {
-      const ux = toU(p.x), uy = toV(p.z);
-      const active = this.hoverPlace === p;
-      const heritage = p.tag.includes('明治') || p.tag.includes('大正');
-      g.fillStyle = heritage ? '#ffae47' : this.stationCfg.accent;
-      g.strokeStyle = this.morning ? '#0c1c38' : '#061028';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(ux, uy, active ? 6.5 : 4.6, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-
-      const label = p.name.replace(/・.*/, '');
-      const tw = g.measureText(label).width;
-      const lx = clamp(ux + 8, 6, W - tw - 10);
-      const ly = clamp(uy + (p.id==='susukino'?11:-9), 12, H - 12);
-      g.fillStyle = this.morning ? 'rgba(10,22,48,0.82)' : 'rgba(6,13,34,0.84)';
-      g.fillRect(lx - 3, ly - 8, tw + 6, 15);
-      g.fillStyle = active ? '#ffffff' : (heritage ? '#ffd28a' : '#9ffbff');
-      g.fillText(label, lx, ly);
-    }
-
-    for (const sp of OPEN_INTERIOR_SPOTS) {
-      const ux = toU(sp.x), uy = toV(sp.z);
-      g.strokeStyle = '#ffd76e';
-      g.lineWidth = 1.6;
-      g.strokeRect(ux - 4, uy - 4, 8, 8);
-    }
-
-    this.drawPlayerCone(g, toU(px), toV(pz), yaw, 28);
-    this.atlasParticles.draw(g);
+    this.drawPlayer(g, clamp(X(px), 22 * dpr, W - 8 * dpr), clamp(Z(pz), 22 * dpr, H - 8 * dpr), yaw, dpr * 1.25, 44 * dpr);
   }
 }

@@ -2,9 +2,11 @@ import {registerLandmarks} from './landmarks.js';
 import {terminalPlan} from './terminal.js';
 import {passage} from './terminal-concourse.js';
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
-// Physical Sky-Elevators, Escalators/Stairs, Debug Object Notes, and Unified 3D Physics Solver.
+// Lifts, escalators and stairs, Debug Object Notes, and Unified 3D Physics Solver.
 import {clamp, overlaps} from './engine.js';
 import {CELL, HALF_GRID, STYLE, getCell} from './map.js';
+import {groundCut, inCanal} from './ground.js';
+import {LIFTS as LIFT_LIST, cabAt, landingAt, liftClear, liftFloor} from './lifts.js';
 import {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} from './station.js';
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
@@ -27,26 +29,7 @@ const CHIKAHO_Y = -6.0;
 const CHIKAHO_MIN_X = -16.5, CHIKAHO_MAX_X = 16.5; // 33m-wide underground concourse spanning beneath roadway + both sidewalks!
 const CHIKAHO_MIN_Z = -645, CHIKAHO_MAX_Z = 20;    // 665m life-size length from Sapporo Station South to Odori!
 
-export const LIFTS = Object.freeze([
-  {
-    id: 'jr_lift',
-    x: 180, z: -660, r: 3.6,
-    yBottom: 0.08, yTop: 152.05,
-    name: 'JRモノリス 直通ガラスエレベーター',
-    topLabel: '38F 展望ロビー(152m)へ昇る',
-    bottomLabel: '1F 地上ロビーへ降りる',
-    accent: 0x56f8ff
-  },
-  {
-    id: 'tv_lift',
-    x: 180, z: 60, r: 3.6,
-    yBottom: 0.08, yTop: 90.38,
-    name: '大通テレビ塔 スカイリフト',
-    topLabel: '90m 展望デッキへ昇る',
-    bottomLabel: '1F 大通広場へ降りる',
-    accent: 0xff4593
-  }
-]);
+export const LIFTS = LIFT_LIST;
 
 export const OPEN_INTERIOR_SPOTS = Object.freeze([
   {id:'station_south',name:'札幌駅・南口交通広場',short:'南口広場',tag:'南口',sub:'大時計・バスのりば',x:0,y:.01,z:-586,yaw:0,pitch:.17},
@@ -67,11 +50,11 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
   },
   {
     id: 'station_mall',
-    name: '駅ビル2F アトリウム＆乗換回廊',
-    short: '駅ビル2F モール',
-    tag: '駅ビル 2F (+9m)',
-    sub: '1Fと階段で接続・中央に吹き抜け',
-    x: 162, y: MEZZANINE_Y + 0.02, z: -636, yaw: 1.57, pitch: 0.06
+    name: '駅ビル1F 吹き抜け広場',
+    short: '駅ビル 吹き抜け',
+    tag: '駅ビル 1F–4F',
+    sub: '4層の店舗街。エスカレーターで上へ',
+    x: 180, y: 0.1, z: -624, yaw: 0, pitch: 0.12
   },
   {
     id: 'chikaho',
@@ -91,11 +74,11 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
   },
   {
     id: 'jr_skylobby',
-    name: 'JRモノリス・38F展望ロビー',
-    short: 'JRモノリス 38F',
+    name: '駅ビル 38F 展望室 T38',
+    short: '展望室 T38',
     tag: '展望 +152m',
-    sub: '実寸JRタワー級パノラマ・直通リフト完備',
-    x: 180, y: 152.05, z: -655.5, yaw: 0.08, pitch: 0.02
+    sub: '四方の窓辺と茶房。1Fへ直通エレベーター',
+    x: 180, y: 152.05, z: -653.5, yaw: Math.PI, pitch: 0.02
   },
   {
     id: 'tv_deck',
@@ -117,10 +100,11 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
 
 export const CUTAWAY_ZONES = Object.freeze([
   {id: 'station_platform',  name: 'ネオ札幌超電導駅・3Fホーム',     minX: -120, maxX: 120, minZ: -796, maxZ: -728, minY: 14.5, maxY: 30.0, floorY: PLATFORM_Y, accent: 0x3ef8ff},
-  {id: 'station_mezzanine', name: 'ネオ札幌駅・2F乗換＆駅ビル',     minX: -98,  maxX: 224, minZ: -796, maxZ: -616, minY: 6.8,  maxY: 14.4, floorY: MEZZANINE_Y, accent: 0xff3f96},
+  {id: 'station_mezzanine', name: 'ネオ札幌駅・2F乗換コンコース',   minX: -98,  maxX: 118.4, minZ: -796, maxZ: -616, minY: 6.8,  maxY: 14.4, floorY: MEZZANINE_Y, accent: 0xff3f96},
   {id: 'station_concourse', name: 'ネオ札幌超電導駅・1Fコンコース', minX: -119, maxX: 120, minZ: -805, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x45f8ff},
-  {id: 'jr_lobby_1f',       name: '駅ビル1F ガラスロビー',          minX: 120,  maxX: 224, minZ: -704, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x67f8ff},
-  {id: 'jr_skylobby_38f',   name: 'JRモノリス・38F展望スカイロビー', minX: 153,  maxX: 207, minZ: -684, maxZ: -636, minY: 150.0, maxY: 165.0, floorY: 152.0, accent: 0x67f8ff},
+  ...[['1F 北の食卓・おみやげ', .08], ['2F ファッション', 4.5], ['3F 本と雑貨・駅連絡口', 9], ['4F レストラン街', 13.5]].map(([name, y], k) => ({
+    id: `mall_${k + 1}f`, name: '駅ビル ' + name, tag: k + 1 + 'F', glazed: true, minX: 118.4, maxX: 222.6, minZ: -702.6, maxZ: -617.4, minY: y - .58, maxY: y + 3.84, floorY: y, accent: 0xd9a05a})),
+  {id: 'jr_skylobby_38f',   name: '駅ビル 38F 展望室 T38', tag: '38F', glazed: true, minX: 153.5,  maxX: 206.5, minZ: -683.5, maxZ: -636.5, minY: 150.0, maxY: 158.0, floorY: 152.0, accent: 0xd9a05a},
   {id: 'akarenga_hall',     name: '旧道庁・赤れんが庁舎 明治大広間', minX: -559, maxX: -521, minZ: -331, maxZ: -269, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffc675},
   {id: 'clock_tower',       name: '札幌市時計台・旧演武場', minX: 149, maxX: 174, minZ: -190, maxZ: -170, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
   {id: 'brewery_hall',      name: '開拓赤煉瓦・量子ビヤホール',       minX: 626,  maxX: 674, minZ: -449, maxZ: -391, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffa947},
@@ -138,6 +122,7 @@ function buildOpenWorld(stationCfg) {
   const colliders = [];
   const slabs = [];
   const ramps = [];
+  const belts = [];
   const labels = [];
   const debugNotes = []; // Structured design intent & issue annotations for EVERY open-world object!
 
@@ -145,6 +130,8 @@ function buildOpenWorld(stationCfg) {
   const addSlab = (cx, cz, w, d, y) => slabs.push({minX: cx - w * 0.5, maxX: cx + w * 0.5, minZ: cz - d * 0.5, maxZ: cz + d * 0.5, y});
   const addSlabWithHole = (minX, maxX, minZ, maxZ, y, holes = []) => slabs.push({minX, maxX, minZ, maxZ, y, holes});
   const addRamp = (minX, maxX, minZ, maxZ, yStart, yEnd, axis = 'z') => ramps.push({minX, maxX, minZ, maxZ, yStart, yEnd, axis});
+  // Moving steps: whoever stands on them is carried at `pace` metres a second.
+  const addBelt = (minX, maxX, minZ, maxZ, yMin, yMax, vx, vz) => belts.push({minX, maxX, minZ, maxZ, yMin, yMax, vx, vz});
   const box = (x, y, z, w, h, d, col, solid = false, rx = 0, ry = 0, rz = 0) => {
     trims.push({x, y, z, w, h, d, col, rx, ry, rz});
     if (solid) addCol(x, z, w, d, y - h * 0.5, y + h * 0.5);
@@ -164,31 +151,6 @@ function buildOpenWorld(stationCfg) {
   const note = (id, title, area, x, y, z, w, h, d, intent, issue) => {
     debugNotes.push({id, title, area, x, y, z, w, h, d, intent, issue});
   };
-
-  function wallWithDoor(cx, cz, y0, H, thick, len, axis, style, doorWidth = 6.4, doorHeight = 4.6) {
-    const half = len * 0.5, dh = doorWidth * 0.5;
-    const segLen = half - dh;
-    const lintelH = Math.max(0.5, H - doorHeight);
-    if (axis === 'z') {
-      if (segLen > 0.2) {
-        texBox(cx, y0 + H * 0.5, cz - half + segLen * 0.5, thick, H, segLen, style, true);
-        texBox(cx, y0 + H * 0.5, cz + half - segLen * 0.5, thick, H, segLen, style, true);
-      }
-      texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, thick, lintelH, doorWidth, style, false);
-      box(cx, y0 + doorHeight * 0.5, cz - dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
-      box(cx, y0 + doorHeight * 0.5, cz + dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, thick + 0.32, 0.36, doorWidth + 0.6, 0x4ef8ff);
-    } else {
-      if (segLen > 0.2) {
-        texBox(cx - half + segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
-        texBox(cx + half - segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
-      }
-      texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, doorWidth, lintelH, thick, style, false);
-      box(cx - dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
-      box(cx + dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, doorWidth + 0.6, 0.36, thick + 0.32, 0x4ef8ff);
-    }
-  }
 
   function drawSteps(minX, maxX, minZ, maxZ, yStart, yEnd, count, col, trimCol) {
     const cx = (minX + maxX) * 0.5, w = maxX - minX;
@@ -309,78 +271,8 @@ function buildOpenWorld(stationCfg) {
   });
 
   // -------------------------------------------------------------------------
-  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,note,label});
+  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,note,label});
 
-  // F. 1:1 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 650, cz = -420, 48m × 58m × 煙突54m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = 650, cz = -420, w = 48, d = 58, H = 18.5, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x332420);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 7.6, 5.4);
-
-    for (const kz of [-15, 0, 15]) {
-      dome(cx + 12, 3.4, cz + kz, 3.8, 6.8, 3.8, 0xc86d3b, true);
-      dome(cx + 12, 8.2, cz + kz, 2.4, 3.0, 2.4, 0xe0864f);
-      ring(cx + 12, 5.8, cz + kz, 4.2, 0x3ef8ff);
-      ring(cx + 12, 9.4, cz + kz, 2.8, 0xffa947);
-    }
-    for (const tz of [-14, 0, 14]) {
-      box(cx - 8, 0.42, cz + tz, 10.5, 0.84, 2.6, 0x6b3e26, true);
-      box(cx - 8, 0.88, cz + tz, 10.7, 0.10, 2.8, 0xffc875);
-    }
-    roof(cx, H + 4.4, cz, w + 1.8, 8.8, d + 1.8, 0x3b4459);
-    dome(cx + 28, 27, cz - 24, 3.6, 54, 3.6, 0x823028, true);
-    for (const ry of [20, 32, 43, 52]) ring(cx + 28, ry, cz - 24, 4.0, 0x3cf8ff);
-    label(cx + 10, cz, '明治銅製×量子醸造釜 (58mホール)', '#ffb35c', -1, 18);
-
-    note('landmark.brewery_hall', `創成イースト・開拓赤煉瓦麦酒工廠＆54mプラズマ煙突（幅48m×奥行58m）`, '創成イースト・赤煉瓦工廠',
-      cx, 18, cz, w + 14, 54, d + 4,
-      `明治期の開拓使麦酒醸造所（サッポロファクトリー赤レンガ館）を実寸大ホール＆高さ54m大煙突で再現。内部には直径7m級の銅製仕込釜3基と超電導冷却リングが並び、西大扉からシームレスに入館可能。`,
-      `問題点: サッポロファクトリー特徴の巨大ガラスアトリウム棟との屋内連絡通路は省略し、独立した大煉瓦ホール＋東隣倉庫群の構成としている。`);
-  }
-
-  // -------------------------------------------------------------------------
-  // G. 1:1 豊平大正公会堂・電脳交響ホール (cx = -300, cz = 660, 56m × 44m × 双塔35m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = -300, cz = 660, w = 56, d = 44, H = 19.0, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x2f2f38);
-    texBox(cx - w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    wallWithDoor(cx, cz - d * 0.5, 0, H, th, w, 'x', STYLE.TAISHO_STONE, 7.6, 5.4);
-
-    addSlab(cx, cz + 14, 42, 12, 1.3);
-    box(cx, 0.65, cz + 14, 42, 1.3, 12, 0x3b2a28);
-    addRamp(cx - 5, cx + 5, cz + 5.5, cz + 8.2, 0.08, 1.3, 'z');
-    for (let i = -12; i <= 12; i++) {
-      const ph = 5.0 + Math.abs(Math.cos(i * 0.28)) * 8.2;
-      box(cx + i * 1.4, 1.3 + ph * 0.5, cz + 19.2, 0.85, ph, 0.85, Math.abs(i) % 3 === 0 ? 0x7efaff : 0xe5c17b);
-    }
-    ring(cx, 9.2, cz + 16.5, 6.4, 0x8efaff);
-
-    for (const rz of [-10, -4, 2]) {
-      for (const sx of [-12, 12]) box(cx + sx, 0.48, cz + rz, 14, 0.96, 2.2, 0x7a2239, true);
-    }
-    roof(cx, H + 4.5, cz, w + 2.0, 9.0, d + 2.0, 0x3e9b82);
-    texBox(cx - 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
-    texBox(cx + 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
-    dome(cx - 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
-    dome(cx + 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
-    label(cx, cz + 14, '量子パイプオルガン大舞台', '#8efaff', -1, 18);
-
-    note('landmark.taisho_civic_hall', `豊平大正公会堂・電脳交響ホール（実寸：幅56m×奥行44m×双塔高39.6m）`, '南5条・大正白石公会堂',
-      cx, 18, cz, w + 4, 40, d + 4,
-      `豊平館や大正期ネオ・ルネサンス様式公会堂をモチーフにした幅56m・双塔付き大規模音楽堂。北正面の列柱玄関から大ホール客席・高さ14mの量子パイプオルガン舞台まで段差スロープで登壇可能。`,
-      `問題点: オルガン演奏の空間オーディオ自動再生は未実装（リフト・UI操作音のみCarol Sound対応）。2Fバルコニー席は装飾表現。`);
-  }
-
-  // -------------------------------------------------------------------------
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
   // Put each obstacle in every sector touched by its footprint. Rebuilt
   // with the terminal plan, so edits never retain a stale collision index.
@@ -393,7 +285,17 @@ function buildOpenWorld(stationCfg) {
         sectors.get(key).push(c);
       }
   }
-  return {sectors, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  // Floors and inclines get a coarser index of the same kind.
+  const surfaces = new Map();
+  for (const [kind, list] of [['slabs', slabs], ['ramps', ramps]]) for (const s of list) {
+    for (let i = Math.floor(s.minX / 64); i <= Math.floor(s.maxX / 64); i++)
+      for (let j = Math.floor(s.minZ / 64); j <= Math.floor(s.maxZ / 64); j++) {
+        const key = i * 1024 + j;
+        if (!surfaces.has(key)) surfaces.set(key, {slabs: [], ramps: []});
+        surfaces.get(key)[kind].push(s);
+      }
+  }
+  return {sectors, surfaces, terminal, belts, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -407,15 +309,12 @@ export function rebuildOpenWorld(stationCfg) {
   return worldCache;
 }
 
+/** What a visitor can do here: ride (inside a car) or call one at a landing. */
 export function findNearbyLift(x, y, z) {
-  for (const lift of LIFTS) {
-    if (Math.hypot(x - lift.x, z - lift.z) <= lift.r + 3.2) {
-      const atTop = Math.abs(y - lift.yTop) < 7;
-      const atBottom = Math.abs(y - lift.yBottom) < 7;
-      if (atTop || atBottom) return {...lift, atTop, targetY: atTop ? lift.yBottom : lift.yTop};
-    }
-  }
-  return null;
+  const inside = cabAt(x, y, z);
+  if (inside) return {car: inside, lift: inside.lift, inside: true, stop: inside.stop};
+  const at = landingAt(x, y, z);
+  return at && {...at, lift: at.car.lift, inside: false};
 }
 
 export function queryLocationZone(x, y, z) {
@@ -427,7 +326,7 @@ export function queryLocationZone(x, y, z) {
   for (const cz of CUTAWAY_ZONES) {
     if (cz.id==='clock_tower' && x>157.484 && Math.abs(z+180)>6.06) continue;
     if (x >= cz.minX && x <= cz.maxX && z >= cz.minZ && z <= cz.maxZ && y >= cz.minY && y <= cz.maxY) {
-      const fTag = cz.floorY > 120 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && ['akarenga_hall','clock_tower'].includes(cz.id) ? '2F' : '1F');
+      const fTag = cz.tag ? cz.tag : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && ['akarenga_hall','clock_tower'].includes(cz.id) ? '2F' : '1F');
       return {...cz, floorTag: fTag, isUnderground: false, isIndoors: true};
     }
   }
@@ -447,9 +346,14 @@ export function supportY(x, z, currentY) {
       break;
     }
   }
-  if (!inHole && 0 <= maxStep) best = Math.max(best, 0);
+  if (!inHole && 0 <= maxStep && !groundCut(x, z)) best = Math.max(best, 0);
 
-  for (const s of ow.slabs) {
+  const car = liftFloor(x, currentY, z);
+  if (car !== null) return car;
+
+  const near = ow.surfaces.get(Math.floor(x / 64) * 1024 + Math.floor(z / 64));
+  if (!near) return best > -500 ? best : CHIKAHO_Y;
+  for (const s of near.slabs) {
     if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ && s.y <= maxStep) {
       let cut = false;
       if (s.holes) {
@@ -463,7 +367,7 @@ export function supportY(x, z, currentY) {
       if (!cut && s.y > best) best = s.y;
     }
   }
-  for (const r of ow.ramps) {
+  for (const r of near.ramps) {
     if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
       const t = r.axis === 'z'
         ? clamp((z - r.minZ) / Math.max(0.01, r.maxZ - r.minZ), 0, 1)
@@ -475,9 +379,12 @@ export function supportY(x, z, currentY) {
   return best > -500 ? best : CHIKAHO_Y;
 }
 
-function isClear3D(x, y, z, radius = 0.65) {
+export function isClear3D(x, y, z, radius = 0.65) {
   const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
+  // A lift car and its doorway are narrower than any corridor.
+  const shaft = liftClear(x, y, z, radius);
+  if (shaft !== null) return shaft;
   const foot = {x: x - radius, y: z - radius, w: radius * 2, h: radius * 2};
   const yLo = y + 0.38, yHi = y + 1.68;
 
@@ -498,7 +405,7 @@ function isClear3D(x, y, z, radius = 0.65) {
       for (let dj = -1; dj <= 1; dj++) {
         const cell = getCell(ci + di, cj + dj);
         for (const col of cell.colliders) {
-          if (y < 70 && overlaps(foot, col)) return false;
+          if (y < 70 && !col.planOnly && overlaps(foot, col)) return false;
         }
       }
     }
@@ -507,18 +414,17 @@ function isClear3D(x, y, z, radius = 0.65) {
 }
 
 export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
-  if (state.liftTargetY !== null && state.liftTargetY !== undefined) {
-    const speed = 48;
-    const diff = state.liftTargetY - state.y;
-    const step = Math.sign(diff) * Math.min(Math.abs(diff), speed * dt);
-    state.y += step;
+  const cab = cabAt(state.x, state.y, state.z);
+  if (cab && cab.goal !== null) {
+    // stepLifts() moves the car; the passenger may turn and shuffle inside it.
+    if (moveX && isClear3D(state.x + moveX, state.y, state.z)) state.x += moveX;
+    if (moveZ && isClear3D(state.x, state.y, state.z + moveZ)) state.z += moveZ;
+    state.y = cab.y;
     state.vy = 0;
-    if (Math.abs(diff) <= speed * dt + 0.05) {
-      state.y = state.liftTargetY;
-      state.liftTargetY = null;
-    }
+    state.liftTargetY = cab.lift.stops[cab.goal].y;
     return;
   }
+  state.liftTargetY = null;
 
   if (state.ridingTrain) {
     state.x += moveX;
@@ -530,6 +436,11 @@ export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false
   if (moveX !== 0 && isClear3D(state.x + moveX, state.y, state.z)) state.x += moveX;
   if (moveZ !== 0 && isClear3D(state.x, state.y, state.z + moveZ)) state.z += moveZ;
 
+  for (const b of getOpenWorld().belts) {
+    if (state.x < b.minX || state.x > b.maxX || state.z < b.minZ || state.z > b.maxZ || state.y < b.yMin - .3 || state.y > b.yMax + .3 || state.vy > .05) continue;
+    if (isClear3D(state.x + b.vx * dt, state.y, state.z + b.vz * dt, .3)) { state.x += b.vx * dt; state.z += b.vz * dt; }
+    break;
+  }
   const floorH = supportY(state.x, state.z, state.y);
   const grounded = Math.abs(state.y - floorH) < 0.2 && state.vy <= 0.05;
 
@@ -553,7 +464,7 @@ export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false
   }
 
   // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
-  if (state.y < -1.0 && state.y > -2.5) {
+  if (state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
     let inHole = false;
     for (const h of ALL_PASSAGES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {

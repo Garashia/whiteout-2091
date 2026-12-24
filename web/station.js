@@ -21,7 +21,7 @@ export const CAR_HEIGHT = 3.75;
 export const DEFAULT_STATION_CONFIG = Object.freeze({
   stationName: 'NEO SAPPORO CENTRAL',
   stationTitleJa: 'ネオ札幌超電導駅',
-  mallName: 'STELLAR 2091',
+  mallName: '札幌駅ビル',
   notice: '乗車位置はホームの号車表示をご確認ください。   Please stand behind the yellow line.',
   accent: '#3ef8ff',
   subAccent: '#ff3f96',
@@ -230,24 +230,19 @@ export function resetStationConfig() {
 //    1F Concourse (236m x 186m, y=0.08m) -> 2F Mezzanine & Mall (y=9.0m) -> 3F Platforms (236m long, y=16.5m)
 // ---------------------------------------------------------------------------
 export function generateNeoStation(cfg, api) {
-  const {addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps, note} = api;
+  const {addSlabWithHole, addRamp, box, texBox, dome, ring, label, note} = api;
   const accent = hexToNum(cfg.accent, 0x3ef8ff);
   const subAccent = hexToNum(cfg.subAccent, 0xff3f96);
   const area = '札幌中央超電導駅';
 
   // ---- A. 1F Grand Central Concourse (x ∈ [-118, +118], z ∈ [-804, -618], y = 0.08m, 9.0m ceiling) ----
+  // Shops, gates, lifts and the outer walls are in station-hall.js.
   addSlabWithHole(-118,118,-804,-618,.08,[passage]);
-  box(-10, 0.09, -660, 0.45, 0.02, 82, accent);
-
-  box(64, 0.09, -660, 128, 0.02, 0.45, subAccent);
 
   // South Glass-Curtain Entrance Facade (z = -618) with wide 38m central pedestrian portal
   texBox(-78.5, 9.0, -618, 79, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
   texBox(78.5, 9.0, -618, 79, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
   texBox(0, 13.5, -618, 38, 9.0, 1.8, STYLE.STATION_TECH, false);
-  box(-19, 4.5, -618, 0.7, 9.0, 2.2, accent);
-  box(19, 4.5, -618, 0.7, 9.0, 2.2, accent);
-  box(0, 9.0, -618, 39.4, 0.45, 2.3, accent);
   // Iconic Sapporo Station South Wall Star Clock (実寸直径5.2mの大時計モチーフ)
   // The detailed facade carries a vertical 5.2 m clock. The drawing layer
   // supplies a simple clock if the GLB is unavailable.
@@ -256,20 +251,8 @@ export function generateNeoStation(cfg, api) {
     `実在のJR札幌駅南口ガラスウォールとシンボルの「星の大時計」を幅236m×高18mの等身大スケールで近未来化。中央幅38mの大開口から段差・ロード画面なしで1Fコンコースへ直結。`,
     `問題点: 星時計は端末の時刻を日本時間に換算して表示。朝・夜の演出切替とは独立している。`);
 
-  // North Rear Transit Facade (z = -804) with 28m open North Exit passage
-  texBox(-66, 9.0, -804, 104, 18.0, 1.8, STYLE.STATION_TECH, true);
-  texBox(66, 9.0, -804, 104, 18.0, 1.8, STYLE.STATION_TECH, true);
-  texBox(-118, 9.0, -711, 1.8, 18.0, 186, STYLE.GLASS_CURTAIN, true);
-  // East wall north of Station Mall link (z < -704)
-  texBox(118, 9.0, -754, 1.8, 18.0, 100, STYLE.STATION_TECH, true);
-
-  // Structural Megacolumns along 1F Hall (9m floor-to-ceiling)
-  for (const cx of [-84, -44, 44, 84]) {
-    for (const sz of [-640, -682]) {
-      box(cx, 4.5, sz, 2.8, 9.0, 2.8, 0x20355a, true);
-      box(cx, 3.0, sz, 3.05, 1.6, 3.05, accent);
-    }
-  }
+  // Columns of the main hall. terminal-concourse.js draws their cladding.
+  for (const [cx, sz] of [[-84, -640], [-44, -640], [44, -640], [84, -640], [-44, -682], [44, -682]]) box(cx, 4.5, sz, 2.8, 9.0, 2.8, 0xcfcabe, true);
 
   // Keep the axis through the central gates clear.
   label(0, -650, `${cfg.stationTitleJa} 1F中央コンコース`, cfg.accent, -1, 7.5);
@@ -278,16 +261,9 @@ export function generateNeoStation(cfg, api) {
     `南北自由通路（西コンコース・東コンコース統合）を実寸天井高9mの大空間として構築。ライブ編集可能なLED総合発車標と連動。`,
     `問題点: 朝のラッシュ時間帯でもNPC乗客群衆は未配置のため大空間が静謐に見える。`);
 
-  for (const bx of [-18, 18]) {
-    box(bx, 0.45, -642, 6.4, 0.48, 1.5, 0x274066, true);
-    box(bx, 0.72, -642, 6.6, 0.08, 1.6, accent);
-  }
-
-  // Life-Size Ticket Vending Machines (height 1.95m) & Quantum Coin Lockers (height 1.90m)
-  box(-98, 1.0, -648, 1.8, 2.0, 18, 0x172b4d, true);
-  box(-97.0, 1.25, -648, 0.18, 0.95, 16.8, accent);
-  box(-98, 0.95, -678, 1.6, 1.9, 16, 0x2b243f, true);
-  box(-97.1, 1.05, -678, 0.16, 1.5, 14.8, subAccent);
+  // Bodies of the ticket machines and coin lockers against the west wall.
+  box(-98, 1.0, -648, 1.8, 2.0, 18, 0x3a3e41, true);
+  box(-98, 0.95, -678, 1.6, 1.9, 16, 0x3a3e41, true);
   label(-94, -648, '自動券売機・量子ロッカー', cfg.accent, -1, 7.5);
   note('station.vending_lockers', `等身大自動券売機群＆量子コインロッカー（高1.95m）`, area,
     -98, 1.0, -662, 4, 2.2, 46,
@@ -297,9 +273,8 @@ export function generateNeoStation(cfg, api) {
   // Life-Size Walkable IC Ticket Gates (z = -676, console height 1.02m, aisle width ~1.8m-2.4m)
   const gates = gatePositions(cfg.gateCount);
   const gateSpan=gates.at(-1)-gates[0];
-  for (const [g,gx] of gates.entries()) {
-    box(gx, 0.52, -676, 0.36, 1.04, 2.1, 0x1b2e52, true);
-    box(gx, 1.06, -676, 0.42, 0.08, 2.2, g % 2 === 0 ? accent : subAccent);
+  for (const gx of gates) {
+    box(gx, 0.52, -676, 0.36, 1.04, 2.1, 0x9aa0a3, true);
   }
   label(0, -676, `超電導IC改札 (${cfg.gateCount}レーン)`, cfg.subAccent, -1, 7.5);
   note('station.ticket_gates', `等身大ウォークスルーIC改札ゲート群（高さ1.06m×奥行2.1m）`, area,
@@ -307,131 +282,22 @@ export function generateNeoStation(cfg, api) {
     `実際のJR自動改札機と同寸（高さ1.06m・筐体幅36cm・通路幅確保）で設計。駅編集ドロワーからレーン数を5〜13にリアルタイム変更可能。`,
     `問題点: フラップ扉の開閉ギミックは省略し、常時ウォークスルー可能な光ゲートとしている。`);
 
-  // Life-Size Concourse Shops & Cafes (height 4.2m)
-  const shopCoords = [
-    [-68, -638, 18, 12, STYLE.GLASS_CURTAIN, '北都ステーションCAFE'],
-    [-68, -672, 18, 12, STYLE.CYBER_CYAN, 'キオスク電脳売店'],
-    [68, -638, 18, 12, STYLE.CYBER_MAGENTA, '北海道銘菓2091'],
-    [68, -672, 18, 12, STYLE.GLASS_CURTAIN, '広域観光案内サロン'],
-    [-68, -714, 18, 12, STYLE.NEO_ARCOLOGY, '改札内スマートコンビニ'],
-    [68, -714, 18, 12, STYLE.CYBER_CYAN, '超電導駅弁ラボ']
-  ];
-  for (let s = 0; s < Math.min(cfg.shopCount, shopCoords.length); s++) {
-    const [sx, sz, sw, sd, st, lb] = shopCoords[s];
-    texBox(sx, 2.1, sz, sw, 4.2, sd, st, true);
-    box(sx, 4.3, sz, sw + 0.5, 0.25, sd + 0.5, s % 2 === 0 ? accent : subAccent);
-    label(sx, sz, lb, '#ffd280', -1, 7.5);
-    note(`station.shop.${s}`, `駅構内店舗「${lb}」（幅${sw}m×奥行${sd}m×天井高4.2m）`, area,
-      sx, 2.1, sz, sw, 4.4, sd,
-      `実寸テナント区画（約216㎡）の駅ナカ商業ブース。駅編集UIのスライダーで営業店舗数を増減可能。`,
-      `問題点: 店舗ボックス内部への立ち入りや商品購入メニューはまだ無く、外装とインテリアルマッピング表現のみ。`);
-  }
-
   // Twin 1F -> 2F Stairs (y = 0.08 -> 9.0m over 28m horizontal run = realistic ~17.7° escalator slope!)
   for (const ex of [-42, 42]) {
     addRamp(ex - 2.6, ex + 2.6, -718, -690, MEZZANINE_Y, 0.08, 'z');
     label(ex, -704, '1F⇄2F 階段', cfg.accent, -1, 11);
   }
-  note('station.escalators_1f_2f', `1F⇄2F 大型階段（東西2基・高低差8.9m／水平長28m）`, area,
-    0, 4.5, -704, 92, 9.5, 29,
-    `実物の駅階段勾配に近い緩やかなスロープ（高低差8.9m／奥行28m・手すり高1.05m）で1F改札内と2F乗換コンコースをシームレス接続。`,
-    `問題点: ステップの自動コンベア移動機能は無く、プレイヤー自身が歩いて昇降する固定ステップ方式。`);
+  note('station.escalators_1f_2f', `1F⇄2F 大階段とエスカレーター（東西2組）`, area,
+    0, 4.5, -704, 100, 9.5, 29,
+    `改札を入って左右に、幅5.2mの階段と上下のエスカレーターを並べた。高低差8.9mを2Fの乗換コンコースへ結ぶ。`,
+    `問題点: 階段の途中に踊り場がなく、実際の駅より一続きが長い。`);
 
-  // ---- B. 1:1 Station Building Mall "STELLAR 2091" & 173m JR Monolith (x ∈ [118, 224], z ∈ [-704, -618]) ----
+  // ---- B. 1:1 station building & 173m JR Monolith (x ∈ [118, 224], z ∈ [-704, -618]) ----
   {
     const mcx = 180, mcz = -660; // Cell (i=1, j=-6) center = (180, -660)
-    // 88m x 86m Mall Podium + Seamless Indoor Arcade connecting from Station Concourse x=118!
-    addSlab(171, mcz, 106, 86, 0.08);
-    box(171, 0.04, mcz, 106, 0.08, 86, 0x1e304e);
-    box(127, 18.0, mcz, 20, 1.2, 86, 0x182b4a); // Link roof
-
-    // Mall outer walls (North z=-703, East x=223, South z=-617 with wide 22m pedestrian entrance!)
-    texBox(171, 9.0, -703, 106, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
-    texBox(223, 9.0, mcz, 1.8, 18.0, 86, STYLE.GLASS_CURTAIN, true);
-    texBox(143, 9.0, -617, 48, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
-    texBox(207, 9.0, -617, 34, 18.0, 1.8, STYLE.GLASS_CURTAIN, true);
-    box(180, 7.5, -617, 26, 0.45, 2.2, accent);
-
-    // 1F Mall Anchor Boutiques
-    texBox(208, 2.1, -682, 20, 4.2, 24, STYLE.CYBER_MAGENTA, true);
-    texBox(208, 2.1, -638, 20, 4.2, 22, STYLE.GLASS_CURTAIN, true);
-    label(208, -682, `${cfg.mallName} 1F`, '#ffd280', -1, 8.0);
-
-    // 1F -> 2F Mall Escalator (x ∈ [126, 132], z ∈ [-682, -654], rising northward to y = 9.0m)
-    addRamp(126, 132, -682, -654, MEZZANINE_Y, 0.08, 'z');
-    drawSteps(126, 132, -682, -654, MEZZANINE_Y, 0.08, 30, 0x2a3f66, 0x45699e);
-    box(125.8, 5.0, -668, 0.28, 1.05, 28.4, subAccent);
-    box(132.2, 5.0, -668, 0.28, 1.05, 28.4, subAccent);
-
-    // 2F Stellar Atrium Terrace (y = 9.0m) with central 20m x 20m void overlooking 1F & 38F Glass Lift!
-    const mallHoles = [
-      {minX: 170, maxX: 190, minZ: -670, maxZ: -650},
-      {minX: 125.5, maxX: 132.5, minZ: -682.5, maxZ: -653.5}
-    ];
-    addSlabWithHole(120, 222, -702, -618, MEZZANINE_Y, mallHoles);
-    box(145, MEZZANINE_Y - 0.22, mcz, 50, 0.44, 84, 0x1c3152);
-    box(206, MEZZANINE_Y - 0.22, mcz, 32, 0.44, 84, 0x1c3152);
-    box(180, MEZZANINE_Y - 0.22, -686, 20, 0.44, 32, 0x1c3152);
-    box(180, MEZZANINE_Y - 0.22, -634, 20, 0.44, 32, 0x1c3152);
-    // 1.1m safety glass balustrades around 2F atrium void
-    box(170, MEZZANINE_Y + 0.55, mcz, 0.3, 1.1, 20.4, accent, true);
-    box(190, MEZZANINE_Y + 0.55, mcz, 0.3, 1.1, 20.4, accent, true);
-    box(180, MEZZANINE_Y + 0.55, -670, 20.4, 1.1, 0.3, accent, true);
-    box(180, MEZZANINE_Y + 0.55, -650, 20.4, 1.1, 0.3, accent, true);
-    label(180, -634, `${cfg.mallName} 2F吹き抜けテラス`, cfg.accent, 6, 14);
-
-    // 2F Indoor Transfer Bridge linking Mall 2F (x=120) directly to Station 2F Mezzanine (x=96, z=-736..-716)!
-    addSlab(112, -722, 34, 42, MEZZANINE_Y);
-    box(112, MEZZANINE_Y - 0.22, -722, 34, 0.44, 42, 0x20355a);
-    box(129, MEZZANINE_Y + 0.55, -722, 0.32, 1.1, 40, accent, true);
-
-    // Direct 1F -> 38F Glass Sky-Elevator Beacon at (180, -660)
-    box(mcx, 0.2, mcz, 6.4, 0.4, 6.4, 0x183459);
-    ring(mcx, 2.5, mcz, 3.4, accent);
-    ring(mcx, 0.35, mcz, 3.8, 0xffd76e);
-    label(mcx, mcz, '直通ガラスリフト 1F⇄38F(152m)', '#ffd76e', -1, 15);
-
-    // 1:1 JR 2091 Monolith Skyscraper Shaft (54m x 48m, rising from y=18m to y=152m — real JR Tower scale!)
-    texBox(mcx, 85.0, mcz, 54, 134.0, 48, STYLE.JR_MONOLITH, false);
-    box(176, 18.2, mcz, 98, 0.9, 86, 0x1b3052);
-    box(176, 18.8, mcz, 98.6, 0.45, 86.6, accent);
-    box(mcx, 88, mcz, 55, 0.9, 49, subAccent);
-    note('station.jr_monolith_tower', `JR 2091 セントラル・モノリス＆駅ビル「${cfg.mallName}」（幅54m×本体高173m・尖塔196m）`, area,
-      mcx, 86, mcz, 88, 173, 84,
-      `実際のJRタワー札幌（地上38階・高さ173m）とステラプレイス基壇を1:1実寸で再現。1F/2Fモールは駅コンコースと屋内直結し、中間オフィス層（18m〜152m）はGPU 3Dインテリアルマッピング描画、最上層38F（地上152m）は直通リフトで歩ける実寸展望室。`,
-      `問題点: 18m〜152mの中間オフィス・ホテル階はエレベーター通過のみで途中階下車はできず、1Fと38Fの直通運行となる。`);
-
-    // 38F PANORAMIC GLASS SKY-LOBBY (y = 152.0m .. 164.0m, 52m x 46m walkable 1:1 observation floor!)
-    const fy = 152.0;
-    addSlab(mcx, mcz, 52, 46, fy);
-    box(mcx, fy - 0.35, mcz, 53, 0.7, 47, 0x1d3457);
-    for (const side of [-1, 1]) {
-      box(mcx + side * 25.8, fy + 0.55, mcz, 0.45, 1.1, 46, 0x264873, true);
-      box(mcx, fy + 0.55, mcz + side * 22.8, 52, 1.1, 0.45, 0x264873, true);
-      box(mcx + side * 25.8, fy + 1.15, mcz, 0.5, 0.14, 46.4, accent);
-      box(mcx, fy + 1.15, mcz + side * 22.8, 52.4, 0.14, 0.5, accent);
-      for (let m = -18; m <= 18; m += 9) {
-        box(mcx + side * 25.8, fy + 6.0, mcz + m, 0.5, 12.0, 0.5, 0x5f8db8);
-        box(mcx + m, fy + 6.0, mcz + side * 22.8, 0.5, 12.0, 0.5, 0x5f8db8);
-      }
-    }
-    dome(mcx + 14, fy + 0.65, mcz - 11, 4.2, 1.3, 4.2, 0x1c385a, true);
-    ring(mcx + 14, fy + 1.35, mcz - 11, 4.5, accent);
-    tree(mcx + 14, fy + 1.3, mcz - 11, 1.15);
-    box(mcx - 16, fy + 0.6, mcz + 4, 3.6, 1.2, 18, 0x172d4c, true);
-    box(mcx - 16, fy + 1.24, mcz + 4, 3.8, 0.12, 18.2, 0xffcb74);
-    ring(mcx, fy + 2.0, mcz, 3.4, accent);
-    label(mcx - 16, mcz + 4, '38F SKY BAR T38', '#ffd280', 148, 168);
-    label(mcx, mcz - 16, '地上152m 360°パノラマ展望窓', cfg.accent, 148, 168);
-    note('station.jr_skylobby_38f', `JRモノリス 38F展望室「T38-2091」（地上152m・幅52m×奥行46m×天井高12m）`, area,
-      mcx, fy + 6, mcz, 52, 12, 46,
-      `実物のJRタワー展望室T38（地上160m級）の開放感を等身大52m×46mフロアで再現。北・東西・南の全方向ガラス窓から駅前通・赤れんが庁舎・大通・藻岩〜手稲連峰を一望。`,
-      `問題点: 軽量モード（描画距離R=3チャンク）に切り替えると地上152mから見た遠方500m超の街区ビルがカリングされ、山並みと近隣街区中心の眺望になる。`);
-
-    box(mcx, fy + 12.0, mcz, 53, 1.0, 47, 0x1d3457);
-    texBox(mcx, fy + 17.5, mcz, 34, 10, 30, STYLE.GLASS_CURTAIN, false);
-    box(mcx, fy + 33, mcz, 0.75, 22, 0.75, 0xa8c8ea);
-    box(mcx, fy + 44.4, mcz, 1.3, 1.3, 1.3, subAccent);
+    // The podium, the lift core and the observation floor are in mall.js.
+    // Office storeys between them are drawn by the facade shader.
+    texBox(mcx, (18 + 151.4) / 2, mcz, 54, 133.4, 48, STYLE.JR_MONOLITH, false);
   }
 
   // ---- C. 2F Transfer Mezzanine (x ∈ [-96, +96], z ∈ [-794, -716], y = 9.00m) ----
@@ -441,17 +307,12 @@ export function generateNeoStation(cfg, api) {
       {minX: 39.0, maxX: 45.0, minZ: -718, maxZ: -715.5}
     ];
     addSlabWithHole(-96, 96, -794, -716, MEZZANINE_Y, mezHoles);
-    box(0, MEZZANINE_Y - 0.27, -756, 192, 0.34, 76, 0x1b2c4c);
-
-
-    texBox(-72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.CYBER_MAGENTA, true);
-    texBox(72, MEZZANINE_Y + 2.1, -762, 22, 4.2, 18, STYLE.GLASS_CURTAIN, true);
-    label(-72, -762, '2F 札幌ラーメン共和国2091', '#ffd280', 7.5, 14);
-    label(72, -762, '2F トランジットラウンジ', cfg.accent, 7.5, 14);
-    note('station.mezzanine_2f', `2F 乗換コンコース＆ラーメン共和国2091（地上9m・幅192m）`, area,
+    box(0, MEZZANINE_Y - 0.27, -756, 192, 0.34, 76, 0xc9c6bf);
+    label(-72, -752, '2F 札幌ラーメン横丁', '#ffd280', 7.5, 14);
+    note('station.mezzanine_2f', `2F 乗換コンコース（地上9m・幅192m×奥行78m）`, area,
       0, MEZZANINE_Y + 2, -755, 192, 6, 78,
-      `1F中央改札と3Fホームを結ぶ乗換フロア。東側駅ビルへは1F経由。`,
-      `問題点: ラーメン共和国の内部屋台ストリートは外観ファサード表現のみ。`);
+      `1Fの改札と3Fの二つのホームを結ぶ乗換階。西にラーメン店6軒の横丁、東に待合珈琲と売店、南東に駅ビルへの連絡改札を置いた。`,
+      `問題点: 乗換客のNPCはまだいない。`);
 
     // Twin 2F -> 3F Platform Stairs (rising Eastward x=-38 -> x=-12 from y=9.0m -> 16.5m)
     for (const [ez, lbl] of [[-744, 'Aホーム(1・2番線)'], [-780, 'Bホーム(3・4番線)']]) {
@@ -468,24 +329,24 @@ export function generateNeoStation(cfg, api) {
     ];
     for (const pl of platSpecs) {
       addSlabWithHole(-118, 118, pl.zMin, pl.zMax, PLATFORM_Y, [
-        {minX: -38.5, maxX: -12.4, minZ: pl.holeZ[0], maxZ: pl.holeZ[1]}
+        {minX: -38.5, maxX: -12.4, minZ: pl.holeZ[0], maxZ: pl.holeZ[1]},
+        {minX: 12.4, maxX: 20.97, minZ: pl.cz - 1.98, maxZ: pl.cz + 1.98}
       ]);
-      box(-78.2, PLATFORM_Y - 0.29, pl.cz, 79.6, 0.38, 14.0, 0x1e2e4c);
-      box(52.8, PLATFORM_Y - 0.29, pl.cz, 130.4, 0.38, 14.0, 0x1e2e4c);
-      box(-25.4, PLATFORM_Y - 0.29, pl.zMin + 2.2, 26.2, 0.38, 4.4, 0x1e2e4c);
-      box(-25.4, PLATFORM_Y - 0.29, pl.zMax - 2.2, 26.2, 0.38, 4.4, 0x1e2e4c);
+      box(-78.2, PLATFORM_Y - 0.29, pl.cz, 79.6, 0.38, 14.0, 0xb9b7b0);
+      box(0, PLATFORM_Y - 0.29, pl.cz, 24.8, 0.38, 14.0, 0xb9b7b0);
+      box(69.5, PLATFORM_Y - 0.29, pl.cz, 97, 0.38, 14.0, 0xb9b7b0);
+      for (const s of [-1, 1]) box(16.7, PLATFORM_Y - 0.29, pl.cz + s * 4.5, 8.6, 0.38, 5.0, 0xb9b7b0);
+      box(-25.4, PLATFORM_Y - 0.29, pl.zMin + 2.2, 26.2, 0.38, 4.4, 0xb9b7b0);
+      box(-25.4, PLATFORM_Y - 0.29, pl.zMax - 2.2, 26.2, 0.38, 4.4, 0xb9b7b0);
       // Yellow tactile warning blocks along full 236m platform edges
       box(0, PLATFORM_Y + 0.02, pl.zMin + 0.8, 234, 0.04, 0.4, 0xffd54f);
       box(0, PLATFORM_Y + 0.02, pl.zMax - 0.8, 234, 0.04, 0.4, 0xffd54f);
       box(-118, PLATFORM_Y + 0.55, pl.cz, 0.4, 1.1, 14.0, pl.color, true);
       box(118, PLATFORM_Y + 0.55, pl.cz, 0.4, 1.1, 14.0, pl.color, true);
 
-      // Heated Glass Waiting Rooms (寒冷地ホーム待合室・実寸16m×5.6m×高3.4m) & Benches
-      texBox(42, PLATFORM_Y + 1.7, pl.cz, 16, 3.4, 5.6, STYLE.GLASS_CURTAIN, true);
-      box(42, PLATFORM_Y + 3.5, pl.cz, 16.5, 0.22, 5.9, pl.color);
-      box(-58, PLATFORM_Y + 1.7, pl.cz, 14, 3.4, 5.6, STYLE.GLASS_CURTAIN, true);
-      box(74, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x2b456b, true);
-      box(-84, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x2b456b, true);
+      // Waiting rooms and escalators are in station-hall.js.
+      box(74, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x8a6a4c, true);
+      box(-84, PLATFORM_Y + 0.45, pl.cz, 5.2, 0.48, 1.5, 0x8a6a4c, true);
       // Platform Screen Door Overhead Header Frame (height 2.55m)
       box(0, PLATFORM_Y + 2.55, pl.zMin + 0.16, 232, 0.24, 0.36, pl.color);
       box(0, PLATFORM_Y + 2.55, pl.zMax - 0.16, 232, 0.24, 0.36, pl.color);
@@ -497,17 +358,17 @@ export function generateNeoStation(cfg, api) {
     }
 
     for (let t = 0; t < 4; t++) {
-      box(0, PLATFORM_Y - 1.35, TRACK_Z[t], 240, 1.0, 4.6, 0x16243d);
-      box(0, PLATFORM_Y - 0.8, TRACK_Z[t], 240, 0.2, 0.65, t % 2 === 0 ? accent : subAccent);
+      box(0, PLATFORM_Y - 1.35, TRACK_Z[t], 240, 1.0, 4.6, 0x5a5d5e);
+      box(0, PLATFORM_Y - 0.8, TRACK_Z[t], 240, 0.2, 0.65, 0x8d9296);
     }
 
     // Monumental 240m Vaulted Titanium-Glass Train Shed Canopy (y = 29.0m)
-    box(0, 29.2, -762, 242, 0.9, 68, 0x162845);
+    box(0, 29.2, -762, 242, 0.9, 68, 0xb9bdbe);
     for (let r = 0; r < cfg.archRibs; r++) {
       const rx = cfg.archRibs === 1 ? 0 : -114 + (r / (cfg.archRibs - 1)) * 228;
-      box(rx, 22.8, -795, 1.2, 13.5, 1.4, 0x28436e);
-      box(rx, 22.8, -729, 1.2, 13.5, 1.4, 0x28436e);
-      box(rx, 28.5, -762, 1.25, 1.0, 67, r % 2 === 0 ? accent : subAccent);
+      box(rx, 22.8, -795, 1.2, 13.5, 1.4, 0xaeb4b6);
+      box(rx, 22.8, -729, 1.2, 13.5, 1.4, 0xaeb4b6);
+      box(rx, 28.5, -762, 1.25, 1.0, 67, 0xaeb4b6);
     }
     note('station.train_shed', `3F ホーム大屋根ヴォールトキャノピー（全長242m×幅68m×高29.2m）`, area,
       0, 28.5, -762, 242, 4, 68,

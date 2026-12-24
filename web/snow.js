@@ -77,7 +77,7 @@ const surface = `
     return mix(mix(snowHash(cell),snowHash(cell+vec2(1,0)),f.x),
                mix(snowHash(cell+vec2(0,1)),snowHash(cell+vec2(1)),f.x),f.y);
   }
-  vec3 snowCover(vec3 color) {
+  vec3 snowCover(vec3 color, float sun) {
     float up=vSnowSurface.w;
     if (uSettled<=0. || up<.135) return color;
     // Long wind streaks and short ripples remain fixed across chunk rebuilds.
@@ -97,7 +97,9 @@ const surface = `
     vec3 ice=mix(vec3(.51,.68,.84),vec3(.092,.164,.315),uSnowNight);
     vec3 frost=mix(vec3(1.,.976,.955),vec3(.47,.69,.923),uSnowNight);
     vec3 tint=mix(ice,frost,clamp(.12+.52*up+.24*gust+.21*ridge,0.,1.));
-    return mix(color,tint+.17*sparkle,amount*.956);
+    // Shade on snow is blue, never grey. Sparkle needs direct light.
+    tint*=mix(mix(vec3(.50,.62,.82),vec3(.72,.78,.90),uSnowNight),vec3(1.),sun);
+    return mix(color,tint+.17*sparkle*sun,amount*.956);
   }
 `;
 
@@ -126,7 +128,7 @@ export function snowSurface(material, snow, {mixed=false, minHeight=-100}={}) {
           skyward*${mixed?'snowExposure':'step('+minHeight.toFixed(3)+',position.y)'});
       `);
     shader.fragmentShader=surface+shader.fragmentShader.replace('#include <opaque_fragment>',
-      'outgoingLight=snowCover(outgoingLight);\n#include <opaque_fragment>');
+      'outgoingLight=snowCover(outgoingLight,'+(material.isMeshBasicMaterial?'1.':'citySun')+');\n#include <opaque_fragment>');
   };
   return material;
 }

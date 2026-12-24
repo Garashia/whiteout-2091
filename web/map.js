@@ -4,6 +4,7 @@
 // Roadway = 18m (4 lanes, ±9.0m from grid line), Sidewalks = 7.5m on each side (9.0m..16.5m),
 // Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
 import {clamp, overlaps} from './engine.js';
+import {fillBlock, exposeFronts} from './infill.js';
 
 export const CELL = 120;
 export const ROAD_HALF = 9.0;       // 18.0m 4-lane asphalt carriageway
@@ -54,20 +55,20 @@ export const SEASONS = Object.freeze([
   },
   {
     id: 'spring', label: '春', sub: 'SAKURA / LILAC', tempNight: '+7°C', tempDay: '+14°C',
-    foliageA: 0x2e6a56, foliageB: 0x62a87c, deciduousA: 0xf08ab8, deciduousB: 0xf9c6df,
-    parkGround: [0.27, 0.48, 0.34], curbSnow: 0.0, mtnSnow: 0.58,
+    foliageA: 0x3b5f48, foliageB: 0x5d7f58, deciduousA: 0xe6b3c1, deciduousB: 0xf1d5da,
+    parkGround: [0.37, 0.42, 0.42], curbSnow: 0.0, mtnSnow: 0.58,
     particleColor: 0xffb7d9, particleDay: 0xffcce6, particleSize: 0.095, fallSpeed: 1.8, windSpeed: 2.9
   },
   {
     id: 'summer', label: '夏', sub: 'EMERALD SOLSTICE', tempNight: '+19°C', tempDay: '+26°C',
-    foliageA: 0x1d5b43, foliageB: 0x399b68, deciduousA: 0x288454, deciduousB: 0x5cc476,
-    parkGround: [0.20, 0.46, 0.28], curbSnow: 0.0, mtnSnow: 0.12,
+    foliageA: 0x2d5140, foliageB: 0x456b4a, deciduousA: 0x55763a, deciduousB: 0x6f8c48,
+    parkGround: [0.32, 0.38, 0.36], curbSnow: 0.0, mtnSnow: 0.12,
     particleColor: 0x7effd4, particleDay: 0xd8fff0, particleSize: 0.07, fallSpeed: -0.5, windSpeed: 1.0
   },
   {
     id: 'autumn', label: '秋', sub: 'GOLDEN GINKGO', tempNight: '+5°C', tempDay: '+11°C',
-    foliageA: 0x2c4f45, foliageB: 0x7a6539, deciduousA: 0xe89b25, deciduousB: 0xd9482b,
-    parkGround: [0.42, 0.37, 0.24], curbSnow: 0.0, mtnSnow: 0.45,
+    foliageA: 0x2c4f45, foliageB: 0x7a6539, deciduousA: 0xc8963c, deciduousB: 0xb2522f,
+    parkGround: [0.47, 0.40, 0.38], curbSnow: 0.0, mtnSnow: 0.45,
     particleColor: 0xffb84a, particleDay: 0xffe07d, particleSize: 0.095, fallSpeed: 2.3, windSpeed: 2.6
   }
 ]);
@@ -82,25 +83,25 @@ export const TIMES = Object.freeze([
   },
   {
     id: 'morning', label: '朝', sub: '06:45',
-    sky: 0x8cb9e2, fog: 0xa9cde9, fogDensity: 0.0015,
-    horizon: 0xffe3c4, sunDir: [0.68, 0.42, -0.60], sunColor: 0xfff3dc,
+    sky: 0x8cb9e2, fog: 0xb9cfe0, fogDensity: 0.0015,
+    horizon: 0xffe3c4, sunDir: [0.66, 0.54, 0.52], sunColor: 0xffecd0,
     ambient: 0.86, sunIntensity: 0.98, emissiveBoost: 0.26, reflectionBoost: 0.68, treeLed: 0.08
   }
 ]);
 
 // Curated 1:1 Life-Size Destinations across Sapporo 2091
 export const PLACES = Object.freeze([
-  {name: '札幌中央超電導駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.7, y: 0, z: -541.8, yaw: 0.05, pitch: 0.085, tag: '駅・近未来'},
-  {id:'akarenga', name: '赤れんが庁舎・北3条広場', sub: '東門から池の間を抜けて中央階段へ', i: -4, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
-  {name: '札幌駅前通・量子コア', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
-  {id:'odori', name: '大通公園・西2丁目', sub: '壁泉から西12丁目のバラ園へ', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
-  {id:'clock', name: '札幌市時計台・旧演武場', sub: '西玄関から木階段で2階の演武場へ', i: 1, j: -2, x: 130, y: 0, z: -180, yaw: -1.57, pitch: .32, tag: '明治・ガラス'},
-  {name: '創成イースト赤煉瓦工廠', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
-  {name: '駅北口・北大イチョウ並木', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
-  {id:'tanuki', name:'狸小路・3丁目', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
-  {id:'susukino', name:'すすきの・南4条交差点', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
-  {name: '豊平大正公会堂', sub: '幅56m双塔ネオルネサンス殿堂', i: -3, j: 5, x: -300, y: 0, z: 608, yaw: 3.14, pitch: 0.12, tag: '大正建築'},
-  {name: '創成川サイバー運河', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'}
+  {name: '札幌中央超電導駅', label: '札幌駅 南口', mark: '駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.7, y: 0, z: -541.8, yaw: 0.05, pitch: 0.085, tag: '駅・近未来'},
+  {id:'akarenga', name: '赤れんが庁舎・北3条広場', label: '赤れんが庁舎', mark: '館', sub: '東門から池の間を抜けて中央階段へ', i: -4, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
+  {name: '札幌駅前通・量子コア', label: '再開発ピット', mark: '工', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
+  {id:'odori', name: '大通公園・西2丁目', label: '壁泉', mark: '園', sub: '壁泉から西12丁目のバラ園へ', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
+  {id:'clock', name: '札幌市時計台・旧演武場', label: '時計台', mark: '館', sub: '西玄関から木階段で2階の演武場へ', i: 1, j: -2, x: 130, y: 0, z: -180, yaw: -1.57, pitch: .32, tag: '明治・ガラス'},
+  {name: '創成イースト赤煉瓦工廠', label: '量子ビヤホール', mark: '館', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
+  {name: '駅北口・北大イチョウ並木', label: '総合博物館前', mark: '学', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
+  {id:'tanuki', name:'狸小路・3丁目', label: '狸小路 3丁目', mark: '商', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
+  {id:'susukino', name:'すすきの・南4条交差点', label: 'すすきの交差点', mark: '街', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
+  {name: '豊平大正公会堂', label: '大正公会堂', mark: '館', sub: '幅56m双塔ネオルネサンス殿堂', i: -3, j: 5, x: -300, y: 0, z: 608, yaw: 3.14, pitch: 0.12, tag: '大正建築'},
+  {name: '創成川サイバー運河', label: '創成川 水辺', mark: '水', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'}
 ]);
 
 function hash2(i, j, salt = 0) {
@@ -146,6 +147,8 @@ export function getCell(i, j) {
   const key = i + ':' + j;
   if (cellCache.has(key)) return cellCache.get(key);
   const cell = buildCell(i, j);
+  delete cell.addBuilding;
+  exposeFronts(cell);
   cellCache.set(key, cell);
   return cell;
 }
@@ -186,6 +189,11 @@ function buildCell(i, j) {
       roofType: opts.roofType || 'flat',
       sign: opts.sign || false,
       podium: opts.podium || false,
+      infill: opts.infill || false,
+      front: opts.front,
+      pattern: opts.pattern,
+      custom: opts.custom,
+      palette: opts.palette,
       intent: opts.intent || `${area}（${addr}）の87m街区内に非対称配置した等身大${STYLE_NAMES[style]}（幅${Math.round(bw)}m×奥行${Math.round(bd)}m×高さ${Math.round(bh)}m・約${floors}階建）。歩道幅7.5mを確保しつつスカイラインに高低差を生む設計。`,
       issue: opts.issue || (y0 > 3
         ? `問題点: 地上${Math.round(y0)}mに浮く上層ボリューム／空中構造のため、外周窓はGPUインテリアルマッピングによる擬似室内描画となり直接内部へは入れない。`
@@ -193,7 +201,8 @@ function buildCell(i, j) {
     };
     out.buildings.push(b);
     if (opts.solid !== false && y0 < 2.8) {
-      out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd});
+      // Custom buildings bring their own hit volumes in 3D (heritage.js).
+      out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd, ...(opts.custom && {planOnly: true})});
     }
     if (bh + y0 > out.reflectH) {
       out.reflectH = Math.min(250, bh + y0);
@@ -202,9 +211,11 @@ function buildCell(i, j) {
     }
   };
 
+  out.addBuilding = addBox;
+
   // Life-size tree scale: s = 1.0 -> ~7.5m tall street tree; s = 1.4 -> ~10.5m park tree
-  const addTree = (tx, tz, s = 1.15, deciduous = false, led = false) => {
-    out.trees.push({x: tx, z: tz, s, deciduous, led});
+  const addTree = (tx, tz, s = 1.15, deciduous = false, led = false, species) => {
+    out.trees.push({x: tx, z: tz, s, deciduous, led, ...(species && {species})});
   };
 
   // Outer snowy plain / western foothills
@@ -235,12 +246,13 @@ function buildCell(i, j) {
     out.zone = ZONE.CANAL;
     out.kind = 'canal';
     // Canal water channel: 36m wide (cx±18m), 86m long between North/South avenue bridges
-    out.colliders.push({x: cx - 18, y: cz - 43, w: 36, h: 86});
+    // Flat map only. The 3D solver walks the modelled banks (canal.js).
+    out.colliders.push({x: cx - 18, y: cz - 43, w: 36, h: 86, planOnly: true});
     out.debugZoneNote = {
       id: `cell.${i}.${j}.canal`,
       title: `${addr} 創成川サイバー運河・東西連絡橋`,
-      intent: `札幌の東西を分ける創成川緑地を幅36mの鏡面運河とネオン護岸に再構成。南北端に幅34mの橋梁デッキを通し、西側の歴史都心と東側の近未来特区を非対称に接続。`,
-      issue: `問題点: 水面は平面シェーダー（y=0）上のリップル反射表現のため、実際の掘り込み水位差（約2.5m）は護岸パラペットによる視覚的演出で補っている。`
+      intent: `札幌の東西を分ける創成川緑地を、幅36mで切り下げたネオン護岸の運河に組んだ。両岸の歩廊、階段、橋は立体。`,
+      issue: `水面は簡略な反射表現。建物の像は実際の配置と一致しない。`
     };
     if (j === -7) {
       addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
@@ -252,10 +264,8 @@ function buildCell(i, j) {
       });
       return out;
     }
-    for (const side of [-24, 24]) {
-      for (const tz of [-30, -10, 10, 30]) {
-        addTree(cx + side, cz + tz, 1.15, true, j >= -4 && j <= 2);
-      }
+    for (const side of [-1, 1]) {
+      for (const tz of [-36, -19, -2, 15, 32]) addTree(cx + side * 36.4, cz + tz, 1.2, true, j >= -4 && j <= 2);
     }
     return out;
   }
@@ -426,6 +436,7 @@ function buildCell(i, j) {
       intent: `高層ガラス棟の足元に非対称に寄り添う低層エネルギー施設。`,
       issue: `問題点: 冷却蒸気パーティクル演出は未実装。`
     });
+    fillBlock(out, 'downtown', hash2, {maxFloors: 8});
     return out;
   }
 
@@ -434,15 +445,9 @@ function buildCell(i, j) {
     out.zone = ZONE.PIT;
     out.kind = 'pit';
     out.landmark = 'quantum_pit';
-    out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80});
+    out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80, planOnly: true});
     out.reflectH = 52;
     out.reflectStyle = STYLE.NEO_ARCOLOGY;
-    out.debugZoneNote = {
-      id: 'landmark.quantum_pit',
-      title: '東一丁目・量子再開発メガピット＆大型タワークレーン2基（80m四方）',
-      intent: `参考画像2（JRタワーから見下ろした旧エスタ／新幹線再開発の巨大掘削現場）を実寸80m×80mの量子炉建設ピットと高さ78m・62mの傾斜タワークレーン2基としてサイバーパンク化。`,
-      issue: `問題点: 地面メッシュ（y=0）を切り抜かず黒色遮光スラブと鉄骨梁で掘削深度を表現しているため、真上から覗き込むとピット底の視差が浅く見える角度がある。`
-    };
     return out;
   }
 
@@ -506,18 +511,19 @@ function buildCell(i, j) {
         issue: `問題点: 赤れんが庁舎正面の真正面から見ると一部角度でドーム旗竿と重なるため、北西・南西にオフセットさせている。`
       });
       addTree(cx + 26, cz, 1.3, true, false);
+      fillBlock(out, 'residential', hash2, {maxFloors: 9});
       return out;
     }
     out.zone = ZONE.FOREST;
     out.kind = 'forest';
     if (i === -8 && j === -3) {
       out.landmark = 'bio_conservatory';
-      addBox(cx, cz, 52, 36, 22, STYLE.GLASS_CURTAIN, {
-        id: 'landmark.botanical_conservatory',
-        title: '北大植物園・電脳バイオ大温室（幅52m×奥行36m×高22m）',
+      addBox(cx, cz, 52, 20, 20, STYLE.GLASS_CURTAIN, {
+        custom: true, id: 'landmark.botanical_conservatory',
+        title: '北大植物園・電脳バイオ大温室',
         accent: 0x6effb8,
-        intent: `実在の北大植物園温室を2091年の寒冷地バイオ保存ガラスドームとして等身大再現。`,
-        issue: `問題点: 温室内部の熱帯植物表現はガラス越しのインテリアルマッピング発光のみで、屋内進入は未対応。`
+        intent: `曲面ガラスの中央棟と両翼をもつ鉄骨の温室。白い肋材とガラスを一枚ずつ造形し、東西の扉から中の通路を歩ける。極夜用の育成灯と、曲面の縁の光を備える。`,
+        issue: `植物は数種の鉢物を大きさ違いで並べたもので、実在の収蔵種ではない。`
       });
     } else {
       out.debugZoneNote = {
@@ -528,7 +534,10 @@ function buildCell(i, j) {
       };
     }
     for (let k = 0; k < 14; k++) {
-      addTree(cx + (hash2(i, j, 11 + k) - 0.5) * 80, cz + (hash2(i, j, 29 + k) - 0.5) * 80, 1.15 + hash2(i, j, 41 + k) * 0.9, k % 2 === 0, false);
+      const tx = (hash2(i, j, 11 + k) - 0.5) * 80, tz = (hash2(i, j, 29 + k) - 0.5) * 80;
+      // Keep the palm house and its path clear.
+      if (out.landmark && (Math.abs(tz) < 14 || Math.abs(tx) < 3)) continue;
+      addTree(cx + tx, cz + tz, 1.15 + hash2(i, j, 41 + k) * 0.9, k % 2 === 0, false);
     }
     return out;
   }
@@ -565,12 +574,12 @@ function buildCell(i, j) {
       out.reflectStyle = STYLE.MEIJI_BRICK;
       out.reflectW = 30;
     } else {
-      addBox(cx - 8, cz, 62, 70, 26, STYLE.MEIJI_BRICK, {
-        id: 'landmark.brewery_east_warehouse',
-        title: '開拓赤煉瓦・第二貯蔵庫群（幅62m×奥行70m×高26m）',
+      addBox(cx - 6, cz, 62, 70, 15, STYLE.MEIJI_BRICK, {
+        custom: true, id: 'landmark.brewery_east_warehouse',
+        title: '開拓赤煉瓦・第二貯蔵庫群（四連の切妻）',
         accent: 0xffa952,
-        intent: `サッポロファクトリー／旧開拓使麦酒醸造所の重厚な明治赤煉瓦倉庫群を創成川イーストに等身大配置。西隣のウォークイン量子ビヤホールと一体街区を形成。`,
-        issue: `問題点: 第二貯蔵庫側は外観とアーチ窓の3Dインテリアルマッピングのみで、内部ウォークインは西隣の本館ビヤホールに集約している。`
+        intent: `醸造棟の東に並ぶ四連の煉瓦倉庫。塞がれたアーチ窓、片持ちの庇、荷揚げの梁、荷捌きの床を造形した。夜は庇の縁が光る。`,
+        issue: `倉庫の中には入れない。`
       });
       addTree(cx + 32, cz - 24, 1.3, false, true);
       addTree(cx + 32, cz + 24, 1.3, true, true);
@@ -584,12 +593,12 @@ function buildCell(i, j) {
     if (i === -6 && j === -9) {
       out.kind = 'landmark';
       out.landmark = 'hokudai_hall';
-      addBox(cx, cz, 68, 42, 24, STYLE.TAISHO_STONE, {
-        id: 'landmark.hokudai_museum',
-        title: '北大総合博物館・大正ネオゴシック本館（幅68m×奥行42m×高24m）',
+      addBox(cx, cz, 36, 68, 20, STYLE.TAISHO_STONE, {
+        custom: true, id: 'landmark.hokudai_museum',
+        title: '北大総合博物館・大正ネオゴシック本館',
         accent: 0x8cf6ff,
-        intent: `北海道大学旧理学部本館（総合博物館）の重厚な大正・昭和初期石造建築を実寸68m幅で再現。北西キャンパスの学術的象徴。`,
-        issue: `問題点: アーチ窓のインテリアルマッピング展示室は外から覗けるが、建物内部へのウォークイン導線は未実装。`
+        intent: `昭和4年の旧理学部本館を下敷きに、スクラッチタイルの外壁、テラコッタの帯、尖頭アーチの窓をBlenderで造形した。窓は壁を抜いて奥まった位置に納めている。正面は芝生の通路側（東）を向く。夜は軒と尖頭アーチの縁が青く灯る。`,
+        issue: `館内には入れない。寸法と階数は写真からの概算で、実測図に基づくものではない。`
       });
       addTree(cx - 34, cz + 30, 1.4, true, true);
       addTree(cx + 34, cz + 30, 1.4, true, true);
@@ -604,9 +613,12 @@ function buildCell(i, j) {
         intent: `秋モードで黄金のトンネルとなる北海道大学の名所・北13条イチョウ並木を実寸幅員で再現。`,
         issue: `問題点: 並木下の落ち葉はパーティクル表現のみで地面テクスチャ上の吹き溜まりメッシュは簡略化している。`
       };
-      for (const tx of [-38, -19, 0, 19, 38]) {
-        addTree(cx + tx, cz - 20, 1.55, true, true);
-        addTree(cx + tx, cz + 20, 1.55, true, true);
+      // Two close rows over a 7 m road, running on across the side lanes.
+      for (let k = 0; k < 12; k++) for (const side of [-1, 1]) {
+        addTree(cx - 55 + k * 10 + hash2(i, k, 90 + side) * .8, cz + side * 7.4, 1.42 + hash2(i, k, 93 + side) * .22, true, false, 'ginkgo');
+      }
+      for (let k = 0; k < 5; k++) for (const side of [-1, 1]) {
+        addTree(cx + (hash2(i, k, 96 + side) - .5) * 84, cz + side * (24 + hash2(i, k, 99 + side) * 20), 1.2 + hash2(i, k, 81 + side) * .7, true, false);
       }
       return out;
     }
@@ -648,19 +660,12 @@ function buildCell(i, j) {
     if (i === -11) {
       out.kind = 'landmark';
       out.landmark = 'odori_archive';
-      addBox(cx - 6, cz, 44, 74, 21, STYLE.TAISHO_STONE, {
-        id: 'landmark.odori_archive_chateau',
-        title: '大通西13丁目・旧札幌控訴院（大正石造資料館・幅74m×高21m）',
+      addBox(cx - 3, cz, 26, 62, 16, STYLE.TAISHO_STONE, {
+        custom: true, id: 'landmark.odori_archive_chateau',
+        title: '大通西13丁目・旧札幌控訴院（大正石造資料館）',
         accent: 0xffd18c,
-        intent: `大通公園の西端ビスタを締めくくる実在の大正建築・札幌市資料館（旧札幌控訴院、1926年築）を軟石×赤煉瓦の等身大74m幅で再現。東端の電脳テレビ塔と対をなす歴史軸。`,
-        issue: `問題点: 軟石と赤煉瓦のハイブリッド外壁を2ボックス組み合わせで表現しており、正面玄関の半円車寄せ屋根は簡略化している。`
-      });
-      addBox(cx + 18, cz, 14, 26, 23, STYLE.MEIJI_BRICK, {
-        id: 'landmark.odori_archive_portico',
-        title: '大通資料館・中央赤煉瓦玄関棟',
-        accent: 0xffd18c,
-        intent: `大通公園東方向へ正対する赤煉瓦張り出し玄関ポーチ。`,
-        issue: `問題点: 館内法廷展示室へのウォークインは未対応。`
+        intent: `大正15年の旧札幌控訴院を下敷きに、軟石の壁、隅石、弓形の破風、半円の車寄せを造形した。大通公園の西端で東を向き、テレビ塔と向かい合う。夜は軒と車寄せの縁が琥珀色に灯る。`,
+        issue: `館内には入れない。目隠しの女神の浮き彫りは円形の飾りに置き換えた。`
       });
       addTree(cx + 30, cz - 28, 1.3, true, true);
       addTree(cx + 30, cz + 28, 1.3, true, true);
@@ -705,6 +710,7 @@ function buildCell(i, j) {
       intent: `148m超高層の足元南東側に非対称に張り出す暖色ガラス商業アトリウム。`,
       issue: `問題点: 高層棟との間のスリット通路は狭いため衝突判定を一体街区寄りに設定。`
     });
+    fillBlock(out, 'downtown', hash2);
     return out;
   }
   if (i === -2 && j === -1) {
@@ -723,6 +729,7 @@ function buildCell(i, j) {
       intent: `北洋銀行本店ビル周辺の金融街ボリュームを再現する中層オフィス棟。`,
       issue: `問題点: 1F銀行窓口ロビーはインテリアルマッピング描画のみ。`
     });
+    fillBlock(out, 'downtown', hash2, {maxFloors: 9});
     return out;
   }
   if (i === -1 && j === 1) {
@@ -810,31 +817,39 @@ function buildCell(i, j) {
   }
 
   if (isSusukino) {
-    // 4 life-size multi-tenant Susukino entertainment towers (34-38m wide) separated by walkable 6m neon back-alleys!
+    // A tower on each corner, narrow tenant buildings between them and a pair
+    // of crossing back lanes through the block.
     const h1 = 44 + Math.floor(r0 * 52);
     const h2 = 32 + Math.floor(r1 * 42);
     const h3 = 52 + Math.floor(r2 * 64);
     const h4 = 28 + Math.floor(r3 * 36);
-    addBox(cx - 21, cz - 20, 36, 34, h1, STYLE.CYBER_MAGENTA, {
+    const corner = (sx, sz, w, d, h, style, opts) =>
+      addBox(cx + sx * (42.6 - w / 2), cz + sz * (42.6 - d / 2), w, d, h, style, opts);
+    corner(-1, -1, 25 + r1 * 6, 23 + r2 * 5, h1, STYLE.CYBER_MAGENTA, {
       title: `${addr} 薄野ネオン歓楽ビル北西棟（${h1}m）`,
       sign: true, roofType: r0 > 0.6 ? 'holoRing' : 'flat', accent: 0xff2e8c,
-      intent: `すすきの特有の大型袖看板と多層テナントが入る等身大歓楽ビル。中央に幅8mの路地裏通路を残して配置。`
+      intent: `すすきの特有の大型袖看板と多層テナントが入る角地の歓楽ビル。裏手は路地に面する。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx + 22, cz - 21, 34, 32, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
+    corner(1, -1, 24 + r2 * 6, 22 + r3 * 5, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
       title: `${addr} 薄野サイバー飲食ビル北東棟（${h2}m）`,
       sign: true, accent: 0x37f6ff,
-      intent: `北西棟と高さを変えて非対称に並ぶ飲食店・バー複合ビル。`
+      intent: `北西棟と高さを変えて並ぶ飲食店・バーの複合ビル。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx - 22, cz + 21, 34, 32, h4, STYLE.CYBER_CYAN, {
-      title: `${addr} 薄野低層レジャー棟南西（${h4}m）`,
+    corner(-1, 1, 23 + r3 * 7, 22 + r1 * 5, h4, STYLE.CYBER_CYAN, {
+      title: `${addr} 薄野レジャー棟南西（${h4}m）`,
       sign: true, accent: 0xffbc3b,
-      intent: `南西角の圧迫感を抑えつつ路面ネオン看板を強調した中低層ビル。`
+      intent: `南西角の高さを抑え、路面のネオン看板を見せる中低層ビル。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx + 20, cz + 20, 38, 34, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
-      title: `${addr} 薄野フラッグシップホテル塔南東（${h3}m）`,
+    corner(1, 1, 27 + r0 * 6, 24 + r1 * 5, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
+      title: `${addr} 薄野ホテル塔南東（${h3}m）`,
       sign: true, roofType: 'spire', accent: 0xff2e8c,
-      intent: `街区南東角に突出する高層ホテル＆ナイトクラブ棟。ニッカ看板交差点周辺の猥雑で立体的なスカイラインを形成。`
+      intent: `南東角に突出する高層ホテル。歓楽街の立体的なスカイラインを形づくる。`,
+      issue: `客室とロビーは外観のみ。`
     });
+    fillBlock(out, 'nightlife', hash2);
     return out;
   }
 
@@ -887,12 +902,14 @@ function buildCell(i, j) {
         intent: `低層プラントの対角コーナーに聳える次世代ITオフィス塔。`
       });
     }
+    fillBlock(out, r2 > .45 ? 'workshop' : 'residential', hash2, {maxFloors: 9});
     return out;
   }
 
   // Central / West / North Urban Grid: True 1:1 Office & Commercial Buildings
   const centrality = Math.max(0.42, 1.16 - Math.hypot(i * 0.9, (j + 2) * 0.75) * 0.055);
   const pattern = Math.floor(r0 * 4);
+  const openCorner = [];
 
   if (pattern === 0 || isEkimae) {
     const eastSide = i >= 0;
@@ -958,8 +975,15 @@ function buildCell(i, j) {
     });
     addTree(cx - side * 28, cz + side * 24, 1.25, true, isCoreNorth);
     addTree(cx - side * 28, cz - side * 8, 1.15, false, false);
+    // Leave the corner garden open on both streets.
+    const near = -side * 17, far = -side * 43;
+    openCorner.push([Math.min(near, far), side > 0 ? 8 : -43, Math.max(near, far), side > 0 ? 43 : -8]);
+    out.garden = {x: cx - side * 29, z: cz + side * 26, w: 25, d: 32};
   }
 
+  const outer = Math.abs(i) > 5 || j <= -8 || j >= 7;
+  fillBlock(out, outer ? 'residential' : 'downtown', hash2,
+    {open: openCorner, maxFloors: isEkimae || isCoreNorth ? 11 : outer ? 12 : 8});
   return out;
 }
 
