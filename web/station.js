@@ -21,7 +21,7 @@ export const CAR_HEIGHT = 3.75;
 export const DEFAULT_STATION_CONFIG = Object.freeze({
   stationName: 'NEO SAPPORO CENTRAL',
   stationTitleJa: 'ネオ札幌超電導駅',
-  mallName: 'STELLAR 2091',
+  mallName: '札幌駅ビル',
   notice: '乗車位置はホームの号車表示をご確認ください。   Please stand behind the yellow line.',
   accent: '#3ef8ff',
   subAccent: '#ff3f96',
@@ -292,7 +292,7 @@ export function generateNeoStation(cfg, api) {
     `改札を入って左右に、幅5.2mの階段と上下のエスカレーターを並べた。高低差8.9mを2Fの乗換コンコースへ結ぶ。`,
     `問題点: 階段の途中に踊り場がなく、実際の駅より一続きが長い。`);
 
-  // ---- B. 1:1 Station Building Mall "STELLAR 2091" & 173m JR Monolith (x ∈ [118, 224], z ∈ [-704, -618]) ----
+  // ---- B. 1:1 station building & 173m JR Monolith (x ∈ [118, 224], z ∈ [-704, -618]) ----
   {
     const mcx = 180, mcz = -660; // Cell (i=1, j=-6) center = (180, -660)
     // The podium, the lift core and the observation floor are in mall.js.

@@ -1260,7 +1260,7 @@ export function start() {
   if ($('interiors')) {
     for (const sp of OPEN_INTERIOR_SPOTS) {
       const b = document.createElement('button');
-      b.innerHTML = `<span class="ptag itag">${sp.tag}</span><strong>🏛️ ${sp.short}</strong><small>${sp.sub}</small>`;
+      b.innerHTML = `<span class="ptag itag">${sp.tag}</span><strong>${sp.short}</strong><small>${sp.sub}</small>`;
       b.onclick = () => teleportTo(sp.x, sp.z, sp.yaw, sp.pitch, sp.y);
       $('interiors').append(b);
     }

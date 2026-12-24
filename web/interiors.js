@@ -6,7 +6,7 @@ import {passage} from './terminal-concourse.js';
 import {clamp, overlaps} from './engine.js';
 import {CELL, HALF_GRID, STYLE, getCell} from './map.js';
 import {groundCut, inCanal} from './ground.js';
-import {LIFTS, cabAt, landingAt, liftClear, liftFloor} from './lifts.js';
+import {LIFTS as LIFT_LIST, cabAt, landingAt, liftClear, liftFloor} from './lifts.js';
 import {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} from './station.js';
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
@@ -29,7 +29,7 @@ const CHIKAHO_Y = -6.0;
 const CHIKAHO_MIN_X = -16.5, CHIKAHO_MAX_X = 16.5; // 33m-wide underground concourse spanning beneath roadway + both sidewalks!
 const CHIKAHO_MIN_Z = -645, CHIKAHO_MAX_Z = 20;    // 665m life-size length from Sapporo Station South to Odori!
 
-export {LIFTS};
+export const LIFTS = LIFT_LIST;
 
 export const OPEN_INTERIOR_SPOTS = Object.freeze([
   {id:'station_south',name:'札幌駅・南口交通広場',short:'南口広場',tag:'南口',sub:'大時計・バスのりば',x:0,y:.01,z:-586,yaw:0,pitch:.17},
