@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import struct
 import sys
+from webp import convert
 
 raw = Path(sys.argv[1]).read_bytes()
 assert hashlib.sha1(b'blob %d\0' % len(raw) + raw).hexdigest() == '233c9070f7bc3e13d2e162774dacccf72baaf566'
@@ -60,3 +61,4 @@ info += b' ' * (-len(info) % 4)
 out = Path(__file__).resolve().parents[1] / 'web/assets/shibu.glb'
 out.write_bytes(struct.pack('<4sIII4s', b'glTF', 2, 28+len(info)+len(buf), len(info), b'JSON')
                 + info + struct.pack('<I4s', len(buf), b'BIN\0') + buf)
+convert(out)

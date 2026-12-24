@@ -28,7 +28,7 @@ run_blender -P "$work/art/street.py" -- --blend "$work/street.blend"
 rm "$work/s06.jpg"
 # Untextured sets: the game applies its own finishes by mesh name. The foliage
 # atlas comes first because the trees are cut from it.
-for set in foliage fittings flora cars mountains heritage viaduct; do
+for set in foliage fittings flora cars mountains heritage akarenga viaduct; do
   run_blender -P "$work/art/$set.py"
 done
 
@@ -68,7 +68,7 @@ for name in ("architecture", "street", "tram"):
 PY
 cat >> "$work/verify.py" <<'PY'
 
-sets = ["fittings", "flora", "cars", "mountains", *("heritage/" + n for n in ("museum", "archive", "brewery", "warehouse", "civic", "glasshouse")),
+sets = ["fittings", "flora", "cars", "mountains", *("heritage/" + n for n in ("museum", "archive", "brewery", "warehouse", "civic", "glasshouse", "akarenga", "akarenga-hall")),
         *("viaduct/" + n for n in ("span", "bridge", "depot"))]
 for name in sets:
     data = (root / "web/assets" / (name + ".glb")).read_bytes()

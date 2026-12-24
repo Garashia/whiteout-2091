@@ -29,8 +29,10 @@ import {streetFragment, streetUniforms} from './street.js';
 import {finishMaterial} from './surfaces.js';
 import {createSky} from './sky.js';
 import {onModel} from './models.js';
+import {createVeil} from './veil.js';
 import {installDistrict} from './district.js';
 import {DebugInspector} from './debug.js';
+import {pieces, sheet, steady} from './split.js';
 
 export function start() {
   const $ = id => document.getElementById(id);
@@ -39,8 +41,9 @@ export function start() {
 
   patchSunlight(T);
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(70, 1, 0.12, 7000);
+  const camera = new T.PerspectiveCamera(70, 1, 0.2, 7000);
   const sound = new Sound();
+  const veil = createVeil();
   const snow = createSnow();
   const drawLandmarks = createLandmarks(T,scene,snow);
   const terminal = createTerminal(T,scene,snow);
@@ -446,6 +449,8 @@ export function start() {
     put(blocks, x, y, z, w, h, d);
   }
 
+  // Cell borders run down the middle of the streets, where people walk.
+  const eastCell = steady(CELL), southCell = steady(CELL);
   function rebuild(ci, cj) {
     const key = [ci, cj, light, seasonIdx, timeIdx, district.detailed].join(':');
     if (lastKey === key) return;
@@ -520,7 +525,8 @@ export function start() {
       if (trm.portal && district.detailed) continue;
       if (Math.abs(trm.x - pwx) > maxDist + 160 || Math.abs(trm.z - pwz) > maxDist + 340) continue;
       exterior = !!trm.sky;
-      put(trim, trm.x, trm.y, trm.z, trm.w, trm.h, trm.d, trm.col, trm.rx || 0, trm.ry || 0, trm.rz || 0);
+      if (trm.rx || trm.ry || trm.rz) put(trim, trm.x, trm.y, trm.z, trm.w, trm.h, trm.d, trm.col, trm.rx || 0, trm.ry || 0, trm.rz || 0);
+      else pieces(trm.x, trm.y, trm.z, trm.w, trm.h, trm.d, (x, y, z, w, h, d) => put(trim, x, y, z, w, h, d, trm.col));
     }
     exterior = false;
     for (const rf of openWorld.roofs) {
@@ -613,8 +619,10 @@ export function start() {
     uParkCol: {value: new T.Color(0.76, 0.85, 0.96)}
   };
 
-  const ground = new T.Mesh(new T.PlaneGeometry(2000, 2000), new T.ShaderMaterial({
+  const ground = new T.Mesh(sheet(T, 1000), new T.ShaderMaterial({
     uniforms: groundUniforms,
+    // Paving, ponds and platforms laid on the street always win the depth test.
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
     vertexShader: `varying vec3 P;
       void main(){
         P = (modelMatrix * vec4(position, 1.0)).xyz;
@@ -663,7 +671,7 @@ export function start() {
   const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r);
 
   // Two HDR pictures alternate, so wet streets can mirror the previous one.
-  const pictures = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType}));
+  const pictures = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: Math.min(4, renderer.capabilities.maxSamples)}));
   for (const p of pictures) p.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
   let target = pictures[0];
   const lastView = new T.Matrix4();
@@ -686,6 +694,9 @@ export function start() {
     uniforms: fx,
     vertexShader: `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img, ao, depth, bloom; uniform bool lite, portrait; uniform float night;
+      vec3 squeeze(vec3 c){ return c/(1.+max(c.r,max(c.g,c.b))); }
+      vec3 tap(vec2 p){ return squeeze(clamp(texture2D(img,p).rgb,0.,16.)); }
+      float glow(vec3 c){ return sqrt(dot(c,vec3(.299,.587,.114))); }
       void main(){
         // Opaque avatar fragments tag the otherwise unused target alpha. This
         // keeps white silk, skin and snow-lit hair out of the neon bloom pass.
@@ -693,17 +704,19 @@ export function start() {
         vec3 col = src.r < 6e4 && src.g < 6e4 && src.b < 6e4 ? src.rgb : vec3(0.);
         if (!lite && src.a > .5) {
           // Edge-directed smoothing for railings, window frames and wires.
-          vec3 weights = vec3(.299,.587,.114);
-          float nw=dot(texture2D(img,v+px*vec2(-1.,-1.)).rgb,weights), ne=dot(texture2D(img,v+px*vec2(1.,-1.)).rgb,weights);
-          float sw=dot(texture2D(img,v+px*vec2(-1.,1.)).rgb,weights), se=dot(texture2D(img,v+px*vec2(1.,1.)).rgb,weights);
-          float mid=dot(col,weights), low=min(mid,min(min(nw,ne),min(sw,se))), high=max(mid,max(max(nw,ne),max(sw,se)));
+          // It works on compressed light: a neon tube is hundreds of times brighter
+          // than the wall beside it, and a plain average would keep its steps.
+          float nw=glow(tap(v+px*vec2(-1.,-1.))), ne=glow(tap(v+px*vec2(1.,-1.)));
+          float sw=glow(tap(v+px*vec2(-1.,1.))), se=glow(tap(v+px*vec2(1.,1.)));
+          float mid=glow(squeeze(col)), low=min(mid,min(min(nw,ne),min(sw,se))), high=max(mid,max(max(nw,ne),max(sw,se)));
           vec2 along=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));
           float reduce=max((nw+ne+sw+se)*.03125,.0078);
           along=clamp(along/(min(abs(along.x),abs(along.y))+reduce),-8.,8.)*px;
-          vec3 fineA=.5*(texture2D(img,v-along*.1667).rgb+texture2D(img,v+along*.1667).rgb);
-          vec3 fineB=.5*fineA+.25*(texture2D(img,v-along*.5).rgb+texture2D(img,v+along*.5).rgb);
-          float wide=dot(fineB,weights);
+          vec3 fineA=.5*(tap(v-along*.1667)+tap(v+along*.1667));
+          vec3 fineB=.5*fineA+.25*(tap(v-along*.5)+tap(v+along*.5));
+          float wide=glow(fineB);
           col=wide<low||wide>high?fineA:fineB;
+          col/=max(.05,1.-max(col.r,max(col.g,col.b)));
           // Depth-aware upsample of the half-resolution occlusion.
           float centre=texture2D(depth,v).x, sum=0., total=0.;
           for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){
@@ -892,11 +905,15 @@ export function start() {
     document.body.toggleAttribute('data-portrait',portrait);
   }
   $('portrait').onclick = () => setPortrait(!portrait);
-  let simTime = 0, phase = 0, slow = 0, jumpQueued = false, velX = 0, velZ = 0;
+  let simTime = 0, phase = 0, slow = 0, quietFrom = 0, thrift = false, jumpQueued = false, velX = 0, velZ = 0;
   let activeLift = null, lastChime = null;
   const keys = new Set();
 
   function teleportTo(tx, tz, tyaw, tpitch, ty = 0) {
+    if (Math.hypot(tx - state.x, tz - state.z) > 40 || Math.abs(ty - state.y) > 12) {
+      veil.jump(queryLocationZone(tx, ty, tz)?.name ?? districtName(Math.floor(tx / CELL), Math.floor(tz / CELL)));
+      sunlight.settle();
+    }
     state.x = tx;
     state.y = ty;
     state.z = tz;
@@ -989,7 +1006,7 @@ export function start() {
     radar?.setLiveTrains(trainFleet.trains);
     debugInspector.rebuildCatalog();
     lastKey = '';
-    const ci = Math.floor(state.x / CELL), cj = Math.floor(state.z / CELL);
+    const ci = eastCell(state.x - CELL / 2), cj = southCell(state.z - CELL / 2);
     rebuild(ci, cj);
     syncEditorUI();
   }
@@ -1148,7 +1165,7 @@ export function start() {
   if ($('enter')) $('enter').onclick = triggerLift;
 
   function resize() {
-    const budget = light ? 260000 : quality === 2 ? 1650000 : 860000;
+    const budget = light ? 300000 : quality === 2 ? 1650000 : thrift ? 560000 : 860000;
     const s = Math.min(1.5, devicePixelRatio, Math.sqrt(budget / Math.max(1, innerWidth * innerHeight)));
     const w = Math.max(2, Math.round(innerWidth * s));
     const h = Math.max(2, Math.round(innerHeight * s));
@@ -1188,6 +1205,7 @@ export function start() {
   $('quality').onclick = () => {
     sound.unlock();
     quality = (quality + 1) % 3;
+    thrift = false; slow = 0;
     detail(quality === 1);
     sound.tone(520, 0.07, 'sine', 640);
   };
@@ -1492,11 +1510,13 @@ export function start() {
       resize();
     }
     if (!portrait && !quality && !light) {
-      slow = frameMs > 38 ? slow + 1 : Math.max(0, slow - 1);
-      if (slow > 18) detail(true);
+      // Loading and the first look at a place are slow on any machine. Only a
+      // steady shortfall counts: first fewer pixels, then the plain picture.
+      slow = veil.settling(now) || now < quietFrom ? 0 : frameMs > 38 ? slow + 1 : Math.max(0, slow - 1);
+      if (slow > 50) { slow = 0; if (thrift) detail(true); else { thrift = true; resize(); } }
     }
 
-    const ci = Math.floor(state.x / CELL), cj = Math.floor(state.z / CELL);
+    const ci = eastCell(state.x - CELL / 2), cj = southCell(state.z - CELL / 2);
     rebuild(ci, cj);
 
     const locZone = queryLocationZone(state.x, state.y, state.z);
@@ -1509,7 +1529,6 @@ export function start() {
     groundUniforms.uFogDens.value = tm.fogDensity * fogScale;
     ground.visible = !isUnderground || state.y > -5.9;
     ground.position.set(state.x, 0, state.z);
-    groundUniforms.uTime.value = simTime;
 
     player.position.set(state.x, state.y, state.z);
     player.rotation.y = facing;
@@ -1601,8 +1620,9 @@ export function start() {
 
     const season = SEASONS[seasonIdx];
     const temp = timeIdx === 1 ? season.tempDay : season.tempNight;
+    const here = [Math.floor(state.x / CELL), Math.floor(state.z / CELL)];
     const crossing = !locZone && Math.abs(state.x)<120 && Math.abs(state.z-360)<=18;
-    let zoneLabel = locZone ? locZone.name : crossing ? 'すすきの交差点' : districtName(ci, cj);
+    let zoneLabel = locZone ? locZone.name : crossing ? 'すすきの交差点' : districtName(here[0], here[1]);
     if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
     else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
     else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
@@ -1613,7 +1633,7 @@ export function start() {
     const altText = state.ridingTrain
       ? `${state.ridingTrain.speedKmh}km/h → ${state.ridingTrain.dest}`
       : (Math.abs(state.y) > 0.6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : (locZone ? locZone.floorTag : '地上'));
-    const posLabel = `${crossing ? '南4条通' : gridAddress(ci,cj)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
+    const posLabel = `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
     if (!portraitBuffer) {
@@ -1634,6 +1654,7 @@ export function start() {
     }
 
     radar?.drawMini(state.x, state.y, state.z, yaw);
+    veil.drawn(now, frameMs);
   }
 
   const spotsById=new Map([...OPEN_INTERIOR_SPOTS,...PLACES.filter(p=>p.id)].map(s=>[s.id,s]));
@@ -1660,6 +1681,7 @@ export function start() {
       zoom = 1;
     }
   }
-  const gameLoop = new GameLoop(update, render, 60);
+  onModel(() => { quietFrom = performance.now() + 1200; });
+  const gameLoop = new GameLoop(dt => { if (!veil.covering) update(dt); }, () => { if (!veil.hold(performance.now())) render(); }, 60);
   gameLoop.start();
 }

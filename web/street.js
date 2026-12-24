@@ -34,6 +34,8 @@ export const streetFragment = holes => `
   float hash(vec2 p){ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
   float soft(vec2 p){ vec2 c=floor(p),f=fract(p); f=f*f*(3.-2.*f);
     return mix(mix(hash(c),hash(c+vec2(1,0)),f.x),mix(hash(c+vec2(0,1)),hash(c+vec2(1)),f.x),f.y); }
+  // Share of a pixel of width w at distance d that lies on a line of half width h.
+  float covered(float d, float w, float h){ return clamp((min(d + w * .5, h) - max(d - w * .5, -h)) / w, 0., 1.); }
   vec4 cellInfo(vec2 c){
     vec2 uv = (c + 32.5) / 64.0;
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 7.0/255.0);
@@ -86,7 +88,7 @@ export const streetFragment = holes => `
     bool arcadeWalk=P.x>-590. && P.x<230. && abs(P.z-300.)<3.;
     bool kita3=P.x>-525. && P.x< -150. && abs(P.z+300.)<3.;
     bool crossing=parkWalk||arcadeWalk||kita3;
-    float edge = fwidth(a) + .004;
+    float edge = fwidth(a) + .004, rail = tramRailDistance(P.xz), railWide = max(.004, fwidth(length(P.xz - cameraPosition.xz)) * .5 + min(fwidth(P.x), fwidth(P.z)));
     if (deepWild) {
       // Campus and forest lane, 5 m of gravel between verges.
       float lane = 1. - smoothstep(2.3, 2.9, a + .5 * (fine - .5));
@@ -106,11 +108,13 @@ export const streetFragment = holes => `
       float lane = abs(mod(a, 4.5) - 2.25);
       albedo *= 1. - .16 * (1. - smoothstep(.12, .55, abs(lane - .79))) - .14 * (1. - smoothstep(.0, .5, lane));
       wetness += .14 * smoothstep(8., 9., a);
-      float rail=tramRailDistance(P.xz);
       if (rail < .42) {
-        // Granite-set track bed, then the groove and the running surface.
+        // Granite-set track bed, then the groove and the running surface. Both are
+        // averaged over the pixel, so the steel stays a steady line far down the road.
         albedo = texture2D(tSett, P.zx / 1.2).rgb * .72; relief = texture2D(nSett, P.zx / 1.2).xyz; wetness = .2;
-        if (rail < .093) { albedo = rail < .046 ? vec3(.42,.43,.45) : vec3(.012); rough = .3; wetness = rail < .046 ? .75 : .1; exposed = true; }
+        float groove = covered(rail, railWide, .093), steel = covered(rail, railWide, .046);
+        albedo = mix(mix(albedo, vec3(.012), groove), vec3(.42,.43,.45), steel);
+        rough = mix(rough, .3, groove); wetness = mix(mix(wetness, .1, groove), .75, steel); if (groove > .5) exposed = true;
       }
     } else if (a < 16.5) {
       vec2 uvS = P.xz / 2.4;
@@ -133,6 +137,12 @@ export const streetFragment = holes => `
       if (zone == 1.) {
         wetness = abs(local.y) < 13. ? .55 : .15;
         albedo *= abs(local.y) < 13. ? .55 : .9;
+        // Lawns round the former government office, with walks to its two doors.
+        float yard = cell == vec2(-5., -3.) ? smoothstep(-.05, .10, min(max(q.x - 25., q.y - 38.), q.y - 8.) + .12 * (fine - .5)) : 0.;
+        if (yard > 0.) {
+          albedo = mix(albedo, texture2D(tTurf, P.xz / 3.).rgb * mix(.62, 1.10, macro) * mix(.84, 1.1, patches) * uParkCol * 1.6, yard);
+          relief = mix(relief, vec3(.5, .5, .9), yard); wetness *= 1. - yard; exposed = false;
+        }
       } else if (park) {
         float d = zone == 3. ? min(q.x - 25.6, 200.) : min(q.y - 4.5, q.x - 3.8);
         float path = 1. - smoothstep(-.05, .10, d + .12 * (fine - .5));
@@ -222,7 +232,7 @@ export const streetFragment = holes => `
     vec3 H = normalize(uSunDir - V);
     vec3 light = uAmb * (.82 + .18 * n.y) + uSunE * max(dot(n, uSunDir), 0.) * sun;
     vec3 gloss = uSunE * sun * pow(max(dot(n, H), 0.), mix(24., 90., wetness)) * mix(.10, .9, wetness) * (1. - snowy * .6);
-    if (snowy > .3 && far < 26.) gloss += uSunE * sun * step(.9975, hash(floor(P.xz * 70.) + floor(V.xz * 40.))) * 1.6 * (1. - far / 26.);
+    if (snowy > .3 && far < 14.) gloss += uSunE * sun * step(.9975, hash(floor(P.xz * 70.) + floor(V.xz * 40.))) * 1.6 * smoothstep(14., 5., far);
     if (uLamps > 0.) for (int k = 0; k < 4; k++) {
       vec4 at = streetLamp(k, P); vec3 to = at.xyz - P; float gap = dot(to, to); vec3 L = to / sqrt(gap);
       vec3 e = lampTone(at.xyz) * at.w * uLamps * lampFall(to, gap) / 3.14159;

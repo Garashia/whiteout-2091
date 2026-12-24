@@ -1,20 +1,20 @@
 // Reflections from the previous frame, shared by wet streets and polished floors.
 // city.js fills these uniforms once per frame.
 export const picture = {
-  uPrev: {value: null}, uPrevDepth: {value: null}, uPrevVP: {value: null}, trace: {value: false}, uTime: {value: 0}
+  uPrev: {value: null}, uPrevDepth: {value: null}, uPrevVP: {value: null}, trace: {value: false}
 };
 
 export const traceGLSL = `
   uniform sampler2D uPrev, uPrevDepth;
   uniform mat4 uPrevVP;
   uniform bool trace;
-  uniform float uTime;
   float traceNoise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
-  float linearDepth(float z){ return .12 * 7000. / (7000. - z * (7000. - .12)); }
+  float linearDepth(float z){ return .2 * 7000. / (7000. - z * (7000. - .2)); }
   // Colour of the first surface along the ray, and how far to trust it.
   vec4 tracePicture(vec3 from, vec3 d, float rough){
     if (!trace) return vec4(0.);
-    float jitter = traceNoise(gl_FragCoord.xy + floor(fract(uTime) * 8.) * 5.588), t = .35;
+    // The dither stands still: nothing averages it over time, so moving it would flicker.
+    float jitter = traceNoise(gl_FragCoord.xy), t = .35;
     for (int i = 0; i < 26; i++) {
       float stride = .22 + t * .19;
       t += stride * (i == 0 ? .3 + jitter : 1.);

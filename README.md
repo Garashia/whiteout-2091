@@ -24,7 +24,11 @@ Open **都市図** for 11 outdoor landmarks and 15 more destinations, including 
 
 ### Walking the city centre
 
-Explore the fountains and rose garden in [Odori Park](https://garashia.github.io/whiteout-2091/?spot=odori), then take the TV tower lift for a view along the park. Follow [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki) to the tram tracks and walk south to the stairs on the southwest corner of [Susukino](https://garashia.github.io/whiteout-2091/?spot=susukino). Both the [Red Brick Office](https://garashia.github.io/whiteout-2091/?spot=akarenga) and [Clock Tower](https://garashia.github.io/whiteout-2091/?spot=clock) have walkable stairs to the second floor.
+Explore the fountains and rose garden in [Odori Park](https://garashia.github.io/whiteout-2091/?spot=odori), then take the TV tower lift for a view along the park. Follow [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki) to the tram tracks and walk south to the stairs on the southwest corner of [Susukino](https://garashia.github.io/whiteout-2091/?spot=susukino). Both the [Red Brick Office](https://garashia.github.io/whiteout-2091/?spot=akarenga) and [Clock Tower](https://garashia.github.io/whiteout-2091/?spot=clock) have walkable stairs to the second floor. The Red Brick Office has exhibition rooms, a reading room and offices.
+
+![The Red Brick Office on a snowy night](docs/screenshots/akarenga.jpg)
+
+![Its entrance hall and central stairs](docs/screenshots/akarenga-hall.jpg)
 
 Use **課題** to show object comments while walking. Tap a bubble to expand it or tap again to collapse. Save changes in **デバッグ** and choose **地図で読む** to read the selected comment in the world. [Try the Clock Tower with comments](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [References, adaptations and route tests in Japanese](docs/neo-sapporo.md)
 
@@ -88,7 +92,7 @@ Station settings and debug notes use browser storage. Export comments as JSON fr
 
 ## Run locally
 
-From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture and tram. If a model fails to load, the affected details may be simplified or absent. If the 3D renderer cannot start, the page shows seven archived screenshots and links to Classic 2D.
+From the repository root, run `python3 -m http.server 8080` and visit [localhost:8080](http://localhost:8080/). The 3D game needs WebGL and loads Three.js 0.160.0 and its glTF loader from jsDelivr. The [Blender models](art/README.md) include the station frontage, skylights, shopfronts, street furniture and tram. The opening screen waits only for the models around you, and distant buildings load as you approach. Press 先に歩き始める to start before the rest arrives. If a model fails to load, the affected details may be simplified or absent. If the 3D renderer cannot start, the page shows seven archived screenshots and links to Classic 2D.
 
 [Classic 2D](classic.html) is a self-contained overhead Canvas game. Save the HTML file to play it offline. It uses its own controls and renderer.
 

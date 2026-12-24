@@ -24,7 +24,11 @@
 
 ### 都心の5か所を歩く
 
-[大通公園](https://garashia.github.io/whiteout-2091/?spot=odori)では西2丁目から西へ池や花壇をたどれます。東のテレビ塔ではエレベーターで展望回廊へ。[狸小路](https://garashia.github.io/whiteout-2091/?spot=tanuki)から駅前通を南へ歩くと[すすきの交差点](https://garashia.github.io/whiteout-2091/?spot=susukino)です。南西角の外階段から3階広場へ上がれます。[赤れんが庁舎](https://garashia.github.io/whiteout-2091/?spot=akarenga)と[時計台](https://garashia.github.io/whiteout-2091/?spot=clock)は正面から入り、2階まで歩けます。
+[大通公園](https://garashia.github.io/whiteout-2091/?spot=odori)では西2丁目から西へ池や花壇をたどれます。東のテレビ塔ではエレベーターで展望回廊へ。[狸小路](https://garashia.github.io/whiteout-2091/?spot=tanuki)から駅前通を南へ歩くと[すすきの交差点](https://garashia.github.io/whiteout-2091/?spot=susukino)です。南西角の外階段から3階広場へ上がれます。[赤れんが庁舎](https://garashia.github.io/whiteout-2091/?spot=akarenga)と[時計台](https://garashia.github.io/whiteout-2091/?spot=clock)は正面から入り、2階まで歩けます。赤れんが庁舎の館内には展示室、閲覧室、執務室があります。
+
+![雪の夜の赤れんが庁舎](docs/screenshots/akarenga.jpg)
+
+![赤れんが庁舎の玄関広間と中央階段](docs/screenshots/akarenga-hall.jpg)
 
 **課題**で散策中のコメントを切り替えます。吹き出しを押すと全文が開き、もう一度押すと閉じます。**デバッグ**で課題を編集・保存し、**地図で読む**で選択したコメントを散策画面に表示できます。[時計台で課題を表示](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [資料、実装範囲と歩行テスト](docs/neo-sapporo.md)
 
@@ -90,7 +94,7 @@
 
 ## 手元で遊ぶ
 
-リポジトリ直下で `python3 -m http.server 8080` を実行し、[localhost:8080](http://localhost:8080/) を開きます。3D版はWebGLを使い、Three.js 0.160.0 と glTF ローダーを jsDelivr から読み込みます。駅正面、街路設備、路面電車、樹木、什器、歴史的建造物、高架には[Blenderで制作したモデル](art/README.ja.md)を使い、近づいたときに読み込みます。モデルの読み込みに失敗した箇所は、簡易形状になるか、一部の装飾が省略されます。3D版を起動できない場合は、過去のゲーム画面7枚のプレビューと2D版へのリンクを表示します。
+リポジトリ直下で `python3 -m http.server 8080` を実行し、[localhost:8080](http://localhost:8080/) を開きます。3D版はWebGLを使い、Three.js 0.160.0 と glTF ローダーを jsDelivr から読み込みます。駅正面、街路設備、路面電車、樹木、什器、歴史的建造物、高架には[Blenderで制作したモデル](art/README.ja.md)を使います。最初の読み込み画面では周囲の景色に必要なモデルだけを待ち、離れた建物は近づいたときに読み込みます。「先に歩き始める」を押すと、残りを待たずに始められます。モデルの読み込みに失敗した箇所は、簡易形状になるか、一部の装飾が省略されます。3D版を起動できない場合は、過去のゲーム画面7枚のプレビューと2D版へのリンクを表示します。
 
 [クラシック2D版](classic.html)は上から街を眺めるCanvasゲームです。HTMLファイルを保存すればオフラインで遊べます。描画と操作は2D版専用です。
 

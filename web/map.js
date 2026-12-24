@@ -490,6 +490,7 @@ function buildCell(i, j) {
     out.reflectW = 31;
     addTree(cx + 32, cz - 34, 1.4, false, true);
     addTree(cx + 32, cz + 34, 1.4, false, true);
+    for (const m of [-1, 1]) for (const [a, b, s] of [[-31, 13, 1.2], [-34, 27, 1.35], [-12, 41, 1.1], [8, 41.5, 1.25]]) addTree(cx + a, cz + m * b, s, true, false);
     return out;
   }
 

@@ -1,5 +1,6 @@
 // Sunlight for a static city: two cached shadow maps (street and district
 // scale) plus a half-resolution occlusion pass read from the scene depth.
+import {steady} from './split.js';
 const NEAR = 150, FAR = 820;
 
 // The stock Lambert chunk multiplies every light by its own map. Here both
@@ -109,7 +110,8 @@ export function createSunlight(T, scene, renderer, light) {
   }
   light.shadow.bias = -.00018; light.shadow.normalBias = .09;
   far.shadow.bias = -.0009; far.shadow.normalBias = .7;
-  const dir = new T.Vector3(0, 1, 0), q = new T.Vector3();
+  const dir = new T.Vector3(0, 1, 0), q = new T.Vector3(), up = new T.Vector3(0, 1, 0), side = new T.Vector3(), over = new T.Vector3();
+  const nearX = steady(24), nearZ = steady(24), farX = steady(240), farZ = steady(240);
   let key = '', farKey = '', strength = 1, last = 0;
 
   // Lit, opaque meshes take part. The moving rigs keep their contact blobs.
@@ -127,15 +129,22 @@ export function createSunlight(T, scene, renderer, light) {
     });
   }
   function aim(l, x, z, reach) {
-    l.target.position.set(x, 0, z); l.target.updateMatrixWorld();
+    // Move in whole texels, or every shadow edge would shift as the map follows the visitor.
+    const texel = 2 * reach / l.shadow.mapSize.x, at = l.target.position.set(x, 0, z);
+    side.crossVectors(up, dir).normalize(); over.crossVectors(dir, side);
+    for (const axis of [side, over]) { const d = at.dot(axis); at.addScaledVector(axis, Math.round(d / texel) * texel - d); }
+    l.target.updateMatrixWorld();
     l.position.copy(q.copy(dir).multiplyScalar(1200)).add(l.target.position);
     l.updateMatrixWorld();
+    l.shadow.updateMatrices(l);
     l.shadow.needsUpdate = true;
     renderer.shadowMap.needsUpdate = true;
   }
   return {
     uniforms,
     refresh() { key = farKey = ''; },
+    /** After a jump the shade is there at once instead of fading in. */
+    settle() { strength = null; },
     set(direction, color, intensity) {
       dir.fromArray(direction).normalize(); far.color.copy(color); far.intensity = intensity;
       uniforms.uSunDir.value.copy(dir); key = farKey = '';
@@ -144,17 +153,21 @@ export function createSunlight(T, scene, renderer, light) {
       const on = !lite;
       if (light.castShadow !== on) { light.castShadow = far.castShadow = on; far.visible = on; key = farKey = ''; }
       const want = on && !indoors ? 1 : 0, dt = Math.min(.1, Math.max(0, time - last)); last = time;
+      strength ??= want;
       strength += Math.max(-dt * 2.6, Math.min(dt * 2.6, want - strength));
       light.shadow.radius = strength;
       far.shadow.radius = uniforms.uLamps.value = dark ? strength : 0;
       uniforms.uSunShade.value = light.shadow.map && far.shadow.map ? strength : 0;
+      if (!on) aimPlain(state);
+      else {
+        const nx = nearX(state.x) * 24, nz = nearZ(state.z) * 24, near = nx + ':' + nz;
+        const fx = farX(state.x) * 240, fz = farZ(state.z) * 240, wide = fx + ':' + fz;
+        if (near !== key) { tag(); key = near; aim(light, nx, nz, NEAR); }
+        if (wide !== farKey) { farKey = wide; aim(far, fx, fz, FAR); }
+      }
+      // Read after aiming: the street must use the matrix of the map drawn in this very frame.
       uniforms.uSunNear.value = light.shadow.map?.texture; uniforms.uSunFar.value = far.shadow.map?.texture;
       uniforms.uSunNearM.value.copy(light.shadow.matrix); uniforms.uSunFarM.value.copy(far.shadow.matrix);
-      if (!on) { aimPlain(state); return; }
-      const nx = Math.round(state.x / 24) * 24, nz = Math.round(state.z / 24) * 24, near = nx + ':' + nz;
-      const fx = Math.round(state.x / 240) * 240, fz = Math.round(state.z / 240) * 240, wide = fx + ':' + fz;
-      if (near !== key) { tag(); key = near; aim(light, nx, nz); }
-      if (wide !== farKey) { farKey = wide; aim(far, fx, fz); }
     }
   };
   function aimPlain() {

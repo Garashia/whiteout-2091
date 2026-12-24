@@ -12,18 +12,23 @@
 | [street.blend](editable/street.blend) | 矢羽根付きの街灯、縦型信号機、自販機、バス停 | [street.py](street.py)、[street_texture.py](street_texture.py) |
 | [tram.blend](editable/tram.blend) | 連接式の路面電車、台車、運転席のガラス、行先表示、発光ライン | [tram.py](tram.py)、[tram_texture.py](tram_texture.py) |
 | [heritage/](editable/heritage/) | 北大総合博物館、旧控訴院、量子ビヤホールと煙突、第二貯蔵庫群、電脳交響ホール、バイオ大温室 | [heritage.py](heritage.py) |
+| [heritage/akarenga.blend](editable/heritage/akarenga.blend)・[akarenga-hall.blend](editable/heritage/akarenga-hall.blend) | 赤れんが庁舎の外観と館内（玄関広間、中央階段、展示室、閲覧室、執務室） | [akarenga.py](akarenga.py) |
 | [viaduct/](editable/viaduct/) | 4線高架の標準区間、創成川のアーチ橋、車両基地 | [viaduct.py](viaduct.py) |
 | [flora.blend](editable/flora.blend) | ハルニレ、イチョウ、エゾマツ。遠近3段階、2種ずつ | [flora.py](flora.py)、[foliage.py](foliage.py) |
-| [fittings.blend](editable/fittings.blend) | 駅ビルと駅の什器、商品、家具、植栽 | [fittings.py](fittings.py) |
+| [fittings.blend](editable/fittings.blend) | 駅ビルと駅の什器、商品、家具、植栽 | [fittings.py](fittings.py)、[relief.py](relief.py) |
 | [cars.blend](editable/cars.blend)・[mountains.blend](editable/mountains.blend) | 駐車車両、藻岩山から手稲山までの山並み | [cars.py](cars.py)、[mountains.py](mountains.py) |
 
-表の後半の5組はテクスチャを持ちません。heritage、viaduct、fittings はメッシュ名を `接頭辞.群.材質` とし、[kit.js](../web/kit.js) が材質名に合わせて [surfaces.py](surfaces.py) の壁材を割り当てます。群は `shell`（遠くまで描く外形）、`detail`（近くだけ）、`inside`（館内だけ）です。fittings では `shell1` と `shell2` が中距離と遠距離用の軽い形、`summer` と `winter` が季節ものです。`neon` は昼に消え、夜に光ります。形を作る道具は [forge.py](forge.py)、書き出したGLBの圧縮は [pack.py](pack.py) にあります。1組だけ作り直すときは `blender -b --factory-startup -P art/heritage.py` のように実行すると、`web/assets/` と `art/editable/` を直接更新します。
+表の後半の6組はテクスチャを持ちません。heritage、viaduct、fittings はメッシュ名を `接頭辞.群.材質` とし、[kit.js](../web/kit.js) が材質名に合わせて [surfaces.py](surfaces.py) の壁材を割り当てます。群は `shell`（遠くまで描く外形）、`detail`（近くだけ）、`inside`（館内だけ）です。fittings では `shell1` と `shell2` が中距離と遠距離用の軽い形、`summer` と `winter` が季節ものです。`neon` は昼に消え、夜に光ります。`window` は奥の部屋をシェーダーで描くので、窓の向こうに部屋を作る必要はありません。形を作る道具は [forge.py](forge.py)、書き出したGLBの圧縮は [pack.py](pack.py) にあります。1組だけ作り直すときは `blender -b --factory-startup -P art/heritage.py` のように実行すると、`web/assets/` と `art/editable/` を直接更新します。
+
+### 棚の商品
+
+ゴンドラ、壁面棚、冷蔵ケース、靴、鞄、本の6種類は、商品を `goods` 群として作ります。[relief.py](relief.py) がこれを正面から撮影し、色・向き・奥行きの3枚の画像（`web/assets/surfaces/goods*.webp`）に焼き付けてから、GLB の商品を1枚の面に置き換えます。ゲームでは [relief.js](../web/relief.js) が視線を奥行き画像の中で進め、手前の商品が奥を隠すように描きます。棚板と枠は立体のままです。商品を変えるときは fittings.py を編集して実行し直してください。撮影には Cycles を使い、CPU だけで1〜2分かかります。
 
 街区はプログラムで生成し、Blender モデルを組み合わせています。[district.js](../web/district.js) がプレイヤーの近くに同じ形状を繰り返し配置し、照明、接地影、冬の装飾を管理します。乗車できる駅の列車は [station.js](../web/station.js) で生成し、路面電車のモデルは市街地の路線に使っています。
 
 ## VRoid
 
-[β Ver AvatarSample_1（Sendagaya Shibu）](https://vroid.pixiv.help/hc/ja/articles/360012381793) はピクシブの CC0 モデルです。[元の VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) を取得したら、リポジトリ直下で `python3 art/shibu.py Sendagaya_Shibu.vrm` を実行します。VRM の利用については公式ページの VRoid Hub 利用規約に関する注記をご確認ください。ゲーム用の GLB には骨格、基本色テクスチャ、まばたきを残しています。動作と雪の表現は [avatar.js](../web/avatar.js) で制御します。
+[β Ver AvatarSample_1（Sendagaya Shibu）](https://vroid.pixiv.help/hc/ja/articles/360012381793) はピクシブの CC0 モデルです。[元の VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) を取得したら、リポジトリ直下で `python3 art/shibu.py Sendagaya_Shibu.vrm` を実行します。VRM の利用については公式ページの VRoid Hub 利用規約に関する注記をご確認ください。ゲーム用の GLB には骨格、基本色テクスチャ、まばたきを残しています。テクスチャは [webp.py](webp.py) で WebP に変換します。目や髪などの細かい画像は無劣化、大きな服と肌の画像は品質95です。動作と雪の表現は [avatar.js](../web/avatar.js) で制御します。
 
 ## まとめて生成する
 

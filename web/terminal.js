@@ -8,6 +8,7 @@ import {buildPlatforms} from './terminal-platform.js';
 import {buildConcourse} from './terminal-concourse.js';
 import {snowSurface} from './snow.js';
 import {finishMaterial} from './surfaces.js';
+import {pieces as cut, steady} from './split.js';
 
 export function terminalPlan(cfg,colliders,addSlab=()=>{}) {
   const batches = new Map(), panels = new Map();
@@ -103,6 +104,7 @@ export function createTerminal(T,scene,snow) {
   const obj=new T.Object3D(),up=new T.Vector3(0,1,0),axis=new T.Vector3(),c=new T.Color();
   const batches=[];
   let current=null,last='';
+  const east=steady(8),south=steady(8),floor=steady(3,.1);
   function compile(plan){
     for(const {mesh} of batches){
       root.remove(mesh);
@@ -111,8 +113,12 @@ export function createTerminal(T,scene,snow) {
     batches.length=0;
     current=plan;
     last='';
-    for (const [kind,pieces] of plan.batches) {
-      const sign=kind.startsWith('panel');
+    for (const [kind,parts] of plan.batches) {
+      const sign=kind.startsWith('panel'), pieces=[];
+      for (const p of parts) {
+        if (sign || p.extra || p.rx || p.ry || p.rz) pieces.push(p);
+        else cut(p.x,p.y,p.z,p.w,p.h,p.d,(x,y,z,w,h,d)=>pieces.push(w===p.w&&d===p.d?p:{...p,x,y,z,w,h,d,whole:Math.max(p.w,p.d)}));
+      }
       const {material,cells}=sign ? signs(T,plan.panels,Number(kind.slice(5))) : {material:finish(T,kind,snow)};
       const geo=sign ? new T.PlaneGeometry() : new T.BoxGeometry();
       if(sign)geo.setAttribute('panelUV',new T.InstancedBufferAttribute(new Float32Array(4*pieces.length),4));
@@ -126,7 +132,7 @@ export function createTerminal(T,scene,snow) {
         if(!sign && p.extra)obj.quaternion.setFromUnitVectors(up,axis.fromArray(p.extra).normalize());
         else obj.rotation.set(p.rx,p.ry,p.rz);
         obj.updateMatrix();obj.matrix.toArray(data,i*16);
-        p.span=Math.max(p.w,p.d,p.h);
+        p.span=p.whole??Math.max(p.w,p.d,p.h);
         p.radius=(sign?110:p.span>6?198:p.span>1.6?121:p.span>.38?74:39)+p.span*.5;
       }
       root.add(mesh);batches.push({mesh,pieces,cells,data});
@@ -139,7 +145,7 @@ export function createTerminal(T,scene,snow) {
       || (x>-150 && x<510 && z>=-630 && z<510 && y>=-2 && y<50);
     if (!root.visible)return;
     if (plan!==current)compile(plan);
-    const px=Math.round(x/8)*8, pz=Math.round(z/8)*8, level=Math.round(y/3)*3;
+    const px=east(x)*8, pz=south(z)*8, level=floor(y)*3;
     const key=[px,pz,level,lite].join('/');
     if(key===last)return;
     last=key;

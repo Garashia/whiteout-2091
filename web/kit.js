@@ -2,8 +2,10 @@
 // place for both passes: without T it only registers floors and hit volumes.
 // With T it batches the same parts by material and visibility range.
 import {snowSurface} from './snow.js';
-import {finishMaterial, foliageMaterial} from './surfaces.js';
+import {finishMaterial, foliageMaterial, roomGLSL} from './surfaces.js';
+import {reliefMaterial} from './relief.js';
 import {loadParts} from './models.js';
+import {pieces, LONGEST} from './split.js';
 
 const noop = () => {};
 const PI = Math.PI;
@@ -27,6 +29,10 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
     if (!T) return;
+    if (geo === 'box' && !angle && !rx && !rz && (w > LONGEST || d > LONGEST)) { pieces(x, y, z, w, h, d, (a, b, c, ww, hh, dd) => one(a, b, c, ww, hh, dd, col, kind, geo, 0, 0, 0)); return; }
+    one(x, y, z, w, h, d, col, kind, geo, angle, rx, rz);
+  }
+  function one(x, y, z, w, h, d, col, kind, geo, angle, rx, rz) {
     const key = geo + '|' + kind;
     if (!section.batches.has(key)) section.batches.set(key, {geo, kind, matrix: [], colors: []});
     const b = section.batches.get(key);
@@ -114,8 +120,10 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
   }
   // Named groups from a Blender file: PREFIX.GROUP.KIND. Detail and interior
   // groups fade out with distance, the shell carries the silhouette.
-  function model(file, prefix, {x = 0, y = 0, z = 0, turn = 0, inner = 120} = {}) {
-    if (T) section.models.push({file, prefix, x, y, z, turn, inner});
+  // `list` repeats the set at several places, `only` keeps one group, and `early`
+  // is the distance at which the file is fetched (520 m by default, three times that from a tower).
+  function model(file, prefix, {x = 0, y = 0, z = 0, turn = 0, inner = 120, early = 520, scale = 1, only, list} = {}) {
+    if (T) section.models.push({file, prefix, inner, early, scale, only, spots: list ?? [{x, y, z, turn}]});
   }
   // One article from fittings.glb. Parts named `summer` or `winter` follow the season. `size` adds a hit volume: [width, height, depth].
   const stock = new Map();
@@ -192,12 +200,14 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
     body: ['paint'], detail: ['paint'], sheet: ['paint'], roofside: ['paint'], leaf: ['turf'], summer: ['turf'], snow: ['snow'],
     granite: ['granite', {polish: 1}], board: ['board'], steel: ['hairline', {metal: 1}], mirror: ['paint', {metal: 1, gloss: .12, bump: 0}],
     glass: ['paint', {gloss: .22, bump: 0}], tinted: ['turf', {bump: .4}],
-    metal: ['paint', {metal: 1, gloss: .62}], brass: ['paint', {metal: 1, gloss: .42}], enamel: ['paint', {gloss: .5}], cloth: ['turf', {bump: .5}]
+    metal: ['paint', {metal: 1, gloss: .62}], brass: ['paint', {metal: 1, gloss: .42}], enamel: ['paint', {gloss: .5}], cloth: ['turf', {bump: .5}],
+    plaster: ['snow', {bump: .25}]
   };
   function materialFor(kind, painted = false) {
     const id = kind + (painted ? '+' : '');
     if (materials[id]) return materials[id];
     if (kind.endsWith('leafcard')) return materials[id] = foliageMaterial(T, {inside: kind.startsWith('in-'), tinted: kind.startsWith('green')});
+    if (kind.includes('relief')) return materials[id] = reliefMaterial(T, roomGLSL, Number(kind.replace(/\D/g, '')));
     const flat = ['glow', 'neon', 'glass', 'water', 'window', 'pane', 'in-glow', 'in-pane'].includes(kind);
     if (!flat) {
       const inside = kind.startsWith('in'), [name, options = {}] = FINISHES[kind.replace(/^in-|^inside$/, '')] || FINISHES.body;
@@ -229,10 +239,31 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
           diffuseColor=vec4(mix(vec3(.62,.70,.70),vec3(.86,.83,.77),kf),clamp(.055+kf*.5,0.,.6));`;
       if (kind === 'glow') color = 'diffuseColor.rgb*=mix(.70,2.6,kNight);';
       if (kind === 'neon') color = 'diffuseColor.rgb=mix(mix(vec3(.45,.48,.52),diffuseColor.rgb,.30)*.8,diffuseColor.rgb*2.2,kNight);';
+      // A room behind every landmark window: side and back walls, shelves or a picture
+      // on them and a lamp, found by following the line of sight. No extra geometry.
       if (kind === 'window') color = reflect + `
-          float kh=fract(sin(dot(floor(kL.xz*.31)+floor(kL.y*.24),vec2(12.99,78.2)))*43758.5);
-          vec3 lit=diffuseColor.rgb*mix(.30,.34+.72*step(.28,kh),kNight);
-          diffuseColor.rgb=mix(lit,ksky,clamp(mix(.44,.07,kNight)+kf*.4,0.,.9));`;
+          vec3 kt=normalize(cross(vec3(0.,1.,0.),kN)+vec3(1e-5,0.,0.));
+          float kx=dot(kP,kt),kc=floor(kx/3.4),kf0=kx-kc*3.4,ka=dot(kd,kt),ki=max(.06,-dot(kd,kN));
+          float ks=(ka>0.?3.4-kf0:kf0)/max(abs(ka),.001),kb=4.4/ki,kr1=min(ks,kb);
+          vec3 kq=kP+kd*kr1; float ku=kf0+ka*kr1,kv=fract(kq.y/3.9);
+          float kh=fract(sin(dot(vec2(kc,floor(kP.y/3.9))+floor(kN.xz*2.+.5)*7.,vec2(12.99,78.2)))*43758.5);
+          float kfar=smoothstep(60.,130.,length(kP-cameraPosition));
+          vec3 kw=kb<ks?vec3(.92,.86,.74):vec3(.70,.64,.55);
+          kw*=mix(.55,1.,smoothstep(.16,.22,kv)); // Wainscot.
+          if(kb<ks){
+            float kcase=step(.45,kh)*step(abs(ku-1.7),1.05)*step(kv,.62);
+            vec2 kg=vec2(ku*15.,kv*11.);
+            kw=mix(kw,mix(vec3(.30,.18,.10),vec3(.55,.36,.22)*(.5+fract(sin(dot(floor(kg),vec2(41.3,17.7)))*915.3)),step(.16,fract(kg.y))),kcase);
+            float kpic=step(kh,.45)*step(abs(ku-1.7),.62)*step(abs(kv-.52),.13);
+            kw=mix(kw,vec3(.34,.40,.36)+.18*sin(ku*4.+kv*9.),kpic);
+          }
+          vec3 klamp=vec3(kx-kf0+1.7,floor(kP.y/3.9)*3.9+2.75,0.);
+          vec3 kr0=vec3(kx,kP.y,0.),krd=vec3(ka,kd.y,ki); vec3 kto=vec3(klamp.xy,2.)-kr0;
+          float kmiss=length(kto-krd*max(0.,dot(kto,krd)));
+          float kon=step(.28,kh);
+          vec3 lit=diffuseColor.rgb*mix(kw*mix(.60,1.,exp(-.11*kr1)),vec3(.72),kfar)*mix(.40,.42+.95*kon,kNight);
+          lit+=vec3(1.,.84,.58)*(smoothstep(.17,.13,kmiss)*1.1+.10*exp(-kmiss*2.6))*mix(.25,kon,kNight)*(1.-kfar);
+          diffuseColor.rgb=mix(lit,ksky,clamp(mix(.40,.07,kNight)+kf*.45,0.,.9));`;
       if (kind === 'glass') color = reflect + `
           diffuseColor.rgb=mix(diffuseColor.rgb*mix(.42,.36,kNight),ksky,clamp(mix(.58,.22,kNight)+kf*.4,0.,.94));`;
       if (kind === 'pane') color = reflect + `
@@ -322,29 +353,34 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
         if (c.kind.endsWith('pane')) mesh.renderOrder = 2;
         block.add(mesh);
       }
-      for (const model of part.models) loadParts(model.file).then(parts => {
+      part.fetch = part.models.map(model => ({early: model.early, start: rank => loadParts(model.file, rank).then(parts => {
         for (const [name, source] of parts) {
           const [prefix, group, kind] = name.split('.');
-          if (prefix !== model.prefix) continue;
-          const mesh = new T.Mesh(source.geometry, materialFor(kind, true));
-          mesh.position.set(model.x, model.y, model.z); mesh.rotation.y = model.turn;
-          mesh.name = group === 'detail' ? 'detail' : kind; mesh.userData.within = group === 'inside' ? model.inner : 0;
-          if (kind === 'pane') mesh.renderOrder = 2;
+          if (prefix !== model.prefix || model.only && group !== model.only) continue;
+          const mesh = new T.InstancedMesh(source.geometry, materialFor(kind, true), model.spots.length);
+          model.spots.forEach(({x, y, z, turn}, k) => mesh.setMatrixAt(k, matrix.compose(v.set(x, y, z), q.setFromAxisAngle(up, turn), s3.setScalar(model.scale))));
+          mesh.computeBoundingSphere();
+          mesh.name = group === 'detail' ? 'detail' : kind; mesh.userData.within = group === 'inside' || model.only ? model.inner : 0;
+          if (kind.endsWith('pane')) mesh.renderOrder = 2;
           block.add(mesh);
         }
       }).catch(e => {
         // Without the file, plain masonry stands where the walls stop a visitor.
         console.warn('Missing model ' + model.file, e);
+        if (part.inside || !part.hits.length) return;
         const mesh = new T.InstancedMesh(geometryFor('box'), materialFor('brick', false), part.hits.length);
         part.hits.forEach(([x, y, z, w, h, d], k) => { mesh.setMatrixAt(k, matrix.makeScale(w, h, d).setPosition(x, y, z)); mesh.setColorAt(k, new T.Color(0x94503c)); });
         mesh.computeBoundingSphere(); block.add(mesh);
-      });
+      })}));
       part.batches.clear(); part.custom.length = 0; part.signs.length = 0;
     }
     // Articles are drawn from one instanced set each, refilled as the visitor moves
     // or turns. `shell1` and `shell2` are lighter copies for the middle and far distance.
     const shelves = [];
-    if (stock.size) loadParts('fittings').then(parts => {
+    const box = [1e9, -1e9, 1e9, -1e9];
+    for (const list of stock.values()) for (const p of list) { box[0] = Math.min(box[0], p.x); box[1] = Math.max(box[1], p.x); box[2] = Math.min(box[2], p.z); box[3] = Math.max(box[3], p.z); }
+    let fetched = !stock.size;
+    const fetchStock = near => loadParts('fittings', near ? 1 : 2).then(parts => {
       for (const [key, list] of stock) {
         const [name, where] = key.split('|'), meshes = [];
         for (const [full, source] of parts) {
@@ -397,6 +433,10 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
     const color = [new T.Color(sky[0]), new T.Color(sky[1]), new T.Color(sky[2]), new T.Color(sky[3])];
     return frame => {
       const {x, y = 0, z, time, night, winter, light} = frame;
+      if (!fetched) {
+        const away = Math.hypot(Math.max(box[0] - x, 0, x - box[1]), Math.max(box[2] - z, 0, z - box[3]));
+        if (away < 130) { fetched = true; fetchStock(away < 45); }
+      }
       restock(x, y, z, light, Boolean(winter), frame.view);
       for (const f of ticks) f(frame);
       uniforms.kNight.value = Number(night); uniforms.kWinter.value = Number(winter); uniforms.kTime.value = time;
@@ -405,6 +445,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
         const dist = Math.hypot(x - p.cx, z - p.cz);
         p.block.visible = dist < p.far * (light ? .62 : 1);
         if (!p.block.visible) continue;
+        if (p.fetch.length) p.fetch = p.fetch.filter(f => dist > f.early * (y > 30 ? 3 : 1) || (f.start(dist < 150 ? 1 : dist < 500 ? 2 : 3), false));
         const level = y >= p.low && y <= p.high;
         for (const m of p.block.children) {
           const rule = seasonal[m.name];

@@ -1,4 +1,5 @@
 import {buildParkRed} from './park-red.js';
+import {buildAkarenga} from './akarenga.js';
 import {buildClockHall} from './clock-hall.js';
 import {buildSouth} from './south.js';
 import {buildTvTower} from './tv-tower.js';
@@ -13,6 +14,7 @@ import {buildViaduct} from './viaduct.js';
 // silhouette. The observation tower remains visible down the length of Odori.
 const places = [
   ['Odori and Aka-renga',buildParkRed,-1200,120,-360,120,350],
+  ['Aka-renga',buildAkarenga,-571,-509,-331,-269,900],
   ['Clock hall',buildClockHall,120,240,-240,-120,420],
   ['Tanukikoji and Susukino',buildSouth,-600,240,240,480,350],
   ['Sapporo TV Tower',buildTvTower,160,200,40,80,1650],

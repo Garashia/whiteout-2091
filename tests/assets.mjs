@@ -153,3 +153,13 @@ assert(doc.images.every(image=>doc.bufferViews[image.bufferView]));
 const face = doc.meshes.find(m=>m.extras?.targetNames?.[0]==='Blink');
 assert(face.primitives.every(p=>p.targets.length===1 && doc.accessors[p.targets[0].POSITION]));
 console.log('City assets and VRoid skeleton, textures and blink passed.');
+
+// Trees and cars line up side by side in their Blender documents. The loader has
+// to drop that layout, or every change of detail moves a tree by up to 44 metres.
+const loader = readFileSync(new URL('../web/models.js', import.meta.url), 'utf8');
+for (const name of ['flora', 'cars']) {
+  const raw = readFileSync(new URL('../web/assets/' + name + '.glb', import.meta.url));
+  const nodes = JSON.parse(raw.subarray(20, 20 + raw.readUInt32LE(12))).nodes;
+  assert(nodes.some(n => n.translation?.some(v => Math.abs(v) > 1)), name + ' is laid out in rows');
+}
+assert(/setPosition\(0, 0, 0\)/.test(loader), 'layout of a document must not reach the geometry');
