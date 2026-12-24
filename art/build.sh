@@ -16,7 +16,7 @@ blender=${BLENDER:-blender}
 # intermediate output isolated until both formats have passed inspection.
 work=$(mktemp -d "${TMPDIR:-/tmp}/whiteout.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
-mkdir -p "$work"/{art,web/assets}
+mkdir -p "$work"/{art/editable,web/assets/surfaces}
 cp "$art"/*.py "$work/art/"
 run_blender() {
   "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 "$@"
@@ -26,6 +26,11 @@ run_blender -P "$work/art/tram.py" -- "$work/s06.jpg" "$work/tram.blend"
 run_blender -P "$work/art/architecture.py" -- "$work/architecture.blend"
 run_blender -P "$work/art/street.py" -- --blend "$work/street.blend"
 rm "$work/s06.jpg"
+# Untextured sets: the game applies its own finishes by mesh name. The foliage
+# atlas comes first because the trees are cut from it.
+for set in foliage fittings flora cars mountains heritage viaduct; do
+  run_blender -P "$work/art/$set.py"
+done
 
 # Reopen the saved documents after removing all standalone generated textures.
 cat > "$work/verify.py" <<'PY'
@@ -61,7 +66,22 @@ for name in ("architecture", "street", "tram"):
         raise RuntimeError(f"{name}: expected geometry and embedded textures")
     print(f"{name}: {len(images)} packed images, {len(doc['meshes'])} glTF meshes, {size:,} bytes")
 PY
+cat >> "$work/verify.py" <<'PY'
+
+sets = ["fittings", "flora", "cars", "mountains", *("heritage/" + n for n in ("museum", "archive", "brewery", "warehouse", "civic", "glasshouse")),
+        *("viaduct/" + n for n in ("span", "bridge", "depot"))]
+for name in sets:
+    data = (root / "web/assets" / (name + ".glb")).read_bytes()
+    magic, version, size, length, kind = struct.unpack_from("<4sIII4s", data)
+    doc = json.loads(data[20:20 + length])
+    if (magic, version, size, kind) != (b"glTF", 2, len(data), b"JSON") or not doc["meshes"]:
+        raise RuntimeError(f"{name}: malformed GLB")
+    if name not in ("flora", "cars", "mountains") and any(node.get("name", "").count(".") != 2 for node in doc["nodes"] if "mesh" in node):
+        raise RuntimeError(f"{name}: meshes must be called PREFIX.GROUP.KIND")
+    print(f"{name}: {len(doc['meshes'])} glTF meshes, {size:,} bytes")
+PY
 run_blender -P "$work/verify.py"
 mkdir -p -- "$output"
-cp "$work"/*.blend "$work"/web/assets/*.glb "$output/"
-echo "Built three Blender documents and three GLBs in $output"
+cp "$work"/*.blend "$output/"
+cp -R "$work/art/editable/." "$work/web/assets/." "$output/"
+echo "Built the Blender documents and GLBs in $output"

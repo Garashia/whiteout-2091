@@ -7,7 +7,7 @@ import {createKit} from './kit.js';
 const STONE = 0x8f8a80, COPING = 0xb4aea2, STEEL = 0x36424f, PAVE = 0x9b948a, CYAN = 0x46e6ff, ROSE = 0xff5c93;
 
 export function buildCanal(plan, first = -24, last = 24) {
-  const k = createKit(plan), {put, hit, solid, floor, beam, railing, lamp, bench} = k;
+  const k = createKit(plan), {put, hit, solid, floor, beam, railing, lamp, bench, prop} = k;
   const {walk, water, end, half} = CANAL;
   for (let j = first; j <= last; j++) {
     const cz = (j + .5) * CELL, seed = Math.abs(j * 37 + 11) % 7;
@@ -68,16 +68,15 @@ export function buildCanal(plan, first = -24, last = 24) {
         put(s * 31, .44, pz, 5.9, .1, 9.1, 0x4b3c30);
         k.hit(s * 31, .35, pz, 6.4, .7, 9.6);
         put(s * 31, .54, pz, 5.7, .22, 8.9, 0xe4eef5, 'snow');
-        for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) {
-          put(s * 31 + (b - 1) * 1.8, .78, pz + (a - 2) * 1.75, 1.7, .75, 1.6, on ? 0x47764a : 0x5b7f46, 'leaf', 'rock', a + b);
-          if (on) put(s * 31 + (b - 1) * 1.8 + .2, 1.08, pz + (a - 2) * 1.75, .85, .4, .8, [0, 0xb98cd6, 0xe39ab6][on], 'leaf', 'rock', a * 2 + b);
-        }
+        for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++)
+          prop(on === 2 ? 'roses' : 'lavender', s * 31 + (b - 1) * 1.8, .47, pz + (a - 2) * 1.75, a * 2.4 + b * 1.7 + q);
       }
       // Hedge between the garden and the avenue sidewalk.
       for (const q of [-1, 1]) {
-        put(s * 41.6, .55, q * 23, 1.1, 1.1, 34, 0x3f6a45, 'leaf');
-        put(s * 41.6, .42, q * 23, 1, .84, 34, 0x5b5148, 'snow');
-        put(s * 41.6, .9, q * 23, 1.15, .3, 34.1, 0xe7f0f6, 'snow');
+        for (let a = 0; a < 17; a++) {
+          prop('hedge', s * 41.6, 0, q * 23 - 16 + a * 2, Math.PI * (a % 2 + .5));
+          prop('hedge_snow', s * 41.6, 0, q * 23 - 16 + a * 2, Math.PI / 2);
+        }
         k.hit(s * 41.6, .55, q * 23, 1.1, 1.1, 34);
       }
     }
@@ -126,7 +125,7 @@ export function buildCanal(plan, first = -24, last = 24) {
     if (central) for (const s of [-1, 1]) for (const q of [-12, 6, 24]) {
       bench(s * 17.1, walk, s * q + 4, -s * Math.PI / 2);
       put(s * 17.2, walk + .35, s * q, 1, .7, 2, COPING);
-      put(s * 17.2, walk + .95, s * q, .9, .8, 1.8, 0x547a4c, 'leaf', 'rock');
+      for (const t of [-.45, .45]) prop('lavender', s * 17.2, walk + .68, s * q + t, q + t * 4, {scale: .5});
       put(s * 17.2, walk + .72, s * q, .9, .12, 1.8, 0xe6eff5, 'snow');
       k.hit(s * 17.2, walk + .5, s * q, 1, 1, 2);
     }

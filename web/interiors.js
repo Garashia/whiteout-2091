@@ -32,14 +32,14 @@ const CHIKAHO_MIN_Z = -645, CHIKAHO_MAX_Z = 20;    // 665m life-size length from
 export const LIFTS = LIFT_LIST;
 
 export const OPEN_INTERIOR_SPOTS = Object.freeze([
-  {id:'station_south',name:'札幌駅・南口交通広場',short:'南口広場',tag:'南口',sub:'大時計・バスのりば',x:0,y:.01,z:-586,yaw:0,pitch:.17},
+  {id:'station_south',name:'ネオ札幌駅・南口交通広場',short:'南口広場',tag:'南口',sub:'大時計・バスのりば',x:0,y:.01,z:-586,yaw:0,pitch:.17},
   {id:'arcade_west',name:'北一条地下街・西通り',short:'地下街 西通り',tag:'B1F 商店街',sub:'中央の連絡路から東通りへ',x:-32,y:-6,z:-219,yaw:.15,pitch:.05},
   {id:'arcade_east',name:'北一条地下街・東通り',short:'地下街 東通り',tag:'B1F 商店街',sub:'回遊できる地下商店街',x:31.1,y:-6,z:-169,yaw:-.42,pitch:.04},
   {id:'tram_station',name:'市電 駅前通北',short:'市電 駅前通北',tag:'環状線',sub:'内回り・外回りの市電を見学',x:7.8,y:0,z:-410,yaw:.615,pitch:.063},
   {id:'station_link',name:'地下歩行空間・札幌駅直結階段',short:'駅 B1F 直結階段',tag:'地下連絡口',sub:'直進して中央改札へ',x:10,y:-6,z:-613,yaw:0,pitch:.16},
-  {id:'station_gates',name:'札幌駅・1F 中央改札',short:'駅1F 中央改札',tag:'改札・きっぷ',sub:'東に案内窓口、西に券売機',x:0,y:.08,z:-661,yaw:0,pitch:.133},
-  {id:'station_transfer',name:'札幌駅・2F 乗換コンコース',short:'駅2F 乗換',tag:'乗換',sub:'直進して右の階段から3Fホームへ',x:-43,y:9,z:-729,yaw:0,pitch:.05},
-  {id:'station_platform_b',name:'札幌駅・3F 3・4番線ホーム',short:'駅3F 3・4',tag:'Bホーム',sub:'3・4番線の列車に乗車',x:0,y:16.52,z:-779,yaw:0,pitch:.05},
+  {id:'station_gates',name:'ネオ札幌駅・1F 中央改札',short:'駅1F 中央改札',tag:'改札・きっぷ',sub:'東に案内窓口、西に券売機',x:0,y:.08,z:-661,yaw:0,pitch:.133},
+  {id:'station_transfer',name:'ネオ札幌駅・2F 乗換コンコース',short:'駅2F 乗換',tag:'乗換',sub:'直進して右の階段から3Fホームへ',x:-43,y:9,z:-729,yaw:0,pitch:.05},
+  {id:'station_platform_b',name:'ネオ札幌駅・3F 3・4番線ホーム',short:'駅3F 3・4',tag:'Bホーム',sub:'3・4番線の列車に乗車',x:0,y:16.52,z:-779,yaw:0,pitch:.05},
   {
     id: 'station_platform',
     name: 'ネオ札幌駅・3F 1・2番線ホーム',

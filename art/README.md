@@ -11,6 +11,13 @@ Download a Blender file from [editable](editable/). The images are packed into e
 | [architecture.blend](editable/architecture.blend) | Station frontage, clock hands, skylights, six Chikaho entrances, shops, projecting signs, snow and lit winter trees | [architecture.py](architecture.py), [district_atlas.py](district_atlas.py), [winter_tree.py](winter_tree.py) |
 | [street.blend](editable/street.blend) | Curved street lamps with snow markers, vertical traffic signals, vending machines and bus shelters | [street.py](street.py), [street_texture.py](street_texture.py) |
 | [tram.blend](editable/tram.blend) | Articulated streetcar, bogies, cab glass, illuminated destination and route lights | [tram.py](tram.py), [tram_texture.py](tram_texture.py) |
+| [heritage/](editable/heritage/) | University museum, former court, quantum beer hall and stack, brewery stores, symphony hall, conservatory | [heritage.py](heritage.py) |
+| [viaduct/](editable/viaduct/) | Standard span of the four-track line, canal arches, depot | [viaduct.py](viaduct.py) |
+| [flora.blend](editable/flora.blend) | Elm, ginkgo and Ezo spruce, two of each at three levels of detail | [flora.py](flora.py), [foliage.py](foliage.py) |
+| [fittings.blend](editable/fittings.blend) | Shop fittings, goods, furniture and plants | [fittings.py](fittings.py) |
+| [cars.blend](editable/cars.blend), [mountains.blend](editable/mountains.blend) | Parked cars, and the ridge from Moiwa to Teine | [cars.py](cars.py), [mountains.py](mountains.py) |
+
+The last five rows carry no textures. Meshes in heritage, viaduct and fittings are named `PREFIX.GROUP.KIND`, and [kit.js](../web/kit.js) assigns the finishes from [surfaces.py](surfaces.py) by kind. Groups are `shell` (drawn far away), `detail` (nearby only) and `inside` (indoors only). In fittings, `shell1` and `shell2` are lighter copies for the middle and far distance, and `summer` and `winter` parts follow the season. The `neon` kind is dark by day and lit at night. [forge.py](forge.py) holds the modelling tools and [pack.py](pack.py) compresses the exported GLB. To rebuild one set in place, run for example `blender -b --factory-startup -P art/heritage.py`, which updates `web/assets/` and `art/editable/` directly.
 
 The game combines textured Blender models with procedural city blocks. [district.js](../web/district.js) places repeated meshes near the player, manages lights and contact shadows, and selects winter details. The boardable station trains are generated in [station.js](../web/station.js). The tram model is for the separate street routes.
 
@@ -18,7 +25,7 @@ The game combines textured Blender models with procedural city blocks. [district
 
 [Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1) by pixiv Inc. is CC0. See the official notice about VRoid Hub terms for VRM use. Download the [source VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) and run `python3 art/shibu.py Sendagaya_Shibu.vrm` from the repository root. The game GLB retains the skeleton, base colour textures and blink. [avatar.js](../web/avatar.js) controls motion and snow.
 
-## Rebuild the three Blender sets
+## Rebuild the Blender sets
 
 The Linux build uses Bash, Blender 4.3 with the glTF exporter, and Python 3. Install Pillow and NumPy for both system Python and Blender's Python. The lettering uses Noto Sans CJK Bold, Noto Serif CJK Bold and DejaVu Sans. The default paths follow Debian's `fonts-noto-cjk` and `fonts-dejavu-core` packages. Set `BLENDER` to the executable path if Blender is outside your PATH.
 
@@ -30,7 +37,7 @@ python3 -c 'import PIL, numpy'
 bash art/build.sh
 ```
 
-[build.sh](build.sh) runs the generators in a temporary directory, reopens each packed Blender document and checks the GLB headers, meshes and embedded images. It writes three `.blend` and three `.glb` files to `build/art/`. For a different destination, use `bash art/build.sh /path/to/output`. Existing files of the same names in that directory are replaced.
+[build.sh](build.sh) runs the generators in a temporary directory, reopens each packed Blender document and checks the GLB headers, meshes and embedded images. It writes the `.blend` and `.glb` files to `build/art/`. For a different destination, use `bash art/build.sh /path/to/output`. Existing files of the same names in that directory are replaced.
 
 The build reads the Python sources. Save any manual Blender edits separately. To update the checked-in files after reviewing the default build, run the following from the repository root.
 
@@ -55,4 +62,4 @@ Open [localhost:8080](http://localhost:8080/), reload and check the station, win
 
 ## Checks
 
-Run `node tests/assets.mjs`, `node tests/chikaho.mjs`, `node tests/boarding.mjs`, `node tests/snow.mjs`, `node tests/terminal.mjs` and `node tests/tram-loop.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.
+Run `node tests/assets.mjs`, `node tests/chikaho.mjs`, `node tests/boarding.mjs`, `node tests/snow.mjs`, `node tests/terminal.mjs`, `node tests/station.mjs`, `node tests/mall.mjs`, `node tests/heritage.mjs`, `node tests/landmarks.mjs` and `node tests/tram-loop.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.

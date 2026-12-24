@@ -3,6 +3,7 @@
 // Real Sapporo 1-chome pitch: ~109m plot + ~20-36m avenue -> CELL = 120m
 // Roadway = 18m (4 lanes, ±9.0m from grid line), Sidewalks = 7.5m on each side (9.0m..16.5m),
 // Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
+import {lineCell} from './viaduct.js';
 import {clamp, overlaps} from './engine.js';
 import {fillBlock, exposeFronts} from './infill.js';
 
@@ -91,12 +92,12 @@ export const TIMES = Object.freeze([
 
 // Curated 1:1 Life-Size Destinations across Sapporo 2091
 export const PLACES = Object.freeze([
-  {name: '札幌中央超電導駅', label: '札幌駅 南口', mark: '駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.7, y: 0, z: -541.8, yaw: 0.05, pitch: 0.085, tag: '駅・近未来'},
+  {name: 'ネオ札幌超電導駅', label: 'ネオ札幌駅 南口', mark: '駅', sub: '南口広場・歩道チカホ入口', i: 0, j: -5, x: -12.7, y: 0, z: -541.8, yaw: 0.05, pitch: 0.085, tag: '駅・近未来'},
   {id:'akarenga', name: '赤れんが庁舎・北3条広場', label: '赤れんが庁舎', mark: '館', sub: '東門から池の間を抜けて中央階段へ', i: -4, j: -3, x: -395, y: 0, z: -300, yaw: 1.57, pitch: 0.09, tag: '明治建築'},
   {name: '札幌駅前通・量子コア', label: '再開発ピット', mark: '工', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
   {id:'odori', name: '大通公園・西2丁目', label: '壁泉', mark: '園', sub: '壁泉から西12丁目のバラ園へ', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
   {id:'clock', name: '札幌市時計台・旧演武場', label: '時計台', mark: '館', sub: '西玄関から木階段で2階の演武場へ', i: 1, j: -2, x: 130, y: 0, z: -180, yaw: -1.57, pitch: .32, tag: '明治・ガラス'},
-  {name: '創成イースト赤煉瓦工廠', label: '量子ビヤホール', mark: '館', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
+  {name: '創成イースト赤煉瓦工廠', label: '量子ビヤホール', mark: '館', sub: '開拓赤煉瓦の醸造所・56m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
   {name: '駅北口・北大イチョウ並木', label: '総合博物館前', mark: '学', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
   {id:'tanuki', name:'狸小路・3丁目', label: '狸小路 3丁目', mark: '商', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
   {id:'susukino', name:'すすきの・南4条交差点', label: 'すすきの交差点', mark: '街', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
@@ -122,7 +123,7 @@ export function gridAddress(i, j) {
 
 export function districtName(i, j) {
   if (Math.abs(i) > HALF_GRID || Math.abs(j) > HALF_GRID) return '石狩雪原・外縁';
-  if (j >= -7 && j <= -5 && i >= -4 && i <= 3) return '札幌中央超電導駅';
+  if (j >= -7 && j <= -5 && i >= -4 && i <= 3) return 'ネオ札幌超電導駅';
   if (i === 1 && j === -5) return '東一丁目・量子再開発コア';
   if (j === -3 && i >= -5 && i <= -2) return '北3条アカプラ・赤れんが庁舎';
   if (i === 1 && j === -2) return '北1条・札幌市時計台';
@@ -219,7 +220,7 @@ function buildCell(i, j) {
   };
 
   // Outer snowy plain / western foothills
-  if (Math.abs(i) > HALF_GRID || Math.abs(j) > HALF_GRID || i < -13 || (i < -10 && j > 4)) {
+  if (Math.abs(i) > HALF_GRID || Math.abs(j) > HALF_GRID || (i < -13 && !(j === -7 && lineCell(i))) || (i < -10 && j > 4)) {
     out.zone = ZONE.FOREST;
     out.kind = 'forest';
     out.debugZoneNote = {
@@ -255,12 +256,12 @@ function buildCell(i, j) {
       issue: `水面は簡略な反射表現。建物の像は実際の配置と一致しない。`
     };
     if (j === -7) {
-      addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
-        id: `viaduct.canal_bridge`,
-        title: `創成川・4線超電導リニア高架橋`,
+      addBox(cx, -762, 120, 66, 2.0, STYLE.STATION_TECH, {
+        id: `viaduct.canal_bridge`, custom: true,
+        title: `創成川・4線超電導リニア アーチ橋`,
         y0: 14.5, solid: false, accent: 0x3ef5ff,
-        intent: `創成川運河を跨ぐ地上14.5m・幅56mの4線超電導リニア専用トラス高架橋。水面に高架と走行列車のネオンが映り込むランドマーク。`,
-        issue: `問題点: 橋桁下面のトラス細部はボックス簡略化しており、運河下からの見上げ時にボルトや架線柱のディテールは省略されている。`
+        intent: `運河の中に橋脚を立てずに渡す支間80mの三連アーチ橋。白い鋼材に沿って夜は青い光の線が灯り、水面に映る。`,
+        issue: `支間やアーチの高さは見た目で決めた。構造計算はしていない。`
       });
       return out;
     }
@@ -325,20 +326,12 @@ function buildCell(i, j) {
     }
     if (j === -7) {
       out.landmark = 'maglev_platform';
-      addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
-        id: `viaduct.station_approach.${i}`,
-        title: `駅構外4線リニア高架アプローチ（${addr}）`,
+      addBox(cx, -762, 120, 62, 2.0, STYLE.STATION_TECH, {
+        id: `viaduct.station_approach.${i}`, custom: true,
+        title: `駅構外・4線リニア高架（${addr}）`,
         y0: 14.5, solid: false, accent: 0x3ef5ff,
-        intent: `ネオ札幌駅3Fホーム（高さ16.5m）へ進入する4線分の超電導ガイドウェイ高架橋。下の南北道路を徒歩で自由に通過可能。`,
-        issue: `問題点: 分岐器（ポイント）の可動レール表現は省略しており、4線が平行のまま駅構内へ直結する構造になっている。`
-      });
-      addBox(cx - 34, -762, 6.5, 42, 14.5, STYLE.STATION_TECH, {
-        id: `viaduct.pier_w.${i}`, title: `リニア高架橋脚・西（${addr}）`, accent: 0xff4992,
-        intent: `幅56mの4線高架スラブを支える耐震メガ橋脚。`, issue: `問題点: 橋脚周囲の歩道有効幅がやや狭くなるため歩行時に迂回が必要。`
-      });
-      addBox(cx + 34, -762, 6.5, 42, 14.5, STYLE.STATION_TECH, {
-        id: `viaduct.pier_e.${i}`, title: `リニア高架橋脚・東（${addr}）`, accent: 0x3ef5ff,
-        intent: `幅56mの4線高架スラブを支える東側メガ橋脚。`, issue: `問題点: 積雪モード時も高架真下の路面が一部冠雪色になる箇所がある。`
+        intent: `3Fホームへ入る4本の軌道を、1本ずつ独立した桁で支える。桁の間から空が見え、門型の橋脚の下は歩いて抜けられる。`,
+        issue: `分岐器はなく、4線は平行のまま駅へ入る。`
       });
       return out;
     }
@@ -354,24 +347,24 @@ function buildCell(i, j) {
     }
   }
 
-  // East-West 4-Track Elevated Superconducting Maglev Viaduct extending across city along j === -7
-  if (j === -7) {
+  // The line runs on to a depot at either end of the city.
+  if (j === -7 && lineCell(i)) {
+    const depot = lineCell(i) === 'depot';
     out.zone = ZONE.STATION;
     out.kind = 'plaza';
     out.landmark = 'maglev_viaduct';
-    addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
-      id: `viaduct.span.${i}`,
-      title: `超電導4線リニア高架軌道（${addr}）`,
-      y0: 14.5, solid: false, accent: 0x3ef5ff,
-      intent: `函館・東京方面と稚内・新千歳方面を結ぶ高さ14.5mの連続4線高架軌道。札幌の南北交通を遮断しない立体交差。`,
-      issue: `問題点: マップ東西端（±2800m付近）で列車が折り返しループする仕様のため、終点駅までは接続していない。`
-    });
-    addBox(cx, -762, 7.5, 38, 14.5, STYLE.STATION_TECH, {
-      id: `viaduct.center_pier.${i}`,
-      title: `リニア高架中央橋脚（${addr}）`,
+    addBox(cx, -762, 120, depot ? 77 : 62, depot ? 31 : 2.0, STYLE.STATION_TECH, depot ? {
+      id: `viaduct.depot.${i}`, custom: true,
+      title: `${i < 0 ? '西' : '東'}の車両基地（${addr}）`,
       accent: 0x3ef5ff,
-      intent: `高架スパン中央で4線分の荷重を受けるT字型ピア。`,
-      issue: `問題点: 橋脚周辺の排水管・架線ビーム等の細部パーツは軽量化のため省略。`
+      intent: `4本の軌道がそのまま入る車両基地。折り返す列車はここへ入って姿を消す。`,
+      issue: `中には入れない。`
+    } : {
+      id: `viaduct.span.${i}`, custom: true,
+      title: `超電導リニア 4線高架（${addr}）`,
+      y0: 14.5, solid: false, accent: 0x3ef5ff,
+      intent: `40m間隔の門型橋脚に、軌道1本ごとの箱桁を載せた高架。推進コイルの側壁、ガラスの防音壁、排水管、橋脚の灯りまで造形した。夜は外側の桁に青い線が灯る。`,
+      issue: `部材の寸法は見た目で決めた。構造計算はしていない。`
     });
     return out;
   }
@@ -598,7 +591,7 @@ function buildCell(i, j) {
         title: '北大総合博物館・大正ネオゴシック本館',
         accent: 0x8cf6ff,
         intent: `昭和4年の旧理学部本館を下敷きに、スクラッチタイルの外壁、テラコッタの帯、尖頭アーチの窓をBlenderで造形した。窓は壁を抜いて奥まった位置に納めている。正面は芝生の通路側（東）を向く。夜は軒と尖頭アーチの縁が青く灯る。`,
-        issue: `館内には入れない。寸法と階数は写真からの概算で、実測図に基づくものではない。`
+        issue: `館内には入れない。寸法と階数は外観の特徴からの概算で、実測図や写真の計測に基づくものではない。`
       });
       addTree(cx - 34, cz + 30, 1.4, true, true);
       addTree(cx + 34, cz + 30, 1.4, true, true);
