@@ -55,20 +55,20 @@ export const SEASONS = Object.freeze([
   },
   {
     id: 'spring', label: '春', sub: 'SAKURA / LILAC', tempNight: '+7°C', tempDay: '+14°C',
-    foliageA: 0x2e6a56, foliageB: 0x62a87c, deciduousA: 0xf08ab8, deciduousB: 0xf9c6df,
-    parkGround: [0.27, 0.48, 0.34], curbSnow: 0.0, mtnSnow: 0.58,
+    foliageA: 0x3b5f48, foliageB: 0x5d7f58, deciduousA: 0xe6b3c1, deciduousB: 0xf1d5da,
+    parkGround: [0.37, 0.42, 0.42], curbSnow: 0.0, mtnSnow: 0.58,
     particleColor: 0xffb7d9, particleDay: 0xffcce6, particleSize: 0.095, fallSpeed: 1.8, windSpeed: 2.9
   },
   {
     id: 'summer', label: '夏', sub: 'EMERALD SOLSTICE', tempNight: '+19°C', tempDay: '+26°C',
-    foliageA: 0x1d5b43, foliageB: 0x399b68, deciduousA: 0x288454, deciduousB: 0x5cc476,
-    parkGround: [0.20, 0.46, 0.28], curbSnow: 0.0, mtnSnow: 0.12,
+    foliageA: 0x2d5140, foliageB: 0x456b4a, deciduousA: 0x55763a, deciduousB: 0x6f8c48,
+    parkGround: [0.32, 0.38, 0.36], curbSnow: 0.0, mtnSnow: 0.12,
     particleColor: 0x7effd4, particleDay: 0xd8fff0, particleSize: 0.07, fallSpeed: -0.5, windSpeed: 1.0
   },
   {
     id: 'autumn', label: '秋', sub: 'GOLDEN GINKGO', tempNight: '+5°C', tempDay: '+11°C',
-    foliageA: 0x2c4f45, foliageB: 0x7a6539, deciduousA: 0xe89b25, deciduousB: 0xd9482b,
-    parkGround: [0.42, 0.37, 0.24], curbSnow: 0.0, mtnSnow: 0.45,
+    foliageA: 0x2c4f45, foliageB: 0x7a6539, deciduousA: 0xc8963c, deciduousB: 0xb2522f,
+    parkGround: [0.47, 0.40, 0.38], curbSnow: 0.0, mtnSnow: 0.45,
     particleColor: 0xffb84a, particleDay: 0xffe07d, particleSize: 0.095, fallSpeed: 2.3, windSpeed: 2.6
   }
 ]);
@@ -212,8 +212,8 @@ function buildCell(i, j) {
   out.addBuilding = addBox;
 
   // Life-size tree scale: s = 1.0 -> ~7.5m tall street tree; s = 1.4 -> ~10.5m park tree
-  const addTree = (tx, tz, s = 1.15, deciduous = false, led = false) => {
-    out.trees.push({x: tx, z: tz, s, deciduous, led});
+  const addTree = (tx, tz, s = 1.15, deciduous = false, led = false, species) => {
+    out.trees.push({x: tx, z: tz, s, deciduous, led, ...(species && {species})});
   };
 
   // Outer snowy plain / western foothills
@@ -608,9 +608,12 @@ function buildCell(i, j) {
         intent: `秋モードで黄金のトンネルとなる北海道大学の名所・北13条イチョウ並木を実寸幅員で再現。`,
         issue: `問題点: 並木下の落ち葉はパーティクル表現のみで地面テクスチャ上の吹き溜まりメッシュは簡略化している。`
       };
-      for (const tx of [-38, -19, 0, 19, 38]) {
-        addTree(cx + tx, cz - 20, 1.55, true, true);
-        addTree(cx + tx, cz + 20, 1.55, true, true);
+      // Two close rows over a 7 m road, running on across the side lanes.
+      for (let k = 0; k < 12; k++) for (const side of [-1, 1]) {
+        addTree(cx - 55 + k * 10 + hash2(i, k, 90 + side) * .8, cz + side * 7.4, 1.42 + hash2(i, k, 93 + side) * .22, true, false, 'ginkgo');
+      }
+      for (let k = 0; k < 5; k++) for (const side of [-1, 1]) {
+        addTree(cx + (hash2(i, k, 96 + side) - .5) * 84, cz + side * (24 + hash2(i, k, 99 + side) * 20), 1.2 + hash2(i, k, 81 + side) * .7, true, false);
       }
       return out;
     }

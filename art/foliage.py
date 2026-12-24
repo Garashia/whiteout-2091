@@ -119,6 +119,12 @@ def fan():
 def render(name, sprig, colors):
     sprig.object([skin(str(i), c) for i, c in enumerate(colors)])
     s = bpy.context.scene
+    # Root at the bottom centre, everything inside the frame.
+    foot = min(v[1] for v in sprig.verts)
+    span = max(max(abs(v[0]) for v in sprig.verts) * 2, max(v[1] for v in sprig.verts) - foot) * 1.015
+    s.camera.data.ortho_scale = span
+    s.camera.location.y = foot + span * .498
+    print(name, 'frame', round(span, 3))
     s.render.filepath = str(temp / (name + '.png'))
     bpy.ops.render.render(write_still=True)
 
@@ -136,10 +142,11 @@ def spray(at, heading, length, order):
     for k in range(n):
         q = p + Vector((sin(heading), cos(heading), 0)) * length / n
         s.stem(p, q, .0042 * (1 - k / n) + .0014, .0042 * (1 - (k + 1) / n) + .0014)
-        side = 1 if k % 2 else -1
+        side = 1 if (k // 2) % 2 else -1
         if order and k in (2, 4, 6, 8, 10):
             spray(q, heading + side * rng.uniform(.65, .95), length * rng.uniform(.42, .60) * (1 - k / n * .5), order - 1)
         else:
+            side = 1 if k % 2 else -1
             s.leaf((q.x, q.y, q.z + rng.uniform(-.01, .05)), heading + side * rng.uniform(.7, 1.15), rng.uniform(.070, .105), shape, rng.uniform(-.5, .5), rng.uniform(-.5, .5), 1 + rng.randrange(5), 1)
         heading += rng.uniform(-.09, .09)
         p = q
@@ -154,7 +161,7 @@ render('elm', s, [wood, *shades])
 scene()
 s = Sprig(9)
 rng, shape = s.rng, fan()
-for heading, length in ((0, .88), (-.55, .66), (.58, .64), (-1.02, .42), (1.05, .42)):
+for heading, length in ((0, .88), (-.27, .80), (.29, .78), (-.56, .70), (.58, .70), (-.84, .56), (.86, .56), (-1.12, .40), (1.14, .40)):
     p, n = Vector((0, -.47, 0)), 9
     for k in range(n):
         q = p + Vector((sin(heading), cos(heading), 0)) * length / n

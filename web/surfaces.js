@@ -89,18 +89,26 @@ const roomGLSL = `
 
 let twig;
 /** Leaf cards cut from the Blender twig atlas, lit from both sides. */
-export function foliageMaterial(T, {inside = false} = {}) {
+// Average linear colour of each quadrant, as printed by art/foliage.py.
+const srgb = v => ((v + .055) / 1.055) ** 2.4;
+const lift = [[.468, .478, .415], [.471, .467, .376], [.366, .379, .350], [.452, .441, .430]].map(c => `vec3(${c.map(v => (1 / srgb(v)).toFixed(3)).join()})`);
+/** Twig cards. `tinted` cancels the atlas' own colour, so the instance tint is the colour seen. */
+export function foliageMaterial(T, {inside = false, tinted = false} = {}) {
   if (!twig) {
     twig = new T.TextureLoader().setCrossOrigin('anonymous').load(new URL('./assets/surfaces/foliage.webp', import.meta.url).href);
-    twig.colorSpace = T.SRGBColorSpace; twig.anisotropy = 4; twig.flipY = true;
+    twig.colorSpace = T.SRGBColorSpace; twig.anisotropy = 4; twig.flipY = false;
   }
   const m = new T.MeshLambertMaterial({map: twig, alphaTest: .42, side: T.DoubleSide, vertexColors: true, color: 0xffffff});
-  m.customProgramCacheKey = () => 'foliage-' + inside;
+  m.customProgramCacheKey = () => 'foliage-' + inside + tinted;
   m.onBeforeCompile = s => {
     // Alpha is sharpened with distance, otherwise crowns thin out in the mips.
-    s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', `
+    s.fragmentShader = s.fragmentShader
+      // Cards share the rounded normal of the whole plant on both faces.
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <color_fragment>', (tinted ? `diffuseColor.rgb *= vMapUv.x < .5 ? (vMapUv.y < .5 ? ${lift[0]} : ${lift[2]}) : (vMapUv.y < .5 ? ${lift[1]} : ${lift[3]});\n` : '') + '#include <color_fragment>')
+      .replace('#include <alphatest_fragment>', `
         vec2 texels = vMapUv * vec2(1024.); vec2 ddx = dFdx(texels), ddy = dFdy(texels);
-        diffuseColor.a *= 1. + .28 * max(0., .5 * log2(max(dot(ddx, ddx), dot(ddy, ddy))));
+        diffuseColor.a *= 1. + (vMapUv.x > .5 && vMapUv.y > .5 ? .24 : .28) * max(0., .5 * log2(max(dot(ddx, ddx), dot(ddy, ddy))));
         #include <alphatest_fragment>`)
       .replace('#include <opaque_fragment>', `
         ${inside ? 'outgoingLight = diffuseColor.rgb * vec3(1.35, 1.27, 1.05) * (.62 + .38 * clamp(vNormal.y * .5 + .5, 0., 1.));' : ''}

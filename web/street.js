@@ -27,6 +27,7 @@ export const streetFragment = holes => `
   uniform vec4 uHoles[${holes}];
   uniform vec3 uWalker;
   uniform float uNight, uTreeLed, uCurbSnow, uFogDens;
+  uniform float uLitter;
   uniform vec3 uFogCol, uSkyCol, uSkyTop, uParkCol, uAmb, uSunE;
   varying vec3 P;
 
@@ -146,6 +147,23 @@ export const streetFragment = holes => `
       }
     }
 
+    // Hokudai's ginkgo avenue: one straight road, gold with leaves in autumn.
+    if (P.z < -1100. && P.z > -1180. && P.x > -1440. && P.x < -480.) {
+      float g = abs(P.z + 1140.), road = 1. - smoothstep(3.45, 3.55, g);
+      if (g < 12.) { albedo = mix(texture2D(tTurf, P.xz / 3.).rgb * mix(.7, 1.1, patches) * uParkCol * 1.6, asphalt * .92, road); relief = mix(vec3(.5,.5,.9), nA, road); wetness = .12 * road; exposed = false; }
+      albedo = mix(albedo, texture2D(tSett, P.xz / 2.4).rgb * 1.1, road * smoothstep(3.22, 3.26, g));
+      float litter = uLitter * smoothstep(17., 5., g) * (.45 + .55 * smoothstep(1., 3.4, g)) * mix(.55, 1.25, patches);
+      float leafy = far < 40. ? 0. : litter * .6, shade = .9;
+      if (far < 40. && uLitter > .5) for (int k = 0; k < 3; k++) {
+        // Three turned, jittered layers, so no grid shows.
+        float t = float(k); vec2 lp = mat2(cos(t * 1.1 + .4), sin(t * 1.1 + .4), -sin(t * 1.1 + .4), cos(t * 1.1 + .4)) * P.xz * (6.3 + t * 1.9), lc = floor(lp);
+        vec2 lo = fract(lp) - .5 - (vec2(hash(lc + 7. + t), hash(lc + 11. + t)) - .5) * .56; float turnBy = hash(lc + 13.) * 6.28;
+        lo = mat2(cos(turnBy), sin(turnBy), -sin(turnBy), cos(turnBy)) * lo;
+        float leaf = step(length(lo * vec2(1., 1.2)) + .10 * step(0., lo.y) * step(abs(lo.x), .03), .22) * step(hash(lc + t * 5.), litter * .8);
+        if (leaf > .5) { leafy = 1.; shade = .55 + .6 * hash(lc + 3.); }
+      }
+      albedo = mix(albedo, vec3(.72, .47, .055) * shade, leafy); if (leafy > .5) wetness *= .3;
+    }
     // 2. Snow ----------------------------------------------------------------------
     float snowy = 0.;
     if (uCurbSnow > 0.5 && uSnowDepth > 0.0) {

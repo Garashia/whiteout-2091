@@ -2,6 +2,7 @@ import {createLandmarks} from './landmarks.js';
 import {facadeMaterial, skinOf} from './facade.js';
 import {dressBuilding, dressCell, createSigns, createCars, signageLevel, mix as mixHex} from './dress.js';
 import {createFlora} from './flora.js';
+import {createGrass} from './grass.js';
 import {groundCut, inCanal} from './ground.js';
 import {underSouthRoof} from './south.js';
 import {createTramLoop,tramRailsGLSL} from './tram-loop.js';
@@ -608,6 +609,7 @@ export function start() {
     uFogCol: {value: new T.Color(TIMES[0].fog)},
     uFogDens: {value: TIMES[0].fogDensity},
     uSkyCol: {value: new T.Color(TIMES[0].horizon)},
+    uLitter: {value: 0},
     uParkCol: {value: new T.Color(0.76, 0.85, 0.96)}
   };
 
@@ -622,6 +624,7 @@ export function start() {
   }));
   ground.rotation.x = -Math.PI * 0.5;
   scene.add(ground);
+  const lawn = createGrass(T, scene, groundUniforms, holeVecs.length);
 
   const sunOrb = new T.Mesh(new T.SphereGeometry(14, 24, 16), new T.MeshBasicMaterial({color: 0xffdec9, fog: false}));
   scene.add(sunOrb);
@@ -831,6 +834,7 @@ export function start() {
     groundUniforms.uFogCol.value.setHex(tm.fog);
     groundUniforms.uFogDens.value = tm.fogDensity;
     groundUniforms.uSkyCol.value.setHex(tm.horizon);
+    groundUniforms.uLitter.value = +(seasonIdx === 3);
     groundUniforms.uParkCol.value.setRGB(sn.parkGround[0], sn.parkGround[1], sn.parkGround[2]);
 
     sky.set(tm, seasonIdx, isNight, tm.fog);
@@ -1578,6 +1582,7 @@ export function start() {
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
     sky.update(camera, state, simTime, isUnderground);
+    lawn(seasonIdx, simTime, !light && !isUnderground && camera.position.y < 30);
     sunlight.update(state, isUnderground || !!locZone?.isIndoors && !locZone.glazed && state.y < 90, light, now / 1000, timeIdx === 0);
 
     debugInspector.update({x: state.x, y: state.y, z: state.z, yaw}, simTime);

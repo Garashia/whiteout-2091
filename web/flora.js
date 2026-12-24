@@ -1,6 +1,8 @@
-// Trees for the whole map. Each species has a street-side mesh and a cheap far
-// mesh with the same outline. Bare winter branches are real geometry too.
+// Trees for the whole map, in three levels of detail. Blender's trees carry
+// twig cards around a shaded core; the simple shapes here stand in for them
+// until the file has arrived. Winter swaps the foliage for bare twigs.
 import {snowSurface} from './snow.js';
+import {foliageMaterial} from './surfaces.js';
 import {loadParts} from './models.js';
 
 function random(seed) {
@@ -126,13 +128,10 @@ function conifer(T, seed, near) {
 export function createFlora(T, scene, snow) {
   const lambert = {vertexColors: true};
   const woodMaterial = snowSurface(new T.MeshLambertMaterial(lambert), snow);
-  const leafMaterial = snowSurface(new T.MeshLambertMaterial({...lambert, side: T.DoubleSide}), snow);
-  // Sprigs share the rounded crown normal on both faces.
-  const compile = leafMaterial.onBeforeCompile;
-  leafMaterial.onBeforeCompile = function (shader, renderer) {
-    compile.call(this, shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
-  };
+  const coreMaterial = snowSurface(new T.MeshLambertMaterial(lambert), snow);
+  const cardMaterial = snowSurface(foliageMaterial(T, {tinted: true}), snow);
+  const empty = new T.BufferGeometry();
+  for (const [name, size] of [['position', 3], ['normal', 3], ['color', 3], ['uv', 2]]) empty.setAttribute(name, new T.Float32BufferAttribute([], size));
   const lightMaterial = new T.MeshBasicMaterial();
   const kinds = {
     elm: [seed => broadleaf(T, seed, true), seed => broadleaf(T, seed, false)],
@@ -156,14 +155,16 @@ export function createFlora(T, scene, snow) {
       const capacity = [90, 420, 2600][level];
       return {
         wood: make(g.wood, woodMaterial, capacity, 'Tree wood'),
-        leaf: make(g.leaf, leafMaterial, capacity, 'Tree foliage'),
+        core: make(g.leaf, coreMaterial, capacity, 'Tree crown'),
+        leaf: make(empty, cardMaterial, capacity, 'Tree foliage'),
+        twig: name === 'spruce' ? null : make(empty, cardMaterial, capacity, 'Tree twigs'),
         lights: g.lights ? make(g.lights, lightMaterial, 120, 'Tree lights') : null
       };
     }));
   }
   loadParts('flora').then(parts => {
     for (const [name, levels] of Object.entries(sets)) levels.forEach((variants, level) => variants.forEach((set, v) => {
-      for (const part of ['wood', 'leaf', 'lights']) {
+      for (const part of ['wood', 'core', 'leaf', 'twig', 'lights']) {
         const source = parts.get([name, v, level, part].join('.'));
         if (source && set[part]) set[part].geometry = source.geometry;
       }
@@ -171,10 +172,10 @@ export function createFlora(T, scene, snow) {
   }).catch(e => console.warn('Using simple trees', e));
   const unit = new T.Object3D(), color = new T.Color();
   let season, seasonIndex = 0, night = false;
-  const push = (mesh, tint) => {
+  const push = (mesh, tint, gain = 1) => {
     if (!mesh || mesh.count >= mesh.instanceMatrix.count) return;
     mesh.setMatrixAt(mesh.count, unit.matrix);
-    mesh.setColorAt(mesh.count++, color.set(tint));
+    mesh.setColorAt(mesh.count++, color.set(tint).multiplyScalar(gain));
   };
   const hash = (x, z) => { const v = Math.sin(x * 12.99 + z * 78.23) * 43758.55; return v - Math.floor(v); };
   return {
@@ -188,14 +189,14 @@ export function createFlora(T, scene, snow) {
       const k = s * (.90 + .22 * hash(z, x));
       unit.position.set(x, y - .04, z); unit.rotation.set(0, h * 6.283, 0);
       unit.scale.set(k, k * (.94 + .14 * h), k); unit.updateMatrix();
-      push(set.wood, kind === 'ginkgo' ? 0x6d625a : kind === 'spruce' ? 0x4d3d33 : h > .8 ? 0x8d8a86 : 0x55463d);
-      if (kind === 'spruce') push(set.leaf, h > .5 ? season.foliageA : season.foliageB === 0xdff0ff ? 0x2f4f55 : season.foliageB);
-      else if (seasonIndex) {
-        let tint = h > .62 ? season.deciduousB : season.deciduousA;
-        if (kind === 'ginkgo') tint = seasonIndex === 3 ? (h > .5 ? 0xf0b92e : 0xe3a51f) : seasonIndex === 1 ? 0x9cc06a : 0x5c9a4a;
-        else if (seasonIndex === 1 && !led) tint = h > .5 ? 0x9cc27a : 0x7fae69;
-        push(set.leaf, tint);
-      }
+      const bark = kind === 'ginkgo' ? 0x857a70 : kind === 'spruce' ? 0x5d4a3e : h > .8 ? 0x9c9891 : 0x6d5d52;
+      const foliage = tint => { push(set.core, tint, seasonIndex === 1 && led ? 2.4 : 1); push(set.leaf, tint); };
+      push(set.wood, bark);
+      if (kind === 'spruce') foliage(h > .66 ? 0x33544a : h > .33 ? 0x2a4a3c : 0x3b5a48);
+      else if (!seasonIndex) push(set.twig, bark);
+      else if (kind === 'ginkgo') foliage([0, 0x9cc06a, 0x5c9a4a, h > .5 ? 0xf0b92e : 0xe3a51f][seasonIndex]);
+      else if (seasonIndex === 1 && !led) foliage(h > .5 ? 0x9cc27a : 0x7fae69);
+      else foliage(h > .62 ? season.deciduousB : season.deciduousA);
       if (led && night) push(set.lights, h > .5 ? 0x7cc4ff : 0xb596ff);
     },
     end() {
