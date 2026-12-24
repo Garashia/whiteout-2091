@@ -83,8 +83,8 @@ export const TIMES = Object.freeze([
   },
   {
     id: 'morning', label: '朝', sub: '06:45',
-    sky: 0x8cb9e2, fog: 0xa9cde9, fogDensity: 0.0015,
-    horizon: 0xffe3c4, sunDir: [0.68, 0.42, -0.60], sunColor: 0xfff3dc,
+    sky: 0x8cb9e2, fog: 0xb9cfe0, fogDensity: 0.0015,
+    horizon: 0xffe3c4, sunDir: [0.66, 0.54, 0.52], sunColor: 0xffecd0,
     ambient: 0.86, sunIntensity: 0.98, emissiveBoost: 0.26, reflectionBoost: 0.68, treeLed: 0.08
   }
 ]);

@@ -1,6 +1,7 @@
 // Trees for the whole map. Each species has a street-side mesh and a cheap far
 // mesh with the same outline. Bare winter branches are real geometry too.
 import {snowSurface} from './snow.js';
+import {loadParts} from './models.js';
 
 function random(seed) {
   return () => {
@@ -126,6 +127,12 @@ export function createFlora(T, scene, snow) {
   const lambert = {vertexColors: true};
   const woodMaterial = snowSurface(new T.MeshLambertMaterial(lambert), snow);
   const leafMaterial = snowSurface(new T.MeshLambertMaterial({...lambert, side: T.DoubleSide}), snow);
+  // Sprigs share the rounded crown normal on both faces.
+  const compile = leafMaterial.onBeforeCompile;
+  leafMaterial.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
+  };
   const lightMaterial = new T.MeshBasicMaterial();
   const kinds = {
     elm: [seed => broadleaf(T, seed, true), seed => broadleaf(T, seed, false)],
@@ -143,9 +150,10 @@ export function createFlora(T, scene, snow) {
   };
   const sets = {};
   for (const [name, levels] of Object.entries(kinds)) {
-    sets[name] = levels.map((build, level) => [0, 1].map(v => {
+    // Near, middle and far. Until Blender's trees arrive the last two share a shape.
+    sets[name] = [levels[0], levels[1], levels[1]].map((build, level) => [0, 1].map(v => {
       const g = build(name.length * 97 + v * 31);
-      const capacity = level ? 2600 : 190;
+      const capacity = [90, 420, 2600][level];
       return {
         wood: make(g.wood, woodMaterial, capacity, 'Tree wood'),
         leaf: make(g.leaf, leafMaterial, capacity, 'Tree foliage'),
@@ -153,6 +161,14 @@ export function createFlora(T, scene, snow) {
       };
     }));
   }
+  loadParts('flora').then(parts => {
+    for (const [name, levels] of Object.entries(sets)) levels.forEach((variants, level) => variants.forEach((set, v) => {
+      for (const part of ['wood', 'leaf', 'lights']) {
+        const source = parts.get([name, v, level, part].join('.'));
+        if (source && set[part]) set[part].geometry = source.geometry;
+      }
+    }));
+  }).catch(e => console.warn('Using simple trees', e));
   const unit = new T.Object3D(), color = new T.Color();
   let season, seasonIndex = 0, night = false;
   const push = (mesh, tint) => {
@@ -168,7 +184,7 @@ export function createFlora(T, scene, snow) {
     },
     add({x, y = 0, z, s, deciduous, led, species}, distance) {
       const h = hash(x, z), kind = species || (deciduous ? 'elm' : 'spruce');
-      const set = sets[kind][distance < 150 ? 0 : 1][h > .5 ? 1 : 0];
+      const set = sets[kind][distance < 78 ? 0 : distance < 210 ? 1 : 2][h > .5 ? 1 : 0];
       const k = s * (.90 + .22 * hash(z, x));
       unit.position.set(x, y - .04, z); unit.rotation.set(0, h * 6.283, 0);
       unit.scale.set(k, k * (.94 + .14 * h), k); unit.updateMatrix();

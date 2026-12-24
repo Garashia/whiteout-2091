@@ -22,6 +22,9 @@ import {
   STATION_PRESETS, StationSignBoards, NeoTrainFleet, PLATFORM_Y
 } from './station.js';
 import {CityRadar} from './radar.js';
+import {patchSunlight, createSunlight, createOcclusion, sunGLSL} from './light.js';
+import {createSky} from './sky.js';
+import {onModel} from './models.js';
 import {installDistrict} from './district.js';
 import {DebugInspector} from './debug.js';
 
@@ -30,8 +33,9 @@ export function start() {
   const canvas = $('city');
   const renderer = new T.WebGLRenderer({canvas, alpha: false, antialias: false, powerPreference: 'high-performance'});
 
+  patchSunlight(T);
   const scene = new T.Scene();
-  const camera = new T.PerspectiveCamera(70, 1, 0.12, 4600);
+  const camera = new T.PerspectiveCamera(70, 1, 0.12, 7000);
   const sound = new Sound();
   const snow = createSnow();
   const drawLandmarks = createLandmarks(T,scene,snow);
@@ -49,6 +53,7 @@ export function start() {
   const dirLight = new T.DirectionalLight(0xffdfc8, 0.45);
   dirLight.position.set(30, 65, -140);
   scene.add(hemiLight, dirLight);
+  const sunlight = createSunlight(T, scene, renderer, dirLight);
 
   const rnd = n => {
     const a = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -378,53 +383,9 @@ export function start() {
   }
 
   // ---------------------------------------------------------------------------
-  // 3. WESTERN MOUNTAIN RANGE HORIZON (1:1 3.4km Vista: Moiwa, Maruyama, Teine)
+  // 3. SKY AND THE WESTERN MOUNTAINS (Moiwa, Maruyama, Teine)
   // ---------------------------------------------------------------------------
-  const mtnGeo = new T.BufferGeometry();
-  const mtnVerts = [], mtnHeights = [];
-  const SEG = 96, R_MTN = 3400;
-  for (let k = 0; k < SEG; k++) {
-    const a0 = (0.38 + (k / SEG) * 1.20) * Math.PI;
-    const a1 = (0.38 + ((k + 1) / SEG) * 1.20) * Math.PI;
-    const profile = a => {
-      const env = Math.sin(clamp((a - 0.38 * Math.PI) / (1.20 * Math.PI), 0, 1) * Math.PI);
-      const moiwa = Math.exp(-Math.pow((a - 0.72 * Math.PI) * 3.5, 2)) * 390;
-      const maruyama = Math.exp(-Math.pow((a - 0.98 * Math.PI) * 5.0, 2)) * 260;
-      const teine = Math.exp(-Math.pow((a - 1.28 * Math.PI) * 3.2, 2)) * 560;
-      const ridge = (Math.sin(a * 17) * 38 + Math.cos(a * 31) * 24 + 120) * env;
-      return Math.max(0, (moiwa + maruyama + teine) * env + ridge);
-    };
-    const h0 = profile(a0), h1 = profile(a1);
-    const x0 = Math.cos(a0) * R_MTN, z0 = Math.sin(a0) * R_MTN;
-    const x1 = Math.cos(a1) * R_MTN, z1 = Math.sin(a1) * R_MTN;
-    mtnVerts.push(x0, -14, z0, x1, -14, z1, x0, h0, z0);
-    mtnHeights.push(0, 0, h0 / 620);
-    mtnVerts.push(x1, -14, z1, x1, h1, z1, x0, h0, z0);
-    mtnHeights.push(0, h1 / 620, h0 / 620);
-  }
-  mtnGeo.setAttribute('position', new T.Float32BufferAttribute(mtnVerts, 3));
-  mtnGeo.setAttribute('aElev', new T.Float32BufferAttribute(mtnHeights, 1));
-  const mtnUniforms = {
-    uBaseCol: {value: new T.Color(0x1b3358)},
-    uSnowCol: {value: new T.Color(0xdceeff)},
-    uHorizonCol: {value: new T.Color(0x274178)},
-    uSnowLine: {value: 0.25}
-  };
-  const mountains = new T.Mesh(mtnGeo, new T.ShaderMaterial({
-    uniforms: mtnUniforms,
-    side: T.DoubleSide,
-    fog: false,
-    vertexShader: `attribute float aElev; varying float vE;
-      void main(){ vE = aElev; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform vec3 uBaseCol, uSnowCol, uHorizonCol; uniform float uSnowLine; varying float vE;
-      void main(){
-        float snowM = smoothstep(uSnowLine, uSnowLine + 0.24, vE);
-        vec3 c = mix(uBaseCol, uSnowCol, snowM);
-        c = mix(uHorizonCol, c, smoothstep(0.0, 0.35, vE) * 0.72 + 0.16);
-        gl_FragColor = vec4(c, 1.0);
-      }`
-  }));
-  scene.add(mountains);
+  const sky = createSky(T, scene);
 
   // ---------------------------------------------------------------------------
   // 4. MOVING 2091 MAGLEV BULLET TRAINS & 1:1 ARTICULATED CYBER-STREETCARS
@@ -434,6 +395,7 @@ export function start() {
 
   function makeTrain(cars, w, h, carLen, bodyCol, glowCol) {
     const g = new T.Group();
+    g.userData.mobile = true;
     for (let cIdx = 0; cIdx < cars; cIdx++) {
       const ox = (cIdx - (cars - 1) * 0.5) * (carLen + 0.6);
       const body = new T.Mesh(cube, new T.MeshLambertMaterial({color: bodyCol}));
@@ -516,7 +478,7 @@ export function start() {
     for (const [ring, i, j] of visible) {
       const cell = getCell(i, j);
       const lod = light ? (ring ? ring > 2 ? 2 : 1 : 0) : ring < 2 ? 0 : ring < 5 ? 1 : 2;
-      kit.signage = signageLevel(i, j);
+      kit.signage = signageLevel(i, j); kit.near = lod === 0;
       for (const b of cell.buildings) {
         if (b.south || b.custom) continue;
         if (district.detailed && b.id.startsWith('station.apia_dome.')) continue;
@@ -575,6 +537,7 @@ export function start() {
     signs.end();
     cars.end();
     variants.needsUpdate = skins.needsUpdate = true;
+    sunlight.refresh();
     for (const m of batches) {
       m.instanceMatrix.needsUpdate = true;
       const exposure = m.geometry.attributes.snowExposure;
@@ -593,6 +556,7 @@ export function start() {
     atlas: {value: tex},
     cityMap: {value: cityMapTex},
     trace: {value: true},
+    ...sunlight.uniforms,
     uHoles: {value: holeVecs},
     uWalker: {value: new T.Vector3()},
     uTime: {value: 0},
@@ -655,6 +619,7 @@ export function start() {
       uniform float uSnowDepth;
       ${footprintShader}
       ${tramRailsGLSL}
+      ${sunGLSL}
       uniform bool trace;
       uniform vec4 uHoles[${holeVecs.length}];
       uniform vec3 uWalker;
@@ -870,6 +835,15 @@ export function start() {
           base = mix(base, base * 0.4 + refl * uRefBoost, reflectance);
         }
 
+        // Sun and the walker's own shadow, traced against a standing capsule.
+        float sun = sunAt(P + vec3(0., .02, 0.));
+        vec2 ray = uSunDir.xz / max(.05, uSunDir.y);
+        vec2 rel = uWalker.xz - P.xz;
+        float up = clamp(dot(rel, ray) / max(.001, dot(ray, ray)), uWalker.y, uWalker.y + 1.62);
+        float body = 1. - smoothstep(.10, .24 + .05 * up, length(rel - ray * up));
+        sun *= 1. - body * .8 * step(uWalker.y, 4.) * uSunShade;
+        base *= mix(mix(vec3(.47,.57,.74), vec3(.70,.77,.90), uNight), vec3(1.), sun);
+
         // Local light spill from the six glass stair entrances.
         if(abs(P.x)<22. && abs(P.x)>5.){
           vec2 gate = vec2(abs(P.x)-13.1,min(abs(P.z+552.),min(abs(P.z+336.),abs(P.z+32.))));
@@ -905,6 +879,7 @@ export function start() {
   scene.add(weather);
 
   const player = new T.Group();
+  player.userData.mobile = true;
   scene.add(player);
   function part(w, h, d, px, py, pz, col) {
     const m = new T.Mesh(cube, new T.MeshLambertMaterial({color: col}));
@@ -923,10 +898,13 @@ export function start() {
   const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r);
 
   const target = new T.WebGLRenderTarget(1, 1);
+  const occlusion = createOcclusion(T, target, camera);
   const post = new T.Scene();
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const fx = {
     img: {value: target.texture},
+    ao: {value: occlusion.texture},
+    depth: {value: target.depthTexture},
     px: {value: new T.Vector2()},
     sun: {value: new T.Vector2()},
     lite: {value: false},
@@ -936,18 +914,35 @@ export function start() {
   post.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms: fx,
     vertexShader: `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img; uniform bool lite, portrait; uniform float night;
+    fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img, ao, depth; uniform bool lite, portrait; uniform float night;
       void main(){
         // Opaque avatar fragments tag the otherwise unused target alpha. This
         // keeps white silk, skin and snow-lit hair out of the neon bloom pass.
         vec4 src = texture2D(img, v);
         vec3 col = src.rgb;
         if (!lite && src.a > .5) {
-          // Suppress sub-pixel sparkle on the window frames and overhead wires.
-          vec3 neighbors = texture2D(img,v+px*vec2(.72,.0)).rgb + texture2D(img,v-px*vec2(.72,.0)).rgb
-                         + texture2D(img,v+px*vec2(.0,.72)).rgb + texture2D(img,v-px*vec2(.0,.72)).rgb;
-          vec3 avg = .25*neighbors;
-          col = mix(col,avg,.47*smoothstep(.04,.48,length(col-avg)));
+          // Edge-directed smoothing for railings, window frames and wires.
+          vec3 weights = vec3(.299,.587,.114);
+          float nw=dot(texture2D(img,v+px*vec2(-1.,-1.)).rgb,weights), ne=dot(texture2D(img,v+px*vec2(1.,-1.)).rgb,weights);
+          float sw=dot(texture2D(img,v+px*vec2(-1.,1.)).rgb,weights), se=dot(texture2D(img,v+px*vec2(1.,1.)).rgb,weights);
+          float mid=dot(col,weights), low=min(mid,min(min(nw,ne),min(sw,se))), high=max(mid,max(max(nw,ne),max(sw,se)));
+          vec2 along=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));
+          float reduce=max((nw+ne+sw+se)*.03125,.0078);
+          along=clamp(along/(min(abs(along.x),abs(along.y))+reduce),-8.,8.)*px;
+          vec3 fineA=.5*(texture2D(img,v-along*.1667).rgb+texture2D(img,v+along*.1667).rgb);
+          vec3 fineB=.5*fineA+.25*(texture2D(img,v-along*.5).rgb+texture2D(img,v+along*.5).rgb);
+          float wide=dot(fineB,weights);
+          col=wide<low||wide>high?fineA:fineB;
+          // Depth-aware upsample of the half-resolution occlusion.
+          float centre=texture2D(depth,v).x, sum=0., total=0.;
+          for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){
+            vec2 o=v+(vec2(float(x),float(y))-.5)*2.*px;
+            float w=exp(-abs(texture2D(depth,o).x-centre)/max(1e-7,(1.-centre)*.05));
+            sum+=texture2D(ao,o).x*w; total+=w;
+          }
+          float shade=total>.01?sum/total:1.;
+          shade=mix(shade,1.,night*smoothstep(.30,.75,max(col.r,max(col.g,col.b))));
+          col*=mix(mix(vec3(.30,.36,.50),vec3(.26,.28,.38),night),vec3(1.),shade);
           vec3 glow = vec3(0.0);
           vec3 blur = vec3(0.);
           float weight = .001;
@@ -974,6 +969,8 @@ export function start() {
           col.r += 0.045 * night * (texture2D(img, v + (v - 0.5) * 0.006).r - col.r);
         }
         col *= mix(.94,1.14 - 0.62 * dot(v - 0.5, v - 0.5),src.a);
+        // Soft shoulder: snow and lamps keep their colour below clipping.
+        if (!portrait) col = mix(col, .72 + .28 * (1. - exp(-(col - .72) / .28)), step(.72, col));
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`
@@ -1047,13 +1044,14 @@ export function start() {
     shaderUniforms.uSkyTop.value.setHex(tm.sky);
     shaderUniforms.uSkyHorizon.value.setHex(tm.horizon);
 
-    hemiLight.color.setHex(isNight ? 0x8bb0ff : 0xe6f4ff);
+    hemiLight.color.setHex(isNight ? 0x8bb0ff : 0xd5e8ff);
     hemiLight.groundColor.setHex(isNight ? 0x222c52 : 0x5c6f8a);
-    hemiLight.intensity = isNight ? 0.58 : 1.18;
+    hemiLight.intensity = isNight ? 0.58 : 1.12;
 
     dirLight.color.setHex(tm.sunColor);
-    dirLight.intensity = isNight ? 0.44 : 1.45;
+    dirLight.intensity = isNight ? 0.44 : 2.5;
     dirLight.position.set(tm.sunDir[0] * 140, tm.sunDir[1] * 140, tm.sunDir[2] * 140);
+    sunlight.set(tm.sunDir, dirLight.color, dirLight.intensity);
 
     sunOrb.material.color.setHex(tm.sunColor);
 
@@ -1067,10 +1065,7 @@ export function start() {
     groundUniforms.uSkyCol.value.setHex(tm.horizon);
     groundUniforms.uParkCol.value.setRGB(sn.parkGround[0], sn.parkGround[1], sn.parkGround[2]);
 
-    mtnUniforms.uBaseCol.value.setHex(isNight ? 0x142547 : (sn.id === 'summer' ? 0x2e6163 : 0x3b587d));
-    mtnUniforms.uSnowCol.value.setHex(isNight ? 0x8fb6e8 : 0xfff8f2);
-    mtnUniforms.uHorizonCol.value.setHex(tm.fog);
-    mtnUniforms.uSnowLine.value = 1.0 - sn.mtnSnow;
+    sky.set(tm, seasonIdx, isNight, tm.fog);
 
     weatherMat.color.setHex(isNight ? sn.particleColor : sn.particleDay);
     weatherMat.size = sn.particleSize*.79;
@@ -1082,6 +1077,7 @@ export function start() {
     document.body.dataset.season = sn.id;
     lastKey = '';
   }
+  onModel(() => { lastKey = ''; });
 
   // ---------------------------------------------------------------------------
   // 8. UNIFIED OPEN-WORLD STATE, GLASS SKY-ELEVATORS, JUMPING & CAROL RADAR
@@ -1358,6 +1354,7 @@ export function start() {
       renderer.setSize(w, h, false);
       target.setSize(w, h);
     }
+    occlusion.resize(target.width, target.height);
     fx.px.value.set(1 / target.width, 1 / target.height);
     camera.aspect = canvas.width / canvas.height;
     camera.updateProjectionMatrix();
@@ -1694,7 +1691,6 @@ export function start() {
     ground.visible = !isUnderground || state.y > -5.9;
     ground.position.set(state.x, 0, state.z);
     groundUniforms.uTime.value = simTime;
-    mountains.position.set(state.x * 0.25, state.y * 0.08, state.z * 0.25);
 
     player.position.set(state.x, state.y, state.z);
     player.rotation.y = facing;
@@ -1766,6 +1762,8 @@ export function start() {
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
+    sky.update(camera, state, simTime, isUnderground);
+    sunlight.update(state, isUnderground || !!locZone?.isIndoors && state.y < 90, light, now / 1000);
 
     debugInspector.update({x: state.x, y: state.y, z: state.z, yaw}, simTime);
 
@@ -1802,6 +1800,7 @@ export function start() {
     } else {
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
+      if (!light) occlusion.render(renderer);
       renderer.setRenderTarget(null);
       renderer.render(post, flat);
     }

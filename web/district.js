@@ -5,6 +5,7 @@ import {CELL, STYLE, ZONE, getCell} from './map.js';
 import {CHIKAHO_HOLES} from './interiors.js';
 import {createAvatar} from './avatar.js';
 import {inCanal} from './ground.js';
+import {loadModel, modelStatus} from './models.js';
 
 const HALF = Math.PI * .5;
 const FULL = Math.PI;
@@ -44,25 +45,7 @@ function warn(name,error) {
 
 export function installDistrict(T,scene,player,trams,snow) {
   // A missing optional loader or an individual failed transfer keeps the game playable.
-  const module=import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
-  const statuses={};
-  function status(name,state) {
-    statuses[name]=state;
-    document.body.dataset.models=JSON.stringify(statuses);
-  }
-  async function load(name) {
-    status(name,'loading');
-    try {
-      const {GLTFLoader}=await module;
-      const url=new URL('./assets/'+name+'.glb',import.meta.url);
-      const model=await new GLTFLoader().loadAsync(url.href);
-      status(name,'ready');
-      return model;
-    } catch(error) {
-      status(name,'fallback');
-      throw error;
-    }
-  }
+  const load=loadModel, status=modelStatus;
   const animate=createAvatar(player,load,snow,status);
   load('tram').then(({scene:car})=>{
     installTramInterior(T,car);

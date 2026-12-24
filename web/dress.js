@@ -1,5 +1,6 @@
 // Relief geometry for the procedural blocks: roofscapes, balconies, fins,
 // canopies, signs, parked cars and corner gardens. The caller owns the batches.
+import {loadParts} from './models.js';
 import {STYLE} from './map.js';
 import {PATTERN as P, gridOf, skinOf, seedOf} from './facade.js';
 
@@ -257,7 +258,7 @@ export function dressCell(cell, kit) {
       trim(px, .7, pz + .5, .5, 1.4, .4, 0xd9b030);
     }
   }
-  for (const c of cell.cars || []) car(c);
+  for (const c of cell.cars || []) car(c, kit.near);
   const g = cell.garden;
   if (g) {
     trim(g.x, .03, g.z, g.w, .06, g.d, 0x8d8880);
@@ -375,22 +376,35 @@ export function createCars(T, scene, dressMaterial, capacity = 900) {
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(color, 3));
   geometry.setIndex(index);
-  const mesh = new T.InstancedMesh(geometry, dressMaterial(new T.MeshLambertMaterial({vertexColors: true})), capacity);
-  mesh.name = 'Parked cars'; mesh.count = 0; mesh.frustumCulled = false;
-  scene.add(mesh);
+  const material = dressMaterial(new T.MeshLambertMaterial({vertexColors: true}));
+  // Street-side cars use the Blender bodies. Beyond that a simple shape is enough.
+  const kinds = ['taxi', 'kei', 'suv', 'van'];
+  const meshes = [...kinds, 'far'].map(name => {
+    const mesh = new T.InstancedMesh(geometry, material, name === 'far' ? capacity : 150);
+    mesh.name = 'Parked cars'; mesh.count = 0; mesh.frustumCulled = false;
+    scene.add(mesh);
+    return mesh;
+  });
+  loadParts('cars').then(parts => kinds.forEach((name, k) => {
+    const part = parts.get('car.' + name);
+    if (part) meshes[k].geometry = part.geometry;
+  })).catch(e => console.warn('Using simple cars', e));
   const unit = new T.Object3D(), tint = new T.Color();
-  const paints = [0xe8e9e6, 0xe8e9e6, 0xb9bec4, 0x1c1f25, 0x32405a, 0x7b2028, 0x5d666f, 0x7d8d7a, 0xc9b58e];
+  const paints = [0xe8e9e6, 0xe8e9e6, 0xb9bec4, 0x2b2f36, 0x32405a, 0x7b2028, 0x5d666f, 0x7d8d7a, 0xc9b58e];
   return {
-    start() { mesh.count = 0; },
-    add({x, z, angle, tone}) {
-      if (mesh.count >= capacity) return;
-      unit.position.set(x, 0, z); unit.rotation.set(0, angle, 0); unit.scale.setScalar(1); unit.updateMatrix();
+    start() { for (const m of meshes) m.count = 0; },
+    add({x, z, angle, tone}, near = true) {
+      const kind = near ? tone < .12 ? 0 : 1 + Math.floor(tone * 97) % 3 : 4, mesh = meshes[kind];
+      if (mesh.count >= mesh.instanceMatrix.count) return;
+      unit.position.set(x, 0, z); unit.rotation.set(0, angle, 0); unit.updateMatrix();
       mesh.setMatrixAt(mesh.count, unit.matrix);
-      mesh.setColorAt(mesh.count++, tint.set(paints[Math.floor(tone * paints.length)]));
+      mesh.setColorAt(mesh.count++, tint.set(kind ? paints[Math.floor(tone * 7919 % 1 * paints.length)] : tone < .06 ? 0x23262c : 0xe0a83a));
     },
     end() {
-      mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      for (const mesh of meshes) {
+        mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
     }
   };
 }
