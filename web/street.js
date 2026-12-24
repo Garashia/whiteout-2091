@@ -261,5 +261,6 @@ export const streetFragment = holes => `
     vec2 foot = P.xz - uWalker.xz;
     base *= 1.-.72*(1. - smoothstep(.002,.37,dot(foot,foot)))*(1.-smoothstep(.06,1.6,abs(uWalker.y)));
     float fogF = 1.0 - exp(-uFogDens * uFogDens * far * far);
+    base = vec3(base.r >= 0. ? min(base.r, 9.) : 0., base.g >= 0. ? min(base.g, 9.) : 0., base.b >= 0. ? min(base.b, 9.) : 0.);
     gl_FragColor = vec4(mix(base, uFogCol, clamp(fogF, 0.0, 1.0)), 1.0);
   }`;

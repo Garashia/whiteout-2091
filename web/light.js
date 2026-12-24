@@ -13,6 +13,8 @@ export function patchSunlight(T) {
     ${sunFilter}
   ` + C.shadowmap_pars_fragment;
   C.lights_pars_begin = lampGLSL + C.lights_pars_begin;
+  // The first kind in this chunk is the point light. One that is off or out of reach costs nothing.
+  C.lights_fragment_begin = C.lights_fragment_begin.replace('RE_Direct( directLight,', 'if ( directLight.visible ) RE_Direct( directLight,');
   C.lights_fragment_begin = C.lights_fragment_begin.replace('#if ( NUM_RECT_AREA_LIGHTS > 0 )', `
     #if defined( RE_Direct ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
     if (directionalLightShadows[1].shadowRadius > 0.) {
@@ -35,13 +37,13 @@ export function patchSunlight(T) {
       float inner = 1. - smoothstep(.40, .49, max(abs(near.x - .5), abs(near.y - .5)));
       float strength = directionalLightShadows[0].shadowRadius;
       #if UNROLLED_LOOP_INDEX == 0
-        float open = receiveShadow && inner > 0. ? sunMap(directionalShadowMap[0], near, directionalLightShadow.shadowBias, 1.7 / directionalLightShadow.shadowMapSize.x) : 1.;
+        float open = strength > 0. && receiveShadow && inner > 0. ? sunMap(directionalShadowMap[0], near, directionalLightShadow.shadowBias, 1.7 / directionalLightShadow.shadowMapSize.x) : 1.;
         open = mix(1., open, strength);
         directLight.color *= open * inner;
         citySun = open * inner;
       #else
         float edge = 1. - smoothstep(.44, .5, max(abs(far.x - .5), abs(far.y - .5)));
-        float open = receiveShadow && inner < 1. && edge > 0. ? sunMap(directionalShadowMap[1], far, directionalLightShadow.shadowBias, 1.3 / directionalLightShadow.shadowMapSize.x) : 1.;
+        float open = strength > 0. && receiveShadow && inner < 1. && edge > 0. ? sunMap(directionalShadowMap[1], far, directionalLightShadow.shadowBias, 1.3 / directionalLightShadow.shadowMapSize.x) : 1.;
         open = mix(1., open, strength * edge);
         directLight.color *= open * (1. - inner);
         citySun += open * (1. - inner);
@@ -151,7 +153,6 @@ export function createSunlight(T, scene, renderer, light) {
     },
     update(state, indoors, lite, time, dark) {
       const on = !lite;
-      if (light.castShadow !== on) { light.castShadow = far.castShadow = on; far.visible = on; key = farKey = ''; }
       const want = on && !indoors ? 1 : 0, dt = Math.min(.1, Math.max(0, time - last)); last = time;
       strength ??= want;
       strength += Math.max(-dt * 2.6, Math.min(dt * 2.6, want - strength));
@@ -172,7 +173,10 @@ export function createSunlight(T, scene, renderer, light) {
   };
   function aimPlain() {
     if (key === 'plain') return;
-    key = 'plain'; light.target.position.set(0, 0, 0); light.target.updateMatrixWorld(); light.position.copy(dir).multiplyScalar(140);
+    // The maps stay bound and only lose their strength. Taking the lights out of the
+    // scene would have every material compiled anew, in the middle of a walk.
+    key = 'plain'; farKey = '';
+    for (const l of [light, far]) { l.target.position.set(0, 0, 0); l.target.updateMatrixWorld(); l.position.copy(dir).multiplyScalar(140); l.updateMatrixWorld(); }
   }
 }
 

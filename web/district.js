@@ -299,9 +299,9 @@ export function installDistrict(T,scene,player,trams,snow) {
     }
     // The number of lamps is part of every shader: a lamp that comes and goes would
     // rebuild them all in the middle of a walk. An unused one stays, without light.
-    for(const l of lampPools){l.visible=!light;l.intensity=dark&&l.userData.placed?52:0}
-    entranceLight.visible=!light;
-    entranceLight.intensity=night?6:1;
+    // The plain picture keeps them for the same reason.
+    for(const l of lampPools)l.intensity=dark&&l.userData.placed?52:0;
+    entranceLight.intensity=light?0:night?6:1;
   }
   return {draw,animate,blocks,addTree,startTrees,endTrees,get detailed(){return libraries.has('architecture')}};
 }

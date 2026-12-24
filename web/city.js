@@ -9,7 +9,7 @@ import {createTramLoop,tramRailsGLSL} from './tram-loop.js';
 import {createTerminal} from './terminal.js';
 import {createSnow, snowSurface, footprintShader} from './snow.js';
 import * as T from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import {clamp, GameLoop, Sound} from './engine.js';
+import {clamp, Sound} from './engine.js';
 import {
   CELL, MAP_SIZE, STYLE, ZONE, SEASONS, TIMES, PLACES,
   districtName, gridAddress, getCell, isWalkable, buildCityDataTextureBuffer
@@ -30,6 +30,7 @@ import {finishMaterial} from './surfaces.js';
 import {createSky} from './sky.js';
 import {onModel} from './models.js';
 import {createVeil} from './veil.js';
+import {sharpSamplers, saneLight, createSteadyPicture, FrameLoop} from './steady.js';
 import {installDistrict} from './district.js';
 import {DebugInspector} from './debug.js';
 import {pieces, sheet, steady} from './split.js';
@@ -39,6 +40,8 @@ export function start() {
   const canvas = $('city');
   const renderer = new T.WebGLRenderer({canvas, alpha: false, antialias: false, powerPreference: 'high-performance'});
 
+  sharpSamplers(renderer);
+  saneLight(T);
   patchSunlight(T);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(70, 1, 0.2, 7000);
@@ -645,7 +648,9 @@ export function start() {
   const brush=flakeImage.getContext('2d'),soft=brush.createRadialGradient(16,16,0,16,16,16);
   soft.addColorStop(0,'#fff');soft.addColorStop(.35,'#ffffffcc');soft.addColorStop(1,'#ffffff00');
   brush.fillStyle=soft;brush.fillRect(0,0,32,32);
-  const weatherMat = new T.PointsMaterial({size:.075,map:new T.CanvasTexture(flakeImage),color:0xf2fbff,transparent:true,opacity:.71,depthWrite:false});
+  const weatherMat = new T.PointsMaterial({size:.075,map:new T.CanvasTexture(flakeImage),color:0xf2fbff,transparent:true,opacity:.71,depthWrite:false,
+    // Flakes dim the alpha channel a little: steady.js must not average them away.
+    blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,blendDst:T.OneMinusSrcAlphaFactor,blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.ConstantAlphaFactor,blendAlpha:.8});
   const weather = new T.Points(new T.BufferGeometry(), weatherMat);
   weather.geometry.setAttribute('position', new T.BufferAttribute(flakes, 3));
   weather.frustumCulled = false;
@@ -674,13 +679,14 @@ export function start() {
   const pictures = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: Math.min(4, renderer.capabilities.maxSamples)}));
   for (const p of pictures) p.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
   let target = pictures[0];
-  const lastView = new T.Matrix4();
+  const lastView = new T.Matrix4(), back = new T.Matrix4();
+  const steadyPicture = createSteadyPicture(T), mirrored = groundUniforms.uPrevVP.value = new T.Matrix4();
   const occlusion = createOcclusion(T, camera);
   const bloom = createBloom(T);
   const post = new T.Scene();
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const fx = {
-    img: {value: target.texture},
+    img: {value: steadyPicture.texture},
     ao: {value: occlusion.texture},
     bloom: {value: bloom.texture},
     depth: {value: target.depthTexture},
@@ -702,21 +708,26 @@ export function start() {
         // keeps white silk, skin and snow-lit hair out of the neon bloom pass.
         vec4 src = texture2D(img, v);
         vec3 col = src.r < 6e4 && src.g < 6e4 && src.b < 6e4 ? src.rgb : vec3(0.);
-        if (!lite && src.a > .5) {
+        if (src.a > .5) {
           // Edge-directed smoothing for railings, window frames and wires.
           // It works on compressed light: a neon tube is hundreds of times brighter
           // than the wall beside it, and a plain average would keep its steps.
           float nw=glow(tap(v+px*vec2(-1.,-1.))), ne=glow(tap(v+px*vec2(1.,-1.)));
           float sw=glow(tap(v+px*vec2(-1.,1.))), se=glow(tap(v+px*vec2(1.,1.)));
           float mid=glow(squeeze(col)), low=min(mid,min(min(nw,ne),min(sw,se))), high=max(mid,max(max(nw,ne),max(sw,se)));
-          vec2 along=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));
-          float reduce=max((nw+ne+sw+se)*.03125,.0078);
-          along=clamp(along/(min(abs(along.x),abs(along.y))+reduce),-8.,8.)*px;
-          vec3 fineA=.5*(tap(v-along*.1667)+tap(v+along*.1667));
-          vec3 fineB=.5*fineA+.25*(tap(v-along*.5)+tap(v+along*.5));
-          float wide=glow(fineB);
-          col=wide<low||wide>high?fineA:fineB;
-          col/=max(.05,1.-max(col.r,max(col.g,col.b)));
+          // Flat areas have no edge to smooth and skip the other four reads.
+          if (high-low > max(.012, high*.05)) {
+            vec2 along=vec2(-((nw+ne)-(sw+se)),(nw+sw)-(ne+se));
+            float reduce=max((nw+ne+sw+se)*.03125,.0078);
+            along=clamp(along/(min(abs(along.x),abs(along.y))+reduce),-8.,8.)*px;
+            vec3 fineA=.5*(tap(v-along*.1667)+tap(v+along*.1667));
+            vec3 fineB=.5*fineA+.25*(tap(v-along*.5)+tap(v+along*.5));
+            float wide=glow(fineB);
+            col=wide<low||wide>high?fineA:fineB;
+            col/=max(.05,1.-max(col.r,max(col.g,col.b)));
+          }
+        }
+        if (!lite && src.a > .5) {
           // Depth-aware upsample of the half-resolution occlusion.
           float centre=texture2D(depth,v).x, sum=0., total=0.;
           for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){
@@ -909,7 +920,10 @@ export function start() {
   let activeLift = null, lastChime = null;
   const keys = new Set();
 
+  const boom = {key: '', length: 0, outside: false, share: 0};
+  let jumps = 0;
   function teleportTo(tx, tz, tyaw, tpitch, ty = 0) {
+    jumps++; steadyPicture.reset();
     if (Math.hypot(tx - state.x, tz - state.z) > 40 || Math.abs(ty - state.y) > 12) {
       veil.jump(queryLocationZone(tx, ty, tz)?.name ?? districtName(Math.floor(tx / CELL), Math.floor(tz / CELL)));
       sunlight.settle();
@@ -1180,10 +1194,20 @@ export function start() {
       portraitBuffer.setSize(Math.max(2, Math.round(innerWidth * scale)), Math.max(2, Math.round(innerHeight * scale)));
       target.setSize(Math.max(2, Math.round(w * .47)), Math.max(2, Math.round(h * .47)));
     } else {
-      renderer.setSize(w, h, false);
+      // Setting the size empties the canvas, even when it stays the same.
+      if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
       target.setSize(w, h);
     }
-    for (const p of pictures) p.setSize(target.width, target.height);
+    // Each picture reads the depth of the other one. three.js gives a depth texture its new
+    // size only when it is drawn to; read before that, it would come back in the old size,
+    // never fit its picture again, and every second frame would stay black.
+    const {width, height} = target;
+    for (const p of pictures) {
+      p.setSize(width, height);
+      const {image} = p.depthTexture;
+      if (image.width !== width || image.height !== height) { image.width = width; image.height = height; p.depthTexture.dispose(); p.depthTexture.needsUpdate = true; }
+    }
+    steadyPicture.resize(width, height);
     occlusion.resize(target.width, target.height); bloom.resize(target.width, target.height);
     fx.px.value.set(1 / target.width, 1 / target.height);
     camera.aspect = canvas.width / canvas.height;
@@ -1542,33 +1566,46 @@ export function start() {
     const cosPitch = dist > 0 ? Math.cos(orbitPitch) : 1;
     // Sweep along the horizontal boom projection so the camera never clips through walls or storefronts.
     const horizTarget = dist * cosPitch;
+    const open = d => { const u = state.x + sn * d, w = state.z + cs * d; return isClearHorizontal(u, state.y, w, .22) && !blocked(u, state.y, w, .22); };
     let safeHoriz = horizTarget;
-    for (let d = .18; d <= horizTarget + .001; d += .18) {
-      const u = state.x + sn * d, v = state.z + cs * d;
-      if (!isClearHorizontal(u, state.y, v, .22) || blocked(u, state.y, v, .22)) {
-        safeHoriz = Math.max(0, d - .18);
-        break;
-      }
+    for (let d = .18; d <= horizTarget + .001; d += .18) if (!open(d)) {
+      // Find the wall itself: whole steps of the sweep would make the camera hop.
+      let near = d - .18, far = d;
+      for (let k = 0; k < 5; k++) { const m = (near + far) / 2; if (open(m)) near = m; else far = m; }
+      safeHoriz = near;
+      break;
     }
     if (horizTarget > 1e-4) dist *= safeHoriz / horizTarget;
-    player.visible = portrait || dist > 0.95;
+    // The boom gives way to a wall at once (the sweep keeps 22 cm clear, of which it may use 15)
+    // and glides back out. The step into the visitor's own eyes is a short move with a margin
+    // between the two limits, so a wall alongside cannot flip the view.
+    const viewKey = `${third}|${!!state.ridingTrain}|${portrait}|${jumps}`, wait = Math.min(.1, frameMs / 1000);
+    if (viewKey !== boom.key) { boom.key = viewKey; boom.length = dist; boom.outside = dist > .95; boom.share = +boom.outside; }
+    boom.length = Math.min(boom.length, dist + .15);
+    boom.length += (dist - boom.length) * (1 - Math.exp(-wait * (dist < boom.length ? 24 : 5)));
+    boom.outside = boom.length > (boom.outside ? .72 : 1.2);
+    boom.share = clamp(boom.share + (boom.outside ? wait : -wait) / .2, 0, 1);
+    const share = boom.share * boom.share * (3 - 2 * boom.share);
+    dist = boom.length;
     fx.portrait.value = portrait;
-    let fov = portrait ? 30 : (dist > 0.95 ? 56 : 70);
+    let fov = portrait ? 30 : 70 - 14 * share;
 
-    if (dist > 0.95) {
+    // True 1:1 human eye height = 1.72m above floor in first-person!
+    camera.position.set(state.x, state.y + 1.72, state.z);
+    camera.rotation.set(pitch, yaw, 0, 'YXZ');
+    if (share > 0) {
+      const eyes = camera.position.clone(), gaze = camera.quaternion.clone();
       // True spherical orbit camera around Shibu's upper chest/shoulder focus so pitching up/down always keeps Shibu framed!
-      const focusY = state.y + 1.38;
-      const camHoriz = dist * Math.cos(orbitPitch);
-      const rawCamY = focusY - dist * Math.sin(orbitPitch);
+      const reach = Math.max(.4, dist), focusY = state.y + 1.38;
+      const camHoriz = reach * Math.cos(orbitPitch);
+      const rawCamY = focusY - reach * Math.sin(orbitPitch);
       const camY = Math.max(state.y + 0.28, rawCamY);
       const lookY = focusY + 0.24 * Math.max(0, orbitPitch) + Math.max(0, (state.y + 0.28) - rawCamY) * 0.45;
       camera.position.set(state.x + sn * camHoriz, camY, state.z + cs * camHoriz);
       camera.lookAt(state.x, lookY, state.z);
-    } else {
-      // True 1:1 human eye height = 1.72m above floor in first-person!
-      camera.position.set(state.x + sn * dist, state.y + 1.72, state.z + cs * dist);
-      camera.rotation.set(pitch, yaw, 0, 'YXZ');
+      if (share < 1) { camera.position.lerpVectors(eyes, camera.position, share); camera.quaternion.slerpQuaternions(gaze, camera.quaternion.clone(), share); }
     }
+    player.visible = portrait || share > 0 && Math.hypot(camera.position.x - state.x, camera.position.y - state.y - 1.5, camera.position.z - state.z) > .62;
     if(portrait){
       const angle=facing+Math.PI+orbit;
       const h=1.655-.74*zoom;
@@ -1637,18 +1674,23 @@ export function start() {
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
     if (!portraitBuffer) {
-      groundUniforms.uPrev.value = target.texture; groundUniforms.uPrevDepth.value = target.depthTexture;
-      (groundUniforms.uPrevVP.value ??= new T.Matrix4()).copy(lastView);
+      groundUniforms.uPrev.value = steadyPicture.texture; groundUniforms.uPrevDepth.value = target.depthTexture;
+      // Right after a jump or a change of size there is no earlier picture: every ray misses it and sees the sky.
+      if (steadyPicture.ready) mirrored.copy(lastView); else mirrored.multiplyScalar(0);
       target = pictures[target === pictures[0] ? 1 : 0];
-      fx.img.value = target.texture; fx.depth.value = target.depthTexture;
+      fx.depth.value = target.depthTexture;
+      back.copy(lastView);
       lastView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
+      back.multiply(new T.Matrix4().copy(lastView).invert());
     }
     if (portraitBuffer) {
+      fx.img.value = target.texture; steadyPicture.reset(); mirrored.multiplyScalar(0);
       drawPortrait();
     } else {
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
-      if (!light) { occlusion.render(renderer, target); bloom.render(renderer, target, timeIdx === 0); }
+      steadyPicture.render(renderer, target, back, light); fx.img.value = steadyPicture.texture;
+      if (!light) { occlusion.render(renderer, target); bloom.render(renderer, steadyPicture.output, timeIdx === 0); }
       renderer.setRenderTarget(null);
       renderer.render(post, flat);
     }
@@ -1682,6 +1724,6 @@ export function start() {
     }
   }
   onModel(() => { quietFrom = performance.now() + 1200; });
-  const gameLoop = new GameLoop(dt => { if (!veil.covering) update(dt); }, () => { if (!veil.hold(performance.now())) render(); }, 60);
+  const gameLoop = new FrameLoop(dt => { if (!veil.covering) update(dt); }, () => { if (!veil.hold(performance.now())) render(); });
   gameLoop.start();
 }
