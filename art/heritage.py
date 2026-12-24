@@ -39,6 +39,7 @@ def outline(o, grow=0, foot=0):
 
 class Works(Forge):
     trim, trim_kind, frame_tint, thick, lining = TERRACOTTA, 'stone', WHITE, .55, None
+    inset = (0, 0)
 
     def box(self, x, y, z, w, d, h, tint, kind='body', bevel=0, turn=0, tilt=(0, 0)):
         # Only blocks large enough to catch the light get rounded edges.
@@ -59,7 +60,8 @@ class Works(Forge):
             self.plate(shape, [outline(o) for o in openings], (0, 0, 0), (1, 0, 0), (0, 0, 1), self.thick, tint, kind)
             if self.lining:
                 self.group = 'inside'
-                self.plate([(length - x, z) for x, z in reversed(shape)], [[(length - x, z) for x, z in reversed(outline(o))] for o in openings], (length, self.thick + .05, 0), (-1, 0, 0), (0, 0, 1), .05, *self.lining)
+                near, far = self.inset      # The lining stops inside the walls it meets.
+                self.plate([(length - min(max(x, near), length - far), z) for x, z in reversed(shape)], [[(length - x, z) for x, z in reversed(outline(o))] for o in openings], (length, self.thick + .05, 0), (-1, 0, 0), (0, 0, 1), .05, *self.lining)
             for o in openings:
                 self.opening(o)
                 if self.lining and o.get('style', 'sash') in ('sash', 'leaded'):
@@ -829,8 +831,9 @@ def glasshouse():
 
 
 places = {'museum': museum, 'archive': archive, 'brewery': brewery, 'warehouse': warehouse, 'civic': civic, 'glasshouse': glasshouse}
-for name, build in places.items():
-    reset()
-    made = build().objects(name)
-    print(name, sum(len(p.vertices) - 2 for o in made for p in o.data.polygons))
-    export('heritage/' + name, root / 'art/editable/heritage' / (name + '.blend'))
+if __name__ == '__main__':
+    for name, build in places.items():
+        reset()
+        made = build().objects(name)
+        print(name, sum(len(p.vertices) - 2 for o in made for p in o.data.polygons))
+        export('heritage/' + name, root / 'art/editable/heritage' / (name + '.blend'))

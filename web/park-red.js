@@ -1,6 +1,7 @@
 // Local metres. See docs/park-red.md for plan sources, constraints and departures.
 // The same layout drives hit volumes, navigation and rendering. No Three dependency
 // in the map/physics pass. A batch belongs to one block and one visibility range.
+import {pieces, LONGEST} from './split.js';
 export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   const PI=Math.PI, tau=2*PI, sides=[-1,1], {sin,cos}=Math;
   const stone=0xc0b6a5, iron=0x323d4b, brass=0xd6a349, red=0xb0533c, wood=0x93553b;
@@ -17,6 +18,10 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   }
   function put(x,y,z,w,h,d,col,kind='body',geo='box',angle=0) {
     if (!T) return;
+    if(geo==='box'&&angle===0&&(w>LONGEST||d>LONGEST)){pieces(x,y,z,w,h,d,(a,b,c,ww,hh,dd)=>one(a,b,c,ww,hh,dd,col,kind,geo,0));return;}
+    one(x,y,z,w,h,d,col,kind,geo,angle);
+  }
+  function one(x,y,z,w,h,d,col,kind,geo,angle) {
     const key=geo+'-'+kind;
     if (!chunk.batches.has(key)) chunk.batches.set(key,{geo,kind,matrix:[],colors:[]});
     const batch=chunk.batches.get(key);
@@ -48,185 +53,6 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
       put(x1+(x2-x1)*s,y1+(y2-y1)*s+.53,z1+(z2-z1)*s,.061,1.06,.061,iron,'detail');
     }
   }
-  district(-540,-300,'赤れんが庁舎');
-  // East and west wings step out from the recessed wall. The tiny arc above
-  // each sash is a relieving arch in masonry. The window itself is rectangular.
-  function sash(x,z,base,side,alongZ=true) {
-    if (!T) return;
-    const part=(u,v,offset,w,h,t,c,kind='detail')=>{
-      if(alongZ)put(x+offset*side,base+v,z+u,t,h,w,c,kind);
-      else put(x+u,base+v,z+offset*side,w,h,t,c,kind);
-    };
-    part(0,1.5,.02,1.86,3.18,.09,0x3a2523,'body');
-    part(0,1.5,.08,1.58,2.94,.05,windows,'light');
-    for(const u of [-.8,0,.8])part(u,1.5,.13,u===0?.055:.115,3,.12,stone);
-    for(let j=0;j<5;j++)part(0,j*.75,.135,1.68,j===2?.105:.055,.13,stone);
-    part(0,-.12,.145,2.04,.19,.42,stone,'body');
-    for(let j=-4;j<=4;j++)part(j*.215,3.29-j*j*.009,.065,.207,.29,.105,j===0?0xc27250:0x86372c);
-  }
-  function mansard(x,z,w,d,h) {
-    // Two roof slopes. Upper hip meets the flat crown at the chimney curb.
-    put(x,14.45+h/2,z,w,h,d,0x425564,'body','mansard');
-    put(x,14.33,z,w,.34,d,0x54453c);
-    put(x,14.10,z,w-.22,.16,d-.22,stone);
-    put(x,14.47+h,z,w*.55,.13,d*.55,0x617384);
-    for(const s of sides)for(const offset of [-.27,0,.27]){
-      const a=x+s*(w*.5-.47),b=z+offset*d;
-      put(a,15.65,b,1.46,2.32,1.5,0x665045);
-      put(a+s*.75,15.64,b,.1,1.48,1.14,windows,'light');
-      put(a+s*.82,15.64,b,.09,1.54,.09,stone,'detail');
-      put(a,16.9,b,1.88,.87,1.93,verdigris,'body','mansard');
-    }
-  }
-  plate(0,.08,0,25,55,0x634539);
-  addSlab(-540,-300,25,55,.08);
-  for(const s of sides) {
-    plate(s*14.95,.08,0,5.9,12,0x6d5549);
-    addSlab(x0+s*14.95,z0,5.9,12,.08);
-    // Ring walls, projecting ends, stone water table and stepped cornice.
-    for (const t of sides) {
-      for (const [xx,zz,len] of [[12.5,11.75,11.5],[15.25,22.5,10]]) {
-        solid(s*(xx-.35),7,t*zz,.7,14,len,red,'brick');
-        put(s*(xx-.25),.48,t*zz,.88,.96,len,0x978b7d);
-        put(s*xx,7,t*zz,.23,.22,len,stone);
-        for (const y of [1.62,8.25]) for (const dz of [-1,0,1]) sash(s*xx,t*zz+dz*len*.29,y,s);
-      }
-      solid(13.87*s,7,17.5*t,2.76,14,.65,red,'brick');
-      solid(15.35*s,7,6*t,5.7,14,.65,red,'brick');
-      plate(s*13.85,.08,t*22.5,2.8,10,0x634539);
-      addSlab(x0+s*13.85,z0+t*22.5,2.8,10,.08);
-      for(const n of [6.55,17.93,27.18]){
-        const xx=(n<10?12.48:15.23)*s;
-        put(xx,7,t*n,.39,14,.48,0x843832);
-        put(xx,13.45,t*n,.65,.55,.89,stone);
-      }
-    }
-    // Projected bays interrupt the long north and south walls.
-    for(const t of sides){
-      solid(t*9.7,7,s*27.15,11.1,14,.7,red,'brick');
-      for(const y of [1.62,8.25]) for(const x of [6.45,9.7,12.95])sash(t*x,s*27.5,y,s,false);
-      solid(4.15*t,7,s*28.7,.64,14,3.15,red,'brick');
-    }
-    solid(0,7,s*30.17,8.9,14,.66,red,'brick');
-    for(const y of [1.62,8.25])for(const x of [-2.6,0,2.6])sash(x,s*30.5,y,s,false);
-    mansard(0,s*22.5,31.65,10.95,5.8);
-    mansard(0,s*29,9.9,4,3);
-    for(const xx of [-8,8]){
-      put(xx,18.8,s*19.8,1.35,6,1.6,red,'brick');
-      put(xx,21.79,s*19.8,1.69,.48,1.9,stone);
-      put(xx,22.05,s*19.8,1.88,.18,2.14,iron);
-    }
-  }
-  mansard(0,0,26.05,35,4.15);
-  // Enter through the east portal, then pass below the three arches at
-  // the foot of the central flight. The collision opening is never glazed.
-  function arches(x,centres,r,spring,c) {
-    for(const z of centres)for(let i=0;i<20;i++){
-      const a=PI*(i+.5)/20;
-      const rot=T && q.setFromAxisAngle(vec.set(1,0,0),-a);
-      put(x,spring+r*sin(a),z+r*cos(a),.61,r*PI/20+.018,.32,i===10?stone:c,'body','box',rot);
-    }
-  }
-  for(const s of sides){
-    solid(17.85*s,3.38,4.35,.7,6.76,3.3,red,'brick');
-    solid(17.85*s,3.38,-4.35,.7,6.76,3.3,red,'brick');
-    put(17.85*s,10.38,0,.7,7.24,12,red,'brick');
-    for(const z of [-3.6,0,3.6])sash(18.2*s,z,8.25,s);
-    // Fill the spandrels below the string course. The radial voussoirs
-    // below overlap the infill by half a stone, hiding the stepped cut.
-    for(let i=0;i<54;i++) {
-      const z=-2.65+.1*i;
-      const bottom=3.92+Math.sqrt(Math.max(0,2.63**2-z*z));
-      put(17.85*s,(6.76+bottom)/2,z,.7,6.76-bottom,.1,red,'brick');
-    }
-    arches(18.26*s,[0],2.63,3.92,0xbf7662);
-    for (const t of sides) {
-      put(17.55*s,1.91,2.43*t,.22,3.82,.22,wood);
-      put(17.58*s,2.01,2.08*t,.15,3.66,.64,wood);
-      for(let i=0;i<3;i++)put(17.67*s,.76+i*1.19,2.08*t,.065,.91,.48,0x6c392b,'detail');
-      put(18.32*s,2.48,3.8*t,.68,.08,.09,iron);
-      put(18.59*s,2.96,3.8*t,.085,.96,.085,iron);
-      put(18.59*s,3.54,3.8*t,.34,.49,.34,windows,'light');
-      put(18.59*s,3.86,3.8*t,.47,.15,.47,iron);
-    }
-    addCol(x0+17.55*s,z0-2.08,.22,.64,0,3.84);
-    addCol(x0+17.55*s,z0+2.08,.22,.64,0,3.84);
-    for(const t of sides){
-      put(18.24*s,1.96,t*2.7,.54,3.92,.52,stone);
-      put(18.24*s,3.9,t*2.7,.7,.25,.74,stone);
-    }
-    put(18.25*s,6.85,0,.77,.42,12.57,stone);
-    mansard(15.55*s,0,6.4,12.88,5.33);
-  }
-  // Arcade and the split stair. Game lobby floor is flush to the forecourt.
-  for(const z of [-5.1,-1.7,1.7,5.1]){
-    solid(6.6,2.25,z,.46,4.5,.46,wood);
-    for(const y of [.25,3.87,4.1])put(6.6,y,z,.78,.22,.73,brass);
-  }
-  arches(6.6,[-3.4,0,3.4],1.7,4.1,wood);
-  plate(11.5,.102,0,13,3.24,0x932939);
-  function flight(lo,hi,z,w,y0,y1,n) {
-    addRamp(x0+lo,x0+hi,z0+z-w*.5,z0+z+w*.5,y0,y1,'x');
-    const d=(hi-lo)/n;
-    for(let i=0;i<n;i++) {
-      const x=lo+d*(i+.5),y=y0+(y1-y0)*(i+.5)/n;
-      put(x,y-.18,z,d+.009,.36,w,wood);
-      put(x,y+.005,z,d,.02,w-.54,0x902132);
-      put(x+(y0>y1?1:-1)*(d*.5-.02),y+.022,z,.03,.03,w-.36,brass,'detail');
-    }
-    for(const s of sides) {
-      rail(lo,y0,z+s*w*.5,hi,y1,z+s*w*.5,n*2);
-      addCol(x0+(lo+hi)/2,z0+z+s*w*.5,hi-lo,.07,Math.min(y0,y1),Math.max(y0,y1)+1);
-    }
-  }
-  flight(-1.5,5,0,3.35,3.23,.08,20);
-  plate(-3,3.23,0,3,11.8,wood);
-  addSlab(x0-3,z0,3.01,11.8,3.23);
-  addCol(x0-3,z0,3,11.8,2.96,3.23);
-  rail(-4.5,3.23,-5.9,-4.5,3.23,5.9,42);
-  addCol(x0-4.5,z0,.12,11.8,3.23,4.33);
-  for(const s of sides){
-    flight(-1.5,5,3.78*s,3.25,3.23,6.38,20);
-    plate(0,6.38,s*16.75,24.6,21.5,wood);
-    addSlab(x0,z0+s*16.75,24.6,21.5,6.38);
-    rail(-12,6.38,6*s,5,6.38,6*s,52);
-    addCol(x0-3.5,z0+6*s,17,.1,6.38,7.5);
-    for(const y of [0,6.3]) for(const dx of [-6.9,6.9]) for(const z of [9,16,23]){
-      solid(dx,y+3.2,z*s,.49,6.4,.58,wood);
-      put(dx,y+6.03,z*s,.89,.55,.94,stone);
-      put(dx,y+6.16,z*s,14,.3,.41,wood);
-    }
-  }
-  plate(8.65,6.38,0,7.3,12,wood);
-  addSlab(x0+8.65,z0,7.3,12,6.38);
-  rail(5,6.38,-1.83,5,6.38,1.83,14);
-  addCol(x0+5,z0,.12,3.66,6.38,7.55);
-  for (const s of sides) {
-    put(0,13.74,s*13.8,24.6,.36,27.6,0xb19672);
-    for(let n=1;n<=5;n++) {
-      put(0,13.37,s*n*5,24.75,.42,.38,wood);
-      put(0,12.8,s*n*5,.05,.85,.05,brass);
-      disc(0,12.27,s*n*5,.58,.26,windows,'light');
-    }
-  }
-  // Fluted octagonal lantern. Rings follow the measured eaves datum at ~25.8m.
-  for(const [y,r,h,c] of [[18.65,5.46,.55,iron],[18.91,5.45,.58,stone],[22.35,5.06,6.36,red],[25.63,5.49,.39,stone],[25.98,5.62,.35,verdigris],[32.46,1.12,1.08,brass]]) {
-    put(0,y,0,2*r,h,2*r,c,'body','eight');
-  }
-  put(0,29.09,0,10.92,6,10.92,verdigris,'body','crown');
-  for(let n=0;n<8;n++){
-    const a=n*PI/4,b=a+PI/8;
-    put(4.69*sin(a),22.45,4.69*cos(a),1.76,3.75,.11,windows,'light','box',a);
-    put(4.8*sin(a),22.45,4.8*cos(a),.11,3.78,.12,stone,'detail','box',a);
-    put(4.8*sin(a),22.45,4.8*cos(a),1.85,.15,.12,stone,'detail','box',a);
-    put(5.06*sin(b),22.38,5.06*cos(b),.32,6.2,.32,stone,'body','box',b);
-    const cap=[[5.46,26.09],[5.05,27.59],[3.82,29.39],[1.47,31.19],[.94,32.09]];
-    for(let i=1;i<cap.length;i++){
-      const [r,y]=cap[i-1],[r2,y2]=cap[i];
-      beam(r*sin(b),y,r*cos(b),r2*sin(b),y2,r2*cos(b),.18,0x2a5e55,'body');
-    }
-  }
-  put(0,35.7,0,.112,5.6,.112,stone);
   // Two asymmetrical ponds on either side of the procession, outside the
   // road crossing at -480. Move the planted edges away from the gate.
   district(-420,-300,'南池・北池');
@@ -253,12 +79,6 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
       put(x,.96,s*6,.33,.16,.33,windows,'light');
     }
   }
-  note('landmark.akarenga_hall','北海道庁旧本庁舎・正面玄関','北3条',-540,7,-300,36.4,14,61,
-    '東西の玄関を前庭の軸線上に置き、左右の翼部と出窓で壁面を折る。','正面の外階段は省き、車いすで入れる高さを想定して玄関を園路につないだ。地下階と展示室の区画は未収録。');
-  note('akarenga.cupola','八角塔と屋根窓','北3条',-540,25,-300,11.3,16,11.3,
-    '外周の持送りから銅板の八つの稜に続く屋根。旗竿を除く頂部は地上33m。','塔内の鉄骨・換気設備と屋根裏は非公開の外形モデル。');
-  note('akarenga.stair','三連アーチと中央階段','旧道庁',-539,3,-300,12,7,12,
-    '中央を西へ上り、踊り場で折り返し左右いずれからも上階へ。','階段はゲーム用の緩い段差判定。歴史的な階高と手すり割付は推定。');
   note('landmark.akarenga_forecourt','東門と二つの池','北3条',-420,1,-300,84,4,72,
     '北と南の池の間に直線の見通しを保つ。','既設の街路を残したため池の輪郭は短縮。水面には建物の実反射なし。');
 
@@ -469,22 +289,6 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   }
   if (!T) return;
   const flowTime={value:0};
-  function profile(levels,count) {
-    const p=[];
-    const v=(j,i)=>{
-      const [radius,y]=levels[j],a=(i+.5)*tau/count;
-      const r=count===4?radius*Math.SQRT2:radius;
-      return [r*sin(a),y,r*cos(a)];
-    };
-    for(let j=1;j<levels.length;j++)for(let i=0;i<count;i++){
-      const a=v(j-1,i),b=v(j-1,i+1),c=v(j,i+1),d=v(j,i);
-      p.push(...a,...b,...c,...a,...c,...d);
-    }
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    geo.computeVertexNormals();
-    return geo;
-  }
   function shell(reverse) {
     const p=[];
     for (let i=-5;i<5;i++) {
@@ -502,10 +306,7 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   geometries.soffit=shell(true);
   geometries.box=new T.BoxGeometry();
   geometries.round=new T.CylinderGeometry(.5,.5,1,36);
-  geometries.eight=new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8);
   geometries.buds=new T.IcosahedronGeometry(.5,0);
-  geometries.mansard=profile([[.5,-.5],[.436,.23],[.275,.5]],4);
-  geometries.crown=profile([[.5,-.5],[.462,-.25],[.35,.05],[.135,.35],[.086,.5]],8);
   function surface(kind){
     if(materials[kind])return materials[kind];
     const fx=['pond','flow','jet','light'].includes(kind);
@@ -567,7 +368,7 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
     flowTime.value=time;
     for(const p of sections){
       const dist=Math.hypot(x-p.x,z-p.z);
-      p.block.visible=dist<(p.x===-540?970:480);
+      p.block.visible=dist<480;
       if(!p.block.visible)continue;
       for(const m of p.block.children) {
         switch(m.name){

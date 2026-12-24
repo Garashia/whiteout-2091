@@ -3,6 +3,7 @@ import {snowSurface} from './snow.js';
 // Blender libraries. All placements use the game's right-handed, metre-scale frame.
 import {CELL, STYLE, ZONE, getCell} from './map.js';
 import {CHIKAHO_HOLES} from './interiors.js';
+import {steady} from './split.js';
 import {createAvatar} from './avatar.js';
 import {inCanal} from './ground.js';
 import {loadModel, modelStatus} from './models.js';
@@ -175,8 +176,9 @@ export function installDistrict(T,scene,player,trams,snow) {
     temp.position.set(x,y,z);temp.rotation.set(0,angle,0);temp.scale.set(w,1,d);
     temp.updateMatrix();b.setMatrixAt(b.count++,temp.matrix);return true;
   }
+  const east=steady(24),south=steady(24);
   function rebuild(x,z,light,winter,night,interior){
-    const gx=Math.round(x/24),gz=Math.round(z/24);
+    const gx=east(x),gz=south(z);
     const k=[gx,gz,light,winter,night,generation,interior].join(':');
     if(k===key)return;
     key=k;
@@ -295,7 +297,9 @@ export function installDistrict(T,scene,player,trams,snow) {
         if(distance([u,v])<best){best=distance([u,v]);entranceLight.position.set(u,2.25,v)}
       }
     }
-    for(const l of lampPools){l.visible=dark&&!!l.userData.placed;l.intensity=52}
+    // The number of lamps is part of every shader: a lamp that comes and goes would
+    // rebuild them all in the middle of a walk. An unused one stays, without light.
+    for(const l of lampPools){l.visible=!light;l.intensity=dark&&l.userData.placed?52:0}
     entranceLight.visible=!light;
     entranceLight.intensity=night?6:1;
   }

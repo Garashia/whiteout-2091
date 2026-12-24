@@ -35,6 +35,7 @@ export function createGrass(T, scene, ground, holes) {
           if (zone != 7. || zoneAt(cell + over) != 7. || (60. - min(q.x, q.y) < 17. && zoneAt(cell + turn) != 7.)) return 0.;
           return step(3.1, a) * 1.5;
         }
+        if (cell == vec2(-5., -3.)) return step(0., min(max(q.x - 25.2, q.y - 38.2), q.y - 8.2));
         if (zone == 2.) return step(4.8, q.y) * step(4.1, q.x) * step(2.5, abs(p.y - 34.)) * step(2.5, abs(p.y - 86.));
         if (zone == 3.) return step(26., q.x);
         return zone == 7. ? step(4.8, q.y) * step(4.1, q.x) * 1.5 : 0.;

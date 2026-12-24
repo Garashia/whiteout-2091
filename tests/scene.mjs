@@ -44,6 +44,8 @@ try {
     // The first drawn frame asks for the models around the start; wait for those too.
     await page.evaluate(()=>{const t=window.inspectCity;t.detail(true);t.update(1/60);t.render()});
     await page.waitForFunction(()=>!document.body.dataset.models.includes('loading'),null,{timeout:90000});
+    // The opening screen lifts once everything nearby has arrived, or failed, and been drawn.
+    await page.waitForFunction(()=>{window.inspectCity.render();return document.getElementById('veil').dataset.state==='gone'},null,{polling:200,timeout:90000});
     const result=await page.evaluate(missing=>{
       const t=window.inspectCity;
       const check=(test,msg)=>{if(!test)throw Error(msg)};
@@ -52,6 +54,7 @@ try {
       t.update(1/60);t.render();
       const status=Object.values(JSON.parse(document.body.dataset.models));
       check(status.length>=4&&status.every(s=>s===(missing?'fallback':'ready')),'Model status '+document.body.dataset.models);
+      const veil=document.getElementById('veil');
       check(t.player.visible,'Initial view');
       check(!t.district.blocks(-13.1,0,-552),'Portal mouth obstructed');
       check(t.district.blocks(-16.85,0,-552.7)!==missing,'Vending machine collider');
@@ -98,6 +101,7 @@ try {
         tap('map');
         document.querySelector('[data-spot="'+id+'"]').click();
         t.update(1/60);t.render();
+        check(veil.dataset.state==='jump','Cover during the jump to '+id);
         check(t.scene.getObjectByName(layer)?.visible && !inspector.enabled,'Location '+id);
         check(inspector.pins.size>0,'Walk comments '+id);
       }

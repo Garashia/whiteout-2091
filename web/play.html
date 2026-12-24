@@ -187,7 +187,30 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
   .gallery-pages{gap:6px}
   #gallery button,#gallery a{padding:9px 11px}
 }
+#veil{--edge:max(28px,6vw);position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(28px,env(safe-area-inset-bottom)) var(--edge);background:#0a1326;color:#eef3f7;transition:opacity .28s,visibility 0s .28s;overflow:hidden}
+#veil[data-state="gone"]{opacity:0;visibility:hidden;pointer-events:none}
+#veil[data-state="first"],#veil[data-state="jump"]{transition:none}
+#veil svg{flex:0 1 min(46vh,420px);min-height:0;width:calc(100% + 2*var(--edge));margin:0 calc(-1*var(--edge));fill:none;stroke:#5f7ea6;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+#veil svg .w{stroke:#ffcf8a}#veil svg .n{stroke:#62fbff;stroke-width:2;stroke-dasharray:14 7;animation:veil 1.6s linear infinite}
+@keyframes veil{to{stroke-dashoffset:-42}}
+#veil>div{position:relative;width:min(440px,100%)}
+#veil b{display:block;font-size:clamp(24px,4.4vw,38px);letter-spacing:.08em;line-height:1.25;margin:2px 0 10px;word-break:auto-phrase;text-wrap:balance}
+#veil p{margin:0 0 12px;font-weight:500;color:#b9c8da}
+#veil i{display:block;height:3px;background:#22324f;overflow:hidden}
+#veilBar{display:block;height:100%;background:#62fbff;transform-origin:0 0;transform:scaleX(0);transition:transform .2s}
+#veil button{margin-top:16px}
+#veil button[hidden]{visibility:hidden;display:inline-block}
+@media (prefers-reduced-motion:reduce){#veil,#veilBar{transition:none}#veil svg .n{animation:none}}
 </style></head><body>
+<div id="veil" data-state="first" role="status">
+<svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path d="M0 258C120 214 190 172 268 168c70-3 96 44 168 52 96 10 150-22 230-14 120 12 200 44 330 38 90-4 150-20 204-26"/>
+<path d="M60 300V236c44-34 92-34 138-6 50 30 92 26 138-2 42-24 82-20 116 8v64M96 300v-62m40 62v-72m40 72v-64m44 64v-54m44 54v-50m44 50v-60m44 60v-66m44 66v-60"/><path class="n" d="M60 236c44-34 92-34 138-6 50 30 92 26 138-2 42-24 82-20 116 8"/>
+<path d="M560 300l22-150 6-58 6-34V20m0 38l6 34 6 58 22 150M582 150h36m-44 46h52m-60 48h68M582 150l36 46m-36 0l36-46m-44 46l52 48m-52 0l52-48"/><path class="w" d="M586 118h28v22h-28z"/>
+<path d="M700 300v-86h46v-12l10-26h44l10 26v12h40v-22l8-6v-26c0-20 12-34 30-40v-14m0 14c18 6 30 20 30 40v26l8 6v22h40v-12l10-26h44l10 26v12h46v86M716 300v-60m20 60v-60m26 60v-70m24 70v-70m110-40v-24m-16 24v-24m32 24v-24M868 300v-34c0-24 40-24 40 0v34m64-70v70m24-70v70m30-60v60"/><path class="n" d="M700 214h46m64 0h40m76 0h40m64 0h46"/>
+<path d="M1130 300v-96h48v96m-52-96l28-34 28 34m-28-34v-18"/><path class="w" d="M1154 224m-13 0a13 13 0 1026 0 13 13 0 10-26 0m13-8v8l6 4"/>
+<path d="M0 300h1200"/></svg>
+<div><small>WHITEOUT 2091</small><b id="veilPlace">ネオ札幌</b><p id="veilLine">街を組み立てています</p><i><u id="veilBar"></u></i><button id="veilSkip" hidden>先に歩き始める</button></div></div>
 <canvas id="city"></canvas>
 <div id="debugOverlay" hidden></div>
 <header><small>SAPPORO 1:1 OPEN WORLD / 2091</small><h1 id="zone">ネオ札幌超電導駅</h1><small id="pos"></small></header>

@@ -89,7 +89,9 @@ const surface = `
     if (!uSnowLite && dot(eye,eye)<8100.) {
       float nearFade=1.-smoothstep(625.,8100.,dot(eye,eye));
       ridge=(snowNoise(p*vec2(3.7,8.1))-.5)*nearFade;
-      sparkle=smoothstep(.965,1.,snowHash(floor(p*61.)))*nearFade;
+      // Grains smaller than a pixel would blink with every step.
+      vec2 grain=fwidth(p*61.);
+      sparkle=smoothstep(.965,1.,snowHash(floor(p*61.)))*nearFade*(1.-smoothstep(.35,1.,max(grain.x,grain.y)));
     }
     float load=uSettled+.38*(gust-.5)+.19*ridge;
     float slope=smoothstep(.14,.69,up);

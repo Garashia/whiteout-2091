@@ -2,6 +2,7 @@
 // photograph-scale map from art/surfaces.py in world metres, so a brick is
 // 220 mm on a chimney and on a garden wall alike.
 import {picture, traceGLSL} from './trace.js';
+import {loadPicture} from './models.js';
 export const FINISH = Object.freeze({
   // size in metres, linear mean colour, normal strength, roughness gain
   brick: [[1.76, 1.68], [.247, .110, .079], 1, 1],
@@ -23,21 +24,18 @@ export const FINISH = Object.freeze({
 });
 
 const cache = new Map(), reflective = new Map();
-let loader, environment = null;
+let environment = null;
 
 // A one-pixel average stands in until the file arrives, or if it never does.
 export function finishTextures(T, name) {
   if (cache.has(name)) return cache.get(name);
-  loader ??= new T.ImageLoader().setCrossOrigin('anonymous');
   const srgb = v => Math.round(255 * (v < .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055));
   const make = (suffix, color, space) => {
     const plain = document.createElement('canvas'); plain.width = plain.height = 1;
     const c = plain.getContext('2d'); c.fillStyle = `rgb(${color.join()})`; c.fillRect(0, 0, 1, 1);
     const map = new T.Texture(plain);
     map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = space; map.anisotropy = 8; map.needsUpdate = true;
-    loader.load(new URL(`./assets/surfaces/${name}${suffix}.webp`, import.meta.url).href, image => {
-      map.dispose(); map.image = image; map.needsUpdate = true;
-    }, undefined, () => console.warn('Plain finish for ' + name));
+    loadPicture(name + suffix, image => { map.dispose(); map.image = image; map.needsUpdate = true; });
     return map;
   };
   const set = {map: make('', FINISH[name][1].map(srgb), T.SRGBColorSpace), relief: make('_n', [128, 128, 200], T.NoColorSpace)};
@@ -72,7 +70,7 @@ export function reflectSky(material, strength = .6) {
 
 // Under a roof the ceiling fittings do the work: a 3 x 1.5 m grid of panels,
 // bounce from floor and walls, and their reflection in anything glossy.
-const roomGLSL = `
+export const roomGLSL = `
   vec3 roomGlow(vec3 n, vec3 p) {
     float pool = .5 + .5 * cos(p.x * 2.0944) * cos(p.z * 2.0944);
     vec3 wall = vec3(.60, .565, .515) * (.94 + .10 * pool);

@@ -63,13 +63,39 @@ def jar(f, x, y, z, h, r, tint, lid):
     f.lathe(x, y, z + h * .80, [(r * .92, 0), (r * .92, h * .19), (0, h * .20)], lid, 'enamel', 12)
 
 
+def disc(f, x, y, z, r, tint, flat=1.):
+    f.poly([(x + r * cos(2 * pi * k / 20), y, z + r * flat * sin(2 * pi * k / 20)) for k in range(20)], tint, 'enamel')
+
+
+def printed(f, x, y, z, w, h, tint, other, design):
+    """Front of a packet: brand bar, emblem, lines of text, a corner flash."""
+    rng2 = Random(design)       # One design for every facing of a product.
+    ink = rng2.choice([0xffffff, 0x22262b, 0xf4e7c4])
+    look = rng2.randrange(4)
+    if look == 0:
+        f.box(x, y - .0012, z + h * .70, w * .98, .001, h * .16, ink, 'enamel')
+        disc(f, x, y - .0030, z + h * .46, min(w, h) * .20, rng2.choice(PACK))
+    elif look == 1:
+        f.box(x - w * .30, y - .0012, z + h * .06, w * .20, .001, h * .88, other, 'enamel')
+        disc(f, x + w * .12, y - .0030, z + h * .58, min(w, h) * .24, ink)
+        disc(f, x + w * .12, y - .0036, z + h * .58, min(w, h) * .15, rng2.choice(PACK))
+    elif look == 2:
+        for k in range(4):
+            f.box(x, y - .0012, z + h * (.12 + .10 * k), w * .96, .001, h * .045, (ink, other)[k % 2], 'enamel')
+    else:
+        disc(f, x, y - .0022, z + h * .34, min(w * .42, h * .42), other, .7)
+        disc(f, x - w * .10, y - .0030, z + h * .36, min(w * .15, h * .22), ink)
+    for k in range(rng2.randint(1, 3)):
+        f.box(x + rng2.uniform(-.06, .06) * w, y - .0034, z + h * (.80 - .085 * k), w * rng2.uniform(.34, .70), .001, max(.0045, h * .038), ink if look != 0 else tint, 'enamel')
+
+
 def goods(f, rng, x0, x1, y, z, depth, high, style='mixed'):
     """One shelf of stock, two or three deep, in repeated facings."""
     x = x0 + .02
     while x < x1 - .06:
         kind = rng.choice({'mixed': 'bbboojt', 'drink': 'oooot', 'jar': 'jjjb', 'box': 'bbbt', 'gift': 'bbbf'}[style])
         tint, other = rng.choice(PACK), rng.choice(PACK)
-        faces = rng.randint(2, 4)
+        faces, design = rng.randint(2, 4), rng2.random()
         if kind in 'bf':
             w, h, d = rng.uniform(.08, .19), rng.uniform(.10, high), rng.uniform(.05, .12)
             if kind == 'f':
@@ -86,9 +112,10 @@ def goods(f, rng, x0, x1, y, z, depth, high, style='mixed'):
                         f.box(x + w / 2, yy, z + p * h, w - .006, d, h - .002, tint, 'enamel')
                         if row == 0:
                             f.box(x + w / 2, yy - d / 2 - .0008, z + p * h + h * .28, w * .74, .0016, h * .38, other, 'enamel')
+                            printed(f, x + w / 2, yy - d / 2 - .0012, z + p * h, w, h, tint, other, design)
                 x += w + .004
         else:
-            r = rng.uniform(.028, .045)
+            r, band = rng.uniform(.028, .045), rng2.randrange(3)
             h = min(high, rng.uniform(.16, .28) if kind == 'o' else rng.uniform(.09, .15))
             for _ in range(faces + 1):
                 if x + 2 * r > x1:
@@ -96,6 +123,12 @@ def goods(f, rng, x0, x1, y, z, depth, high, style='mixed'):
                 for row in range(2):
                     yy = y - depth / 2 + r + row * (2 * r + .01)
                     (bottle if kind == 'o' else jar)(f, x + r, yy, z, h, r, tint, other)
+                    if row == 0:    # Paper label, its band and a few words.
+                        paper = (0xf6f1e4, other, 0x22262b)[band]
+                        f.lathe(x + r, yy, z + h * .16, [(r * 1.012, 0), (r * 1.012, h * .36)], paper, 'enamel', 14)
+                        f.lathe(x + r, yy, z + h * .42, [(r * 1.022, 0), (r * 1.022, h * .06)], tint if band else other, 'enamel', 14)
+                        disc(f, x + r, yy - r * 1.05, z + h * .32, r * .40, tint if band else other)
+                        f.box(x + r, yy - r * 1.05, z + h * .20, r * 1.0, .001, .005, 0x22262b if band == 0 else 0xf6f1e4, 'enamel')
                 x += 2 * r + .005
         x += rng.uniform(.006, .03)
 
@@ -176,6 +209,12 @@ def books(f, rng, x0, x1, y, z, high, depth=.15):
             if x + w > x1:
                 return
             f.box(x + w / 2, y - (depth - d) / 2, z, w - .0015, d, h, tint, 'body')
+            if w > .014:            # Title and bands across the spine.
+                front, ink = y - (depth - d) / 2 - d / 2 - .0006, 0xf2e9d2 if (tint >> 16) + (tint >> 8 & 255) + (tint & 255) < 420 else 0x2a2622
+                f.box(x + w / 2, front, z + h * (.52 + .06 * (n % 3)), w * .42, .001, h * .30, ink, 'body')
+                if n % 2:
+                    f.box(x + w / 2, front, z + h * .12, w - .002, .001, .007, ink, 'body')
+                    f.box(x + w / 2, front, z + h * .90, w - .002, .001, .006, ink, 'body')
             x += w
         if rng.random() < .09:
             x += .03
@@ -194,15 +233,16 @@ def shelf_frame(f, w, d, h, levels, tint=WHITE, back=True, kind='enamel'):
 
 # == Fixtures =================================================================
 reset()
-rng = Random(2091)
+rng, rng2 = Random(2091), Random(38)
 
 with prop('gondola') as f:                            # 1.8 x .90 x 1.45, both faces
     for s in (-1, 1):
         f.frame = Matrix.Rotation(0 if s < 0 else pi, 4, 'Z') @ Matrix.Translation((0, -.225, 0))
         shelf_frame(f, 1.8, .44, 1.45, [.18, .56, .90, 1.22])
         for z, h in ((.18, .28), (.56, .26), (.90, .24), (1.22, .19)):
-            f.group = 'detail'
+            f.group = 'goods'
             goods(f, rng, -.86, .86, -.02, z, .32, h, 'mixed')
+            f.group = 'detail'
             for k in range(7):
                 f.box(-.72 + k * .24 + rng.uniform(-.03, .03), -.216, z - .036, .055, .002, .030, rng.choice([0xffffff, 0xffe37a, 0xffffff]), 'enamel')
             f.group = 'shell'
@@ -212,7 +252,7 @@ with prop('gondola') as f:                            # 1.8 x .90 x 1.45, both f
 with prop('wallshelf') as f:                          # 2.4 x .42 x 2.3
     shelf_frame(f, 2.4, .42, 2.30, [.16, .60, .98, 1.34, 1.70, 2.02], 0xe9e4da)
     for k, (z, h) in enumerate(((.16, .34), (.60, .28), (.98, .27), (1.34, .27), (1.70, .24), (2.02, .2))):
-        f.group = 'detail'
+        f.group = 'goods'
         goods(f, rng, -1.14, 1.14, -.02, z, .30, h, ['mixed', 'jar', 'gift', 'box', 'mixed', 'box'][k])
         f.group = 'shell'
         f.box(0, -.155, z + (.37 if k < 5 else .25), 2.3, .014, .008, 0xfff1d6, 'glow')
@@ -228,7 +268,7 @@ with prop('chiller') as f:                            # 2.4 x .85 x 2.05 open mu
         y = .36 - d / 2
         f.rbox(0, y, z - .018, 2.30, d, .018, 0xf3f4f4, 'enamel', .003)
         f.box(0, y - d / 2 + .02, z - .024, 2.26, .02, .006, 0xf4fbff, 'glow')
-        f.group = 'detail'
+        f.group = 'goods'
         goods(f, rng, -1.12, 1.12, y, z, d - .06, .23, 'drink' if z > 1 else 'gift')
         f.group = 'shell'
 
@@ -392,22 +432,27 @@ with prop('shoe_wall') as f:                          # 2.0 x .32 x 2.1
         f.box(0, .10, z - .014, 1.9, .012, .008, 0xfff1d6, 'glow')
         for i in range(6):
             tint = rng.choice([0x2c2622, 0x6d4630, 0xe8e4dc, 0x3a4350, 0x8d6b4a, 0xa33f36, 0xc9c2b6])
+            f.group = 'goods'
             for s in (-1, 1):
                 shoe(f, -.80 + i * .32 + s * .046, .01, z + .022, tint, 0xe6e0d4 if tint > 0x505050 else 0x2a2420, s * .06, boot=k < 2 and i % 2 == 0)
+            f.group = 'shell'
 
 with prop('bag_shelf') as f:                          # 2.0 x .36 x 2.1
     f.box(0, .17, 0, 2.0, .02, 2.1, 0xcfc6b8, 'cloth')
     for k, z in enumerate((.42, .92, 1.40, 1.82)):
         f.rbox(0, 0, z, 1.96, .33, .030, 0xe8e2d6, 'stone', .004)
         f.box(0, .12, z - .010, 1.9, .012, .008, 0xfff1d6, 'glow')
+        f.group = 'goods'
         for i in range(5):
             bag(f, -.78 + i * .39 + rng.uniform(-.02, .02), 0, z + .03, rng.choice([0x6d4630, 0x2c2c30, 0xb08a5e, 0x7e3430, 0xd8cdbb, 0x3d5247, 0x8a8f94]),
                 rng.uniform(.24, .32), rng.uniform(.17, .25), rng.uniform(.09, .13))
+        f.group = 'shell'
 
 # -- Books, cosmetics, food -------------------------------------------------------
 with prop('bookcase') as f:                           # 1.8 x .30 x 2.1
     shelf_frame(f, 1.8, .30, 2.12, [.14, .47, .80, 1.13, 1.46, 1.79], OAK, kind='plank')
     f.rbox(0, 0, 2.12, 1.82, .32, .03, OAK, 'plank', .004)
+    f.group = 'goods'
     for z in (.14, .47, .80, 1.13, 1.46, 1.79):
         books(f, rng, -.86, .86, .03, z, .285, .19)
 
@@ -794,6 +839,14 @@ with prop('hedge', canopy=(0, 0, .3)) as f:                               # 2 m 
 with prop('hedge_snow', group='winter') as f:
     hump = lambda u, v: .10 + .09 * sin(pi * v) ** .6 + .02 * sin(u * 4 * pi + 1.3) + .015 * sin(u * 6 * pi + v * 5)
     f.sheet(lambda u, v: ((u - .5) * 2.0, (v - .5) * 1.12, .97 + hump(u, v) * min(1, 9 * v * (1 - v) + .1)), 24, 10, .03, 0xe9f1f7, 'snow')
+
+# Stock on shelves is photographed from the front, with its depth, and leaves the
+# file: web/relief.js marches through that picture instead of drawing every packet.
+from relief import Shelf, shoot
+shoot([  # name, half width, bottom, top, front plane, depth in centimetres, place in the sheet
+    Shelf('shoe_wall', .98, .28, 2.08, -.150, 36, 0, 0), Shelf('bag_shelf', .98, .40, 2.09, -.160, 36, 832, 0),
+    Shelf('bookcase', .868, .13, 2.10, -.135, 36, 1664, 0), Shelf('wallshelf', 1.168, .13, 2.28, -.185, 36, 0, 836),
+    Shelf('chiller', 1.15, .42, 1.93, -.285, 64, 992, 836), Shelf('gondola', .868, .13, 1.45, -.415, 36, 992, 1480, both=True)])
 
 names = [n for n, _ in made]
 assert len(names) == len(set(names))

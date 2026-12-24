@@ -471,7 +471,9 @@ const surface = `
     if (!uSnowLite && dot(eye,eye)<8100.) {
       float nearFade=1.-smoothstep(625.,8100.,dot(eye,eye));
       ridge=(snowNoise(p*vec2(3.7,8.1))-.5)*nearFade;
-      sparkle=smoothstep(.965,1.,snowHash(floor(p*61.)))*nearFade;
+      // Grains smaller than a pixel would blink with every step.
+      vec2 grain=fwidth(p*61.);
+      sparkle=smoothstep(.965,1.,snowHash(floor(p*61.)))*nearFade*(1.-smoothstep(.35,1.,max(grain.x,grain.y)));
     }
     float load=uSettled+.38*(gust-.5)+.19*ridge;
     float slope=smoothstep(.14,.69,up);
@@ -522,20 +524,20 @@ const module2 = (() => {
 // Reflections from the previous frame, shared by wet streets and polished floors.
 // city.js fills these uniforms once per frame.
 const picture = {
-  uPrev: {value: null}, uPrevDepth: {value: null}, uPrevVP: {value: null}, trace: {value: false}, uTime: {value: 0}
+  uPrev: {value: null}, uPrevDepth: {value: null}, uPrevVP: {value: null}, trace: {value: false}
 };
 
 const traceGLSL = `
   uniform sampler2D uPrev, uPrevDepth;
   uniform mat4 uPrevVP;
   uniform bool trace;
-  uniform float uTime;
   float traceNoise(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(.06711056, .00583715)))); }
-  float linearDepth(float z){ return .12 * 7000. / (7000. - z * (7000. - .12)); }
+  float linearDepth(float z){ return .2 * 7000. / (7000. - z * (7000. - .2)); }
   // Colour of the first surface along the ray, and how far to trust it.
   vec4 tracePicture(vec3 from, vec3 d, float rough){
     if (!trace) return vec4(0.);
-    float jitter = traceNoise(gl_FragCoord.xy + floor(fract(uTime) * 8.) * 5.588), t = .35;
+    // The dither stands still: nothing averages it over time, so moving it would flicker.
+    float jitter = traceNoise(gl_FragCoord.xy), t = .35;
     for (int i = 0; i < 26; i++) {
       float stride = .22 + t * .19;
       t += stride * (i == 0 ? .3 + jitter : 1.);
@@ -562,12 +564,112 @@ const traceGLSL = `
 
 return {picture, traceGLSL};
 })();
-// surfaces.js
+// models.js
 const module3 = (() => {
+// One loader for every Blender export. Each file is optional: a failed transfer
+// leaves the simple geometry in place and is reported in dataset.models.
+// Files wait in a short queue, so what stands in front of the visitor comes first.
+const statuses = {}, pending = new Map(), ready = new Set();
+const RANK = {shibu: 0, street: 0, architecture: 0, flora: 1, tram: 2, cars: 2, mountains: 3};
+const LANES = 3, queue = [], pictures = {total: 0, done: 0};
+let module, busy = 0, reader;
+
+function status(name, state) {
+  statuses[name] = state;
+  document.body.dataset.models = JSON.stringify(statuses);
+}
+function next() {
+  while (busy < LANES && queue.length) {
+    queue.sort((a, b) => a.rank - b.rank);
+    const {start} = queue.shift();
+    busy++;
+    start().finally(() => { busy--; next(); });
+  }
+}
+/** `rank`: 0 the visitor and the street, 1 within reach, 2 in sight, 3 on the horizon. */
+function loadModel(name, rank = RANK[name] ?? 2) {
+  const known = pending.get(name);
+  if (known) { known.job.rank = Math.min(known.job.rank, rank); return known.model; }
+  status(name, 'loading');
+  const job = {name, rank};
+  const model = new Promise((resolve, reject) => {
+    job.start = async () => {
+      try {
+        module ??= import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
+        const {GLTFLoader} = await module;
+        const model = await new GLTFLoader().loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href, e => { job.part = e.lengthComputable ? e.loaded / e.total : .5; });
+        status(name, 'ready');
+        for (const f of ready) f(name);
+        resolve(model);
+      } catch (error) {
+        status(name, 'fallback');
+        reject(error);
+      }
+    };
+  });
+  pending.set(name, {job, model});
+  queue.push(job);
+  // Everything asked for in the same turn is ranked before the first transfer starts.
+  queueMicrotask(next);
+  return model;
+}
+/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. */
+function loadPicture(name, arrived) {
+  pictures.total++;
+  reader ??= import('three').then(T => new T.ImageLoader().setCrossOrigin('anonymous'));
+  reader.then(r => r.loadAsync(new URL('./assets/surfaces/' + name + '.webp', import.meta.url).href)).then(arrived)
+    .catch(() => console.warn('Plain finish for ' + name)).finally(() => { pictures.done++; });
+}
+function modelStatus(name, state) { status(name, state); }
+function onModel(f) { ready.add(f); }
+/** Files of this rank or nearer and pictures: how many, how many arrived, and what is on its way. */
+function progress(rank = 1) {
+  let total = 0, done = 0, now = null;
+  for (const [name, {job}] of pending) {
+    if (job.rank > rank) continue;
+    total++;
+    if (statuses[name] !== 'loading') done++;
+    else { done += Math.min(.95, job.part ?? 0); if (job.part !== undefined || !now) now = name; }
+  }
+  // A picture is a small file next to a model.
+  return {total: total + pictures.total / 8, done: done + pictures.done / 8, now: now ?? (pictures.done < pictures.total ? 'surfaces' : null)};
+}
+// Named meshes of a file, with the Blender names intact. Quantized positions
+// are written out in metres, so callers can instance or merge the geometry.
+// Where a set stands in its Blender document is only layout and is left out:
+// trees and cars are lined up there side by side.
+const partSets = new Map();
+function loadParts(name, rank) {
+  if (partSets.has(name)) { if (rank !== undefined) loadModel(name, rank).catch(() => {}); return partSets.get(name); }
+  partSets.set(name, (async () => {
+    const {scene} = await loadModel(name, rank), {BufferAttribute, Vector3} = await import('three'), parts = new Map(), v = new Vector3();
+    scene.updateMatrixWorld(true);
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      const from = o.geometry.attributes.position, out = new Float32Array(from.count * 3);
+      if (!(from.array instanceof Float32Array)) {
+        const metres = o.matrixWorld.clone().setPosition(0, 0, 0);
+        for (let k = 0; k < from.count; k++) v.fromBufferAttribute(from, k).applyMatrix4(metres).toArray(out, k * 3);
+        o.geometry.setAttribute('position', new BufferAttribute(out, 3));
+        o.position.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrixWorld(true);
+        o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox();
+      }
+      parts.set(o.userData.name || o.name, o);
+    });
+    return parts;
+  })());
+  return partSets.get(name);
+}
+
+return {loadModel, loadPicture, modelStatus, onModel, progress, loadParts};
+})();
+// surfaces.js
+const module4 = (() => {
 // Physically based exterior and interior finishes. Each one samples a tileable
 // photograph-scale map from art/surfaces.py in world metres, so a brick is
 // 220 mm on a chimney and on a garden wall alike.
 const {picture, traceGLSL} = module2;
+const {loadPicture} = module3;
 const FINISH = Object.freeze({
   // size in metres, linear mean colour, normal strength, roughness gain
   brick: [[1.76, 1.68], [.247, .110, .079], 1, 1],
@@ -589,21 +691,18 @@ const FINISH = Object.freeze({
 });
 
 const cache = new Map(), reflective = new Map();
-let loader, environment = null;
+let environment = null;
 
 // A one-pixel average stands in until the file arrives, or if it never does.
 function finishTextures(T, name) {
   if (cache.has(name)) return cache.get(name);
-  loader ??= new T.ImageLoader().setCrossOrigin('anonymous');
   const srgb = v => Math.round(255 * (v < .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055));
   const make = (suffix, color, space) => {
     const plain = document.createElement('canvas'); plain.width = plain.height = 1;
     const c = plain.getContext('2d'); c.fillStyle = `rgb(${color.join()})`; c.fillRect(0, 0, 1, 1);
     const map = new T.Texture(plain);
     map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = space; map.anisotropy = 8; map.needsUpdate = true;
-    loader.load(new URL(`./assets/surfaces/${name}${suffix}.webp`, import.meta.url).href, image => {
-      map.dispose(); map.image = image; map.needsUpdate = true;
-    }, undefined, () => console.warn('Plain finish for ' + name));
+    loadPicture(name + suffix, image => { map.dispose(); map.image = image; map.needsUpdate = true; });
     return map;
   };
   const set = {map: make('', FINISH[name][1].map(srgb), T.SRGBColorSpace), relief: make('_n', [128, 128, 200], T.NoColorSpace)};
@@ -744,71 +843,158 @@ function finishMaterial(T, name, {metal = 0, gloss = 1, bump = 1, vertexColors =
   return m;
 }
 
-return {FINISH, finishTextures, finishGLSL, setEnvironment, reflectSky, foliageMaterial, finishMaterial};
+return {FINISH, finishTextures, finishGLSL, setEnvironment, reflectSky, roomGLSL, foliageMaterial, finishMaterial};
 })();
-// models.js
-const module4 = (() => {
-// One loader for every Blender export. Each file is optional: a failed transfer
-// leaves the simple geometry in place and is reported in dataset.models.
-const statuses = {}, pending = new Map(), ready = new Set();
-let module;
+// relief.js
+const module5 = (() => {
+// Shelves of goods drawn as one pane with depth. art/relief.py photographs the
+// Blender stock from the front: colour, direction and distance. The shader sends
+// the line of sight through that picture, so packets shift against each other and
+// hide what stands behind them, at the cost of two triangles per shelf.
+const {loadPicture} = module3;
 
-function status(name, state) {
-  statuses[name] = state;
-  document.body.dataset.models = JSON.stringify(statuses);
+const WIDE = 2400, HIGH = 2048, SCALE = 420;     // As in art/relief.py.
+const maps = {};
+
+// Until a picture arrives the shelf shows its back panel, evenly lit.
+function sheet(T, name, plain, format) {
+  if (maps[name]) return maps[name];
+  const dot = document.createElement('canvas'); dot.width = dot.height = 1;
+  const c = dot.getContext('2d'); c.fillStyle = plain; c.fillRect(0, 0, 1, 1);
+  const map = maps[name] = new T.Texture(dot);
+  map.flipY = false; map.anisotropy = 8; map.needsUpdate = true;
+  // Direction needs two channels and depth one; the rest would only fill memory.
+  if (format) map.format = format; else map.colorSpace = T.SRGBColorSpace;
+  loadPicture(name, image => { map.dispose(); map.image = image; map.needsUpdate = true; });
+  return map;
 }
-function loadModel(name) {
-  if (!pending.has(name)) pending.set(name, (async () => {
-    status(name, 'loading');
-    try {
-      module ??= import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
-      const {GLTFLoader} = await module;
-      const model = await new GLTFLoader().loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href);
-      status(name, 'ready');
-      for (const f of ready) f(name);
-      return model;
-    } catch (error) {
-      status(name, 'fallback');
-      throw error;
+
+/** Depth marching for a pane whose vertex colour holds the corners of its picture. */
+const reliefGLSL = `
+  uniform sampler2D rColour, rFacing, rDepth;
+  varying vec3 rP, rN; varying vec2 rUv; varying vec4 rRect; varying float rFlip;
+  // Returns the place in the sheet (xy), the depth reached in metres (z) and
+  // how much of the hit is a side seen edge-on (w).
+  vec4 marchShelf(vec2 uv, vec3 ray, float deep, vec2 dx, vec2 dy) {
+    const vec2 sheet = vec2(${WIDE}., ${HIGH}.);
+    float footprint = max(length(dx * sheet), length(dy * sheet));
+    if (footprint > 7.) return vec4(uv, 0., 0.);
+    vec2 run = vec2(ray.x * rFlip, -ray.y) / max(ray.z, .10) * deep * ${SCALE}. / sheet;
+    int count = int(mix(34., 10., clamp(ray.z * ray.z, 0., 1.)) * (footprint > 2.5 ? .6 : 1.));
+    // Stop where the ray leaves the opening, at the side of the frame.
+    vec2 lo = (min(rRect.xy, rRect.zw) - uv) / run, hi = (max(rRect.xy, rRect.zw) - uv) / run;
+    vec2 leave = max(lo, hi);
+    float limit = min(1., min(abs(run.x) < 1e-6 ? 1. : leave.x, abs(run.y) < 1e-6 ? 1. : leave.y));
+    float step_ = limit / float(count), t = 0., before = 0., gap = 0., last = 0.;
+    for (int k = 0; k < count; k++) {
+      t += step_;
+      gap = t - textureGrad(rDepth, uv + run * t, dx, dy).r;
+      if (gap >= 0.) break;
+      last = gap;
     }
-  })());
-  return pending.get(name);
-}
-function modelStatus(name, state) { status(name, state); }
-function onModel(f) { ready.add(f); }
-// Named meshes of a file, with the Blender names intact. Quantized positions
-// are written out in metres, so callers can instance or merge the geometry.
-const partSets = new Map();
-function loadParts(name) {
-  if (!partSets.has(name)) partSets.set(name, (async () => {
-    const {scene} = await loadModel(name), {BufferAttribute, Vector3} = await import('three'), parts = new Map(), v = new Vector3();
-    scene.updateMatrixWorld(true);
-    scene.traverse(o => {
-      if (!o.isMesh) return;
-      const from = o.geometry.attributes.position, out = new Float32Array(from.count * 3);
-      if (!(from.array instanceof Float32Array)) {
-        for (let k = 0; k < from.count; k++) v.fromBufferAttribute(from, k).applyMatrix4(o.matrixWorld).toArray(out, k * 3);
-        o.geometry.setAttribute('position', new BufferAttribute(out, 3));
-        o.position.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrixWorld(true);
-        o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox();
-      }
-      parts.set(o.userData.name || o.name, o);
-    });
-    return parts;
-  })());
-  return partSets.get(name);
+    if (gap < 0.) return vec4(uv + run * limit, limit * deep, 0.);
+    float a = t - step_, b = t;
+    for (int k = 0; k < 5; k++) {
+      float m = (a + b) * .5;
+      if (m >= textureGrad(rDepth, uv + run * m, dx, dy).r) b = m; else a = m;
+    }
+    vec2 at = uv + run * b;
+    // Behind the front face of a packet: its side, for which the picture has no texels.
+    float side = smoothstep(.010, .035, (b - textureGrad(rDepth, at + sign(run) * 1.5 / sheet, dx, dy).r) * deep);
+    return vec4(at, b * deep, side);
+  }`;
+
+function reliefMaterial(T, roomGLSL, centimetres) {
+  const m = new T.MeshBasicMaterial();
+  m.customProgramCacheKey = () => 'relief-' + centimetres;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, {rColour: {value: sheet(T, 'goods', '#b9b4aa')}, rFacing: {value: sheet(T, 'goods-n', '#8080ff', T.RGFormat)}, rDepth: {value: sheet(T, 'goods-d', '#fff', T.RedFormat)}});
+    s.vertexShader = `attribute vec4 color;
+      varying vec3 rP, rN; varying vec2 rUv; varying vec4 rRect; varying float rFlip;
+      ` + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      vec4 rw = vec4(transformed, 1.); vec3 rn = normal, foot = vec3(0.);
+      #ifdef USE_INSTANCING
+        rw = instanceMatrix * rw; rn = mat3(instanceMatrix) * rn; foot = instanceMatrix[3].xyz;
+      #endif
+      rP = (modelMatrix * rw).xyz; rN = mat3(modelMatrix) * rn; rRect = color;
+      // Every other shelf is stocked the other way round.
+      rFlip = fract(sin(dot(floor(foot.xz * 2. + .5), vec2(12.99, 78.23))) * 43758.5) > .5 ? 1. : -1.;
+      rUv = vec2(rFlip > 0. ? uv.x : color.x + color.z - uv.x, uv.y);`);
+    s.fragmentShader = roomGLSL + reliefGLSL + s.fragmentShader.replace('#include <map_fragment>', `
+      vec3 n = normalize(rN), look = normalize(rP - cameraPosition), side = normalize(cross(vec3(0., 1., 0.), n));
+      vec2 dx = dFdx(rUv), dy = dFdy(rUv);
+      vec4 seen = marchShelf(rUv, vec3(dot(look, side), look.y, -dot(look, n)), ${(centimetres / 100).toFixed(2)}, dx, dy);
+      vec3 facing = vec3(textureGrad(rFacing, seen.xy, dx, dy).xy * 2. - 1., 0.);
+      facing.z = sqrt(max(0., 1. - dot(facing.xy, facing.xy)));
+      facing.x *= rFlip;
+      vec3 bent = normalize(side * facing.x + vec3(0., facing.y, 0.) + n * max(facing.z, .05));
+      vec3 c = textureGrad(rColour, seen.xy, dx, dy).rgb;
+      // A packet's top catches the lamps, its flank and underside do not. What the
+      // picture stretches into depth is the row behind: a seam every 8.5 cm says so.
+      float up = -look.y, row = seen.z / .085, soft = clamp(fwidth(row) * 1.5, .02, 1.);
+      float seam = smoothstep(.16 + soft, .05, min(fract(row), 1. - fract(row))) * (1. - smoothstep(.3, .9, soft));
+      // The cheeks of the frame are one piece.
+      seam *= step(.0075, min(abs(seen.x - rRect.x), abs(seen.x - rRect.z)));
+      c *= mix(1., (.62 + .30 * smoothstep(0., .5, up)) * (1. - .45 * seam), seen.w);
+      vec3 inside = rP + look * seen.z;
+      vec3 light = roomGlow(bent, inside) * (1.12 - .55 * seen.z / ${(centimetres / 100).toFixed(2)});
+      float gleam = pow(clamp(dot(normalize(vec3(0., .75, 0.) + n * .66), normalize(bent - look)), 0., 1.), 38.);
+      diffuseColor.rgb = c * light * 1.5 + gleam * .10 * (1. - seen.w);`);
+  };
+  return m;
 }
 
-return {loadModel, modelStatus, onModel, loadParts};
+return {reliefGLSL, reliefMaterial};
+})();
+// split.js
+const module6 = (() => {
+// Depth is interpolated from the corners of a triangle. On a face hundreds of
+// metres long that passes under the camera, rounding grows to centimetres and
+// layers a few centimetres apart trade places from frame to frame. Long boxes
+// are therefore drawn as a row of shorter ones; nothing else changes.
+const LONGEST = 24;
+
+/** Calls f(x, y, z, w, h, d) for each piece of an unrotated box. */
+function pieces(x, y, z, w, h, d, f) {
+  // Large floors keep to about a hundred pieces.
+  const limit = Math.max(LONGEST, Math.sqrt(w * d / 100));
+  const n = Math.max(1, Math.ceil(w / limit - .01)), m = Math.max(1, Math.ceil(d / limit - .01));
+  if (n * m === 1) return f(x, y, z, w, h, d);
+  for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) f(x + w * ((i + .5) / n - .5), y, z + d * ((k + .5) / m - .5), w / n, h, d / m);
+}
+
+/** Ground sheet with small triangles around its centre and large ones far out. */
+function sheet(T, half) {
+  const line = [0, 1.5, 3, 5, 8, 12, 18, 27, 40, 60, 90, 140, 220, 340, 520, 760, half], at = [...line.slice(1).reverse().map(v => -v), ...line];
+  const g = new T.PlaneGeometry(1, 1, at.length - 1, at.length - 1), p = g.attributes.position, n = at.length;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) p.setXY(j * n + i, at[i], -at[j]);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Rounds to a grid and stays there until the value is well past the halfway
+ * line, so standing on a boundary cannot switch the scene back and forth. */
+function steady(step, slack = .15) {
+  let at = null;
+  return value => {
+    const q = value / step;
+    if (at === null || Math.abs(q - at) > .5 + slack) at = Math.round(q);
+    return at;
+  };
+}
+
+return {LONGEST, pieces, sheet, steady};
 })();
 // kit.js
-const module5 = (() => {
+const module7 = (() => {
 // Shared construction kit for the walkable set pieces. One function describes a
 // place for both passes: without T it only registers floors and hit volumes.
 // With T it batches the same parts by material and visibility range.
 const {snowSurface} = module1;
-const {finishMaterial, foliageMaterial} = module3;
-const {loadParts} = module4;
+const {finishMaterial, foliageMaterial, roomGLSL} = module4;
+const {reliefMaterial} = module5;
+const {loadParts} = module3;
+const {pieces, LONGEST} = module6;
 
 const noop = () => {};
 const PI = Math.PI;
@@ -832,6 +1018,10 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
     if (!T) return;
+    if (geo === 'box' && !angle && !rx && !rz && (w > LONGEST || d > LONGEST)) { pieces(x, y, z, w, h, d, (a, b, c, ww, hh, dd) => one(a, b, c, ww, hh, dd, col, kind, geo, 0, 0, 0)); return; }
+    one(x, y, z, w, h, d, col, kind, geo, angle, rx, rz);
+  }
+  function one(x, y, z, w, h, d, col, kind, geo, angle, rx, rz) {
     const key = geo + '|' + kind;
     if (!section.batches.has(key)) section.batches.set(key, {geo, kind, matrix: [], colors: []});
     const b = section.batches.get(key);
@@ -919,8 +1109,10 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
   }
   // Named groups from a Blender file: PREFIX.GROUP.KIND. Detail and interior
   // groups fade out with distance, the shell carries the silhouette.
-  function model(file, prefix, {x = 0, y = 0, z = 0, turn = 0, inner = 120} = {}) {
-    if (T) section.models.push({file, prefix, x, y, z, turn, inner});
+  // `list` repeats the set at several places, `only` keeps one group, and `early`
+  // is the distance at which the file is fetched (520 m by default, three times that from a tower).
+  function model(file, prefix, {x = 0, y = 0, z = 0, turn = 0, inner = 120, early = 520, scale = 1, only, list} = {}) {
+    if (T) section.models.push({file, prefix, inner, early, scale, only, spots: list ?? [{x, y, z, turn}]});
   }
   // One article from fittings.glb. Parts named `summer` or `winter` follow the season. `size` adds a hit volume: [width, height, depth].
   const stock = new Map();
@@ -997,12 +1189,14 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
     body: ['paint'], detail: ['paint'], sheet: ['paint'], roofside: ['paint'], leaf: ['turf'], summer: ['turf'], snow: ['snow'],
     granite: ['granite', {polish: 1}], board: ['board'], steel: ['hairline', {metal: 1}], mirror: ['paint', {metal: 1, gloss: .12, bump: 0}],
     glass: ['paint', {gloss: .22, bump: 0}], tinted: ['turf', {bump: .4}],
-    metal: ['paint', {metal: 1, gloss: .62}], brass: ['paint', {metal: 1, gloss: .42}], enamel: ['paint', {gloss: .5}], cloth: ['turf', {bump: .5}]
+    metal: ['paint', {metal: 1, gloss: .62}], brass: ['paint', {metal: 1, gloss: .42}], enamel: ['paint', {gloss: .5}], cloth: ['turf', {bump: .5}],
+    plaster: ['snow', {bump: .25}]
   };
   function materialFor(kind, painted = false) {
     const id = kind + (painted ? '+' : '');
     if (materials[id]) return materials[id];
     if (kind.endsWith('leafcard')) return materials[id] = foliageMaterial(T, {inside: kind.startsWith('in-'), tinted: kind.startsWith('green')});
+    if (kind.includes('relief')) return materials[id] = reliefMaterial(T, roomGLSL, Number(kind.replace(/\D/g, '')));
     const flat = ['glow', 'neon', 'glass', 'water', 'window', 'pane', 'in-glow', 'in-pane'].includes(kind);
     if (!flat) {
       const inside = kind.startsWith('in'), [name, options = {}] = FINISHES[kind.replace(/^in-|^inside$/, '')] || FINISHES.body;
@@ -1034,10 +1228,31 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
           diffuseColor=vec4(mix(vec3(.62,.70,.70),vec3(.86,.83,.77),kf),clamp(.055+kf*.5,0.,.6));`;
       if (kind === 'glow') color = 'diffuseColor.rgb*=mix(.70,2.6,kNight);';
       if (kind === 'neon') color = 'diffuseColor.rgb=mix(mix(vec3(.45,.48,.52),diffuseColor.rgb,.30)*.8,diffuseColor.rgb*2.2,kNight);';
+      // A room behind every landmark window: side and back walls, shelves or a picture
+      // on them and a lamp, found by following the line of sight. No extra geometry.
       if (kind === 'window') color = reflect + `
-          float kh=fract(sin(dot(floor(kL.xz*.31)+floor(kL.y*.24),vec2(12.99,78.2)))*43758.5);
-          vec3 lit=diffuseColor.rgb*mix(.30,.34+.72*step(.28,kh),kNight);
-          diffuseColor.rgb=mix(lit,ksky,clamp(mix(.44,.07,kNight)+kf*.4,0.,.9));`;
+          vec3 kt=normalize(cross(vec3(0.,1.,0.),kN)+vec3(1e-5,0.,0.));
+          float kx=dot(kP,kt),kc=floor(kx/3.4),kf0=kx-kc*3.4,ka=dot(kd,kt),ki=max(.06,-dot(kd,kN));
+          float ks=(ka>0.?3.4-kf0:kf0)/max(abs(ka),.001),kb=4.4/ki,kr1=min(ks,kb);
+          vec3 kq=kP+kd*kr1; float ku=kf0+ka*kr1,kv=fract(kq.y/3.9);
+          float kh=fract(sin(dot(vec2(kc,floor(kP.y/3.9))+floor(kN.xz*2.+.5)*7.,vec2(12.99,78.2)))*43758.5);
+          float kfar=smoothstep(60.,130.,length(kP-cameraPosition));
+          vec3 kw=kb<ks?vec3(.92,.86,.74):vec3(.70,.64,.55);
+          kw*=mix(.55,1.,smoothstep(.16,.22,kv)); // Wainscot.
+          if(kb<ks){
+            float kcase=step(.45,kh)*step(abs(ku-1.7),1.05)*step(kv,.62);
+            vec2 kg=vec2(ku*15.,kv*11.);
+            kw=mix(kw,mix(vec3(.30,.18,.10),vec3(.55,.36,.22)*(.5+fract(sin(dot(floor(kg),vec2(41.3,17.7)))*915.3)),step(.16,fract(kg.y))),kcase);
+            float kpic=step(kh,.45)*step(abs(ku-1.7),.62)*step(abs(kv-.52),.13);
+            kw=mix(kw,vec3(.34,.40,.36)+.18*sin(ku*4.+kv*9.),kpic);
+          }
+          vec3 klamp=vec3(kx-kf0+1.7,floor(kP.y/3.9)*3.9+2.75,0.);
+          vec3 kr0=vec3(kx,kP.y,0.),krd=vec3(ka,kd.y,ki); vec3 kto=vec3(klamp.xy,2.)-kr0;
+          float kmiss=length(kto-krd*max(0.,dot(kto,krd)));
+          float kon=step(.28,kh);
+          vec3 lit=diffuseColor.rgb*mix(kw*mix(.60,1.,exp(-.11*kr1)),vec3(.72),kfar)*mix(.40,.42+.95*kon,kNight);
+          lit+=vec3(1.,.84,.58)*(smoothstep(.17,.13,kmiss)*1.1+.10*exp(-kmiss*2.6))*mix(.25,kon,kNight)*(1.-kfar);
+          diffuseColor.rgb=mix(lit,ksky,clamp(mix(.40,.07,kNight)+kf*.45,0.,.9));`;
       if (kind === 'glass') color = reflect + `
           diffuseColor.rgb=mix(diffuseColor.rgb*mix(.42,.36,kNight),ksky,clamp(mix(.58,.22,kNight)+kf*.4,0.,.94));`;
       if (kind === 'pane') color = reflect + `
@@ -1127,29 +1342,34 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
         if (c.kind.endsWith('pane')) mesh.renderOrder = 2;
         block.add(mesh);
       }
-      for (const model of part.models) loadParts(model.file).then(parts => {
+      part.fetch = part.models.map(model => ({early: model.early, start: rank => loadParts(model.file, rank).then(parts => {
         for (const [name, source] of parts) {
           const [prefix, group, kind] = name.split('.');
-          if (prefix !== model.prefix) continue;
-          const mesh = new T.Mesh(source.geometry, materialFor(kind, true));
-          mesh.position.set(model.x, model.y, model.z); mesh.rotation.y = model.turn;
-          mesh.name = group === 'detail' ? 'detail' : kind; mesh.userData.within = group === 'inside' ? model.inner : 0;
-          if (kind === 'pane') mesh.renderOrder = 2;
+          if (prefix !== model.prefix || model.only && group !== model.only) continue;
+          const mesh = new T.InstancedMesh(source.geometry, materialFor(kind, true), model.spots.length);
+          model.spots.forEach(({x, y, z, turn}, k) => mesh.setMatrixAt(k, matrix.compose(v.set(x, y, z), q.setFromAxisAngle(up, turn), s3.setScalar(model.scale))));
+          mesh.computeBoundingSphere();
+          mesh.name = group === 'detail' ? 'detail' : kind; mesh.userData.within = group === 'inside' || model.only ? model.inner : 0;
+          if (kind.endsWith('pane')) mesh.renderOrder = 2;
           block.add(mesh);
         }
       }).catch(e => {
         // Without the file, plain masonry stands where the walls stop a visitor.
         console.warn('Missing model ' + model.file, e);
+        if (part.inside || !part.hits.length) return;
         const mesh = new T.InstancedMesh(geometryFor('box'), materialFor('brick', false), part.hits.length);
         part.hits.forEach(([x, y, z, w, h, d], k) => { mesh.setMatrixAt(k, matrix.makeScale(w, h, d).setPosition(x, y, z)); mesh.setColorAt(k, new T.Color(0x94503c)); });
         mesh.computeBoundingSphere(); block.add(mesh);
-      });
+      })}));
       part.batches.clear(); part.custom.length = 0; part.signs.length = 0;
     }
     // Articles are drawn from one instanced set each, refilled as the visitor moves
     // or turns. `shell1` and `shell2` are lighter copies for the middle and far distance.
     const shelves = [];
-    if (stock.size) loadParts('fittings').then(parts => {
+    const box = [1e9, -1e9, 1e9, -1e9];
+    for (const list of stock.values()) for (const p of list) { box[0] = Math.min(box[0], p.x); box[1] = Math.max(box[1], p.x); box[2] = Math.min(box[2], p.z); box[3] = Math.max(box[3], p.z); }
+    let fetched = !stock.size;
+    const fetchStock = near => loadParts('fittings', near ? 1 : 2).then(parts => {
       for (const [key, list] of stock) {
         const [name, where] = key.split('|'), meshes = [];
         for (const [full, source] of parts) {
@@ -1202,6 +1422,10 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
     const color = [new T.Color(sky[0]), new T.Color(sky[1]), new T.Color(sky[2]), new T.Color(sky[3])];
     return frame => {
       const {x, y = 0, z, time, night, winter, light} = frame;
+      if (!fetched) {
+        const away = Math.hypot(Math.max(box[0] - x, 0, x - box[1]), Math.max(box[2] - z, 0, z - box[3]));
+        if (away < 130) { fetched = true; fetchStock(away < 45); }
+      }
       restock(x, y, z, light, Boolean(winter), frame.view);
       for (const f of ticks) f(frame);
       uniforms.kNight.value = Number(night); uniforms.kWinter.value = Number(winter); uniforms.kTime.value = time;
@@ -1210,6 +1434,7 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
         const dist = Math.hypot(x - p.cx, z - p.cz);
         p.block.visible = dist < p.far * (light ? .62 : 1);
         if (!p.block.visible) continue;
+        if (p.fetch.length) p.fetch = p.fetch.filter(f => dist > f.early * (y > 30 ? 3 : 1) || (f.start(dist < 150 ? 1 : dist < 500 ? 2 : 3), false));
         const level = y >= p.low && y <= p.high;
         for (const m of p.block.children) {
           const rule = seasonal[m.name];
@@ -1227,10 +1452,10 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
 return {createKit};
 })();
 // viaduct.js
-const module6 = (() => {
+const module8 = (() => {
 // The superconducting line across the city: girders on portal frames, tied
 // arches over the canal and a depot at either end (art/viaduct.py).
-const {createKit} = module5;
+const {createKit} = module7;
 
 const DEPOT = Object.freeze({west: -15, east: 14});     // First depot cell on each side.
 
@@ -1256,7 +1481,7 @@ function buildViaduct(plan) {
 return {DEPOT, lineCell, buildViaduct};
 })();
 // infill.js
-const module7 = (() => {
+const module9 = (() => {
 // Fill the gaps between the large buildings of an ordinary block. Real Sapporo
 // blocks have a continuous street wall of narrow lots, a lane through the
 // middle, coin parking and back yards. Everything here is deterministic.
@@ -1394,15 +1619,15 @@ function exposeFronts(out) {
 return {fillBlock, exposeFronts};
 })();
 // map.js
-const module8 = (() => {
+const module10 = (() => {
 // Sapporo 2091 1:1 Human Life-Size Asymmetric Urban Masterplan
 // 1 world unit = 1.0 meter (player eye height = 1.72m).
 // Real Sapporo 1-chome pitch: ~109m plot + ~20-36m avenue -> CELL = 120m
 // Roadway = 18m (4 lanes, ±9.0m from grid line), Sidewalks = 7.5m on each side (9.0m..16.5m),
 // Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
-const {lineCell} = module6;
+const {lineCell} = module8;
 const {clamp, overlaps} = module0;
-const {fillBlock, exposeFronts} = module7;
+const {fillBlock, exposeFronts} = module9;
 
 const CELL = 120;
 const ROAD_HALF = 9.0;       // 18.0m 4-lane asphalt carriageway
@@ -1887,6 +2112,7 @@ function buildCell(i, j) {
     out.reflectW = 31;
     addTree(cx + 32, cz - 34, 1.4, false, true);
     addTree(cx + 32, cz + 34, 1.4, false, true);
+    for (const m of [-1, 1]) for (const [a, b, s] of [[-31, 13, 1.2], [-34, 27, 1.35], [-12, 41, 1.1], [8, 41.5, 1.25]]) addTree(cx + a, cz + m * b, s, true, false);
     return out;
   }
 
@@ -2413,10 +2639,11 @@ function buildCityDataTextureBuffer() {
 return {CELL, ROAD_HALF, SIDEWALK_OUTER, PLOT_HALF, HALF_GRID, MAP_SIZE, STYLE, STYLE_NAMES, ZONE, SEASONS, TIMES, PLACES, gridAddress, districtName, getCell, isWalkable, buildCityDataTextureBuffer};
 })();
 // park-red.js
-const module9 = (() => {
+const module11 = (() => {
 // Local metres. See docs/park-red.md for plan sources, constraints and departures.
 // The same layout drives hit volumes, navigation and rendering. No Three dependency
 // in the map/physics pass. A batch belongs to one block and one visibility range.
+const {pieces, LONGEST} = module6;
 function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   const PI=Math.PI, tau=2*PI, sides=[-1,1], {sin,cos}=Math;
   const stone=0xc0b6a5, iron=0x323d4b, brass=0xd6a349, red=0xb0533c, wood=0x93553b;
@@ -2433,6 +2660,10 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   }
   function put(x,y,z,w,h,d,col,kind='body',geo='box',angle=0) {
     if (!T) return;
+    if(geo==='box'&&angle===0&&(w>LONGEST||d>LONGEST)){pieces(x,y,z,w,h,d,(a,b,c,ww,hh,dd)=>one(a,b,c,ww,hh,dd,col,kind,geo,0));return;}
+    one(x,y,z,w,h,d,col,kind,geo,angle);
+  }
+  function one(x,y,z,w,h,d,col,kind,geo,angle) {
     const key=geo+'-'+kind;
     if (!chunk.batches.has(key)) chunk.batches.set(key,{geo,kind,matrix:[],colors:[]});
     const batch=chunk.batches.get(key);
@@ -2464,185 +2695,6 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
       put(x1+(x2-x1)*s,y1+(y2-y1)*s+.53,z1+(z2-z1)*s,.061,1.06,.061,iron,'detail');
     }
   }
-  district(-540,-300,'赤れんが庁舎');
-  // East and west wings step out from the recessed wall. The tiny arc above
-  // each sash is a relieving arch in masonry. The window itself is rectangular.
-  function sash(x,z,base,side,alongZ=true) {
-    if (!T) return;
-    const part=(u,v,offset,w,h,t,c,kind='detail')=>{
-      if(alongZ)put(x+offset*side,base+v,z+u,t,h,w,c,kind);
-      else put(x+u,base+v,z+offset*side,w,h,t,c,kind);
-    };
-    part(0,1.5,.02,1.86,3.18,.09,0x3a2523,'body');
-    part(0,1.5,.08,1.58,2.94,.05,windows,'light');
-    for(const u of [-.8,0,.8])part(u,1.5,.13,u===0?.055:.115,3,.12,stone);
-    for(let j=0;j<5;j++)part(0,j*.75,.135,1.68,j===2?.105:.055,.13,stone);
-    part(0,-.12,.145,2.04,.19,.42,stone,'body');
-    for(let j=-4;j<=4;j++)part(j*.215,3.29-j*j*.009,.065,.207,.29,.105,j===0?0xc27250:0x86372c);
-  }
-  function mansard(x,z,w,d,h) {
-    // Two roof slopes. Upper hip meets the flat crown at the chimney curb.
-    put(x,14.45+h/2,z,w,h,d,0x425564,'body','mansard');
-    put(x,14.33,z,w,.34,d,0x54453c);
-    put(x,14.10,z,w-.22,.16,d-.22,stone);
-    put(x,14.47+h,z,w*.55,.13,d*.55,0x617384);
-    for(const s of sides)for(const offset of [-.27,0,.27]){
-      const a=x+s*(w*.5-.47),b=z+offset*d;
-      put(a,15.65,b,1.46,2.32,1.5,0x665045);
-      put(a+s*.75,15.64,b,.1,1.48,1.14,windows,'light');
-      put(a+s*.82,15.64,b,.09,1.54,.09,stone,'detail');
-      put(a,16.9,b,1.88,.87,1.93,verdigris,'body','mansard');
-    }
-  }
-  plate(0,.08,0,25,55,0x634539);
-  addSlab(-540,-300,25,55,.08);
-  for(const s of sides) {
-    plate(s*14.95,.08,0,5.9,12,0x6d5549);
-    addSlab(x0+s*14.95,z0,5.9,12,.08);
-    // Ring walls, projecting ends, stone water table and stepped cornice.
-    for (const t of sides) {
-      for (const [xx,zz,len] of [[12.5,11.75,11.5],[15.25,22.5,10]]) {
-        solid(s*(xx-.35),7,t*zz,.7,14,len,red,'brick');
-        put(s*(xx-.25),.48,t*zz,.88,.96,len,0x978b7d);
-        put(s*xx,7,t*zz,.23,.22,len,stone);
-        for (const y of [1.62,8.25]) for (const dz of [-1,0,1]) sash(s*xx,t*zz+dz*len*.29,y,s);
-      }
-      solid(13.87*s,7,17.5*t,2.76,14,.65,red,'brick');
-      solid(15.35*s,7,6*t,5.7,14,.65,red,'brick');
-      plate(s*13.85,.08,t*22.5,2.8,10,0x634539);
-      addSlab(x0+s*13.85,z0+t*22.5,2.8,10,.08);
-      for(const n of [6.55,17.93,27.18]){
-        const xx=(n<10?12.48:15.23)*s;
-        put(xx,7,t*n,.39,14,.48,0x843832);
-        put(xx,13.45,t*n,.65,.55,.89,stone);
-      }
-    }
-    // Projected bays interrupt the long north and south walls.
-    for(const t of sides){
-      solid(t*9.7,7,s*27.15,11.1,14,.7,red,'brick');
-      for(const y of [1.62,8.25]) for(const x of [6.45,9.7,12.95])sash(t*x,s*27.5,y,s,false);
-      solid(4.15*t,7,s*28.7,.64,14,3.15,red,'brick');
-    }
-    solid(0,7,s*30.17,8.9,14,.66,red,'brick');
-    for(const y of [1.62,8.25])for(const x of [-2.6,0,2.6])sash(x,s*30.5,y,s,false);
-    mansard(0,s*22.5,31.65,10.95,5.8);
-    mansard(0,s*29,9.9,4,3);
-    for(const xx of [-8,8]){
-      put(xx,18.8,s*19.8,1.35,6,1.6,red,'brick');
-      put(xx,21.79,s*19.8,1.69,.48,1.9,stone);
-      put(xx,22.05,s*19.8,1.88,.18,2.14,iron);
-    }
-  }
-  mansard(0,0,26.05,35,4.15);
-  // Enter through the east portal, then pass below the three arches at
-  // the foot of the central flight. The collision opening is never glazed.
-  function arches(x,centres,r,spring,c) {
-    for(const z of centres)for(let i=0;i<20;i++){
-      const a=PI*(i+.5)/20;
-      const rot=T && q.setFromAxisAngle(vec.set(1,0,0),-a);
-      put(x,spring+r*sin(a),z+r*cos(a),.61,r*PI/20+.018,.32,i===10?stone:c,'body','box',rot);
-    }
-  }
-  for(const s of sides){
-    solid(17.85*s,3.38,4.35,.7,6.76,3.3,red,'brick');
-    solid(17.85*s,3.38,-4.35,.7,6.76,3.3,red,'brick');
-    put(17.85*s,10.38,0,.7,7.24,12,red,'brick');
-    for(const z of [-3.6,0,3.6])sash(18.2*s,z,8.25,s);
-    // Fill the spandrels below the string course. The radial voussoirs
-    // below overlap the infill by half a stone, hiding the stepped cut.
-    for(let i=0;i<54;i++) {
-      const z=-2.65+.1*i;
-      const bottom=3.92+Math.sqrt(Math.max(0,2.63**2-z*z));
-      put(17.85*s,(6.76+bottom)/2,z,.7,6.76-bottom,.1,red,'brick');
-    }
-    arches(18.26*s,[0],2.63,3.92,0xbf7662);
-    for (const t of sides) {
-      put(17.55*s,1.91,2.43*t,.22,3.82,.22,wood);
-      put(17.58*s,2.01,2.08*t,.15,3.66,.64,wood);
-      for(let i=0;i<3;i++)put(17.67*s,.76+i*1.19,2.08*t,.065,.91,.48,0x6c392b,'detail');
-      put(18.32*s,2.48,3.8*t,.68,.08,.09,iron);
-      put(18.59*s,2.96,3.8*t,.085,.96,.085,iron);
-      put(18.59*s,3.54,3.8*t,.34,.49,.34,windows,'light');
-      put(18.59*s,3.86,3.8*t,.47,.15,.47,iron);
-    }
-    addCol(x0+17.55*s,z0-2.08,.22,.64,0,3.84);
-    addCol(x0+17.55*s,z0+2.08,.22,.64,0,3.84);
-    for(const t of sides){
-      put(18.24*s,1.96,t*2.7,.54,3.92,.52,stone);
-      put(18.24*s,3.9,t*2.7,.7,.25,.74,stone);
-    }
-    put(18.25*s,6.85,0,.77,.42,12.57,stone);
-    mansard(15.55*s,0,6.4,12.88,5.33);
-  }
-  // Arcade and the split stair. Game lobby floor is flush to the forecourt.
-  for(const z of [-5.1,-1.7,1.7,5.1]){
-    solid(6.6,2.25,z,.46,4.5,.46,wood);
-    for(const y of [.25,3.87,4.1])put(6.6,y,z,.78,.22,.73,brass);
-  }
-  arches(6.6,[-3.4,0,3.4],1.7,4.1,wood);
-  plate(11.5,.102,0,13,3.24,0x932939);
-  function flight(lo,hi,z,w,y0,y1,n) {
-    addRamp(x0+lo,x0+hi,z0+z-w*.5,z0+z+w*.5,y0,y1,'x');
-    const d=(hi-lo)/n;
-    for(let i=0;i<n;i++) {
-      const x=lo+d*(i+.5),y=y0+(y1-y0)*(i+.5)/n;
-      put(x,y-.18,z,d+.009,.36,w,wood);
-      put(x,y+.005,z,d,.02,w-.54,0x902132);
-      put(x+(y0>y1?1:-1)*(d*.5-.02),y+.022,z,.03,.03,w-.36,brass,'detail');
-    }
-    for(const s of sides) {
-      rail(lo,y0,z+s*w*.5,hi,y1,z+s*w*.5,n*2);
-      addCol(x0+(lo+hi)/2,z0+z+s*w*.5,hi-lo,.07,Math.min(y0,y1),Math.max(y0,y1)+1);
-    }
-  }
-  flight(-1.5,5,0,3.35,3.23,.08,20);
-  plate(-3,3.23,0,3,11.8,wood);
-  addSlab(x0-3,z0,3.01,11.8,3.23);
-  addCol(x0-3,z0,3,11.8,2.96,3.23);
-  rail(-4.5,3.23,-5.9,-4.5,3.23,5.9,42);
-  addCol(x0-4.5,z0,.12,11.8,3.23,4.33);
-  for(const s of sides){
-    flight(-1.5,5,3.78*s,3.25,3.23,6.38,20);
-    plate(0,6.38,s*16.75,24.6,21.5,wood);
-    addSlab(x0,z0+s*16.75,24.6,21.5,6.38);
-    rail(-12,6.38,6*s,5,6.38,6*s,52);
-    addCol(x0-3.5,z0+6*s,17,.1,6.38,7.5);
-    for(const y of [0,6.3]) for(const dx of [-6.9,6.9]) for(const z of [9,16,23]){
-      solid(dx,y+3.2,z*s,.49,6.4,.58,wood);
-      put(dx,y+6.03,z*s,.89,.55,.94,stone);
-      put(dx,y+6.16,z*s,14,.3,.41,wood);
-    }
-  }
-  plate(8.65,6.38,0,7.3,12,wood);
-  addSlab(x0+8.65,z0,7.3,12,6.38);
-  rail(5,6.38,-1.83,5,6.38,1.83,14);
-  addCol(x0+5,z0,.12,3.66,6.38,7.55);
-  for (const s of sides) {
-    put(0,13.74,s*13.8,24.6,.36,27.6,0xb19672);
-    for(let n=1;n<=5;n++) {
-      put(0,13.37,s*n*5,24.75,.42,.38,wood);
-      put(0,12.8,s*n*5,.05,.85,.05,brass);
-      disc(0,12.27,s*n*5,.58,.26,windows,'light');
-    }
-  }
-  // Fluted octagonal lantern. Rings follow the measured eaves datum at ~25.8m.
-  for(const [y,r,h,c] of [[18.65,5.46,.55,iron],[18.91,5.45,.58,stone],[22.35,5.06,6.36,red],[25.63,5.49,.39,stone],[25.98,5.62,.35,verdigris],[32.46,1.12,1.08,brass]]) {
-    put(0,y,0,2*r,h,2*r,c,'body','eight');
-  }
-  put(0,29.09,0,10.92,6,10.92,verdigris,'body','crown');
-  for(let n=0;n<8;n++){
-    const a=n*PI/4,b=a+PI/8;
-    put(4.69*sin(a),22.45,4.69*cos(a),1.76,3.75,.11,windows,'light','box',a);
-    put(4.8*sin(a),22.45,4.8*cos(a),.11,3.78,.12,stone,'detail','box',a);
-    put(4.8*sin(a),22.45,4.8*cos(a),1.85,.15,.12,stone,'detail','box',a);
-    put(5.06*sin(b),22.38,5.06*cos(b),.32,6.2,.32,stone,'body','box',b);
-    const cap=[[5.46,26.09],[5.05,27.59],[3.82,29.39],[1.47,31.19],[.94,32.09]];
-    for(let i=1;i<cap.length;i++){
-      const [r,y]=cap[i-1],[r2,y2]=cap[i];
-      beam(r*sin(b),y,r*cos(b),r2*sin(b),y2,r2*cos(b),.18,0x2a5e55,'body');
-    }
-  }
-  put(0,35.7,0,.112,5.6,.112,stone);
   // Two asymmetrical ponds on either side of the procession, outside the
   // road crossing at -480. Move the planted edges away from the gate.
   district(-420,-300,'南池・北池');
@@ -2669,12 +2721,6 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
       put(x,.96,s*6,.33,.16,.33,windows,'light');
     }
   }
-  note('landmark.akarenga_hall','北海道庁旧本庁舎・正面玄関','北3条',-540,7,-300,36.4,14,61,
-    '東西の玄関を前庭の軸線上に置き、左右の翼部と出窓で壁面を折る。','正面の外階段は省き、車いすで入れる高さを想定して玄関を園路につないだ。地下階と展示室の区画は未収録。');
-  note('akarenga.cupola','八角塔と屋根窓','北3条',-540,25,-300,11.3,16,11.3,
-    '外周の持送りから銅板の八つの稜に続く屋根。旗竿を除く頂部は地上33m。','塔内の鉄骨・換気設備と屋根裏は非公開の外形モデル。');
-  note('akarenga.stair','三連アーチと中央階段','旧道庁',-539,3,-300,12,7,12,
-    '中央を西へ上り、踊り場で折り返し左右いずれからも上階へ。','階段はゲーム用の緩い段差判定。歴史的な階高と手すり割付は推定。');
   note('landmark.akarenga_forecourt','東門と二つの池','北3条',-420,1,-300,84,4,72,
     '北と南の池の間に直線の見通しを保つ。','既設の街路を残したため池の輪郭は短縮。水面には建物の実反射なし。');
 
@@ -2885,22 +2931,6 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   }
   if (!T) return;
   const flowTime={value:0};
-  function profile(levels,count) {
-    const p=[];
-    const v=(j,i)=>{
-      const [radius,y]=levels[j],a=(i+.5)*tau/count;
-      const r=count===4?radius*Math.SQRT2:radius;
-      return [r*sin(a),y,r*cos(a)];
-    };
-    for(let j=1;j<levels.length;j++)for(let i=0;i<count;i++){
-      const a=v(j-1,i),b=v(j-1,i+1),c=v(j,i+1),d=v(j,i);
-      p.push(...a,...b,...c,...a,...c,...d);
-    }
-    const geo=new T.BufferGeometry();
-    geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
-    geo.computeVertexNormals();
-    return geo;
-  }
   function shell(reverse) {
     const p=[];
     for (let i=-5;i<5;i++) {
@@ -2918,10 +2948,7 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   geometries.soffit=shell(true);
   geometries.box=new T.BoxGeometry();
   geometries.round=new T.CylinderGeometry(.5,.5,1,36);
-  geometries.eight=new T.CylinderGeometry(.5,.5,1,8).rotateY(PI/8);
   geometries.buds=new T.IcosahedronGeometry(.5,0);
-  geometries.mansard=profile([[.5,-.5],[.436,.23],[.275,.5]],4);
-  geometries.crown=profile([[.5,-.5],[.462,-.25],[.35,.05],[.135,.35],[.086,.5]],8);
   function surface(kind){
     if(materials[kind])return materials[kind];
     const fx=['pond','flow','jet','light'].includes(kind);
@@ -2983,7 +3010,7 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
     flowTime.value=time;
     for(const p of sections){
       const dist=Math.hypot(x-p.x,z-p.z);
-      p.block.visible=dist<(p.x===-540?970:480);
+      p.block.visible=dist<480;
       if(!p.block.visible)continue;
       for(const m of p.block.children) {
         switch(m.name){
@@ -2999,8 +3026,373 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
 
 return {buildParkRed};
 })();
+// shops.js
+const module12 = (() => {
+// Walk-in shop units for the station and its building. Every unit has a shell,
+// a frontage, a ceiling with real fittings and stock laid out on walkable
+// aisles. The tenants are invented; the furniture sizes are not.
+const SIZE = {
+  gondola: [1.85, 1.5, .95], wallshelf: [2.44, 2.3, .45], chiller: [2.42, 2.05, .86], till: [2.06, .96, .78], table_round: [.62, .73, .62],
+  table_long: [1.8, .74, .72], sofa: [1.95, .8, .85], bench: [2.1, .72, 1.02], rail: [1.55, 1.5, .55], rail_coats: [1.82, 2, .42], torso: [.42, 1.6, .42],
+  stack_table: [1.62, 1.1, .92], shoe_wall: [2.02, 2.1, .34], bag_shelf: [2.02, 2.1, .38], bookcase: [1.82, 2.15, .33], booktable: [1.8, .9, 1], cosmetic: [1.64, 1.1, .64],
+  breads: [2, 1.1, .76], cakecase: [1.8, 1.2, .72], ramen_counter: [3, 1.1, .62], kitchen: [3, 2.4, .8], booth: [2.1, 1, 1.15], cone_sign: [.6, 1, .5], flowers: [2.1, .9, .85],
+  planter: [1.22, 1.3, .48], tree_pot: [1, 3, 1], bins: [1.46, 1, .5], totem: [.88, 1.95, .38], locker: [1.05, 1.95, .6], vending: [1, 1.85, .76], atm: [1, 1.65, .7]
+};
+const HALF = Math.PI / 2;
+
+/** Furniture placed with its real footprint as hit volume. */
+const place = (kit, name, x, y, z, turn = 0, options = {}) => kit.prop(name, x, y, z, turn, {size: SIZE[name], ...options});
+
+const GOTHIC = '"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif', MINCHO = '"Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif';
+/** Shop lettering. `look`: 0 Japanese first, 1 Latin first, 2 one centred line. */
+function wordmark(ja, en, bg, fg, look = 0, serif = false) {
+  const css = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c, family = serif ? MINCHO : GOTHIC;
+  const draw = (g, w, h) => {
+    g.fillStyle = css(bg); g.fillRect(0, 0, w, h); g.fillStyle = css(fg); g.textBaseline = 'middle'; g.textAlign = 'center';
+    const fit = (text, px, weight, room, spacing = 0) => {
+      g.letterSpacing = spacing * px + 'px'; g.font = `${weight} ${px}px ${family}`;
+      const size = g.measureText(text).width;
+      if (size > room) { px *= room / size; g.letterSpacing = spacing * px + 'px'; g.font = `${weight} ${px}px ${family}`; }
+      return Math.min(size, room);
+    };
+    if (look === 2) { fit(ja, h * .56, serif ? 600 : 700, w * .86, .12); g.fillText(ja, w / 2, h * .53); return; }
+    const [big, small] = look === 1 ? [en, ja] : [ja, en];
+    if (w / h > 5.4) {
+      const a = fit(big, h * .56, serif ? 600 : 700, w * .52, look === 1 ? .10 : .06); g.fillText(big, w * .5 - w * .10, h * .53);
+      fit(small, h * .24, 500, w * .20, .06); g.textAlign = 'left'; g.fillText(small, w * .5 - w * .10 + a / 2 + h * .35, h * .56);
+    } else {
+      fit(big, h * .46, serif ? 600 : 700, w * .86, look === 1 ? .10 : .06); g.fillText(big, w / 2, h * .42);
+      fit(small, h * .17, 500, w * .8, .10); g.fillText(small, w / 2, h * .79);
+    }
+  };
+  draw.key = ['mark', ja, en, css(bg), css(fg), look, serif].join('|');
+  return draw;
+}
+
+// A poster: a colour field, one strong shape and two lines of type.
+function poster(ja, en, a, b, form = 0) {
+  const css = c => '#' + c.toString(16).padStart(6, '0');
+  const draw = (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, css(a)); sky.addColorStop(1, css(b)); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+    g.save(); g.globalAlpha = .9;
+    if (form === 0) for (let k = 0; k < 4; k++) { g.fillStyle = ['#f3f1ea', '#c9d6dc', '#8ea5b3', '#3c5260'][k]; g.beginPath(); g.moveTo(0, h * (.52 + k * .10)); for (let q = 0; q <= 12; q++) g.lineTo(w * q / 12, h * (.46 + k * .11 + .05 * Math.sin(q * 1.9 + k * 2.3) + .03 * Math.sin(q * 4.1 + k))); g.lineTo(w, h); g.lineTo(0, h); g.fill(); }
+    if (form === 1) for (let k = 0; k < 9; k++) { g.fillStyle = k % 2 ? 'rgba(255,248,232,.85)' : 'rgba(40,46,52,.55)'; g.beginPath(); g.ellipse(w * (.2 + .3 * (k % 3)), h * (.34 + .16 * Math.floor(k / 3)), w * .12, w * .12, 0, 0, 7); g.fill(); }
+    if (form === 2) { g.fillStyle = '#f7f0e2'; g.beginPath(); g.ellipse(w * .5, h * .50, w * .34, w * .34, 0, 0, 7); g.fill(); g.fillStyle = css(a); g.beginPath(); g.ellipse(w * .5, h * .50, w * .25, w * .25, 0, 0, 7); g.fill(); }
+    g.restore(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = `700 ${w * .115}px ${GOTHIC}`; g.fillText(ja, w * .08, h * .13, w * .84); g.font = `500 ${w * .055}px ${GOTHIC}`; g.fillText(en, w * .08, h * .185, w * .84);
+    g.fillRect(w * .08, h * .93, w * .84, 1.5);
+  };
+  draw.key = ['poster', ja, en, a, b, form].join('|');
+  return draw;
+}
+
+const WOOD = ['in-plank', 0xb98a5a], DARK = ['in-plank', 0x6e4c34], TILE = ['in-granite', 0xcfcac2], PALE = ['in-granite', 0xe2dfd8], CONCRETE = ['in-panel', 0x9d9b96], RUG = ['in-cloth', 0x7b7f80];
+const TYPES = {
+  fashion: {floor: WOOD, wall: 0xeae6de, front: 'glass'}, outdoor: {floor: CONCRETE, wall: 0x8f8a7e, front: 'open', dark: true}, shoes: {floor: RUG, wall: 0xe6e0d6, front: 'open'},
+  bags: {floor: PALE, wall: 0xded5c8, front: 'glass'}, cosmetic: {floor: PALE, wall: 0xf1ebe6, front: 'open'}, books: {floor: WOOD, wall: 0xe9e3d6, front: 'open'},
+  goods: {floor: WOOD, wall: 0xeae5da, front: 'open'}, market: {floor: PALE, wall: 0xeeece6, front: 'open'}, gift: {floor: TILE, wall: 0xece4d4, front: 'open'},
+  bakery: {floor: DARK, wall: 0xe6d9c4, front: 'glass'}, sweets: {floor: PALE, wall: 0xefe7dc, front: 'open'}, cafe: {floor: DARK, wall: 0xd9cdbb, front: 'open', dark: true},
+  noodles: {floor: DARK, wall: 0xcdb893, front: 'glass', dark: true}, dining: {floor: DARK, wall: 0xd6c4a6, front: 'glass', dark: true}, flowers: {floor: CONCRETE, wall: 0xdfe0d8, front: 'open'}
+};
+
+/** x, z: centre of the frontage; turn: the way it faces. Depth runs behind it. */
+function shop(kit, {x, z, y = 0, turn = 0, w, d, h = 3.4, type, ja, en = '', bg = 0x2b3036, fg = 0xf6f1e6, skin = 'in-enamel', tone, look = 0, serif = false, id, area, open = true}) {
+  const {put, hit, sign} = kit, c = Math.cos(turn), s = Math.sin(turn), side = Math.abs(s) > .7, {floor, wall, front, dark} = TYPES[type];
+  const at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
+  const B = (u, yy, v, ww, hh, dd, col, kind = 'in-body', geo = 'box') => { const [a, b] = at(u, v); put(a, y + yy, b, ww, hh, dd, col, kind, geo, turn); };
+  const H = (u, yy, v, ww, hh, dd) => { const [a, b] = at(u, v); hit(a, y + yy, b, side ? dd : ww, hh, side ? ww : dd); };
+  const P = (name, u, v, t = 0, o) => { const [a, b] = at(u, v); place(kit, name, a, y + .012, b, turn + t, o); };
+  const light = (name, u, yy, v) => { const [a, b] = at(u, v); kit.prop(name, a, y + yy, b, turn); };
+  const S = (u, yy, v, ww, hh, draw, t = 0, o) => { const [a, b] = at(u, v); sign(a, y + yy, b, ww, hh, turn + t, draw, o); };
+  const W = w / 2, seed = (Math.abs(Math.round(x * 7 + z * 13)) + ja.length) % 97, mark = wordmark(ja, en, bg, fg, look, serif), roof = Math.min(3.05, h - .3);
+  const facing = tone ?? bg;
+
+  // Shell: party walls, back wall, floor finish and a lowered ceiling.
+  B(0, .006, -d / 2, w - .02, .012, d, floor[1], floor[0]);
+  B(0, .008, 0, w, .016, .09, 0xffffff, 'in-steel');
+  for (const m of [-1, 1]) { B(m * (W - .05), h / 2, -d / 2, .10, h, d, wall); H(m * (W - .05), h / 2, -d / 2, .10, h, d); B(m * (W - .11), .06, -d / 2, .02, .12, d, 0x3a3d40, 'in-body'); }
+  B(0, h / 2, -d + .05, w, h, .10, wall); H(0, h / 2, -d + .05, w, h, .12);
+  B(0, roof + .03, -d / 2, w - .2, .06, d - .1, dark ? 0x3a3835 : 0xf0eee9, dark ? 'in-body' : 'in-board');
+  if (dark) for (let v = -1.2; v > -d + .6; v -= 1.2) B(0, roof - .06, v, w - .2, .10, .06, 0x5a4634, 'in-plank');
+  B(0, roof - .012, -d + .30, w - 1, .02, .05, 0xfff0d6, 'in-glow');
+  const nu = Math.max(1, Math.round((w - 1.6) / 2.4)), nv = Math.max(1, Math.round((d - 1.6) / 2.4));
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) light('downlight', (i - (nu - 1) / 2) * (w - 1.4) / nu, roof, -.9 - (j + .5) * (d - 1.6) / nv);
+
+  // Frontage: end piers, a fascia with the name, a lit soffit and one blade sign.
+  const lintel = 2.62;
+  for (const m of [-1, 1]) { B(m * (W - .21), h / 2, -.08, .42, h, .30, facing, skin); H(m * (W - .21), h / 2, -.08, .42, h, .30); B(m * (W - .21), .07, .078, .44, .14, .02, 0x2b2d30, 'in-steel'); }
+  B(0, (lintel + h) / 2, -.06, w, h - lintel, .34, facing, skin);
+  B(0, lintel - .012, -.06, w - .9, .024, .10, 0xfff0d6, 'in-glow');
+  const wide = Math.min(w - 1, Math.max(2.6, Math.min(5.6, (h - lintel) * .72 * 6.2)));
+  S(0, (lintel + h) / 2, .118, wide, (h - lintel) * .78, mark, 0, {bright: 1.25});
+  const bladeU = (seed % 2 ? 1 : -1) * (W - .21), blade = wordmark(ja.length > 5 ? ja.slice(0, 4) : ja, en, bg, fg, 0, serif);
+  B(bladeU, 2.36, .42, .07, .52, .62, 0x26292d, 'in-enamel'); B(bladeU, 2.36, .12, .03, .04, .10, 0x26292d, 'in-metal');
+  for (const m of [-1, 1]) S(bladeU + m * .037, 2.36, .42, .58, .48, blade, m * HALF, {bright: 1.25});
+  if (!open) {
+    // Between tenants: a painted hoarding with an opening notice.
+    B(0, 1.31, -.02, w - .84, 2.62, .06, 0xe9e6de, 'in-enamel'); H(0, 1.31, -.02, w - .84, 2.62, .10);
+    for (let u = -W + 1.6; u < W - .6; u += 1.2) B(u, 1.31, .014, .012, 2.62, .006, 0xb8b4aa, 'in-body');
+    S(0, 1.5, .02, 2.4, .8, wordmark('開店準備中', 'Opening soon', 0xe9e6de, 0x3a3f44));
+    return;
+  }
+  const door = Math.min(3, w * .42);
+  if (front === 'glass') for (const m of [-1, 1]) {
+    const len = W - .42 - door / 2, u = m * (door / 2 + len / 2);
+    B(u, lintel / 2, -.06, len, lintel, .012, 0xffffff, 'in-pane'); H(u, lintel / 2, -.06, len, lintel, .10);
+    for (const e of [-1, 0, 1]) B(u + e * (len / 2 - .02), lintel / 2, -.06, .04, lintel, .07, 0x2b2d30, 'in-metal');
+    B(u, .05, -.06, len, .10, .08, 0x2b2d30, 'in-metal'); B(u, 2.12, -.06, len, .03, .06, 0x2b2d30, 'in-metal');
+  }
+
+  // Merchandising. Runs along the walls first, then free-standing pieces with
+  // at least 1.4 m between them.
+  const run = (name, kinds, from = -1.0, to = -d + .5) => {
+    const [pw, , pd] = SIZE[name];
+    for (const m of kinds) for (let v = from - pw / 2, k = 0; v - pw / 2 > to; v -= pw + .02, k++) P(name, m * (W - .12 - pd / 2), v, m < 0 ? HALF : -HALF);
+    return pd + .12;
+  };
+  const back = (name, inset = .12, skip = 0) => {
+    const [pw, , pd] = SIZE[name], room = w - .24 - 2 * inset, n = Math.max(1, Math.floor((room + .02) / (pw + .02)));
+    for (let k = 0; k < n - skip; k++) P(name, (k - (n - 1) / 2) * (pw + .02), -d + .12 + pd / 2);
+    return pd + .12;
+  };
+  const grid = (name, half, v0, v1, {gap = 1.5, turn: t = 0, each} = {}) => {
+    let [pw, , pd] = SIZE[name]; if (Math.abs(Math.sin(t)) > .7) [pw, pd] = [pd, pw];
+    const nx = Math.floor((2 * half + gap) / (pw + gap)), nz = Math.floor((v0 - v1 + gap) / (pd + gap));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const u = nx === 1 ? 0 : -half + pw / 2 + i * (2 * half - pw) / (nx - 1), v = nz === 1 ? (v0 + v1) / 2 : v0 - pd / 2 - j * (v0 - v1 - pd) / (nz - 1);
+      if (each) each(u, v, i, j); else P(name, u, v, t);
+    }
+  };
+  const chairs = (u, v, n, kind, r = .62) => { for (let k = 0; k < n; k++) { const a = Math.PI * 2 * k / n + (seed % 5) * .2, [px, pz] = at(u + Math.sin(a) * r, v + Math.cos(a) * r); kit.prop(kind, px, y + .012, pz, turn + a); } };
+  const feature = (kind, col) => B(0, 1.55, -d + .112, w - 2.2, 2.3, .03, col, kind);
+  const logo = yy => S(0, yy, -d + .14, Math.min(3, w * .4), .55, wordmark(ja, en, bg, fg, look, serif), 0, {bright: 1.1});
+
+  if (type === 'fashion' || type === 'outdoor') {
+    const e = run('rail_coats', [-1, 1], -1.4); feature(type === 'outdoor' ? 'in-plank' : 'in-scratch', type === 'outdoor' ? 0x8a6a4a : 0xd9d2c6); logo(2.3);
+    P('till', W * .30, -d + 1.5); kit.prop('torso', ...[at(-W + .95, -.75)].flatMap(([a, b]) => [a, y, b]), turn + .3); kit.prop('torso', ...[at(-W + 1.7, -.95)].flatMap(([a, b]) => [a, y, b]), turn - .2);
+    let k = 0; grid('stack_table', W - e - 1.4, -2.0, -d + 3.0, {gap: 1.7, each: (u, v) => P(k++ % 2 ? 'rail' : 'stack_table', u, v, k % 2 ? 0 : 0)});
+  } else if (type === 'shoes') {
+    const e = run('shoe_wall', [-1, 1], -.7); back('shoe_wall', .5); grid('bench', W - e - 1.5, -2.2, -d + 3.2, {gap: 1.9}); P('till', W - 2.6, -d + 1.6);
+  } else if (type === 'bags') {
+    const e = run('bag_shelf', [-1, 1], -1.2); feature('in-cloth', 0xb9a790); logo(2.3); P('till', 0, -d + 1.4); grid('stack_table', W - e - 1.4, -2.0, -d + 3.0, {gap: 1.7});
+  } else if (type === 'cosmetic') {
+    const e = run('wallshelf', [-1, 1], -.8); back('wallshelf', .5); grid('cosmetic', W - e - 1.4, -1.2, -d + 2.2, {gap: 1.5}); P('till', 0, -d + 1.7);
+  } else if (type === 'books') {
+    const e = run('bookcase', [-1, 1], -.6); back('bookcase', .4); let k = 0;
+    grid('booktable', W - e - 1.4, -1.2, -d + 2.6, {gap: 1.5, each: (u, v) => { if (k++ % 3 === 2) { for (const m of [-1, 1]) P('bookcase', u, v + m * .17, m < 0 ? Math.PI : 0); } else P('booktable', u, v); }});
+    P('till', -W + 2.2, -1.5, HALF);
+  } else if (type === 'goods') {
+    const e = run('wallshelf', [-1, 1], -.8); back('wallshelf', .5); let k = 0;
+    grid('stack_table', W - e - 1.4, -1.3, -d + 2.4, {gap: 1.5, each: (u, v) => P(['cosmetic', 'stack_table', 'gondola'][k++ % 3], u, v)}); P('till', W - 2.1, -1.4, -HALF);
+  } else if (type === 'market' || type === 'gift') {
+    const e = run(type === 'market' ? 'chiller' : 'wallshelf', [-1, 1], -1.2); back(type === 'market' ? 'chiller' : 'wallshelf', .7);
+    grid('gondola', W - e - 1.4, -3.9, -d + 2.6, {gap: 1.5, turn: d > 9 ? HALF : 0}); P('till', -W * .36, -1.5); if (w > 9) P('till', W * .36, -1.5);
+  } else if (type === 'bakery') {
+    feature('in-brick', 0xa8714f); logo(2.35); back('wallshelf', .5); P('cakecase', W * .36, -d + 2.1); P('till', W * .36 - 1.95, -d + 2.1); grid('breads', W - 1.5, -2.5, -d + 3.7, {gap: 1.4});
+  } else if (type === 'sweets') {
+    back('wallshelf', .4); const n = Math.floor((w - 2.2) / 1.84); for (let k = 0; k < n; k++) P(k === n - 1 ? 'till' : 'cakecase', (k - (n - 1) / 2) * 1.92, -1.0); logo(2.6);
+  } else if (type === 'cafe') {
+    feature('in-plank', 0x8a6544); logo(2.4); P('cakecase', -W * .3, -d + 1.9); P('till', -W * .3 + 1.95, -d + 1.9); back('wallshelf', .8, 1);
+    let k = 0; grid('table_round', W - 1.1, -1.0, -d + 3.6, {gap: 1.75, each: (u, v) => { P('table_round', u, v); chairs(u, v, 2, 'chair_oak'); if (k++ % 2 === 0) light('pendant', u, roof, v); }});
+    const [a, b] = at(W - .7, .55); kit.prop('cone_sign', a, y, b, turn, {size: SIZE.cone_sign}); S(W - .7, .62, .73, .46, .78, wordmark('本日の珈琲', 'TODAY', 0x232a27, 0xefe8d8, 0), 0);
+  } else if (type === 'noodles') {
+    const n = Math.floor((w - 1.4) / 3);
+    for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * 3; P('ramen_counter', u, -d + 2.7); P('kitchen', u, -d + .60); for (let q = 0; q < 4; q++) { const [a, b] = at(u - 1.12 + q * .75, -d + 3.35); kit.prop('stool', a, y + .012, b); } light('pendant', u, roof + .1, -d + 2.75); }
+    grid('booth', W - .7, -2.4, -d + 4.7, {gap: 1.4, each: (u, v) => { P('booth', u, v); light('pendant', u, roof, v); }});
+    const [a, b] = at(0, .10); kit.prop('noren', a, y + .34, b, turn, {tint: bg});
+  } else if (type === 'dining') {
+    feature('in-plank', 0x7a5a3e); logo(2.4); P('till', W - 2, -1.5, -HALF); let k = 0;
+    grid('booth', W - .5, -3.0, -d + .7, {gap: 1.35, each: (u, v) => { P('booth', u, v); if (k++ % 2 === 0) light('pendant', u, roof, v); }});
+  } else if (type === 'flowers') {
+    back('flowers', .4); run('flowers', [-1, 1], -1.2); P('till', 0, -d + 2.4);
+  }
+  if (id) kit.describe(id, ja + (en ? '（' + en + '）' : ''), area, ...[at(0, -d / 2)].flatMap(([a, b]) => [a, y + h / 2, b]), side ? d : w, h, side ? w : d,
+    '間口' + w.toFixed(1) + 'm、奥行' + d.toFixed(1) + (type === 'sweets' ? 'mの対面カウンターの店。通路から買う。' : 'mの店。通路から中へ入り、什器の間を歩ける。'), '架空の店。買い物や店員との会話はできない。');
+}
+
+return {place, wordmark, poster, shop};
+})();
+// akarenga.js
+const module13 = (() => {
+// The former Hokkaido government office. Masonry, stairs and furniture come from
+// Blender (art/akarenga.py); this file holds what the visitor touches: walls with
+// their doorways, floors, flights, and the lettering of the exhibition.
+const {createKit} = module7;
+const {place: furnish, wordmark} = module12;
+
+const HALF = Math.PI / 2, F1 = .08, MID = 3.23, F2 = 6.38, T = .7;
+const FLOOR = 0x7c5234, STONE = 0xb9ae9b;
+// The plan of art/akarenga.py: x north, y west. In the game that is -z and -x.
+const SIDE = [[-6, -18.2], [6, -18.2], [6, -12.5], [17.5, -12.5], [17.5, -15.25], [27.5, -15.25], [27.5, -4], [30.5, -4], [30.5, 4], [27.5, 4], [27.5, 15.25], [17.5, 15.25], [17.5, 12.5], [6, 12.5]];
+const PLAN = [...SIDE, ...SIDE.map(([x, y]) => [-x, -y])];
+const MINCHO = '"Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif';
+
+/** Exhibition panel: a heading, a rule and short lines on cream stock. */
+function panel(title, latin, lines, ink = '#2c2620', stock = '#efe6d1') {
+  const draw = (g, w, h) => {
+    g.fillStyle = stock; g.fillRect(0, 0, w, h); g.fillStyle = '#8f2f28'; g.fillRect(w * .07, h * .10, w * .012, h * .17);
+    g.fillStyle = ink; g.textBaseline = 'middle'; g.textAlign = 'left';
+    g.font = `600 ${h * .115}px ${MINCHO}`; g.fillText(title, w * .11, h * .145, w * .82);
+    g.font = `500 ${h * .052}px ${MINCHO}`; g.fillText(latin, w * .11, h * .245, w * .82);
+    g.fillRect(w * .07, h * .315, w * .86, Math.max(1, h * .004));
+    g.font = `500 ${h * .064}px ${MINCHO}`;
+    lines.forEach((line, k) => g.fillText(line, w * .07, h * (.40 + k * .105), w * .86));
+  };
+  draw.key = 'panel|' + title;
+  return draw;
+}
+/** Framed pictures: two survey sheets, an elevation and a view of the front. */
+function picture(kind) {
+  const draw = (g, w, h) => {
+    g.fillStyle = '#e8dcc0'; g.fillRect(0, 0, w, h); g.save(); g.translate(w * .05, h * .06); g.scale(w * .9 / 130, h * .88 / 88);
+    g.strokeStyle = '#3b3127'; g.fillStyle = '#3b3127'; g.lineWidth = .5; g.strokeRect(0, 0, 130, 88);
+    if (kind === 'grid') {
+      // The city plan: Odori across the middle, the Sosei canal on the right.
+      for (let i = 0; i < 11; i++) for (let j = 0; j < 7; j++) if (j !== 3) { g.fillStyle = (i * 7 + j * 5) % 6 ? '#d6c49c' : '#c79a74'; g.fillRect(6 + i * 11, 5 + j * 11.4, 9.4, 9.8); g.strokeRect(6 + i * 11, 5 + j * 11.4, 9.4, 9.8); }
+      g.fillStyle = '#9fb08a'; g.fillRect(6, 40.4, 119, 7.8); g.strokeStyle = '#4f7c93'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(93.4, 1); g.lineTo(93.4, 87); g.stroke();
+      g.fillStyle = '#8f2f28'; g.fillRect(30, 19, 5.5, 7);
+    } else if (kind === 'land') {
+      // Contours of Moiwa and the Toyohira fan.
+      g.lineWidth = .4;
+      for (let k = 0; k < 15; k++) { g.beginPath(); for (let a = 0; a <= 40; a++) { const t = a * Math.PI / 20, r = 5 + k * 3.7 + 1.9 * Math.sin(3 * t + k * .5) + 1.2 * Math.sin(5 * t); g.lineTo(38 + r * 1.15 * Math.cos(t), 48 + r * .72 * Math.sin(t)); } g.stroke(); }
+      g.strokeStyle = '#4f7c93'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(84, 87); g.bezierCurveTo(88, 60, 104, 48, 100, 30); g.bezierCurveTo(98, 18, 112, 10, 118, 1); g.stroke();
+    } else {
+      const view = kind === 'view';
+      if (view) { const s = g.createLinearGradient(0, 0, 0, 88); s.addColorStop(0, '#7fa3bd'); s.addColorStop(.7, '#e6d9bd'); g.fillStyle = s; g.fillRect(.5, .5, 129, 87); g.fillStyle = '#76875a'; g.fillRect(.5, 74, 129, 13.5); }
+      const wall = view ? '#9b4b39' : '#e8dcc0', roof = view ? '#4a5a66' : '#d8c9a8';
+      const box = (x, y, a, b, c) => { g.fillStyle = c; g.fillRect(x, y, a, b); g.strokeRect(x, y, a, b); };
+      const poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); g.stroke(); };
+      box(21, 48, 88, 26, wall); box(16, 46, 20, 28, wall); box(94, 46, 20, 28, wall);
+      poly(roof, [36, 48], [39, 41], [91, 41], [94, 48]); poly(roof, [14, 46], [18, 36], [34, 36], [38, 46]); poly(roof, [92, 46], [96, 36], [112, 36], [116, 46]);
+      box(57.5, 26, 15, 16, wall); poly(view ? '#58806f' : roof, [56, 26], [57, 22], [62, 15], [68, 15], [73, 22], [74, 26]); g.beginPath(); g.moveTo(65, 15); g.lineTo(65, 4); g.stroke();
+      box(53, 46, 24, 28, wall); poly(wall, [52, 46], [65, 38], [78, 46]);
+      const hole = view ? '#f0dcae' : '#7c6b54';
+      for (const y of [52, 63]) for (const x of [19, 25, 31, 40, 46, 82, 88, 97, 103, 109]) box(x - 1, y, 2.6, 6.5, hole);
+      for (const x of [58, 63.7, 69.4]) box(x, 51, 2.8, 7, hole);
+      g.fillStyle = '#4a2f22'; g.beginPath(); g.arc(65, 67, 4, Math.PI, 0); g.lineTo(69, 74); g.lineTo(61, 74); g.fill();
+    }
+    g.restore();
+  };
+  draw.key = 'picture|' + kind;
+  return draw;
+}
+
+function buildAkarenga(plan) {
+  const kit = createKit(plan), {place, model, hit, put, floor, sign, lamp, bench, describe, finish} = kit, X = -540, Z = -300;
+  place(X, Z, 'Aka-renga', {near: 170, far: 980});
+  model('heritage/akarenga', 'akarenga', {turn: HALF});
+  // Outer walls, each inside its edge of the plan, open only at the two portals.
+  const wall = (x, y, w, d, z0, z1) => hit(-y, (z0 + z1) / 2, -x, d, z1 - z0, w);
+  PLAN.forEach(([x0, y0], k) => {
+    const [x1, y1] = PLAN[(k + 1) % PLAN.length], s = Math.hypot(x1 - x0, y1 - y0), nx = -(y1 - y0) / s, ny = (x1 - x0) / s;
+    const cx = (x0 + x1) / 2 + nx * T / 2, cy = (y0 + y1) / 2 + ny * T / 2;
+    if (!x0 || x0 !== -x1) { wall(cx, cy, Math.abs(x1 - x0) || T, Math.abs(y1 - y0) || T, 0, 14); return; }
+    for (const m of [-1, 1]) {
+      wall(m * 4.15, cy, 3.7, T, 0, 14); wall(m * 2.24, y0 < 0 ? -16.95 : 16.95, .14, 1.7, 0, 3);
+      wall(m * 2.82, y0 + (y0 < 0 ? -.2 : .2), .66, .56, 0, 3.4);
+    }
+    wall(0, cy, 4.7, T, 5.5, 14);
+  });
+  for (const m of [-1, 1]) {
+    // Lamps, benches and clipped yews before both fronts.
+    for (const x of [24, 34]) lamp(x, 0, m * 6.2, 3.9);
+    bench(20.4, 0, m * 9.4, HALF); bench(-20.4, 0, m * 9.4, -HALF);
+    for (let k = 0; k < 4; k++) { put(13.9, .5, m * (7.6 + k * 2.5), 1.3, 1, 2.1, 0x33473a, 'leaf', 'rock'); put(16.6, .5, m * (19 + k * 2.4), 1.3, 1, 2.1, 0x33473a, 'leaf', 'rock'); }
+  }
+  sign(18.92, 6.77, 0, 3.4, .30, HALF, wordmark('北海道庁旧本庁舎', 'FORMER HOKKAIDO GOVERNMENT OFFICE', 0xc8bda8, 0x2d2a24, 0, true), {bright: .9, near: 160});
+
+  // -- Inside ------------------------------------------------------------------
+  place(X, Z, 'Aka-renga hall', {near: 40, far: 62, low: -2, high: 13, rooms: 62, inside: true});
+  model('heritage/akarenga-hall', 'akarenga', {turn: HALF, inner: 60, early: 110});
+  model('heritage/akarenga', 'akarenga', {turn: HALF, y: F1 + .83, z: -22.4, scale: 1 / 27, inner: 26, only: 'shell'});
+  // Blender's x and y to the hall: the same lustre and table many times over.
+  const at = (x, y, z, turn = 0) => ({x: -y, y: z, z: -x, turn: HALF + turn});
+  const lustres = [], tables = [];
+  for (const s of [-1, 1]) for (const z of [5.78, 11.7]) for (const [x, y] of [[9.1, 0], [15, 0], [9.1, -7.6], [15, -7.6], [9.1, 7.6], [15, 7.6], [22.4, -9.7], [22.4, 0], [22.4, 9.7]]) lustres.push(at(s * x, y, z));
+  for (const y of [-10, -5, 5, 10]) tables.push(at(-22.4, y, F1));
+  for (const y of [-3.45, 3.45]) tables.push(at(-14, y, F1, HALF), at(14, y, F2, HALF));
+  model('heritage/akarenga-hall', 'lustre', {list: lustres, inner: 45, early: 110});
+  model('heritage/akarenga-hall', 'library', {list: tables, inner: 45, early: 110});
+  const slab = (x0, x1, y0, y1, z, col, kind) => floor(-(y0 + y1) / 2, z, -(x0 + x1) / 2, y1 - y0, x1 - x0, col, kind, .10);
+  slab(-6, 6, -18.2, 18.2, F1, 0x9d8f7a, 'in-paver');
+  slab(-5.5, 5.5, -17.5, -5.0, F2, FLOOR, 'in-plank');
+  kit.addSlab(X - 3, Z, 3.04, 10.98, MID);
+  for (const s of [-1, 1]) {
+    const across = (a, b) => s > 0 ? [a, b] : [-b, -a];
+    for (const z of [F1, F2]) {
+      slab(...across(6, 17.6), -11.8, 11.8, z, FLOOR, 'in-plank'); slab(...across(17.6, 26.85), -14.6, 14.6, z, FLOOR, 'in-plank'); slab(...across(26.85, 29.85), -3.35, 3.35, z, FLOOR, 'in-plank');
+      // Columns, chimneypieces and the four arches of the stair hall.
+      for (const y of [-6.9, 0, 6.9]) wall(s * 11.9, y, .5, .5, z, z + 5);
+      let edge = -11.9;
+      for (const [c, w] of [[-7.4, 2.3], [0, 3.4], [7.4, 2.3], [13.05, 2.3]]) { wall(s * 17.8, (edge + c - w / 2) / 2, .4, c - w / 2 - edge, z, z + 5.4); edge = c + w / 2; }
+      for (const y of [-5.9, 5.9]) wall(s * 6.2, y, .7, 1.9, z, z + 3);
+    }
+    const pier = (a, b, z0, z1) => wall(s * 5.75, (a + b) / 2, .5, b - a, z0, z1);
+    let from = -11.8;
+    for (const [c, w, h] of [[-8.85, 3.3, 4.35], [-2.95, 3.3, 4.35], [2.95, 2.1, 2.55], [8.85, 3.3, 4.35]]) { pier(from, c - w / 2, F1, 6.3); pier(c - w / 2, c + w / 2, F1 + h, 6.3); from = c + w / 2; }
+    pier(from, 11.8, F1, 6.3); pier(-11.8, -10.55, F2, 11.9); pier(-7.15, 11.8, F2, F2 + 1.1);
+    for (const [a, b] of [[-7.15, -4.65], [-1.25, 1.25], [4.65, 7.15], [10.55, 11.8]]) pier(a, b, F2 + 1.1, 11.9);
+    wall(s * 1.75, -6.6, .75, 1.25, F1, 6.0); wall(s * 5.2, -6.6, .7, 1.25, F1, 6.0);
+    // Return flights and their balustrades.
+    kit.addRamp(X - 1.5, X + 5, Z + s * 3.78 - 1.625, Z + s * 3.78 + 1.625, MID, F2, 'x');
+    for (let k = 0; k < 5; k++) {
+      const x = 5 - 1.3 * (k + .5);
+      const low = F1 + (MID - F1) * k / 5, high = MID + (F2 - MID) * (4 - k) / 5;
+      hit(x, (low + 1.05) / 2, s * 1.72, 1.3, low + 1.05, .10);
+      hit(x, high + .45, s * 2.12, 1.3, 1.2, .10);
+    }
+    for (const [x, y] of [[5.12, F1], [-1.42, MID]]) hit(x, y + .6, s * (y === F1 ? 1.72 : 2.12), .3, 1.2, .3);
+    // Lower balusters under the landing, cases, tables and the model on its plinth.
+    for (const z of [1.9, 5.1]) hit(-4.25, 1.5, s * z, .45, 2.9, .45);
+  }
+  kit.addRamp(X - 1.5, X + 5, Z - 1.675, Z + 1.675, MID, F1, 'x');
+  hit(-1.48, 1.45, 0, .10, 2.8, 3.3);
+  hit(-4.47, MID + .55, 0, .12, 1.1, 10.9); hit(5.05, F2 + .55, 0, .14, 1.1, 4.3);
+  for (const y of [-10.2, -4, 4, 10.2]) { wall(15.5, y, .95, 2.3, F1, 1.4); wall(-15.5, y, .95, 2.3, F2, 7.7); }
+  for (const y of [-2.9, 2.9]) wall(-9.2, y, .95, 2.3, F2, 7.7);
+  wall(22.4, 0, 1.9, 2.6, F1, 1.95); wall(25, 0, 1.1, 2.2, F2, 7.2); wall(26, 0, .7, .7, F2, 7.6);
+  for (const y of [-10, -5, 5, 10]) wall(-22.4, y, 2.7, 1.9, F1, .9);
+  for (const y of [-3.45, 3.45]) { wall(-14, y, 1.9, 2.7, F1, .9); wall(14, y, 1.9, 2.7, F2, 7.2); }
+
+  // Pictures, panels and the shelves of the reading room.
+  const art = ['view', 'grid', 'front', 'land', 'grid', 'view', 'land', 'front'];
+  let n = 0;
+  for (const s of [-1, 1]) for (const z of [F1, F2]) for (const m of [-1, 1]) sign(-m * 13.62, z + 2.55, -s * 18.31, 1.18, .80, s > 0 ? Math.PI : 0, picture(art[n++]), {bright: .92, near: 40});
+  const board = (x, y, z, turn, w, h, draw) => sign(-y, z, -x, w, h, turn, draw, {bright: .95, near: 40});
+  const story = [
+    ['赤れんが庁舎のあゆみ', 'A HOUSE FOR THE PREFECTURE', ['1888年、開拓使の跡を継ぐ道庁の庁舎として竣工。', '設計は道庁技師の平井晴二郎ら。', '煉瓦はおよそ250万個。白石や豊平などで焼かれた。']],
+    ['火災と復旧', 'FIRE AND REPAIR, 1909–1911', ['1909年の火災で屋根と内装の多くを失う。', '残った煉瓦壁を生かして1911年に復旧した。', '八角塔は1968年の復元で頂に戻った。']],
+    ['フランス積み', 'FLEMISH BOND', ['一段の中で長手と小口を交互に見せる積み方。', '明治の北海道に多く残り、', 'この壁でも窓まわりまで目地が通る。']],
+    ['改修 2019–2025', 'THE GREAT REPAIR', ['耐震補強と屋根・窓・煉瓦の修理を終え、', '2025年に再び公開された。', 'この館内はその先、2091年の想像の姿。']]
+  ];
+  // Boards hang between the arches, over the cases.
+  const hang = (x, y, z, turn, draw) => { const s = Math.sign(x); put(-y, z, -x, 2.3, 1.34, .05, 0x4e3222, 'in-plank'); board(x - s * .03, y, z, turn, 2.18, 1.22, draw); };
+  for (const [y, k] of [[-10.2, 0], [-4, 1], [4, 2], [10.2, 3]]) hang(17.575, y, F1 + 2.35, 0, panel(...story[k]));
+  for (const [y, title, latin, lines] of [
+    [-10.2, '測る', 'SURVEYING THE NORTH', ['三角測量と水準測量が、', '碁盤の目の街と鉄路を支えた。', '真鍮の器械は模造品。']],
+    [-4, '文書のことば', 'PAPERS OF THE OFFICE', ['開拓使から道庁へ、', '土地と人の動きを記した公文書。', '複製を手に取る向きに並べた。']],
+    [4, '街路の番号', 'STREETS BY NUMBER', ['大通と創成川を軸に、', '条と丁目で場所を呼ぶ。', 'この街の住所はいまも交点の名。']],
+    [10.2, '2091年の庁舎', 'THE HOUSE IN 2091', ['軒の光は冬の夜道の目印。', '煉瓦に触れない位置に留めてある。', '夜だけ灯る。']]]) hang(-17.575, y, F2 + 2.35, Math.PI, panel(title, latin, lines));
+  for (const m of [-1, 1]) {
+    furnish(kit, 'sofa', m * 2.6, F1, 27.9, Math.PI); furnish(kit, 'sofa', m * 2.6, F2, -23.0, m * -HALF, {});
+    for (const y of [3.1, 4.95, 10.4]) { furnish(kit, 'bookcase', m * y, F1, 18.2, 0); furnish(kit, 'bookcase', m * y, F2, -18.2, Math.PI); }
+  }
+  for (const [z, ja, en] of [[-1, '展示室', 'EXHIBITION'], [1, '閲覧室', 'READING ROOM']]) sign(8.85, 4.78, z * 5.44, 1.9, .34, z > 0 ? Math.PI : 0, wordmark(ja, en, 0x3e281b, 0xe9d7a8, 0, true), {bright: 1, near: 40});
+
+  describe('landmark.akarenga_hall', '北海道庁旧本庁舎・正面玄関', '北3条', 0, 7, 0, 36.4, 14, 61,
+    '1888年竣工の庁舎を、公開図面の61m×36mの輪郭と八角塔の高さに合わせてBlenderで組み直した。煉瓦、軟石の帯、腰折れ屋根、玄関の星とバルコニーを作り込み、軒と塔には2091年の光の線を添えている。',
+    '窓割りと屋根窓の数は写真と図からの読み取り。地階と小屋裏には入れない。');
+  describe('akarenga.cupola', '八角塔と屋根窓', '北3条', 0, 25, 0, 11.3, 16, 11.3,
+    '煉瓦の八角胴、縦長窓、銅板の丸屋根と頂塔。軒高約25.8m、屋根の頂は約33m。', '塔の内部へは上がれない。夜の軒の光は2091年の想像。');
+  describe('akarenga.stair', '三連アーチと中央階段', '旧道庁', 1, 3, 0, 12, 7, 12,
+    '玄関から三連アーチをくぐり、中央の階段で踊り場へ、折り返して2階へ上がる。両翼は展示室、閲覧室、長官室、文書展示。', '展示品は模造で、パネルの文は要約。');
+  return finish();
+}
+
+return {buildAkarenga};
+})();
 // clock-hall.js
-const module10 = (() => {
+const module14 = (() => {
 // City of Sapporo, Clock Tower preservation plan, pp. 2–3 and survey sheets 1–5.
 // Metres from the west door. +x east along the hall, +z south across the wing.
 const X = 149, Z = -180, wing = 8.484, end = wing + 16.362;
@@ -3457,7 +3849,7 @@ function buildClockHall({T, group, addCol, addSlab, addSlabWithHole, addRamp, no
 return {buildClockHall};
 })();
 // south.js
-const module11 = (() => {
+const module15 = (() => {
 // Ground in metres. +Z is south. Plan sources and what was adapted: docs/south.md.
 const arcade = [
   // Each list is a set of fictional frontage widths, not a list of actual tenants.
@@ -4038,7 +4430,7 @@ function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
 return {underSouthRoof, buildSouth};
 })();
 // lifts.js
-const module12 = (() => {
+const module16 = (() => {
 // Passenger lifts. A call brings the car, the doors open, passengers walk in
 // and pick a floor, and the car carries whoever stands inside it. The same
 // numbers drive physics, the drawn cab and the floor buttons.
@@ -4148,9 +4540,9 @@ function liftFloor(x, y, z) {
 return {CAB, LIFTS, cars, carOf, cabAt, landingAt, sendCar, nextStop, stepLifts, liftClear, liftFloor};
 })();
 // lift-view.js
-const module13 = (() => {
+const module17 = (() => {
 // Draws the cars, sliding doors and floor indicators for web/lifts.js.
-const {CAB, LIFTS, cars} = module12;
+const {CAB, LIFTS, cars} = module16;
 
 // Portal and call station at every landing. The wall around it belongs to the building.
 function liftLandings(kit, id) {
@@ -4226,11 +4618,11 @@ const cabHeight = CAB.h;
 return {liftLandings, createLifts, cabHeight};
 })();
 // tv-tower.js
-const module14 = (() => {
+const module18 = (() => {
 // Odori Nishi 1. The listed 35 m leg spacing, 14 stages and 144 m top
 // constrain this silhouette. Intermediate widths are interpolated by eye.
-const {createKit} = module5;
-const {createLifts, liftLandings} = module13;
+const {createKit} = module7;
+const {createLifts, liftLandings} = module17;
 
 // Glazed car with real doors, west side. Same solver as the station lifts.
 function towerLift(plan) {
@@ -4430,10 +4822,10 @@ function buildTvTower(plan) {
 return {buildTvTower};
 })();
 // ground.js
-const module15 = (() => {
+const module19 = (() => {
 // Places where the street plane is genuinely cut away. The shader, the walking
 // solver and the weather all read the same numbers.
-const {CELL} = module8;
+const {CELL} = module10;
 
 const CANAL = Object.freeze({cell: 2, x: 300, half: 18, end: 43, walk: -3.2, water: -3.95});
 const PIT = Object.freeze({x: 180, z: -540, half: 38, depth: -15});
@@ -4452,12 +4844,12 @@ function groundCut(x, z) {
 return {CANAL, PIT, inCanal, groundCut};
 })();
 // canal.js
-const module16 = (() => {
+const module20 = (() => {
 // Sosei river: a real cutting between the two avenues, with a riverside walk
 // 3.2m below the street that continues under every bridge.
-const {CELL} = module8;
-const {CANAL} = module15;
-const {createKit} = module5;
+const {CELL} = module10;
+const {CANAL} = module19;
+const {createKit} = module7;
 
 const STONE = 0x8f8a80, COPING = 0xb4aea2, STEEL = 0x36424f, PAVE = 0x9b948a, CYAN = 0x46e6ff, ROSE = 0xff5c93;
 
@@ -4593,11 +4985,11 @@ function buildCanal(plan, first = -24, last = 24) {
 return {buildCanal};
 })();
 // pit.js
-const module17 = (() => {
+const module21 = (() => {
 // East 1 redevelopment: an excavation with real depth, propped walls, a
 // reactor base under construction and two lattice tower cranes.
-const {PIT} = module15;
-const {createKit} = module5;
+const {PIT} = module19;
+const {createKit} = module7;
 
 const RUST = 0x7d5138, STEEL = 0x55616d, CONC = 0x99a0a3, EARTH = 0x6a5645, WHITE = 0xe6e8e6, RED = 0xc63a30, AMBER = 0xe09a2a;
 
@@ -4779,7 +5171,7 @@ function buildPit(plan) {
 return {buildPit};
 })();
 // escalator.js
-const module18 = (() => {
+const module22 = (() => {
 // Escalators at true pitch: 30 degrees, 1 m treads, 40 m a minute. The solver
 // rides the same incline that is drawn, and carries whoever stands on it.
 const PITCH = Math.tan(Math.PI / 6), FLAT = 1.35, PACE = .66;
@@ -4918,194 +5310,8 @@ function ribs(T) {
 
 return {PITCH, escalatorRun, escalator};
 })();
-// shops.js
-const module19 = (() => {
-// Walk-in shop units for the station and its building. Every unit has a shell,
-// a frontage, a ceiling with real fittings and stock laid out on walkable
-// aisles. The tenants are invented; the furniture sizes are not.
-const SIZE = {
-  gondola: [1.85, 1.5, .95], wallshelf: [2.44, 2.3, .45], chiller: [2.42, 2.05, .86], till: [2.06, .96, .78], table_round: [.62, .73, .62],
-  table_long: [1.8, .74, .72], sofa: [1.95, .8, .85], bench: [2.1, .72, 1.02], rail: [1.55, 1.5, .55], rail_coats: [1.82, 2, .42], torso: [.42, 1.6, .42],
-  stack_table: [1.62, 1.1, .92], shoe_wall: [2.02, 2.1, .34], bag_shelf: [2.02, 2.1, .38], bookcase: [1.82, 2.15, .33], booktable: [1.8, .9, 1], cosmetic: [1.64, 1.1, .64],
-  breads: [2, 1.1, .76], cakecase: [1.8, 1.2, .72], ramen_counter: [3, 1.1, .62], kitchen: [3, 2.4, .8], booth: [2.1, 1, 1.15], cone_sign: [.6, 1, .5], flowers: [2.1, .9, .85],
-  planter: [1.22, 1.3, .48], tree_pot: [1, 3, 1], bins: [1.46, 1, .5], totem: [.88, 1.95, .38], locker: [1.05, 1.95, .6], vending: [1, 1.85, .76], atm: [1, 1.65, .7]
-};
-const HALF = Math.PI / 2;
-
-/** Furniture placed with its real footprint as hit volume. */
-const place = (kit, name, x, y, z, turn = 0, options = {}) => kit.prop(name, x, y, z, turn, {size: SIZE[name], ...options});
-
-const GOTHIC = '"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif', MINCHO = '"Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif';
-/** Shop lettering. `look`: 0 Japanese first, 1 Latin first, 2 one centred line. */
-function wordmark(ja, en, bg, fg, look = 0, serif = false) {
-  const css = c => typeof c === 'number' ? '#' + c.toString(16).padStart(6, '0') : c, family = serif ? MINCHO : GOTHIC;
-  const draw = (g, w, h) => {
-    g.fillStyle = css(bg); g.fillRect(0, 0, w, h); g.fillStyle = css(fg); g.textBaseline = 'middle'; g.textAlign = 'center';
-    const fit = (text, px, weight, room, spacing = 0) => {
-      g.letterSpacing = spacing * px + 'px'; g.font = `${weight} ${px}px ${family}`;
-      const size = g.measureText(text).width;
-      if (size > room) { px *= room / size; g.letterSpacing = spacing * px + 'px'; g.font = `${weight} ${px}px ${family}`; }
-      return Math.min(size, room);
-    };
-    if (look === 2) { fit(ja, h * .56, serif ? 600 : 700, w * .86, .12); g.fillText(ja, w / 2, h * .53); return; }
-    const [big, small] = look === 1 ? [en, ja] : [ja, en];
-    if (w / h > 5.4) {
-      const a = fit(big, h * .56, serif ? 600 : 700, w * .52, look === 1 ? .10 : .06); g.fillText(big, w * .5 - w * .10, h * .53);
-      fit(small, h * .24, 500, w * .20, .06); g.textAlign = 'left'; g.fillText(small, w * .5 - w * .10 + a / 2 + h * .35, h * .56);
-    } else {
-      fit(big, h * .46, serif ? 600 : 700, w * .86, look === 1 ? .10 : .06); g.fillText(big, w / 2, h * .42);
-      fit(small, h * .17, 500, w * .8, .10); g.fillText(small, w / 2, h * .79);
-    }
-  };
-  draw.key = ['mark', ja, en, css(bg), css(fg), look, serif].join('|');
-  return draw;
-}
-
-// A poster: a colour field, one strong shape and two lines of type.
-function poster(ja, en, a, b, form = 0) {
-  const css = c => '#' + c.toString(16).padStart(6, '0');
-  const draw = (g, w, h) => {
-    const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, css(a)); sky.addColorStop(1, css(b)); g.fillStyle = sky; g.fillRect(0, 0, w, h);
-    g.save(); g.globalAlpha = .9;
-    if (form === 0) for (let k = 0; k < 4; k++) { g.fillStyle = ['#f3f1ea', '#c9d6dc', '#8ea5b3', '#3c5260'][k]; g.beginPath(); g.moveTo(0, h * (.52 + k * .10)); for (let q = 0; q <= 12; q++) g.lineTo(w * q / 12, h * (.46 + k * .11 + .05 * Math.sin(q * 1.9 + k * 2.3) + .03 * Math.sin(q * 4.1 + k))); g.lineTo(w, h); g.lineTo(0, h); g.fill(); }
-    if (form === 1) for (let k = 0; k < 9; k++) { g.fillStyle = k % 2 ? 'rgba(255,248,232,.85)' : 'rgba(40,46,52,.55)'; g.beginPath(); g.ellipse(w * (.2 + .3 * (k % 3)), h * (.34 + .16 * Math.floor(k / 3)), w * .12, w * .12, 0, 0, 7); g.fill(); }
-    if (form === 2) { g.fillStyle = '#f7f0e2'; g.beginPath(); g.ellipse(w * .5, h * .50, w * .34, w * .34, 0, 0, 7); g.fill(); g.fillStyle = css(a); g.beginPath(); g.ellipse(w * .5, h * .50, w * .25, w * .25, 0, 0, 7); g.fill(); }
-    g.restore(); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-    g.font = `700 ${w * .115}px ${GOTHIC}`; g.fillText(ja, w * .08, h * .13, w * .84); g.font = `500 ${w * .055}px ${GOTHIC}`; g.fillText(en, w * .08, h * .185, w * .84);
-    g.fillRect(w * .08, h * .93, w * .84, 1.5);
-  };
-  draw.key = ['poster', ja, en, a, b, form].join('|');
-  return draw;
-}
-
-const WOOD = ['in-plank', 0xb98a5a], DARK = ['in-plank', 0x6e4c34], TILE = ['in-granite', 0xcfcac2], PALE = ['in-granite', 0xe2dfd8], CONCRETE = ['in-panel', 0x9d9b96], RUG = ['in-cloth', 0x7b7f80];
-const TYPES = {
-  fashion: {floor: WOOD, wall: 0xeae6de, front: 'glass'}, outdoor: {floor: CONCRETE, wall: 0x8f8a7e, front: 'open', dark: true}, shoes: {floor: RUG, wall: 0xe6e0d6, front: 'open'},
-  bags: {floor: PALE, wall: 0xded5c8, front: 'glass'}, cosmetic: {floor: PALE, wall: 0xf1ebe6, front: 'open'}, books: {floor: WOOD, wall: 0xe9e3d6, front: 'open'},
-  goods: {floor: WOOD, wall: 0xeae5da, front: 'open'}, market: {floor: PALE, wall: 0xeeece6, front: 'open'}, gift: {floor: TILE, wall: 0xece4d4, front: 'open'},
-  bakery: {floor: DARK, wall: 0xe6d9c4, front: 'glass'}, sweets: {floor: PALE, wall: 0xefe7dc, front: 'open'}, cafe: {floor: DARK, wall: 0xd9cdbb, front: 'open', dark: true},
-  noodles: {floor: DARK, wall: 0xcdb893, front: 'glass', dark: true}, dining: {floor: DARK, wall: 0xd6c4a6, front: 'glass', dark: true}, flowers: {floor: CONCRETE, wall: 0xdfe0d8, front: 'open'}
-};
-
-/** x, z: centre of the frontage; turn: the way it faces. Depth runs behind it. */
-function shop(kit, {x, z, y = 0, turn = 0, w, d, h = 3.4, type, ja, en = '', bg = 0x2b3036, fg = 0xf6f1e6, skin = 'in-enamel', tone, look = 0, serif = false, id, area, open = true}) {
-  const {put, hit, sign} = kit, c = Math.cos(turn), s = Math.sin(turn), side = Math.abs(s) > .7, {floor, wall, front, dark} = TYPES[type];
-  const at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
-  const B = (u, yy, v, ww, hh, dd, col, kind = 'in-body', geo = 'box') => { const [a, b] = at(u, v); put(a, y + yy, b, ww, hh, dd, col, kind, geo, turn); };
-  const H = (u, yy, v, ww, hh, dd) => { const [a, b] = at(u, v); hit(a, y + yy, b, side ? dd : ww, hh, side ? ww : dd); };
-  const P = (name, u, v, t = 0, o) => { const [a, b] = at(u, v); place(kit, name, a, y + .012, b, turn + t, o); };
-  const light = (name, u, yy, v) => { const [a, b] = at(u, v); kit.prop(name, a, y + yy, b, turn); };
-  const S = (u, yy, v, ww, hh, draw, t = 0, o) => { const [a, b] = at(u, v); sign(a, y + yy, b, ww, hh, turn + t, draw, o); };
-  const W = w / 2, seed = (Math.abs(Math.round(x * 7 + z * 13)) + ja.length) % 97, mark = wordmark(ja, en, bg, fg, look, serif), roof = Math.min(3.05, h - .3);
-  const facing = tone ?? bg;
-
-  // Shell: party walls, back wall, floor finish and a lowered ceiling.
-  B(0, .006, -d / 2, w - .02, .012, d, floor[1], floor[0]);
-  B(0, .008, 0, w, .016, .09, 0xffffff, 'in-steel');
-  for (const m of [-1, 1]) { B(m * (W - .05), h / 2, -d / 2, .10, h, d, wall); H(m * (W - .05), h / 2, -d / 2, .10, h, d); B(m * (W - .11), .06, -d / 2, .02, .12, d, 0x3a3d40, 'in-body'); }
-  B(0, h / 2, -d + .05, w, h, .10, wall); H(0, h / 2, -d + .05, w, h, .12);
-  B(0, roof + .03, -d / 2, w - .2, .06, d - .1, dark ? 0x3a3835 : 0xf0eee9, dark ? 'in-body' : 'in-board');
-  if (dark) for (let v = -1.2; v > -d + .6; v -= 1.2) B(0, roof - .06, v, w - .2, .10, .06, 0x5a4634, 'in-plank');
-  B(0, roof - .012, -d + .30, w - 1, .02, .05, 0xfff0d6, 'in-glow');
-  const nu = Math.max(1, Math.round((w - 1.6) / 2.4)), nv = Math.max(1, Math.round((d - 1.6) / 2.4));
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) light('downlight', (i - (nu - 1) / 2) * (w - 1.4) / nu, roof, -.9 - (j + .5) * (d - 1.6) / nv);
-
-  // Frontage: end piers, a fascia with the name, a lit soffit and one blade sign.
-  const lintel = 2.62;
-  for (const m of [-1, 1]) { B(m * (W - .21), h / 2, -.08, .42, h, .30, facing, skin); H(m * (W - .21), h / 2, -.08, .42, h, .30); B(m * (W - .21), .07, .078, .44, .14, .02, 0x2b2d30, 'in-steel'); }
-  B(0, (lintel + h) / 2, -.06, w, h - lintel, .34, facing, skin);
-  B(0, lintel - .012, -.06, w - .9, .024, .10, 0xfff0d6, 'in-glow');
-  const wide = Math.min(w - 1, Math.max(2.6, Math.min(5.6, (h - lintel) * .72 * 6.2)));
-  S(0, (lintel + h) / 2, .118, wide, (h - lintel) * .78, mark, 0, {bright: 1.25});
-  const bladeU = (seed % 2 ? 1 : -1) * (W - .21), blade = wordmark(ja.length > 5 ? ja.slice(0, 4) : ja, en, bg, fg, 0, serif);
-  B(bladeU, 2.36, .42, .07, .52, .62, 0x26292d, 'in-enamel'); B(bladeU, 2.36, .12, .03, .04, .10, 0x26292d, 'in-metal');
-  for (const m of [-1, 1]) S(bladeU + m * .037, 2.36, .42, .58, .48, blade, m * HALF, {bright: 1.25});
-  if (!open) {
-    // Between tenants: a painted hoarding with an opening notice.
-    B(0, 1.31, -.02, w - .84, 2.62, .06, 0xe9e6de, 'in-enamel'); H(0, 1.31, -.02, w - .84, 2.62, .10);
-    for (let u = -W + 1.6; u < W - .6; u += 1.2) B(u, 1.31, .014, .012, 2.62, .006, 0xb8b4aa, 'in-body');
-    S(0, 1.5, .02, 2.4, .8, wordmark('開店準備中', 'Opening soon', 0xe9e6de, 0x3a3f44));
-    return;
-  }
-  const door = Math.min(3, w * .42);
-  if (front === 'glass') for (const m of [-1, 1]) {
-    const len = W - .42 - door / 2, u = m * (door / 2 + len / 2);
-    B(u, lintel / 2, -.06, len, lintel, .012, 0xffffff, 'in-pane'); H(u, lintel / 2, -.06, len, lintel, .10);
-    for (const e of [-1, 0, 1]) B(u + e * (len / 2 - .02), lintel / 2, -.06, .04, lintel, .07, 0x2b2d30, 'in-metal');
-    B(u, .05, -.06, len, .10, .08, 0x2b2d30, 'in-metal'); B(u, 2.12, -.06, len, .03, .06, 0x2b2d30, 'in-metal');
-  }
-
-  // Merchandising. Runs along the walls first, then free-standing pieces with
-  // at least 1.4 m between them.
-  const run = (name, kinds, from = -1.0, to = -d + .5) => {
-    const [pw, , pd] = SIZE[name];
-    for (const m of kinds) for (let v = from - pw / 2, k = 0; v - pw / 2 > to; v -= pw + .02, k++) P(name, m * (W - .12 - pd / 2), v, m < 0 ? HALF : -HALF);
-    return pd + .12;
-  };
-  const back = (name, inset = .12, skip = 0) => {
-    const [pw, , pd] = SIZE[name], room = w - .24 - 2 * inset, n = Math.max(1, Math.floor((room + .02) / (pw + .02)));
-    for (let k = 0; k < n - skip; k++) P(name, (k - (n - 1) / 2) * (pw + .02), -d + .12 + pd / 2);
-    return pd + .12;
-  };
-  const grid = (name, half, v0, v1, {gap = 1.5, turn: t = 0, each} = {}) => {
-    let [pw, , pd] = SIZE[name]; if (Math.abs(Math.sin(t)) > .7) [pw, pd] = [pd, pw];
-    const nx = Math.floor((2 * half + gap) / (pw + gap)), nz = Math.floor((v0 - v1 + gap) / (pd + gap));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const u = nx === 1 ? 0 : -half + pw / 2 + i * (2 * half - pw) / (nx - 1), v = nz === 1 ? (v0 + v1) / 2 : v0 - pd / 2 - j * (v0 - v1 - pd) / (nz - 1);
-      if (each) each(u, v, i, j); else P(name, u, v, t);
-    }
-  };
-  const chairs = (u, v, n, kind, r = .62) => { for (let k = 0; k < n; k++) { const a = Math.PI * 2 * k / n + (seed % 5) * .2, [px, pz] = at(u + Math.sin(a) * r, v + Math.cos(a) * r); kit.prop(kind, px, y + .012, pz, turn + a); } };
-  const feature = (kind, col) => B(0, 1.55, -d + .112, w - 2.2, 2.3, .03, col, kind);
-  const logo = yy => S(0, yy, -d + .14, Math.min(3, w * .4), .55, wordmark(ja, en, bg, fg, look, serif), 0, {bright: 1.1});
-
-  if (type === 'fashion' || type === 'outdoor') {
-    const e = run('rail_coats', [-1, 1], -1.4); feature(type === 'outdoor' ? 'in-plank' : 'in-scratch', type === 'outdoor' ? 0x8a6a4a : 0xd9d2c6); logo(2.3);
-    P('till', W * .30, -d + 1.5); kit.prop('torso', ...[at(-W + .95, -.75)].flatMap(([a, b]) => [a, y, b]), turn + .3); kit.prop('torso', ...[at(-W + 1.7, -.95)].flatMap(([a, b]) => [a, y, b]), turn - .2);
-    let k = 0; grid('stack_table', W - e - 1.4, -2.0, -d + 3.0, {gap: 1.7, each: (u, v) => P(k++ % 2 ? 'rail' : 'stack_table', u, v, k % 2 ? 0 : 0)});
-  } else if (type === 'shoes') {
-    const e = run('shoe_wall', [-1, 1], -.7); back('shoe_wall', .5); grid('bench', W - e - 1.5, -2.2, -d + 3.2, {gap: 1.9}); P('till', W - 2.6, -d + 1.6);
-  } else if (type === 'bags') {
-    const e = run('bag_shelf', [-1, 1], -1.2); feature('in-cloth', 0xb9a790); logo(2.3); P('till', 0, -d + 1.4); grid('stack_table', W - e - 1.4, -2.0, -d + 3.0, {gap: 1.7});
-  } else if (type === 'cosmetic') {
-    const e = run('wallshelf', [-1, 1], -.8); back('wallshelf', .5); grid('cosmetic', W - e - 1.4, -1.2, -d + 2.2, {gap: 1.5}); P('till', 0, -d + 1.7);
-  } else if (type === 'books') {
-    const e = run('bookcase', [-1, 1], -.6); back('bookcase', .4); let k = 0;
-    grid('booktable', W - e - 1.4, -1.2, -d + 2.6, {gap: 1.5, each: (u, v) => { if (k++ % 3 === 2) { for (const m of [-1, 1]) P('bookcase', u, v + m * .17, m < 0 ? Math.PI : 0); } else P('booktable', u, v); }});
-    P('till', -W + 2.2, -1.5, HALF);
-  } else if (type === 'goods') {
-    const e = run('wallshelf', [-1, 1], -.8); back('wallshelf', .5); let k = 0;
-    grid('stack_table', W - e - 1.4, -1.3, -d + 2.4, {gap: 1.5, each: (u, v) => P(['cosmetic', 'stack_table', 'gondola'][k++ % 3], u, v)}); P('till', W - 2.1, -1.4, -HALF);
-  } else if (type === 'market' || type === 'gift') {
-    const e = run(type === 'market' ? 'chiller' : 'wallshelf', [-1, 1], -1.2); back(type === 'market' ? 'chiller' : 'wallshelf', .7);
-    grid('gondola', W - e - 1.4, -3.9, -d + 2.6, {gap: 1.5, turn: d > 9 ? HALF : 0}); P('till', -W * .36, -1.5); if (w > 9) P('till', W * .36, -1.5);
-  } else if (type === 'bakery') {
-    feature('in-brick', 0xa8714f); logo(2.35); back('wallshelf', .5); P('cakecase', W * .36, -d + 2.1); P('till', W * .36 - 1.95, -d + 2.1); grid('breads', W - 1.5, -2.5, -d + 3.7, {gap: 1.4});
-  } else if (type === 'sweets') {
-    back('wallshelf', .4); const n = Math.floor((w - 2.2) / 1.84); for (let k = 0; k < n; k++) P(k === n - 1 ? 'till' : 'cakecase', (k - (n - 1) / 2) * 1.92, -1.0); logo(2.6);
-  } else if (type === 'cafe') {
-    feature('in-plank', 0x8a6544); logo(2.4); P('cakecase', -W * .3, -d + 1.9); P('till', -W * .3 + 1.95, -d + 1.9); back('wallshelf', .8, 1);
-    let k = 0; grid('table_round', W - 1.1, -1.0, -d + 3.6, {gap: 1.75, each: (u, v) => { P('table_round', u, v); chairs(u, v, 2, 'chair_oak'); if (k++ % 2 === 0) light('pendant', u, roof, v); }});
-    const [a, b] = at(W - .7, .55); kit.prop('cone_sign', a, y, b, turn, {size: SIZE.cone_sign}); S(W - .7, .62, .73, .46, .78, wordmark('本日の珈琲', 'TODAY', 0x232a27, 0xefe8d8, 0), 0);
-  } else if (type === 'noodles') {
-    const n = Math.floor((w - 1.4) / 3);
-    for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * 3; P('ramen_counter', u, -d + 2.7); P('kitchen', u, -d + .60); for (let q = 0; q < 4; q++) { const [a, b] = at(u - 1.12 + q * .75, -d + 3.35); kit.prop('stool', a, y + .012, b); } light('pendant', u, roof + .1, -d + 2.75); }
-    grid('booth', W - .7, -2.4, -d + 4.7, {gap: 1.4, each: (u, v) => { P('booth', u, v); light('pendant', u, roof, v); }});
-    const [a, b] = at(0, .10); kit.prop('noren', a, y + .34, b, turn, {tint: bg});
-  } else if (type === 'dining') {
-    feature('in-plank', 0x7a5a3e); logo(2.4); P('till', W - 2, -1.5, -HALF); let k = 0;
-    grid('booth', W - .5, -3.0, -d + .7, {gap: 1.35, each: (u, v) => { P('booth', u, v); if (k++ % 2 === 0) light('pendant', u, roof, v); }});
-  } else if (type === 'flowers') {
-    back('flowers', .4); run('flowers', [-1, 1], -1.2); P('till', 0, -d + 2.4);
-  }
-  if (id) kit.describe(id, ja + (en ? '（' + en + '）' : ''), area, ...[at(0, -d / 2)].flatMap(([a, b]) => [a, y + h / 2, b]), side ? d : w, h, side ? w : d,
-    '間口' + w.toFixed(1) + 'm、奥行' + d.toFixed(1) + (type === 'sweets' ? 'mの対面カウンターの店。通路から買う。' : 'mの店。通路から中へ入り、什器の間を歩ける。'), '架空の店。買い物や店員との会話はできない。');
-}
-
-return {place, wordmark, poster, shop};
-})();
 // terminal-concourse.js
-const module20 = (() => {
+const module23 = (() => {
 // Continuous public route from the station square to the two island platforms.
 // Coordinates coincide with station.js ramps. The cut in the 1F slab leads to B1.
 const passage = {minX:7.4,maxX:12.6,minZ:-645,maxZ:-621};
@@ -5345,13 +5551,13 @@ function buildConcourse(b){
 return {passage, gatePositions, buildConcourse};
 })();
 // station.js
-const module21 = (() => {
-const {passage,gatePositions} = module20;
+const module24 = (() => {
+const {passage,gatePositions} = module23;
 // 1:1 Human Life-Size Editable Neo Sapporo Station & 24.5m Rideable Futuristic Trains
 // Concourse width = 236m, Platform length = 236m, Train car = 24.5m x 3.38m x 3.75m,
 // JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
 const {clamp} = module0;
-const {STYLE} = module8;
+const {STYLE} = module10;
 
 const STATION_STORAGE_KEY = 'whiteout2091.station.v1';
 
@@ -6176,15 +6382,15 @@ class NeoTrainFleet {
 return {STATION_STORAGE_KEY, TRACK_Z, TRACK_DIR, PLATFORM_Y, MEZZANINE_Y, TRAIN_FLOOR_Y, CAR_LENGTH, CAR_GAP, CAR_WIDTH, CAR_HEIGHT, DEFAULT_STATION_CONFIG, STATION_PRESETS, sanitizeStationConfig, loadStationConfig, saveStationConfig, resetStationConfig, generateNeoStation, StationSignBoards, NeoTrainFleet};
 })();
 // mall.js
-const module22 = (() => {
+const module25 = (() => {
 // The station building: four floors of shops around an atrium, a lift core that
 // carries the tower, and the observation floor at 152 m. Metres throughout,
 // drawn from the kit origin at the centre of the tower (180, -660).
-const {createKit} = module5;
-const {escalator, escalatorRun, FLAT} = module18;
-const {createLifts, liftLandings} = module13;
-const {place: furnish, poster, shop, wordmark} = module19;
-const {loadStationConfig} = module21;
+const {createKit} = module7;
+const {escalator, escalatorRun, FLAT} = module22;
+const {createLifts, liftLandings} = module17;
+const {place: furnish, poster, shop, wordmark} = module12;
+const {loadStationConfig} = module24;
 
 const FLOORS = Object.freeze([.08, 4.5, 9, 13.5]);
 const OX = 180, OZ = -660, ROOF = 18, SKY = 152, H = 3.42, HALF = Math.PI / 2;
@@ -6509,17 +6715,17 @@ function buildMall(plan) {
 return {FLOORS, way, windowWall, slidingEntrance, buildMall};
 })();
 // station-hall.js
-const module23 = (() => {
+const module26 = (() => {
 // The working parts of Sapporo station that people touch: shops, gates between
 // the paid and the free side, escalators, lifts, waiting rooms, and the outer
 // walls on the north, east and west. World metres; z grows to the south.
-const {createKit} = module5;
-const {escalator, FLAT, PITCH} = module18;
-const {createLifts, liftLandings} = module13;
-const {LIFTS} = module12;
-const {place: furnish, poster, shop, wordmark} = module19;
-const {way, windowWall, slidingEntrance} = module22;
-const {loadStationConfig, MEZZANINE_Y: M, PLATFORM_Y: P3} = module21;
+const {createKit} = module7;
+const {escalator, FLAT, PITCH} = module22;
+const {createLifts, liftLandings} = module17;
+const {LIFTS} = module16;
+const {place: furnish, poster, shop, wordmark} = module12;
+const {way, windowWall, slidingEntrance} = module25;
+const {loadStationConfig, MEZZANINE_Y: M, PLATFORM_Y: P3} = module24;
 
 const F = .08, HALF = Math.PI / 2, WHITE = 0xf0eee8, STONE = 0xdcd5c8, STEEL = 0xffffff, IRON = 0x33373a, OAK = 0xb58a5c;
 const AREA = 'ネオ札幌超電導駅';
@@ -6775,11 +6981,11 @@ function buildStationHall(plan) {
 return {buildStationHall};
 })();
 // heritage.js
-const module24 = (() => {
+const module27 = (() => {
 // The city's brick and stone landmarks. Walls and roofs come from Blender
 // (art/heritage.py); floors, hit volumes, furniture and light are laid out here.
-const {createKit} = module5;
-const {place: furnish, wordmark} = module19;
+const {createKit} = module7;
+const {place: furnish, wordmark} = module12;
 
 const HALF = Math.PI / 2, F = .08;
 const COPPER = 0xb86c44, OAK = 0x7a5237, WALNUT = 0x553725, IRON = 0x2f3437, WARM = 0xffdcae, RED = 0x7c2530;
@@ -6996,22 +7202,24 @@ function buildGlasshouse(plan) {
 return {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse};
 })();
 // landmarks.js
-const module25 = (() => {
-const {buildParkRed} = module9;
-const {buildClockHall} = module10;
-const {buildSouth} = module11;
-const {buildTvTower} = module14;
-const {buildCanal} = module16;
-const {buildPit} = module17;
-const {buildMall} = module22;
-const {buildStationHall} = module23;
-const {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} = module24;
-const {buildViaduct} = module6;
+const module28 = (() => {
+const {buildParkRed} = module11;
+const {buildAkarenga} = module13;
+const {buildClockHall} = module14;
+const {buildSouth} = module15;
+const {buildTvTower} = module18;
+const {buildCanal} = module20;
+const {buildPit} = module21;
+const {buildMall} = module25;
+const {buildStationHall} = module26;
+const {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} = module27;
+const {buildViaduct} = module8;
 
 // Min/max east and south in game metres, then the distance to retain the
 // silhouette. The observation tower remains visible down the length of Odori.
 const places = [
   ['Odori and Aka-renga',buildParkRed,-1200,120,-360,120,350],
+  ['Aka-renga',buildAkarenga,-571,-509,-331,-269,900],
   ['Clock hall',buildClockHall,120,240,-240,-120,420],
   ['Tanukikoji and Susukino',buildSouth,-600,240,240,480,350],
   ['Sapporo TV Tower',buildTvTower,160,200,40,80,1650],
@@ -7080,10 +7288,10 @@ function createLandmarks(T,scene,snow) {
 return {registerLandmarks, createLandmarks};
 })();
 // tram-loop.js
-const module26 = (() => {
+const module29 = (() => {
 // S06. A single pair of closed tracks shared by the road shader and timetable.
 // Metres, seconds and +X leading end, matching the A17 mesh and fallback.
-const {CELL} = module8;
+const {CELL} = module10;
 
 const west=0, east=3*CELL, north=-4*CELL, south=3*CELL;
 const BEND=18, OFFSET=3, GAUGE=1.68;
@@ -7247,10 +7455,10 @@ function createTramLoop(trams) {
 return {TRAM_CIRCUIT, TRAM_STOPS, tramRailsGLSL, createTramLoop};
 })();
 // tram-stops.js
-const module27 = (() => {
+const module30 = (() => {
 // S06 passenger islands. All placements follow the timetable's road normals.
 // Local +X points along the passing car. Local +Z faces the track.
-const {TRAM_STOPS} = module26;
+const {TRAM_STOPS} = module29;
 
 const names = {
   '駅前通北':'Ekimae-dori Kita', '時計台通':'Tokeidai-dori', '大通公園':'Odori Park',
@@ -7393,7 +7601,7 @@ function buildTramStops(b) {
 return {buildTramStops};
 })();
 // underground.js
-const module28 = (() => {
+const module31 = (() => {
 // B1 plan in metres. Negative Z leads to the station, positive Z to Odori.
 // The existing north–south tunnel and its stairwells stay at x = ±16.5.
 // Two additional streets at x = ±32 link back at three 12 m wide crossings.
@@ -8032,7 +8240,7 @@ function buildArcade(b) {
 return {buildArcade};
 })();
 // terminal-front.js
-const module29 = (() => {
+const module32 = (() => {
 // The south face is at z = -618. The star clock, hand animation, main portal
 // steelwork and the 7.9 m curtain-wall grid come from architecture.glb.
 const steel = 0x536676, alloy = 0xb0bfc8, pearl = 0xdce3e4, navy = 0x182d43;
@@ -8425,8 +8633,8 @@ function buildFront(b) {
 return {buildFront};
 })();
 // terminal-hall.js
-const module30 = (() => {
-const {gatePositions} = module20;
+const module33 = (() => {
+const {gatePositions} = module23;
 // 1F, looking north (-Z) from the south entrance. The original gate bodies,
 // west wall cabinets and their colliders belong to generateNeoStation.
 const ink = 0x2b2f32, rubber = 0x1b1d1f, steel = 0xb2b7b9, white = 0xe9e8e4;
@@ -8790,10 +8998,10 @@ function buildGates(b) {
 return {buildGates};
 })();
 // terminal-platform.js
-const module31 = (() => {
+const module34 = (() => {
 // Close-up layer only. station.js owns the deck, stair openings, colliders,
 // overhead departure boards, sliding glass, bridge plates and train movement.
-const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module21;
+const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module24;
 
 const center = -762, sides = [-1, 1];
 const frost = 0xe0e8ea, steel = 0xa9afb1, iron = 0x565b5d, graphite = 0x2a2d2f;
@@ -9182,17 +9390,18 @@ function buildPlatforms(b) {
 return {buildPlatforms};
 })();
 // terminal.js
-const module32 = (() => {
-const {buildTramStops} = module27;
-const {buildArcade} = module28;
+const module35 = (() => {
+const {buildTramStops} = module30;
+const {buildArcade} = module31;
 // The same plan is used for collision tests, the editor and both quality modes.
 // Positive Z faces the station square. All dimensions and sign offsets are metres.
-const {buildFront} = module29;
-const {buildGates} = module30;
-const {buildPlatforms} = module31;
-const {buildConcourse} = module20;
+const {buildFront} = module32;
+const {buildGates} = module33;
+const {buildPlatforms} = module34;
+const {buildConcourse} = module23;
 const {snowSurface} = module1;
-const {finishMaterial} = module3;
+const {finishMaterial} = module4;
+const {pieces: cut, steady} = module6;
 
 function terminalPlan(cfg,colliders,addSlab=()=>{}) {
   const batches = new Map(), panels = new Map();
@@ -9288,6 +9497,7 @@ function createTerminal(T,scene,snow) {
   const obj=new T.Object3D(),up=new T.Vector3(0,1,0),axis=new T.Vector3(),c=new T.Color();
   const batches=[];
   let current=null,last='';
+  const east=steady(8),south=steady(8),floor=steady(3,.1);
   function compile(plan){
     for(const {mesh} of batches){
       root.remove(mesh);
@@ -9296,8 +9506,12 @@ function createTerminal(T,scene,snow) {
     batches.length=0;
     current=plan;
     last='';
-    for (const [kind,pieces] of plan.batches) {
-      const sign=kind.startsWith('panel');
+    for (const [kind,parts] of plan.batches) {
+      const sign=kind.startsWith('panel'), pieces=[];
+      for (const p of parts) {
+        if (sign || p.extra || p.rx || p.ry || p.rz) pieces.push(p);
+        else cut(p.x,p.y,p.z,p.w,p.h,p.d,(x,y,z,w,h,d)=>pieces.push(w===p.w&&d===p.d?p:{...p,x,y,z,w,h,d,whole:Math.max(p.w,p.d)}));
+      }
       const {material,cells}=sign ? signs(T,plan.panels,Number(kind.slice(5))) : {material:finish(T,kind,snow)};
       const geo=sign ? new T.PlaneGeometry() : new T.BoxGeometry();
       if(sign)geo.setAttribute('panelUV',new T.InstancedBufferAttribute(new Float32Array(4*pieces.length),4));
@@ -9311,7 +9525,7 @@ function createTerminal(T,scene,snow) {
         if(!sign && p.extra)obj.quaternion.setFromUnitVectors(up,axis.fromArray(p.extra).normalize());
         else obj.rotation.set(p.rx,p.ry,p.rz);
         obj.updateMatrix();obj.matrix.toArray(data,i*16);
-        p.span=Math.max(p.w,p.d,p.h);
+        p.span=p.whole??Math.max(p.w,p.d,p.h);
         p.radius=(sign?110:p.span>6?198:p.span>1.6?121:p.span>.38?74:39)+p.span*.5;
       }
       root.add(mesh);batches.push({mesh,pieces,cells,data});
@@ -9324,7 +9538,7 @@ function createTerminal(T,scene,snow) {
       || (x>-150 && x<510 && z>=-630 && z<510 && y>=-2 && y<50);
     if (!root.visible)return;
     if (plan!==current)compile(plan);
-    const px=Math.round(x/8)*8, pz=Math.round(z/8)*8, level=Math.round(y/3)*3;
+    const px=east(x)*8, pz=south(z)*8, level=floor(y)*3;
     const key=[px,pz,level,lite].join('/');
     if(key===last)return;
     last=key;
@@ -9359,17 +9573,17 @@ function createTerminal(T,scene,snow) {
 return {terminalPlan, createTerminal};
 })();
 // interiors.js
-const module33 = (() => {
-const {registerLandmarks} = module25;
-const {terminalPlan} = module32;
-const {passage} = module20;
+const module36 = (() => {
+const {registerLandmarks} = module28;
+const {terminalPlan} = module35;
+const {passage} = module23;
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
 // Lifts, escalators and stairs, Debug Object Notes, and Unified 3D Physics Solver.
 const {clamp, overlaps} = module0;
-const {CELL, HALF_GRID, STYLE, getCell} = module8;
-const {groundCut, inCanal} = module15;
-const {LIFTS: LIFT_LIST, cabAt, landingAt, liftClear, liftFloor} = module12;
-const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module21;
+const {CELL, HALF_GRID, STYLE, getCell} = module10;
+const {groundCut, inCanal} = module19;
+const {LIFTS: LIFT_LIST, cabAt, landingAt, liftClear, liftFloor} = module16;
+const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module24;
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
 // completely clear of the 18m asphalt carriageway (x ∈ [-9.0m, +9.0m])!
@@ -9844,14 +10058,14 @@ function isClearHorizontal(x, y, z, r = 0.4) {
 return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, supportY, isClear3D, stepOpenWorldPlayer, isClearHorizontal};
 })();
 // game.js
-const module34 = (() => {
+const module37 = (() => {
 // Carol 2D Seamless Open-World Classic Mode — automatic roof-cutaway interiors,
 // Chikaho B1F underground tunnel cutaway, and shared live Neo Sapporo Station config!
 const {clamp, GameLoop, Sound} = module0;
-const {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} = module8;
-const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module33;
-const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module21;
-const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module26;
+const {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} = module10;
+const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module36;
+const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module24;
+const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module29;
 
 function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
@@ -10306,5 +10520,5 @@ function start() {
 
 return {start};
 })();
-module34.start();
+module37.start();
 </script></body></html>

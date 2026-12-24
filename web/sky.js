@@ -29,9 +29,10 @@ export function createSky(T, scene) {
         vec3 dark=mix(uFog,vec3(.010,.018,.050),pow(smoothstep(-.02,.62,up),.55));
         // City glow, magenta to the south over Susukino, cyan above the station.
         dark+=mix(vec3(.030,.085,.12),vec3(.14,.035,.085),smoothstep(-.7,.7,v.z))*exp(-up*7.5);
-        vec2 star=v.xz/(up+.24)*150.; vec2 id=floor(star);
+        // A star never gets smaller than a pixel, only fainter, so it cannot blink.
+        vec2 star=v.xz/(up+.24)*150.; vec2 id=floor(star); float dot_=clamp(length(fwidth(star))*1.1,.24,.48);
         float s=skyHash(id),r=length(fract(star)-.5-.3*(vec2(skyHash(id+7.),skyHash(id+13.))-.5));
-        dark+=mix(vec3(.62,.74,1.),vec3(1.,.84,.66),skyHash(id+3.))*step(.972,s)*smoothstep(.24,.02,r)*(.5+.5*sin(uTime*1.7+s*900.))*smoothstep(.10,.42,up);
+        dark+=mix(vec3(.62,.74,1.),vec3(1.,.84,.66),skyHash(id+3.))*step(.972,s)*smoothstep(dot_,.02,r)*pow(.24/dot_,2.)*(.5+.5*sin(uTime*1.7+s*900.))*smoothstep(.10,.42,up);
         // A thin auroral curtain low in the north on winter nights.
         if(uSeason<.5&&uNight>.5&&v.z<0.){
           float a=v.x/(-v.z+.15),wave=.17+.05*sin(a*3.1+uTime*.05)+.035*sin(a*7.7-uTime*.08);
