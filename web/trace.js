@@ -13,7 +13,7 @@ export const traceGLSL = `
   // Colour of the first surface along the ray, and how far to trust it.
   vec4 tracePicture(vec3 from, vec3 d, float rough){
     if (!trace) return vec4(0.);
-    // The dither stands still: nothing averages it over time, so moving it would flicker.
+    // The dither stands still, and so does the picture of a visitor who stands still.
     float jitter = traceNoise(gl_FragCoord.xy), t = .35;
     for (int i = 0; i < 26; i++) {
       float stride = .22 + t * .19;

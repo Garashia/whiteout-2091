@@ -7,11 +7,11 @@ body[data-time="morning"]{--c:#00e5ff;--bg:#0a1936d8;--bd:#bfefff99}
 canvas#city{position:absolute;inset:0;width:100%;height:100%;display:block}
 header,nav,footer,#pad,#run,#radarWrap,#enter,#atlas,#stationEditor,#debugOverlay,#debugPanel{position:absolute}
 header,nav{top:max(14px,env(safe-area-inset-top))}
-header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);backdrop-filter:blur(6px);border-radius:0 8px 8px 0;z-index:6}
+header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);border-radius:0 8px 8px 0;z-index:6}
 h1{margin:0;font-size:clamp(15px,1.7vw,20px);letter-spacing:2.2px;line-height:1.2}
 small{display:block;color:var(--c);font:700 10px ui-monospace,monospace;letter-spacing:1.6px;margin:2px 0}
 nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:68vw;z-index:12}
-button{background:var(--bg);border:1px solid var(--bd);color:#fff;padding:8px 11px;font:inherit;border-radius:9px;cursor:pointer;backdrop-filter:blur(6px);transition:background .15s,transform .1s}
+button{background:var(--bg);border:1px solid var(--bd);color:#fff;padding:8px 11px;font:inherit;border-radius:9px;cursor:pointer;transition:background .15s,transform .1s}
 button:hover{background:#132a57eb}
 button:active,.active{color:#03152d;background:var(--c);transform:scale(.97)}
 #portrait{color:#ffc7ab;border-color:#ff9e84}
@@ -30,7 +30,7 @@ button:active,.active{color:#03152d;background:var(--c);transform:scale(.97)}
 #floors span{font-size:12px;line-height:1.3}
 #floors button[aria-pressed=true] b,#floors .here b{border-color:#d9822b;color:#b35f10;box-shadow:0 0 8px #f2a24f}
 #floors button:disabled{opacity:.55}
-footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid #9ff4ff33;padding:7px 14px;border-radius:7px;font:11.5px ui-monospace,monospace;white-space:nowrap;backdrop-filter:blur(6px);z-index:6}
+footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid #9ff4ff33;padding:7px 14px;border-radius:7px;font:11.5px ui-monospace,monospace;white-space:nowrap;z-index:6}
 #pad,#run{bottom:max(42px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center;z-index:7}
 #pad{left:22px;width:104px;height:104px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
 #pad i{border:2px solid #affffc;background:#7ceef879;width:40px;height:40px;border-radius:50%}
@@ -56,7 +56,7 @@ footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translate
 .dbg-pin.selected .dbg-pin-issue{display:block;min-height:0;overflow-y:auto;white-space:pre-wrap;touch-action:pan-y;overscroll-behavior:contain;font-size:13px;user-select:text}
 body[data-portrait] #debugOverlay{display:none}
 /* 3D Debug Mode Inspector & All-Areas Comment Editor Drawer */
-#debugPanel{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(435px,95vw);background:#050f24f5;border:1px solid #4ef8ff99;border-radius:14px;padding:12px 13px;overflow-y:auto;z-index:18;backdrop-filter:blur(14px);box-shadow:0 12px 38px #000c;touch-action:pan-y;font-weight:600}
+#debugPanel{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(435px,95vw);background:#050f24f5;border:1px solid #4ef8ff99;border-radius:14px;padding:12px 13px;overflow-y:auto;z-index:18;box-shadow:0 12px 38px #000c;touch-action:pan-y;font-weight:600}
 #debugPanel[hidden]{display:none}
 #debugPanel *{user-select:text;touch-action:pan-y}
 .dbg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid #4ef8ff3d;padding-bottom:8px;margin-bottom:8px}
@@ -99,7 +99,7 @@ body[data-portrait] #debugOverlay{display:none}
 .dbg-empty,.dbg-more{padding:10px;text-align:center;font-size:11px;color:#9ec4e8;background:#091733;border-radius:8px}
 
 /* Open-World Blueprint Atlas Modal */
-#atlas{inset:0;background:#050c21f2;overflow:auto;touch-action:pan-y;padding:max(18px,3.2vh) 16px;z-index:20;backdrop-filter:blur(10px)}
+#atlas{inset:0;background:#050c21f2;overflow:auto;touch-action:pan-y;padding:max(18px,3.2vh) 16px;z-index:20}
 #atlas[hidden]{display:none}
 #express{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:6px;margin:0 0 14px}
 #express button{padding:9px 3px;min-height:44px;border-color:#74dac2;color:#cafff6;background:#102b3c}
@@ -131,7 +131,7 @@ body[data-portrait] #debugOverlay{display:none}
 .ptag.itag{background:#ffd76e}
 
 /* Live Editable Neo Sapporo Station Drawer */
-#stationEditor{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(380px,94vw);background:#061026f2;border:1px solid #ffd76e88;border-radius:14px;padding:12px 14px;overflow-y:auto;z-index:18;backdrop-filter:blur(12px);box-shadow:0 10px 36px #000b;touch-action:pan-y;font-weight:600}
+#stationEditor{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(380px,94vw);background:#061026f2;border:1px solid #ffd76e88;border-radius:14px;padding:12px 14px;overflow-y:auto;z-index:18;box-shadow:0 10px 36px #000b;touch-action:pan-y;font-weight:600}
 #stationEditor[hidden]{display:none}
 #stationEditor *{user-select:text;touch-action:pan-y}
 .ed-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ffd76e44;padding-bottom:8px;margin-bottom:10px}
