@@ -29,6 +29,7 @@ export function createGrass(T, scene, ground, holes) {
         float zone = zoneAt(cell), a = 60. - max(q.x, q.y);
         if (cell == vec2(1., 0.)) return 0.;
         if (p.y < -1100. && p.y > -1180. && p.x > -1440. && p.x < -480. && abs(p.y + 1140.) < 12.) return step(3.75, abs(p.y + 1140.));
+        if (abs(p.y + 1020.) < 3.1 && p.x > -645. && p.x < -476. || abs(p.x + 900.) < 27. && abs(p.y + 300.) < 10.3) return 0.;
         if (a < 17.) {
           vec2 over = q.x > q.y ? vec2(sign(local.x), 0.) : vec2(0., sign(local.y)), turn = q.x > q.y ? vec2(0., sign(local.y)) : vec2(sign(local.x), 0.);
           if (zone != 7. || zoneAt(cell + over) != 7. || (60. - min(q.x, q.y) < 17. && zoneAt(cell + turn) != 7.)) return 0.;

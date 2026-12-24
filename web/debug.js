@@ -333,13 +333,13 @@ export class DebugInspector {
       });
     });
 
-    // 2. Interactive Physical Glass Sky-Elevators
+    // 2. Passenger lifts, one note each
     for (const lift of LIFTS) {
       const spanH = lift.yTop - lift.yBottom + 4.0;
       this._register({
         id: `lift.${lift.id}`,
-        title: `${lift.name}（地上${lift.yBottom.toFixed(1)}m ⇄ 地上${lift.yTop.toFixed(1)}m）`,
-        area: lift.id === 'jr_lift' ? '札幌中央超電導駅' : '大通公園',
+        title: `${lift.name}（${lift.stops.map(s => s.tag).join('・')}）`,
+        area: lift.area,
         category: 'facility',
         priority: 3,
         x: lift.x,
@@ -348,8 +348,8 @@ export class DebugInspector {
         w: lift.r * 2.1,
         h: spanH,
         d: lift.r * 2.1,
-        intent: `シームレスオープンワールドのままワープ画面無しで高層展望フロア（+${lift.yTop.toFixed(1)}m）へ秒速48mで垂直上昇・下降できる物理ガラスエレベーター。上昇中に眼下の札幌グリッドが遠ざかる実寸スケール体験を意図。`,
-        issue: `問題点: 昇降中はケージ内から飛び出さないよう水平移動をロックしている。マルチフロア途中階（例: 15Fオフィス階など）への途中停止ボタンは設けず直通運転に特化。`
+        intent: `呼びボタンで籠を呼び、扉が開いてから乗り込み、籠の中の操作盤で行き先を選ぶ。停止階は${lift.stops.map(s => s.label).join('、')}。最高速度は秒速${lift.speed}m。`,
+        issue: `籠の中では扉が閉まっている間、外へ出られない。他の乗客は乗ってこない。`
       });
     }
 

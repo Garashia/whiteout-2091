@@ -152,31 +152,6 @@ function buildOpenWorld(stationCfg) {
     debugNotes.push({id, title, area, x, y, z, w, h, d, intent, issue});
   };
 
-  function wallWithDoor(cx, cz, y0, H, thick, len, axis, style, doorWidth = 6.4, doorHeight = 4.6) {
-    const half = len * 0.5, dh = doorWidth * 0.5;
-    const segLen = half - dh;
-    const lintelH = Math.max(0.5, H - doorHeight);
-    if (axis === 'z') {
-      if (segLen > 0.2) {
-        texBox(cx, y0 + H * 0.5, cz - half + segLen * 0.5, thick, H, segLen, style, true);
-        texBox(cx, y0 + H * 0.5, cz + half - segLen * 0.5, thick, H, segLen, style, true);
-      }
-      texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, thick, lintelH, doorWidth, style, false);
-      box(cx, y0 + doorHeight * 0.5, cz - dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
-      box(cx, y0 + doorHeight * 0.5, cz + dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, thick + 0.32, 0.36, doorWidth + 0.6, 0x4ef8ff);
-    } else {
-      if (segLen > 0.2) {
-        texBox(cx - half + segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
-        texBox(cx + half - segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
-      }
-      texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, doorWidth, lintelH, thick, style, false);
-      box(cx - dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
-      box(cx + dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, doorWidth + 0.6, 0.36, thick + 0.32, 0x4ef8ff);
-    }
-  }
-
   function drawSteps(minX, maxX, minZ, maxZ, yStart, yEnd, count, col, trimCol) {
     const cx = (minX + maxX) * 0.5, w = maxX - minX;
     const dz = (maxZ - minZ) / count;
@@ -298,76 +273,6 @@ function buildOpenWorld(stationCfg) {
   // -------------------------------------------------------------------------
   registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,note,label});
 
-  // F. 1:1 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 650, cz = -420, 48m × 58m × 煙突54m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = 650, cz = -420, w = 48, d = 58, H = 18.5, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x332420);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 7.6, 5.4);
-
-    for (const kz of [-15, 0, 15]) {
-      dome(cx + 12, 3.4, cz + kz, 3.8, 6.8, 3.8, 0xc86d3b, true);
-      dome(cx + 12, 8.2, cz + kz, 2.4, 3.0, 2.4, 0xe0864f);
-      ring(cx + 12, 5.8, cz + kz, 4.2, 0x3ef8ff);
-      ring(cx + 12, 9.4, cz + kz, 2.8, 0xffa947);
-    }
-    for (const tz of [-14, 0, 14]) {
-      box(cx - 8, 0.42, cz + tz, 10.5, 0.84, 2.6, 0x6b3e26, true);
-      box(cx - 8, 0.88, cz + tz, 10.7, 0.10, 2.8, 0xffc875);
-    }
-    roof(cx, H + 4.4, cz, w + 1.8, 8.8, d + 1.8, 0x3b4459);
-    dome(cx + 28, 27, cz - 24, 3.6, 54, 3.6, 0x823028, true);
-    for (const ry of [20, 32, 43, 52]) ring(cx + 28, ry, cz - 24, 4.0, 0x3cf8ff);
-    label(cx + 10, cz, '明治銅製×量子醸造釜 (58mホール)', '#ffb35c', -1, 18);
-
-    note('landmark.brewery_hall', `創成イースト・開拓赤煉瓦麦酒工廠＆54mプラズマ煙突（幅48m×奥行58m）`, '創成イースト・赤煉瓦工廠',
-      cx, 18, cz, w + 14, 54, d + 4,
-      `明治期の開拓使麦酒醸造所（サッポロファクトリー赤レンガ館）を実寸大ホール＆高さ54m大煙突で再現。内部には直径7m級の銅製仕込釜3基と超電導冷却リングが並び、西大扉からシームレスに入館可能。`,
-      `問題点: サッポロファクトリー特徴の巨大ガラスアトリウム棟との屋内連絡通路は省略し、独立した大煉瓦ホール＋東隣倉庫群の構成としている。`);
-  }
-
-  // -------------------------------------------------------------------------
-  // G. 1:1 豊平大正公会堂・電脳交響ホール (cx = -300, cz = 660, 56m × 44m × 双塔35m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = -300, cz = 660, w = 56, d = 44, H = 19.0, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x2f2f38);
-    texBox(cx - w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    wallWithDoor(cx, cz - d * 0.5, 0, H, th, w, 'x', STYLE.TAISHO_STONE, 7.6, 5.4);
-
-    addSlab(cx, cz + 14, 42, 12, 1.3);
-    box(cx, 0.65, cz + 14, 42, 1.3, 12, 0x3b2a28);
-    addRamp(cx - 5, cx + 5, cz + 5.5, cz + 8.2, 0.08, 1.3, 'z');
-    for (let i = -12; i <= 12; i++) {
-      const ph = 5.0 + Math.abs(Math.cos(i * 0.28)) * 8.2;
-      box(cx + i * 1.4, 1.3 + ph * 0.5, cz + 19.2, 0.85, ph, 0.85, Math.abs(i) % 3 === 0 ? 0x7efaff : 0xe5c17b);
-    }
-    ring(cx, 9.2, cz + 16.5, 6.4, 0x8efaff);
-
-    for (const rz of [-10, -4, 2]) {
-      for (const sx of [-12, 12]) box(cx + sx, 0.48, cz + rz, 14, 0.96, 2.2, 0x7a2239, true);
-    }
-    roof(cx, H + 4.5, cz, w + 2.0, 9.0, d + 2.0, 0x3e9b82);
-    texBox(cx - 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
-    texBox(cx + 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
-    dome(cx - 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
-    dome(cx + 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
-    label(cx, cz + 14, '量子パイプオルガン大舞台', '#8efaff', -1, 18);
-
-    note('landmark.taisho_civic_hall', `豊平大正公会堂・電脳交響ホール（実寸：幅56m×奥行44m×双塔高39.6m）`, '南5条・大正白石公会堂',
-      cx, 18, cz, w + 4, 40, d + 4,
-      `豊平館や大正期ネオ・ルネサンス様式公会堂をモチーフにした幅56m・双塔付き大規模音楽堂。北正面の列柱玄関から大ホール客席・高さ14mの量子パイプオルガン舞台まで段差スロープで登壇可能。`,
-      `問題点: オルガン演奏の空間オーディオ自動再生は未実装（リフト・UI操作音のみCarol Sound対応）。2Fバルコニー席は装飾表現。`);
-  }
-
-  // -------------------------------------------------------------------------
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
   // Put each obstacle in every sector touched by its footprint. Rebuilt
   // with the terminal plan, so edits never retain a stale collision index.

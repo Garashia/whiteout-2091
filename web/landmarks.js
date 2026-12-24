@@ -6,6 +6,7 @@ import {buildCanal} from './canal.js';
 import {buildPit} from './pit.js';
 import {buildMall} from './mall.js';
 import {buildStationHall} from './station-hall.js';
+import {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} from './heritage.js';
 
 // Min/max east and south in game metres, then the distance to retain the
 // silhouette. The observation tower remains visible down the length of Odori.
@@ -20,7 +21,13 @@ const places = [
   ['Sosei river, south',plan=>buildCanal(plan,7,24),240,360,840,3000,500],
   ['Quantum pit',buildPit,120,240,-600,-480,800],
   ['Station building',buildMall,118,224,-704,-616,2600],
-  ['Station hall',buildStationHall,-120,120,-806,-616,620]
+  ['Station hall',buildStationHall,-120,120,-806,-616,620],
+  ['University museum',buildMuseum,-690,-630,-1056,-984,780],
+  ['Odori archive',buildArchive,-1280,-1240,28,92,860],
+  ['Brewery',buildBrewery,620,690,-452,-388,1200],
+  ['Brewery stores',buildWarehouse,738,808,-458,-382,860],
+  ['Civic hall',buildCivic,-332,-268,630,684,1050],
+  ['Palm house',buildGlasshouse,-928,-872,-312,-288,580]
 ];
 
 export function registerLandmarks(plan) {

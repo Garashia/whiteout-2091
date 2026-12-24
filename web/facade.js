@@ -66,11 +66,13 @@ export function facadeMaterial(T, map, uniforms) {
     s.vertexShader = `
       attribute float variant;
       attribute vec4 skin;
-      varying float vStyle;
-      varying vec4 vSkin;
-      varying vec3 vWPos, vONorm, vSeed;
-      varying vec2 vFace, vFaceSize;
-      varying float vBase, vThin;
+      // Per-building values are not interpolated: rounding would flip floor() between pixels.
+      flat varying float vStyle, vBase, vThin;
+      flat varying vec4 vSkin;
+      flat varying vec3 vONorm, vSeed;
+      flat varying vec2 vFaceSize;
+      varying vec3 vWPos;
+      varying vec2 vFace;
     ` + s.vertexShader
       .replace('#include <uv_vertex>', `#include <uv_vertex>
         vStyle = variant;
@@ -94,11 +96,13 @@ export function facadeMaterial(T, map, uniforms) {
       uniform vec3 uSkyTop, uSkyHorizon, uSun;
       uniform sampler2D fc0, fc1, fc2, fr0, fr1, fr2;
       ${finishGLSL}
-      varying float vStyle;
-      varying vec4 vSkin;
-      varying vec3 vWPos, vONorm, vSeed;
-      varying vec2 vFace, vFaceSize;
-      varying float vBase, vThin;
+      // Per-building values are not interpolated: rounding would flip floor() between pixels.
+      flat varying float vStyle, vBase, vThin;
+      flat varying vec4 vSkin;
+      flat varying vec3 vONorm, vSeed;
+      flat varying vec2 vFaceSize;
+      varying vec3 vWPos;
+      varying vec2 vFace;
 
       float fHash(vec2 p) {
         vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973));

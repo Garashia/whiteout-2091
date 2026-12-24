@@ -164,6 +164,10 @@ export const streetFragment = holes => `
       }
       albedo = mix(albedo, vec3(.72, .47, .055) * shade, leafy); if (leafy > .5) wetness *= .3;
     }
+    if (abs(P.z + 1020.) < 3.0 && P.x > -642. && P.x < -478.) {
+      float d = abs(P.z + 1020.), on = 1. - smoothstep(2.9, 3., d);
+      albedo = mix(albedo, texture2D(tSett, P.xz / 2.4).rgb * mix(1.05, .62, step(2.72, d)), on); relief = mix(relief, texture2D(nSett, P.xz / 2.4).xyz, on); wetness = .1;
+    }
     // 2. Snow ----------------------------------------------------------------------
     float snowy = 0.;
     if (uCurbSnow > 0.5 && uSnowDepth > 0.0) {

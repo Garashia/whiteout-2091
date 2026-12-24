@@ -616,7 +616,7 @@ const PLACES = Object.freeze([
   {name: '札幌駅前通・量子コア', label: '再開発ピット', mark: '工', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
   {id:'odori', name: '大通公園・西2丁目', label: '壁泉', mark: '園', sub: '壁泉から西12丁目のバラ園へ', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
   {id:'clock', name: '札幌市時計台・旧演武場', label: '時計台', mark: '館', sub: '西玄関から木階段で2階の演武場へ', i: 1, j: -2, x: 130, y: 0, z: -180, yaw: -1.57, pitch: .32, tag: '明治・ガラス'},
-  {name: '創成イースト赤煉瓦工廠', label: '赤れんが麦酒館', mark: '館', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
+  {name: '創成イースト赤煉瓦工廠', label: '量子ビヤホール', mark: '館', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
   {name: '駅北口・北大イチョウ並木', label: '総合博物館前', mark: '学', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
   {id:'tanuki', name:'狸小路・3丁目', label: '狸小路 3丁目', mark: '商', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
   {id:'susukino', name:'すすきの・南4条交差点', label: 'すすきの交差点', mark: '街', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
@@ -712,6 +712,7 @@ function buildCell(i, j) {
       infill: opts.infill || false,
       front: opts.front,
       pattern: opts.pattern,
+      custom: opts.custom,
       palette: opts.palette,
       intent: opts.intent || `${area}（${addr}）の87m街区内に非対称配置した等身大${STYLE_NAMES[style]}（幅${Math.round(bw)}m×奥行${Math.round(bd)}m×高さ${Math.round(bh)}m・約${floors}階建）。歩道幅7.5mを確保しつつスカイラインに高低差を生む設計。`,
       issue: opts.issue || (y0 > 3
@@ -720,7 +721,8 @@ function buildCell(i, j) {
     };
     out.buildings.push(b);
     if (opts.solid !== false && y0 < 2.8) {
-      out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd});
+      // Custom buildings bring their own hit volumes in 3D (heritage.js).
+      out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd, ...(opts.custom && {planOnly: true})});
     }
     if (bh + y0 > out.reflectH) {
       out.reflectH = Math.min(250, bh + y0);
@@ -769,7 +771,7 @@ function buildCell(i, j) {
     out.debugZoneNote = {
       id: `cell.${i}.${j}.canal`,
       title: `${addr} 創成川サイバー運河・東西連絡橋`,
-      intent: `札幌の東西を分ける創成川緑地。街路を幅36mで切り下げ、両岸の歩廊、階段、橋を立体で組んだ。`,
+      intent: `札幌の東西を分ける創成川緑地を、幅36mで切り下げたネオン護岸の運河に組んだ。両岸の歩廊、階段、橋は立体。`,
       issue: `水面は簡略な反射表現。建物の像は実際の配置と一致しない。`
     };
     if (j === -7) {
@@ -1036,12 +1038,12 @@ function buildCell(i, j) {
     out.kind = 'forest';
     if (i === -8 && j === -3) {
       out.landmark = 'bio_conservatory';
-      addBox(cx, cz, 52, 36, 22, STYLE.GLASS_CURTAIN, {
-        id: 'landmark.botanical_conservatory',
-        title: '北大植物園・電脳バイオ大温室（幅52m×奥行36m×高22m）',
+      addBox(cx, cz, 52, 20, 20, STYLE.GLASS_CURTAIN, {
+        custom: true, id: 'landmark.botanical_conservatory',
+        title: '北大植物園・電脳バイオ大温室',
         accent: 0x6effb8,
-        intent: `実在の北大植物園温室を2091年の寒冷地バイオ保存ガラスドームとして等身大再現。`,
-        issue: `問題点: 温室内部の熱帯植物表現はガラス越しのインテリアルマッピング発光のみで、屋内進入は未対応。`
+        intent: `曲面ガラスの中央棟と両翼をもつ鉄骨の温室。白い肋材とガラスを一枚ずつ造形し、東西の扉から中の通路を歩ける。極夜用の育成灯と、曲面の縁の光を備える。`,
+        issue: `植物は数種の鉢物を大きさ違いで並べたもので、実在の収蔵種ではない。`
       });
     } else {
       out.debugZoneNote = {
@@ -1052,7 +1054,10 @@ function buildCell(i, j) {
       };
     }
     for (let k = 0; k < 14; k++) {
-      addTree(cx + (hash2(i, j, 11 + k) - 0.5) * 80, cz + (hash2(i, j, 29 + k) - 0.5) * 80, 1.15 + hash2(i, j, 41 + k) * 0.9, k % 2 === 0, false);
+      const tx = (hash2(i, j, 11 + k) - 0.5) * 80, tz = (hash2(i, j, 29 + k) - 0.5) * 80;
+      // Keep the palm house and its path clear.
+      if (out.landmark && (Math.abs(tz) < 14 || Math.abs(tx) < 3)) continue;
+      addTree(cx + tx, cz + tz, 1.15 + hash2(i, j, 41 + k) * 0.9, k % 2 === 0, false);
     }
     return out;
   }
@@ -1089,12 +1094,12 @@ function buildCell(i, j) {
       out.reflectStyle = STYLE.MEIJI_BRICK;
       out.reflectW = 30;
     } else {
-      addBox(cx - 8, cz, 62, 70, 26, STYLE.MEIJI_BRICK, {
-        id: 'landmark.brewery_east_warehouse',
-        title: '開拓赤煉瓦・第二貯蔵庫群（幅62m×奥行70m×高26m）',
+      addBox(cx - 6, cz, 62, 70, 15, STYLE.MEIJI_BRICK, {
+        custom: true, id: 'landmark.brewery_east_warehouse',
+        title: '開拓赤煉瓦・第二貯蔵庫群（四連の切妻）',
         accent: 0xffa952,
-        intent: `サッポロファクトリー／旧開拓使麦酒醸造所の重厚な明治赤煉瓦倉庫群を創成川イーストに等身大配置。西隣のウォークイン量子ビヤホールと一体街区を形成。`,
-        issue: `問題点: 第二貯蔵庫側は外観とアーチ窓の3Dインテリアルマッピングのみで、内部ウォークインは西隣の本館ビヤホールに集約している。`
+        intent: `醸造棟の東に並ぶ四連の煉瓦倉庫。塞がれたアーチ窓、片持ちの庇、荷揚げの梁、荷捌きの床を造形した。夜は庇の縁が光る。`,
+        issue: `倉庫の中には入れない。`
       });
       addTree(cx + 32, cz - 24, 1.3, false, true);
       addTree(cx + 32, cz + 24, 1.3, true, true);
@@ -1108,12 +1113,12 @@ function buildCell(i, j) {
     if (i === -6 && j === -9) {
       out.kind = 'landmark';
       out.landmark = 'hokudai_hall';
-      addBox(cx, cz, 68, 42, 24, STYLE.TAISHO_STONE, {
-        id: 'landmark.hokudai_museum',
-        title: '北大総合博物館・大正ネオゴシック本館（幅68m×奥行42m×高24m）',
+      addBox(cx, cz, 36, 68, 20, STYLE.TAISHO_STONE, {
+        custom: true, id: 'landmark.hokudai_museum',
+        title: '北大総合博物館・大正ネオゴシック本館',
         accent: 0x8cf6ff,
-        intent: `北海道大学旧理学部本館（総合博物館）の重厚な大正・昭和初期石造建築を実寸68m幅で再現。北西キャンパスの学術的象徴。`,
-        issue: `問題点: アーチ窓のインテリアルマッピング展示室は外から覗けるが、建物内部へのウォークイン導線は未実装。`
+        intent: `昭和4年の旧理学部本館を下敷きに、スクラッチタイルの外壁、テラコッタの帯、尖頭アーチの窓をBlenderで造形した。窓は壁を抜いて奥まった位置に納めている。正面は芝生の通路側（東）を向く。夜は軒と尖頭アーチの縁が青く灯る。`,
+        issue: `館内には入れない。寸法と階数は写真からの概算で、実測図に基づくものではない。`
       });
       addTree(cx - 34, cz + 30, 1.4, true, true);
       addTree(cx + 34, cz + 30, 1.4, true, true);
@@ -1175,19 +1180,12 @@ function buildCell(i, j) {
     if (i === -11) {
       out.kind = 'landmark';
       out.landmark = 'odori_archive';
-      addBox(cx - 6, cz, 44, 74, 21, STYLE.TAISHO_STONE, {
-        id: 'landmark.odori_archive_chateau',
-        title: '大通西13丁目・旧札幌控訴院（大正石造資料館・幅74m×高21m）',
+      addBox(cx - 3, cz, 26, 62, 16, STYLE.TAISHO_STONE, {
+        custom: true, id: 'landmark.odori_archive_chateau',
+        title: '大通西13丁目・旧札幌控訴院（大正石造資料館）',
         accent: 0xffd18c,
-        intent: `大通公園の西端ビスタを締めくくる実在の大正建築・札幌市資料館（旧札幌控訴院、1926年築）を軟石×赤煉瓦の等身大74m幅で再現。東端の電脳テレビ塔と対をなす歴史軸。`,
-        issue: `問題点: 軟石と赤煉瓦のハイブリッド外壁を2ボックス組み合わせで表現しており、正面玄関の半円車寄せ屋根は簡略化している。`
-      });
-      addBox(cx + 18, cz, 14, 26, 23, STYLE.MEIJI_BRICK, {
-        id: 'landmark.odori_archive_portico',
-        title: '大通資料館・中央赤煉瓦玄関棟',
-        accent: 0xffd18c,
-        intent: `大通公園東方向へ正対する赤煉瓦張り出し玄関ポーチ。`,
-        issue: `問題点: 館内法廷展示室へのウォークインは未対応。`
+        intent: `大正15年の旧札幌控訴院を下敷きに、軟石の壁、隅石、弓形の破風、半円の車寄せを造形した。大通公園の西端で東を向き、テレビ塔と向かい合う。夜は軒と車寄せの縁が琥珀色に灯る。`,
+        issue: `館内には入れない。目隠しの女神の浮き彫りは円形の飾りに置き換えた。`
       });
       addTree(cx + 30, cz - 28, 1.3, true, true);
       addTree(cx + 30, cz + 28, 1.3, true, true);
@@ -1354,7 +1352,7 @@ function buildCell(i, j) {
       issue: `上階のテナントへは入れない。`
     });
     corner(1, -1, 24 + r2 * 6, 22 + r3 * 5, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
-      title: `${addr} 薄野飲食ビル北東棟（${h2}m）`,
+      title: `${addr} 薄野サイバー飲食ビル北東棟（${h2}m）`,
       sign: true, accent: 0x37f6ff,
       intent: `北西棟と高さを変えて並ぶ飲食店・バーの複合ビル。`,
       issue: `上階のテナントへは入れない。`
@@ -1362,7 +1360,7 @@ function buildCell(i, j) {
     corner(-1, 1, 23 + r3 * 7, 22 + r1 * 5, h4, STYLE.CYBER_CYAN, {
       title: `${addr} 薄野レジャー棟南西（${h4}m）`,
       sign: true, accent: 0xffbc3b,
-      intent: `南西角の高さを抑え、路面の看板を見せる中低層ビル。`,
+      intent: `南西角の高さを抑え、路面のネオン看板を見せる中低層ビル。`,
       issue: `上階のテナントへは入れない。`
     });
     corner(1, 1, 27 + r0 * 6, 24 + r1 * 5, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
@@ -3618,7 +3616,7 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
   function place(x, z, name, {near = 150, far = 700, low = -1e4, high = 1e4, rooms = 1e9, inside = false, centre = [x, z]} = {}) {
     ox = x; oz = z;
     if (!T) return;
-    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, batches: new Map(), custom: [], models: [], signs: []};
+    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, batches: new Map(), custom: [], models: [], signs: [], hits: []};
     sections.push(section);
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
@@ -3641,7 +3639,10 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
     quat.setFromUnitVectors(up, axis.normalize());
     put((a + x) / 2, (b + y) / 2, (c + z) / 2, r, len, r2, col, kind, geo, quat);
   }
-  function hit(x, y, z, w, h, d) { addCol(ox + x, oz + z, w, d, y - h / 2, y + h / 2); }
+  function hit(x, y, z, w, h, d) {
+    addCol(ox + x, oz + z, w, d, y - h / 2, y + h / 2);
+    if (T) section?.hits.push([x, y, z, w, h, d]);
+  }
   function solid(x, y, z, w, h, d, col, kind, geo) { put(x, y, z, w, h, d, col, kind, geo); hit(x, y, z, w, h, d); }
   function floor(x, y, z, w, d, col, kind = 'inside', thick = .12) {
     put(x, y - thick / 2, z, w, thick, d, col, kind);
@@ -3925,7 +3926,13 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
           if (kind === 'pane') mesh.renderOrder = 2;
           block.add(mesh);
         }
-      }).catch(e => console.warn('Missing model ' + model.file, e));
+      }).catch(e => {
+        // Without the file, plain masonry stands where the walls stop a visitor.
+        console.warn('Missing model ' + model.file, e);
+        const mesh = new T.InstancedMesh(geometryFor('box'), materialFor('brick', false), part.hits.length);
+        part.hits.forEach(([x, y, z, w, h, d], k) => { mesh.setMatrixAt(k, matrix.makeScale(w, h, d).setPosition(x, y, z)); mesh.setColorAt(k, new T.Color(0x94503c)); });
+        mesh.computeBoundingSphere(); block.add(mesh);
+      });
       part.batches.clear(); part.custom.length = 0; part.signs.length = 0;
     }
     // Articles are drawn from one instanced set each, refilled as the visitor moves.
@@ -6723,8 +6730,229 @@ function buildStationHall(plan) {
 
 return {buildStationHall};
 })();
-// landmarks.js
+// heritage.js
 const module23 = (() => {
+// The city's brick and stone landmarks. Walls and roofs come from Blender
+// (art/heritage.py); floors, hit volumes, furniture and light are laid out here.
+const {createKit} = module10;
+const {place: furnish, wordmark} = module18;
+
+const HALF = Math.PI / 2, F = .08;
+const COPPER = 0xb86c44, OAK = 0x7a5237, WALNUT = 0x553725, IRON = 0x2f3437, WARM = 0xffdcae, RED = 0x7c2530;
+const GREENS = [0x7fc06a, 0x9ad070, 0x5fa862, 0xb4cf66, 0x74b88c];
+
+/** Block letters cut in stone or cast in metal. */
+const letters = (ja, en, bg, fg, serif = true) => wordmark(ja, en, bg, fg, 0, serif);
+
+// Former Faculty of Science. The front faces east, down the lawn to the avenue.
+function buildMuseum(plan) {
+  const kit = createKit(plan), {place, model, hit, put, sign, lamp, bench, finish} = kit, X = -650.7;
+  place(X, -1020, 'University museum', {near: 230, far: 820});
+  model('heritage/museum', 'museum', {turn: HALF});
+  hit(-3.5, 8, 0, 17, 16, 68.4); hit(1.2, 10, 0, 15.2, 20, 15.4);
+  for (const m of [-1, 1]) { hit(-19.5, 8, m * 29, 15.4, 16, 10.4); hit(9.9, .7, m * 7, 2.8, 1.4, 1.2); }
+  kit.addRamp(X + 8.6, X + 11.3, -1024.9, -1015.1, 1.2, 0, 'x');
+  sign(8.62, 6.02, 0, 9.4, .46, HALF, letters('総合博物館', 'THE UNIVERSITY MUSEUM', 0xc3b08c, 0x2d2a24), {bright: .9, near: 160});
+  for (const m of [-1, 1]) {
+    for (const x of [14, 24, 34]) lamp(x, 0, m * 4.1, 3.9);
+    bench(18, 0, m * 5.0, m > 0 ? Math.PI : 0); bench(29, 0, m * 5.0, m > 0 ? Math.PI : 0);
+    // Clipped yews below the windows.
+    for (let k = 0; k < 7; k++) put(6.5, .55, m * (11.2 + k * 3.4), 1.3, 1.1, 2.7, 0x33473a, 'leaf', 'rock');
+  }
+  return finish();
+}
+
+// Former court of appeal, closing the western end of Odori.
+function buildArchive(plan) {
+  const kit = createKit(plan), {place, model, hit, put, sign, lamp, finish} = kit, X = -1264;
+  place(X, 60, 'Odori archive', {near: 230, far: 900});
+  model('heritage/archive', 'archive', {turn: HALF});
+  hit(0, 7, 0, 23.4, 14, 62.6); hit(12, 7, 0, 2.6, 14, 13.4);
+  for (const a of [0, 1, 2, 6, 7, 8]) hit(13.5 + 3.2 * Math.sin(Math.PI * a / 8), 2.9, 4.3 * Math.cos(Math.PI * a / 8), .55, 4, .55);
+  kit.addSlab(X + 15.4, 60, 4.6, 9.6, .95);
+  kit.addRamp(X + 17.6, X + 19.5, 57.4, 62.6, .95, 0, 'x');
+  sign(13.46, 11.62, 0, 8.6, .62, HALF, letters('札幌市資料館', 'SAPPORO CITY ARCHIVE', 0xb3aa99, 0x2b2722), {bright: .9, near: 170});
+  for (const m of [-1, 1]) { for (const x of [17, 26]) lamp(x, 0, m * 6.6, 3.9); for (let k = 0; k < 5; k++) put(14.6, .5, m * (11 + k * 4.3), 1.2, 1, 3.2, 0x33473a, 'leaf', 'rock'); }
+  return finish();
+}
+
+// Three gabled brick halls under open trusses, with coppers and long tables.
+function buildBrewery(plan) {
+  const kit = createKit(plan), {place, put, beam, hit, solid, floor, sign, model, describe, finish} = kit, X = 650, Z = -420;
+  place(X, Z, 'Brewery', {near: 240, far: 1300});
+  model('heritage/brewery', 'brewery', {turn: -HALF, inner: 46});
+  // Walls with the 7.6 m doorway to the west, and the stack in the yard.
+  for (const m of [-1, 1]) { hit(-23.5, 9, m * 16.4, 1, 18, 25.2); hit(0, 6, m * 28.5, 48, 12, 1); hit(-24.3, 2.2, m * 4.95, .3, 4.4, 1.9); }
+  hit(23.5, 9, 0, 1, 18, 58); hit(28, 27, -24, 7.4, 54, 7.4);
+  for (const m of [-1, 1]) for (let k = 0; k < 7; k++) hit(-18.8 + k * 6.27, 5.5, m * 9.667, .55, 11, .55);
+
+  place(X, Z, 'Brewery hall', {near: 34, far: 70, low: -2, high: 12, rooms: 58, inside: true});
+  floor(0, F, 0, 47, 57, 0x8d7d6b, 'in-paver');
+  put(-2, F + .006, 0, 43, .012, 5.4, 0x9a6f4b, 'in-plank');
+  // Copper kettles on a brick plinth, seen straight through the door.
+  put(15.2, .40, 0, 11, .65, 17.6, 0x8d4a37, 'in-brick'); hit(15.2, 1.6, 0, 11, 3.2, 17.6); put(15.2, .74, 0, 11.3, .07, 17.9, 0xb9ad97, 'in-stone');
+  for (const z of [-5.7, 0, 5.7]) {
+    put(15.4, 1.9, z, 4.5, 2.3, 4.5, COPPER, 'in-brass', 'round'); put(15.4, .98, z, 4.75, .30, 4.75, 0x8a4c30, 'in-brass', 'round'); put(15.4, 3.06, z, 4.72, .14, 4.72, 0xd08a5a, 'in-brass', 'round');
+    put(15.4, 3.1, z, 4.5, 1.5, 4.5, COPPER, 'in-brass', 'hemi'); put(15.4, 5.1, z, .95, 1.5, .95, COPPER, 'in-brass', 'taper'); put(15.4, 8.4, z, .62, 5.6, .62, COPPER, 'in-brass', 'pipe');
+    beam(15.4, 11.1, z, 22.8, 11.4, z, .56, COPPER, 'in-brass', 'pipe'); put(13.2, 3.3, z + .2, .74, .10, .74, 0xd8a56b, 'in-brass', 'round', 0, 0, .5);
+    for (let k = 0; k < 14; k++) { const a = k * Math.PI / 7; put(15.4 + 2.27 * Math.cos(a), 3.06, z + 2.27 * Math.sin(a), .07, .20, .07, 0xe0b483, 'in-brass', 'ball'); }
+    // Cooling collars of 2091 clamped round the old copper: steel jacket, lit coil, frosted feed.
+    for (const [y, r] of [[2.62, 2.44], [1.42, 2.44]]) {
+      put(15.4, y, z, r * 2, .30, r * 2, 0xb9c0c4, 'in-steel', 'round'); put(15.4, y, z, r * 2 + .06, .07, r * 2 + .06, 0x4de9ff, 'in-glow', 'round');
+      for (let k = 0; k < 8; k++) { const a = (k + .5) * Math.PI / 4; put(15.4 + (r + .05) * Math.cos(a), y, z + (r + .05) * Math.sin(a), .16, .40, .22, 0x596267, 'in-steel', 'box', -a); }
+    }
+    beam(17.8, 2.62, z + .5, 21.6, 2.62, z + .5, .16, 0xe6eef0, 'in-cloth', 'pipe'); beam(21.6, 2.62, z + .5, 21.6, 10.6, z + .5, .16, 0xe6eef0, 'in-cloth', 'pipe');
+    put(12.92, 1.8, z, .16, .52, .52, 0xe8e2d2, 'in-enamel', 'round', 0, 0, HALF); put(12.82, 1.8, z, .03, .36, .04, 0x222222, 'in-enamel', 'box', 0, .7);
+    beam(13.0, 1.2, z - 1.4, 10.2, 1.2, z - 1.4, .14, COPPER, 'in-brass', 'pipe'); beam(10.2, 1.2, z - 1.4, 10.2, .74, z - 1.4, .14, COPPER, 'in-brass', 'pipe');
+  }
+  for (let k = 0; k <= 12; k++) put(9.35, 1.24, -8.4 + k * 1.4, .05, .95, .05, 0xb08d4f, 'in-brass', 'pipe');
+  for (const y of [1.0, 1.35, 1.7]) beam(9.35, y, -8.4, 9.35, y, 8.4, .045, 0xb08d4f, 'in-brass', 'pipe');
+  sign(9.62, .42, 0, 6.4, .46, -HALF, letters('量子醸造釜 1890 / 2091', 'SUPERCONDUCTING COPPERS', 0x14242b, 0x9ff0ff), {bright: 1.1});
+  // Long oak tables under the trusses.
+  const table = (x, z) => {
+    put(x, .80, z, 5.6, .07, 1.0, OAK, 'in-plank'); hit(x, .45, z, 5.6, .9, 1.0);
+    for (const m of [-2.2, 2.2]) { put(x + m, .44, z, .10, .72, .82, IRON, 'in-enamel'); put(x + m, .12, z, .14, .07, 1.7, IRON, 'in-enamel'); }
+    for (const s of [-1, 1]) { put(x, .47, z + s * .82, 5.4, .06, .34, OAK, 'in-plank'); hit(x, .25, z + s * .82, 5.4, .5, .34); for (const m of [-2.2, 2.2]) put(x + m, .27, z + s * .82, .08, .36, .30, IRON, 'in-enamel'); }
+    for (let k = 0; k < 6; k++) {
+      const a = x - 2.3 + k * .92, b = z + (k % 2 ? .22 : -.22);
+      put(a, .925, b, .085, .17, .085, 0xd99a35, 'in-enamel', 'round'); put(a, 1.025, b, .088, .04, .088, 0xf6efdc, 'in-enamel', 'round'); put(a + .065, .93, b, .03, .10, .02, 0xd9d4c4, 'in-enamel');
+      if (k % 3 === 1) { put(a + .3, .845, z, .26, .02, .26, 0xe9e4d8, 'in-enamel', 'round'); put(a + .3, .87, z, .15, .05, .12, 0xb8843f, 'in-cloth', 'ball'); }
+    }
+  };
+  for (const m of [-1, 1]) for (const x of [-17, -9.6, -2.2, 5.2]) for (const z of [6.0, 13.8, 17.8, 22.6]) if (z > 7 || x > -14) table(x, m * z);
+  // The bar along the south wall, taps in brass.
+  solid(-2, .6, 26.3, 26, 1.1, .8, WALNUT, 'in-plank'); put(-2, 1.18, 26.25, 26.4, .07, 1.05, 0x9c6a45, 'in-plank'); beam(-15, .28, 25.7, 11, .28, 25.7, .05, 0xb08d4f, 'in-brass', 'pipe');
+  for (let k = 0; k < 6; k++) { const x = -12 + k * 4; put(x, 1.55, 26.3, .16, .68, .16, 0xc79a55, 'in-brass', 'round'); put(x, 1.9, 26.3, 1.2, .14, .14, 0xc79a55, 'in-brass'); for (const o of [-.42, 0, .42]) { put(x + o, 1.80, 26.15, .035, .12, .10, 0xc79a55, 'in-brass'); put(x + o, 2.06, 26.28, .05, .2, .05, k % 2 ? 0x7c2530 : 0x22382f, 'in-enamel'); } }
+  for (const y of [1.6, 2.15, 2.7]) { put(-2, y, 27.75, 25, .05, .34, WALNUT, 'in-plank'); for (let k = 0; k < 62; k++) if ((k * 7) % 11 > 2) put(-14.2 + k * .4, y + .11, 27.75, .09, .18 + (k % 3) * .03, .09, [0x5b3a1c, 0x2f4a38, 0xc9a35d, 0xd8d3c4][(k * 5 + y * 10 | 0) % 4], 'in-enamel', 'round'); }
+  sign(-2, 3.5, 27.92, 8, .8, Math.PI, letters('開拓赤煉瓦 量子ビヤホール', 'NEO SAPPORO QUANTUM BEER HALL', 0x3a241a, 0xe9d6a8), {bright: 1.3});
+  // Casks by the north wall, dark hanging lamps along every bay.
+  for (let k = 0; k < 9; k++) for (let q = 0; q < (k % 3 === 2 ? 1 : 2); q++) {
+    const x = -20 + k * 2.4 + q * .1; put(x, .85 + q * 1.24, -27.0, 1.24, 1.5, 1.24, 0x8a6040, 'in-plank', 'round', 0, HALF);
+    for (const o of [-.55, 0, .55]) put(x, .85 + q * 1.24, -27.0 + o, 1.27, .07, 1.27, IRON, 'in-enamel', 'round', 0, HALF);
+  }
+  hit(-10.4, 1.2, -27.0, 21, 2.4, 1.6);
+  for (const z of [-19.3, -11.8, -4.2, 4.2, 11.8, 19.3]) for (let k = 0; k < 6; k++) {
+    const x = -18 + k * 7.2; if (Math.abs(z) < 5 && x > 8) continue;
+    beam(x, 5.0, z, x, 11.3, z, .025, IRON, 'in-enamel', 'pipe'); put(x, 4.86, z, .82, .34, .82, 0x24322c, 'in-enamel', 'taper'); put(x, 4.67, z, .30, .16, .30, WARM, 'in-glow', 'ball');
+  }
+  for (const [x, z, t] of [[-21.5, -9, 0], [-21.5, 9, 0]]) furnish(kit, 'planter', x, F, z, t + HALF);
+  sign(-22.94, 7.2, 0, 7.6, 1.0, HALF, letters('明治二十三年 創業の醸造所', 'BREWING ON THIS SITE SINCE 1890', 0x3a241a, 0xe9d6a8), {bright: 1.3});
+  describe('landmark.brewery_hall', '開拓赤煉瓦・量子ビヤホールとプラズマ煙突', '創成イースト・赤煉瓦工廠', 0, 18, 0, 62, 54, 60,
+    '開拓使麦酒醸造所の系譜をくむ煉瓦の工場。三つ並ぶ切妻、石の帯、櫛形アーチの窓、高さ約56mの八角煙突を造形し、西の大扉から中へ入れる。館内は木の小屋組の下に、超電導の冷却環を巻いた銅の仕込み釜3基、長卓、立ち飲みのカウンターを置いた。煙突の環と切妻の縁は夜に光る。',
+    '注文や飲食はできない。架空の館で、店名と創業年の掲示は演出。');
+  return finish();
+}
+
+// Freight sheds east of the brewery.
+function buildWarehouse(plan) {
+  const kit = createKit(plan), {place, model, hit, put, finish} = kit;
+  place(774, -420, 'Brewery stores', {near: 220, far: 900});
+  model('heritage/warehouse', 'warehouse', {turn: -HALF});
+  hit(0, 7, 0, 62.4, 14, 70.4); kit.addSlab(774 - 32.1, -420, 2.4, 70, .5);
+  for (const s of [-1, 1]) kit.addRamp(774 - 33.3, 774 - 30.9, -420 + (s > 0 ? 35 : -37.6), -420 + (s > 0 ? 37.6 : -35), s > 0 ? .5 : 0, s > 0 ? 0 : .5, 'z');
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) put(-32.1, .06 + k * .11, s * (37.3 - k * .65), 2.4, .12, 1.3, 0x9d968a, 'stone');
+  // Crates and casks waiting on the dock.
+  for (const [z, n] of [[-28, 3], [-20, 2], [4, 3], [13, 2], [26, 3]]) for (let k = 0; k < n; k++) {
+    if (k % 2) { put(-31.5, 1.05, z + k * 1.2, 1.0, 1.1, 1.0, 0x8a6040, 'plank', 'round'); for (const y of [.7, 1.4]) put(-31.5, y, z + k * 1.2, 1.04, .06, 1.04, IRON, 'metal', 'round'); hit(-31.5, 1, z + k * 1.2, 1, 1.2, 1); }
+    else { put(-31.5, .95, z + k * 1.2, 1.0, .9, 1.0, 0x9a744c, 'plank'); for (const y of [.62, 1.28]) put(-31.5, y, z + k * 1.2, 1.04, .1, 1.04, 0x7d5b3a, 'plank'); hit(-31.5, 1, z + k * 1.2, 1, 1, 1); }
+  }
+  return finish();
+}
+
+// Brick and white stone, two copper domes, and a concert hall inside.
+function buildCivic(plan) {
+  const kit = createKit(plan), {place, put, beam, hit, solid, floor, stair, sign, model, lamp, describe, finish} = kit, X = -300, Z = 660;
+  place(X, Z, 'Civic hall', {near: 230, far: 1100});
+  model('heritage/civic', 'civic', {turn: Math.PI, inner: 44});
+  for (const m of [-1, 1]) {
+    hit(m * 10.4, 7, -21.5, 13.2, 14, 1); hit(m * 27.5, 7, 5, 1, 14, 34); hit(m * 22, 13, -17, 10, 26, 10);
+    for (const x of [9.2, 7.2, 4.7]) hit(m * x, 3, -25.6, 1, 6, 1);
+  }
+  hit(0, 7, 21.5, 56, 14, 1);
+  floor(0, .06, -24.4, 21, 4.8, 0xa9a49a, 'stone');
+  sign(0, 6.18, -26.36, 9.0, .52, Math.PI, letters('豊平大正公会堂・電脳交響ホール', 'NEO SAPPORO SYMPHONY HALL', 0xd3ccbc, 0x2b2722), {bright: .95, near: 170});
+  for (const m of [-1, 1]) for (const x of [13, 21]) lamp(m * x, 0, -29.5, 4.1);
+
+  place(X, Z, 'Concert hall', {near: 34, far: 70, low: -2, high: 12, rooms: 60, inside: true});
+  floor(0, F, 0, 54.2, 42.2, 0x8c6243, 'in-plank');
+  for (const x of [0, -12.4, 12.4]) put(x, F + .008, -5.6, x ? 1.7 : 2.6, .014, 30, RED, 'in-cloth');
+  put(0, F + .008, -18.2, 30, .014, 3.0, RED, 'in-cloth');
+  // Stalls: red plush on iron, in four blocks with three aisles.
+  for (let r = 0; r < 14; r++) {
+    const z = -14.6 + r * 1.28;
+    for (const [a, n] of [[-20.6, 13], [-11.3, 17], [1.55, 17], [13.45, 13]]) {
+      for (let k = 0; k < n; k++) {
+        const x = a + (k + .5) * .575;
+        put(x, .48, z, .47, .11, .46, RED, 'in-cloth'); put(x, .84, z - .27, .49, .66, .09, RED, 'in-cloth', 'box', 0, -.13); put(x, .84, z - .335, .52, .72, .035, WALNUT, 'in-plank', 'box', 0, -.13);
+      }
+      for (let k = 0; k <= n; k++) { put(a + k * .575, .62, z - .02, .045, .05, .46, WALNUT, 'in-plank'); put(a + k * .575, .32, z - .10, .035, .55, .30, IRON, 'in-enamel'); }
+      hit(a + n * .575 / 2, .55, z - .06, n * .575, 1.0, .62);
+    }
+  }
+  // Platform, steps on the centre line, organ behind and a grand piano.
+  floor(0, 1.3, 15.1, 54.2, 11.8, 0x9a6b45, 'in-plank'); put(0, .66, 9.24, 42, 1.24, .1, WALNUT, 'in-plank'); put(0, 1.29, 9.2, 42.2, .06, .3, 0xb9975a, 'in-brass');
+  for (const m of [-1, 1]) hit(m * 12.8, .65, 9.4, 16.4, 1.3, .5);
+  stair('z', 6.4, 9.2, 0, 9, F, 1.3, 0x8c6243, {kind: 'in-plank', nosing: 0xb9975a, rail: 0xb9975a});
+  for (const m of [-1, 1]) hit(m * 24, 6, 9.3, 6.4, 12, .6);
+  hit(0, 4, 19.5, 27, 8, 2); solid(0, 2, 17.2, 1.9, 1.4, .9, WALNUT, 'in-plank'); put(0, 1.72, 16.0, 1.5, .08, .4, WALNUT, 'in-plank'); for (const m of [-.6, .6]) put(m, 1.5, 16.0, .06, .42, .3, WALNUT, 'in-plank');
+  put(-7.6, 2.12, 13.2, 1.5, .32, 2.3, 0x14110f, 'in-mirror'); put(-7.6, 2.0, 11.86, 1.5, .10, .42, 0x14110f, 'in-mirror'); put(-7.6, 2.07, 11.80, 1.25, .03, .16, 0xf0ebdc, 'in-enamel'); put(-7.05, 2.72, 13.3, 1.55, .035, 2.2, 0x14110f, 'in-mirror', 'box', 0, 0, .66);
+  for (const [a, b] of [[-8.2, 12.2], [-7.0, 12.2], [-7.6, 14.2]]) put(a, 1.63, b, .11, .66, .11, 0x14110f, 'in-mirror', 'taper'); hit(-7.6, 1.9, 13, 1.7, 1.3, 2.9);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 9 + r * 2; k++) { const a = Math.PI * (.16 + .68 * k / (8 + r * 2)), q = 4.4 + r * 1.5, x = 1.6 + q * Math.cos(a) * 1.25, z = 10.9 + q * Math.sin(a) * .78; if (Math.hypot(x + 7.6, z - 13) < 2.4 || z > 17.6) continue; put(x, 1.75, z, .42, .05, .42, 0x23211f, 'in-cloth'); put(x, 2.1, z + .2, .42, .4, .04, 0x23211f, 'in-cloth'); for (const [i, j] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) put(x + i, 1.52, z + j, .025, .44, .025, 0xb9975a, 'in-brass'); }
+  // Sound halo over the platform, then chandeliers and gallery lights.
+  put(0, 9.6, 14.2, 9.4, 9.4, 9.4, 0xb9c0c4, 'in-steel', 'ring'); put(0, 9.52, 14.2, 9.4, 9.4, 9.4, 0x4de9ff, 'in-glow', 'ring');
+  for (const m of [-1, 1]) for (const q of [-1, 1]) beam(m * 3.3, 9.6, 14.2 + q * 3.3, m * 3.3, 12.6, 14.2 + q * 3.3, .03, IRON, 'in-enamel', 'pipe');
+  for (const [x, z, r] of [[0, -4, 2.3], [-13, -4, 1.5], [13, -4, 1.5]]) {
+    beam(x, 9.2, z, x, 12.6, z, .04, 0xb9975a, 'in-brass', 'pipe'); put(x, 9.0, z, .5, .7, .5, 0xb9975a, 'in-brass', 'ball'); put(x, 8.6, z, r * 2, r * 2, r * 2, 0xb9975a, 'in-brass', 'ring'); put(x, 9.2, z, r * 1.2, r * 1.2, r * 1.2, 0xb9975a, 'in-brass', 'ring');
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; put(x + r * Math.cos(a), 8.82, z + r * Math.sin(a), .20, .28, .20, WARM, 'in-glow', 'ball'); beam(x, 8.95, z, x + r * Math.cos(a), 8.62, z + r * Math.sin(a), .03, 0xb9975a, 'in-brass', 'pipe'); }
+  }
+  for (const m of [-1, 1]) for (let k = 0; k < 6; k++) { put(m * 21.6, 5.55, -14 + k * 4.6, .10, .18, .10, 0xb9975a, 'in-brass'); put(m * 21.55, 5.36, -14 + k * 4.6, .2, .2, .2, WARM, 'in-glow', 'ball'); hit(m * 22.1, 3, -16.4 + k * 4.6, .5, 6, .5); }
+  for (const x of [-15, -9, -3, 3, 9, 15]) { put(x, 11.9, 12, .3, .34, .3, IRON, 'in-enamel', 'round'); put(x, 11.7, 12, .24, .06, .24, 0xfff2dc, 'in-glow', 'round'); }
+  for (const m of [-1, 1]) put(m * 18.2, 6.4, 9.75, 3.6, 10.2, .16, RED, 'in-cloth');
+  put(0, 11.0, 9.75, 33, 1.5, .16, RED, 'in-cloth');
+  describe('landmark.taisho_civic_hall', '豊平大正公会堂・電脳交響ホール', '南5条・大正白石公会堂', 0, 18, 0, 60, 36, 52,
+    '煉瓦に白い石の帯を重ねた大正の公会堂。銅のドームを載せた双塔、列柱の車寄せ、弓形の破風を造形した。北の玄関から客席へ入り、中央の階段で舞台に上がれる。舞台奥は、四本に一本が発光するガラス管の量子パイプオルガン。双塔と軒の光の線は夜に灯る。',
+    '架空の建物。座席には座れず、二階の桟敷へ上がる階段は省いた。演奏の音は鳴らない。');
+  return finish();
+}
+
+// Palm house in the botanic garden, warm all winter.
+function buildGlasshouse(plan) {
+  const kit = createKit(plan), {place, put, beam, hit, floor, model, prop, sign, finish} = kit, X = -900, Z = -300;
+  place(X, Z, 'Palm house', {near: 200, far: 620});
+  model('heritage/glasshouse', 'glasshouse');
+  for (const m of [-1, 1]) {
+    for (const s of [-1, 1]) { hit(s * 18, 3, m * 8, 16, 6, .5); hit(s * 26, 3, m * 4.85, .5, 6, 6.3); hit(s * 10, 3, m * 9, .5, 6, 2.4); }
+    hit(0, 5, m * 10, 20, 10, .5);
+  }
+  sign(-26.12, 3.5, 0, 3.0, .42, -HALF, letters('電脳バイオ大温室', 'BIOSPHERE', 0x14302a, 0x9dffd4, false), {bright: 1.2});
+  sign(26.12, 3.5, 0, 3.0, .42, HALF, letters('電脳バイオ大温室', 'BIOSPHERE', 0x14302a, 0x9dffd4, false), {bright: 1.2});
+  place(X, Z, 'Palm house beds', {near: 60, far: 170, rooms: 150, inside: true});
+  floor(0, F, 0, 52, 3.3, 0xb4aa9a, 'in-paver'); floor(0, F, 0, 5, 14, 0xb4aa9a, 'in-paver');
+  // Raised beds with stone edging; a small pool below the lantern.
+  const rnd = k => { const v = Math.sin(k * 57.3 + 9.1) * 43758.5; return v - Math.floor(v); };
+  for (const s of [-1, 1]) for (const m of [-1, 1]) {
+    for (const [x, w, deep] of [[s * 18, 15.2, 5.8], [s * 6.3, 7, 7.7]]) {
+      const z = m * (1.75 + deep / 2);
+      put(x, .26, z, w, .5, deep, 0x3d2f25, 'in-cloth'); hit(x, .3, z, w, .6, deep);
+      put(x, .30, z - m * deep / 2, w + .2, .6, .22, 0xbdb5a6, 'in-stone'); for (const e of [-1, 1]) put(x + e * w / 2, .30, z, .22, .6, deep, 0xbdb5a6, 'in-stone');
+      const tall = Math.abs(x) < 10, n = tall ? 7 : 13;
+      for (let k = 0; k < n; k++) {
+        const q = k * 13 + x * 3 + z * 7, a = x + (rnd(q) - .5) * (w - 1.4), b = z + (rnd(q + 1) - .5) * (deep - 1.4), size = tall ? 2.0 + rnd(q + 2) * 1.7 : 1.0 + rnd(q + 2) * .85;
+        prop('tree_pot', a, .5 - .62 * size, b, rnd(q + 3) * 6.28, {scale: size, tint: GREENS[(rnd(q + 4) * 5) | 0]});
+      }
+      for (let k = 0; k < Math.round(w * 1.1); k++) prop('planter', x - w / 2 + .9 + k * (w - 1.8) / Math.round(w * 1.1), .02, z - m * (deep / 2 - .55), rnd(k + x) * .5, {scale: .9, tint: GREENS[(k * 3 + (x > 0 ? 1 : 0)) % 5]});
+    }
+  }
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = s * (11.8 + k * 4.1); beam(x, 6.2, 0, x, 9.4, 0, .02, IRON, 'metal', 'pipe'); put(x, 6.1, 0, .34, .34, .34, WARM, 'glow', 'ball'); }
+  for (const x of [-6, 0, 6]) { beam(x, 9, 0, x, 17.8, 0, .02, IRON, 'metal', 'pipe'); put(x, 8.8, 0, .5, .5, .5, WARM, 'glow', 'ball'); }
+  for (const x of [-15, 15]) for (const z of [-1.3]) kit.bench(x, F, z, 0, 2);
+  return finish();
+}
+
+return {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse};
+})();
+// landmarks.js
+const module24 = (() => {
 const {buildParkRed} = module3;
 const {buildClockHall} = module4;
 const {buildSouth} = module5;
@@ -6733,6 +6961,7 @@ const {buildCanal} = module15;
 const {buildPit} = module16;
 const {buildMall} = module21;
 const {buildStationHall} = module22;
+const {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} = module23;
 
 // Min/max east and south in game metres, then the distance to retain the
 // silhouette. The observation tower remains visible down the length of Odori.
@@ -6747,7 +6976,13 @@ const places = [
   ['Sosei river, south',plan=>buildCanal(plan,7,24),240,360,840,3000,500],
   ['Quantum pit',buildPit,120,240,-600,-480,800],
   ['Station building',buildMall,118,224,-704,-616,2600],
-  ['Station hall',buildStationHall,-120,120,-806,-616,620]
+  ['Station hall',buildStationHall,-120,120,-806,-616,620],
+  ['University museum',buildMuseum,-690,-630,-1056,-984,780],
+  ['Odori archive',buildArchive,-1280,-1240,28,92,860],
+  ['Brewery',buildBrewery,620,690,-452,-388,1200],
+  ['Brewery stores',buildWarehouse,738,808,-458,-382,860],
+  ['Civic hall',buildCivic,-332,-268,630,684,1050],
+  ['Palm house',buildGlasshouse,-928,-872,-312,-288,580]
 ];
 
 function registerLandmarks(plan) {
@@ -6791,7 +7026,7 @@ function createLandmarks(T,scene,snow) {
 return {registerLandmarks, createLandmarks};
 })();
 // tram-loop.js
-const module24 = (() => {
+const module25 = (() => {
 // S06. A single pair of closed tracks shared by the road shader and timetable.
 // Metres, seconds and +X leading end, matching the A17 mesh and fallback.
 const {CELL} = module2;
@@ -6958,10 +7193,10 @@ function createTramLoop(trams) {
 return {TRAM_CIRCUIT, TRAM_STOPS, tramRailsGLSL, createTramLoop};
 })();
 // tram-stops.js
-const module25 = (() => {
+const module26 = (() => {
 // S06 passenger islands. All placements follow the timetable's road normals.
 // Local +X points along the passing car. Local +Z faces the track.
-const {TRAM_STOPS} = module24;
+const {TRAM_STOPS} = module25;
 
 const names = {
   '駅前通北':'Ekimae-dori Kita', '時計台通':'Tokeidai-dori', '大通公園':'Odori Park',
@@ -7104,7 +7339,7 @@ function buildTramStops(b) {
 return {buildTramStops};
 })();
 // underground.js
-const module26 = (() => {
+const module27 = (() => {
 // B1 plan in metres. Negative Z leads to the station, positive Z to Odori.
 // The existing north–south tunnel and its stairwells stay at x = ±16.5.
 // Two additional streets at x = ±32 link back at three 12 m wide crossings.
@@ -7743,7 +7978,7 @@ function buildArcade(b) {
 return {buildArcade};
 })();
 // terminal-front.js
-const module27 = (() => {
+const module28 = (() => {
 // The south face is at z = -618. The star clock, hand animation, main portal
 // steelwork and the 7.9 m curtain-wall grid come from architecture.glb.
 const steel = 0x536676, alloy = 0xb0bfc8, pearl = 0xdce3e4, navy = 0x182d43;
@@ -8134,7 +8369,7 @@ function buildFront(b) {
 return {buildFront};
 })();
 // terminal-hall.js
-const module28 = (() => {
+const module29 = (() => {
 const {gatePositions} = module19;
 // 1F, looking north (-Z) from the south entrance. The original gate bodies,
 // west wall cabinets and their colliders belong to generateNeoStation.
@@ -8499,7 +8734,7 @@ function buildGates(b) {
 return {buildGates};
 })();
 // terminal-platform.js
-const module29 = (() => {
+const module30 = (() => {
 // Close-up layer only. station.js owns the deck, stair openings, colliders,
 // overhead departure boards, sliding glass, bridge plates and train movement.
 const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module20;
@@ -8891,14 +9126,14 @@ function buildPlatforms(b) {
 return {buildPlatforms};
 })();
 // terminal.js
-const module30 = (() => {
-const {buildTramStops} = module25;
-const {buildArcade} = module26;
+const module31 = (() => {
+const {buildTramStops} = module26;
+const {buildArcade} = module27;
 // The same plan is used for collision tests, the editor and both quality modes.
 // Positive Z faces the station square. All dimensions and sign offsets are metres.
-const {buildFront} = module27;
-const {buildGates} = module28;
-const {buildPlatforms} = module29;
+const {buildFront} = module28;
+const {buildGates} = module29;
+const {buildPlatforms} = module30;
 const {buildConcourse} = module19;
 const {snowSurface} = module6;
 const {finishMaterial} = module8;
@@ -9068,9 +9303,9 @@ function createTerminal(T,scene,snow) {
 return {terminalPlan, createTerminal};
 })();
 // interiors.js
-const module31 = (() => {
-const {registerLandmarks} = module23;
-const {terminalPlan} = module30;
+const module32 = (() => {
+const {registerLandmarks} = module24;
+const {terminalPlan} = module31;
 const {passage} = module19;
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
 // Lifts, escalators and stairs, Debug Object Notes, and Unified 3D Physics Solver.
@@ -9223,31 +9458,6 @@ function buildOpenWorld(stationCfg) {
     debugNotes.push({id, title, area, x, y, z, w, h, d, intent, issue});
   };
 
-  function wallWithDoor(cx, cz, y0, H, thick, len, axis, style, doorWidth = 6.4, doorHeight = 4.6) {
-    const half = len * 0.5, dh = doorWidth * 0.5;
-    const segLen = half - dh;
-    const lintelH = Math.max(0.5, H - doorHeight);
-    if (axis === 'z') {
-      if (segLen > 0.2) {
-        texBox(cx, y0 + H * 0.5, cz - half + segLen * 0.5, thick, H, segLen, style, true);
-        texBox(cx, y0 + H * 0.5, cz + half - segLen * 0.5, thick, H, segLen, style, true);
-      }
-      texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, thick, lintelH, doorWidth, style, false);
-      box(cx, y0 + doorHeight * 0.5, cz - dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
-      box(cx, y0 + doorHeight * 0.5, cz + dh, thick + 0.26, doorHeight, 0.36, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, thick + 0.32, 0.36, doorWidth + 0.6, 0x4ef8ff);
-    } else {
-      if (segLen > 0.2) {
-        texBox(cx - half + segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
-        texBox(cx + half - segLen * 0.5, y0 + H * 0.5, cz, segLen, H, thick, style, true);
-      }
-      texBox(cx, y0 + doorHeight + lintelH * 0.5, cz, doorWidth, lintelH, thick, style, false);
-      box(cx - dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
-      box(cx + dh, y0 + doorHeight * 0.5, cz, 0.36, doorHeight, thick + 0.26, 0xffd27a);
-      box(cx, y0 + doorHeight, cz, doorWidth + 0.6, 0.36, thick + 0.32, 0x4ef8ff);
-    }
-  }
-
   function drawSteps(minX, maxX, minZ, maxZ, yStart, yEnd, count, col, trimCol) {
     const cx = (minX + maxX) * 0.5, w = maxX - minX;
     const dz = (maxZ - minZ) / count;
@@ -9369,76 +9579,6 @@ function buildOpenWorld(stationCfg) {
   // -------------------------------------------------------------------------
   registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,note,label});
 
-  // F. 1:1 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 650, cz = -420, 48m × 58m × 煙突54m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = 650, cz = -420, w = 48, d = 58, H = 18.5, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x332420);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz - d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.MEIJI_BRICK, true);
-    wallWithDoor(cx - w * 0.5, cz, 0, H, th, d, 'z', STYLE.MEIJI_BRICK, 7.6, 5.4);
-
-    for (const kz of [-15, 0, 15]) {
-      dome(cx + 12, 3.4, cz + kz, 3.8, 6.8, 3.8, 0xc86d3b, true);
-      dome(cx + 12, 8.2, cz + kz, 2.4, 3.0, 2.4, 0xe0864f);
-      ring(cx + 12, 5.8, cz + kz, 4.2, 0x3ef8ff);
-      ring(cx + 12, 9.4, cz + kz, 2.8, 0xffa947);
-    }
-    for (const tz of [-14, 0, 14]) {
-      box(cx - 8, 0.42, cz + tz, 10.5, 0.84, 2.6, 0x6b3e26, true);
-      box(cx - 8, 0.88, cz + tz, 10.7, 0.10, 2.8, 0xffc875);
-    }
-    roof(cx, H + 4.4, cz, w + 1.8, 8.8, d + 1.8, 0x3b4459);
-    dome(cx + 28, 27, cz - 24, 3.6, 54, 3.6, 0x823028, true);
-    for (const ry of [20, 32, 43, 52]) ring(cx + 28, ry, cz - 24, 4.0, 0x3cf8ff);
-    label(cx + 10, cz, '明治銅製×量子醸造釜 (58mホール)', '#ffb35c', -1, 18);
-
-    note('landmark.brewery_hall', `創成イースト・開拓赤煉瓦麦酒工廠＆54mプラズマ煙突（幅48m×奥行58m）`, '創成イースト・赤煉瓦工廠',
-      cx, 18, cz, w + 14, 54, d + 4,
-      `明治期の開拓使麦酒醸造所（サッポロファクトリー赤レンガ館）を実寸大ホール＆高さ54m大煙突で再現。内部には直径7m級の銅製仕込釜3基と超電導冷却リングが並び、西大扉からシームレスに入館可能。`,
-      `問題点: サッポロファクトリー特徴の巨大ガラスアトリウム棟との屋内連絡通路は省略し、独立した大煉瓦ホール＋東隣倉庫群の構成としている。`);
-  }
-
-  // -------------------------------------------------------------------------
-  // G. 1:1 豊平大正公会堂・電脳交響ホール (cx = -300, cz = 660, 56m × 44m × 双塔35m!)
-  // -------------------------------------------------------------------------
-  {
-    const cx = -300, cz = 660, w = 56, d = 44, H = 19.0, th = 1.6;
-    addSlab(cx, cz, w, d, 0.08);
-    box(cx, 0.04, cz, w, 0.08, d, 0x2f2f38);
-    texBox(cx - w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx + w * 0.5, H * 0.5, cz, th, H, d, STYLE.TAISHO_STONE, true);
-    texBox(cx, H * 0.5, cz + d * 0.5, w, H, th, STYLE.TAISHO_STONE, true);
-    wallWithDoor(cx, cz - d * 0.5, 0, H, th, w, 'x', STYLE.TAISHO_STONE, 7.6, 5.4);
-
-    addSlab(cx, cz + 14, 42, 12, 1.3);
-    box(cx, 0.65, cz + 14, 42, 1.3, 12, 0x3b2a28);
-    addRamp(cx - 5, cx + 5, cz + 5.5, cz + 8.2, 0.08, 1.3, 'z');
-    for (let i = -12; i <= 12; i++) {
-      const ph = 5.0 + Math.abs(Math.cos(i * 0.28)) * 8.2;
-      box(cx + i * 1.4, 1.3 + ph * 0.5, cz + 19.2, 0.85, ph, 0.85, Math.abs(i) % 3 === 0 ? 0x7efaff : 0xe5c17b);
-    }
-    ring(cx, 9.2, cz + 16.5, 6.4, 0x8efaff);
-
-    for (const rz of [-10, -4, 2]) {
-      for (const sx of [-12, 12]) box(cx + sx, 0.48, cz + rz, 14, 0.96, 2.2, 0x7a2239, true);
-    }
-    roof(cx, H + 4.5, cz, w + 2.0, 9.0, d + 2.0, 0x3e9b82);
-    texBox(cx - 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
-    texBox(cx + 22, 16.5, cz - 17, 10, 33, 10, STYLE.TAISHO_STONE, true);
-    dome(cx - 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
-    dome(cx + 22, 36.2, cz - 17, 5.2, 6.8, 5.2, 0x45ad91);
-    label(cx, cz + 14, '量子パイプオルガン大舞台', '#8efaff', -1, 18);
-
-    note('landmark.taisho_civic_hall', `豊平大正公会堂・電脳交響ホール（実寸：幅56m×奥行44m×双塔高39.6m）`, '南5条・大正白石公会堂',
-      cx, 18, cz, w + 4, 40, d + 4,
-      `豊平館や大正期ネオ・ルネサンス様式公会堂をモチーフにした幅56m・双塔付き大規模音楽堂。北正面の列柱玄関から大ホール客席・高さ14mの量子パイプオルガン舞台まで段差スロープで登壇可能。`,
-      `問題点: オルガン演奏の空間オーディオ自動再生は未実装（リフト・UI操作音のみCarol Sound対応）。2Fバルコニー席は装飾表現。`);
-  }
-
-  // -------------------------------------------------------------------------
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
   // Put each obstacle in every sector touched by its footprint. Rebuilt
   // with the terminal plan, so edits never retain a stale collision index.
@@ -9648,14 +9788,14 @@ function isClearHorizontal(x, y, z, r = 0.4) {
 return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, supportY, isClear3D, stepOpenWorldPlayer, isClearHorizontal};
 })();
 // game.js
-const module32 = (() => {
+const module33 = (() => {
 // Carol 2D Seamless Open-World Classic Mode — automatic roof-cutaway interiors,
 // Chikaho B1F underground tunnel cutaway, and shared live Neo Sapporo Station config!
 const {clamp, GameLoop, Sound} = module0;
 const {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} = module2;
-const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module31;
+const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module32;
 const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module20;
-const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module24;
+const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module25;
 
 function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
@@ -10110,5 +10250,5 @@ function start() {
 
 return {start};
 })();
-module32.start();
+module33.start();
 </script></body></html>

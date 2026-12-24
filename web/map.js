@@ -96,7 +96,7 @@ export const PLACES = Object.freeze([
   {name: '札幌駅前通・量子コア', label: '再開発ピット', mark: '工', sub: '82m再開発メガピット・高層群', i: 1, j: -5, x: 112, y: 0, z: -492, yaw: -0.62, pitch: -0.06, tag: '近未来・ガラス'},
   {id:'odori', name: '大通公園・西2丁目', label: '壁泉', mark: '園', sub: '壁泉から西12丁目のバラ園へ', i: 0, j: 0, x: 76, y: 0, z: 60, yaw: 1.57, pitch: 0.12, tag: '公園・展望'},
   {id:'clock', name: '札幌市時計台・旧演武場', label: '時計台', mark: '館', sub: '西玄関から木階段で2階の演武場へ', i: 1, j: -2, x: 130, y: 0, z: -180, yaw: -1.57, pitch: .32, tag: '明治・ガラス'},
-  {name: '創成イースト赤煉瓦工廠', label: '赤れんが麦酒館', mark: '館', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
+  {name: '創成イースト赤煉瓦工廠', label: '量子ビヤホール', mark: '館', sub: '58m開拓麦酒館・54m煙突', i: 5, j: -4, x: 602, y: 0, z: -420, yaw: -1.57, pitch: 0.14, tag: '明治・近未来'},
   {name: '駅北口・北大イチョウ並木', label: '総合博物館前', mark: '学', sub: '大正博物堂・バイオ樹海', i: -4, j: -9, x: -490, y: 0, z: -1020, yaw: 1.57, pitch: 0.08, tag: '大正・並木'},
   {id:'tanuki', name:'狸小路・3丁目', label: '狸小路 3丁目', mark: '商', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
   {id:'susukino', name:'すすきの・南4条交差点', label: 'すすきの交差点', mark: '街', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
@@ -192,6 +192,7 @@ function buildCell(i, j) {
       infill: opts.infill || false,
       front: opts.front,
       pattern: opts.pattern,
+      custom: opts.custom,
       palette: opts.palette,
       intent: opts.intent || `${area}（${addr}）の87m街区内に非対称配置した等身大${STYLE_NAMES[style]}（幅${Math.round(bw)}m×奥行${Math.round(bd)}m×高さ${Math.round(bh)}m・約${floors}階建）。歩道幅7.5mを確保しつつスカイラインに高低差を生む設計。`,
       issue: opts.issue || (y0 > 3
@@ -200,7 +201,8 @@ function buildCell(i, j) {
     };
     out.buildings.push(b);
     if (opts.solid !== false && y0 < 2.8) {
-      out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd});
+      // Custom buildings bring their own hit volumes in 3D (heritage.js).
+      out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd, ...(opts.custom && {planOnly: true})});
     }
     if (bh + y0 > out.reflectH) {
       out.reflectH = Math.min(250, bh + y0);
@@ -249,7 +251,7 @@ function buildCell(i, j) {
     out.debugZoneNote = {
       id: `cell.${i}.${j}.canal`,
       title: `${addr} 創成川サイバー運河・東西連絡橋`,
-      intent: `札幌の東西を分ける創成川緑地。街路を幅36mで切り下げ、両岸の歩廊、階段、橋を立体で組んだ。`,
+      intent: `札幌の東西を分ける創成川緑地を、幅36mで切り下げたネオン護岸の運河に組んだ。両岸の歩廊、階段、橋は立体。`,
       issue: `水面は簡略な反射表現。建物の像は実際の配置と一致しない。`
     };
     if (j === -7) {
@@ -516,12 +518,12 @@ function buildCell(i, j) {
     out.kind = 'forest';
     if (i === -8 && j === -3) {
       out.landmark = 'bio_conservatory';
-      addBox(cx, cz, 52, 36, 22, STYLE.GLASS_CURTAIN, {
-        id: 'landmark.botanical_conservatory',
-        title: '北大植物園・電脳バイオ大温室（幅52m×奥行36m×高22m）',
+      addBox(cx, cz, 52, 20, 20, STYLE.GLASS_CURTAIN, {
+        custom: true, id: 'landmark.botanical_conservatory',
+        title: '北大植物園・電脳バイオ大温室',
         accent: 0x6effb8,
-        intent: `実在の北大植物園温室を2091年の寒冷地バイオ保存ガラスドームとして等身大再現。`,
-        issue: `問題点: 温室内部の熱帯植物表現はガラス越しのインテリアルマッピング発光のみで、屋内進入は未対応。`
+        intent: `曲面ガラスの中央棟と両翼をもつ鉄骨の温室。白い肋材とガラスを一枚ずつ造形し、東西の扉から中の通路を歩ける。極夜用の育成灯と、曲面の縁の光を備える。`,
+        issue: `植物は数種の鉢物を大きさ違いで並べたもので、実在の収蔵種ではない。`
       });
     } else {
       out.debugZoneNote = {
@@ -532,7 +534,10 @@ function buildCell(i, j) {
       };
     }
     for (let k = 0; k < 14; k++) {
-      addTree(cx + (hash2(i, j, 11 + k) - 0.5) * 80, cz + (hash2(i, j, 29 + k) - 0.5) * 80, 1.15 + hash2(i, j, 41 + k) * 0.9, k % 2 === 0, false);
+      const tx = (hash2(i, j, 11 + k) - 0.5) * 80, tz = (hash2(i, j, 29 + k) - 0.5) * 80;
+      // Keep the palm house and its path clear.
+      if (out.landmark && (Math.abs(tz) < 14 || Math.abs(tx) < 3)) continue;
+      addTree(cx + tx, cz + tz, 1.15 + hash2(i, j, 41 + k) * 0.9, k % 2 === 0, false);
     }
     return out;
   }
@@ -569,12 +574,12 @@ function buildCell(i, j) {
       out.reflectStyle = STYLE.MEIJI_BRICK;
       out.reflectW = 30;
     } else {
-      addBox(cx - 8, cz, 62, 70, 26, STYLE.MEIJI_BRICK, {
-        id: 'landmark.brewery_east_warehouse',
-        title: '開拓赤煉瓦・第二貯蔵庫群（幅62m×奥行70m×高26m）',
+      addBox(cx - 6, cz, 62, 70, 15, STYLE.MEIJI_BRICK, {
+        custom: true, id: 'landmark.brewery_east_warehouse',
+        title: '開拓赤煉瓦・第二貯蔵庫群（四連の切妻）',
         accent: 0xffa952,
-        intent: `サッポロファクトリー／旧開拓使麦酒醸造所の重厚な明治赤煉瓦倉庫群を創成川イーストに等身大配置。西隣のウォークイン量子ビヤホールと一体街区を形成。`,
-        issue: `問題点: 第二貯蔵庫側は外観とアーチ窓の3Dインテリアルマッピングのみで、内部ウォークインは西隣の本館ビヤホールに集約している。`
+        intent: `醸造棟の東に並ぶ四連の煉瓦倉庫。塞がれたアーチ窓、片持ちの庇、荷揚げの梁、荷捌きの床を造形した。夜は庇の縁が光る。`,
+        issue: `倉庫の中には入れない。`
       });
       addTree(cx + 32, cz - 24, 1.3, false, true);
       addTree(cx + 32, cz + 24, 1.3, true, true);
@@ -588,12 +593,12 @@ function buildCell(i, j) {
     if (i === -6 && j === -9) {
       out.kind = 'landmark';
       out.landmark = 'hokudai_hall';
-      addBox(cx, cz, 68, 42, 24, STYLE.TAISHO_STONE, {
-        id: 'landmark.hokudai_museum',
-        title: '北大総合博物館・大正ネオゴシック本館（幅68m×奥行42m×高24m）',
+      addBox(cx, cz, 36, 68, 20, STYLE.TAISHO_STONE, {
+        custom: true, id: 'landmark.hokudai_museum',
+        title: '北大総合博物館・大正ネオゴシック本館',
         accent: 0x8cf6ff,
-        intent: `北海道大学旧理学部本館（総合博物館）の重厚な大正・昭和初期石造建築を実寸68m幅で再現。北西キャンパスの学術的象徴。`,
-        issue: `問題点: アーチ窓のインテリアルマッピング展示室は外から覗けるが、建物内部へのウォークイン導線は未実装。`
+        intent: `昭和4年の旧理学部本館を下敷きに、スクラッチタイルの外壁、テラコッタの帯、尖頭アーチの窓をBlenderで造形した。窓は壁を抜いて奥まった位置に納めている。正面は芝生の通路側（東）を向く。夜は軒と尖頭アーチの縁が青く灯る。`,
+        issue: `館内には入れない。寸法と階数は写真からの概算で、実測図に基づくものではない。`
       });
       addTree(cx - 34, cz + 30, 1.4, true, true);
       addTree(cx + 34, cz + 30, 1.4, true, true);
@@ -655,19 +660,12 @@ function buildCell(i, j) {
     if (i === -11) {
       out.kind = 'landmark';
       out.landmark = 'odori_archive';
-      addBox(cx - 6, cz, 44, 74, 21, STYLE.TAISHO_STONE, {
-        id: 'landmark.odori_archive_chateau',
-        title: '大通西13丁目・旧札幌控訴院（大正石造資料館・幅74m×高21m）',
+      addBox(cx - 3, cz, 26, 62, 16, STYLE.TAISHO_STONE, {
+        custom: true, id: 'landmark.odori_archive_chateau',
+        title: '大通西13丁目・旧札幌控訴院（大正石造資料館）',
         accent: 0xffd18c,
-        intent: `大通公園の西端ビスタを締めくくる実在の大正建築・札幌市資料館（旧札幌控訴院、1926年築）を軟石×赤煉瓦の等身大74m幅で再現。東端の電脳テレビ塔と対をなす歴史軸。`,
-        issue: `問題点: 軟石と赤煉瓦のハイブリッド外壁を2ボックス組み合わせで表現しており、正面玄関の半円車寄せ屋根は簡略化している。`
-      });
-      addBox(cx + 18, cz, 14, 26, 23, STYLE.MEIJI_BRICK, {
-        id: 'landmark.odori_archive_portico',
-        title: '大通資料館・中央赤煉瓦玄関棟',
-        accent: 0xffd18c,
-        intent: `大通公園東方向へ正対する赤煉瓦張り出し玄関ポーチ。`,
-        issue: `問題点: 館内法廷展示室へのウォークインは未対応。`
+        intent: `大正15年の旧札幌控訴院を下敷きに、軟石の壁、隅石、弓形の破風、半円の車寄せを造形した。大通公園の西端で東を向き、テレビ塔と向かい合う。夜は軒と車寄せの縁が琥珀色に灯る。`,
+        issue: `館内には入れない。目隠しの女神の浮き彫りは円形の飾りに置き換えた。`
       });
       addTree(cx + 30, cz - 28, 1.3, true, true);
       addTree(cx + 30, cz + 28, 1.3, true, true);
@@ -834,7 +832,7 @@ function buildCell(i, j) {
       issue: `上階のテナントへは入れない。`
     });
     corner(1, -1, 24 + r2 * 6, 22 + r3 * 5, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
-      title: `${addr} 薄野飲食ビル北東棟（${h2}m）`,
+      title: `${addr} 薄野サイバー飲食ビル北東棟（${h2}m）`,
       sign: true, accent: 0x37f6ff,
       intent: `北西棟と高さを変えて並ぶ飲食店・バーの複合ビル。`,
       issue: `上階のテナントへは入れない。`
@@ -842,7 +840,7 @@ function buildCell(i, j) {
     corner(-1, 1, 23 + r3 * 7, 22 + r1 * 5, h4, STYLE.CYBER_CYAN, {
       title: `${addr} 薄野レジャー棟南西（${h4}m）`,
       sign: true, accent: 0xffbc3b,
-      intent: `南西角の高さを抑え、路面の看板を見せる中低層ビル。`,
+      intent: `南西角の高さを抑え、路面のネオン看板を見せる中低層ビル。`,
       issue: `上階のテナントへは入れない。`
     });
     corner(1, 1, 27 + r0 * 6, 24 + r1 * 5, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {

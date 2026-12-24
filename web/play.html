@@ -8,7 +8,7 @@ canvas#city{position:absolute;inset:0;width:100%;height:100%;display:block}
 header,nav,footer,#pad,#run,#radarWrap,#enter,#atlas,#stationEditor,#debugOverlay,#debugPanel{position:absolute}
 header,nav{top:max(14px,env(safe-area-inset-top))}
 header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);backdrop-filter:blur(6px);border-radius:0 8px 8px 0;z-index:6}
-h1{margin:0;font-size:20px;letter-spacing:2.2px;line-height:1.2}
+h1{margin:0;font-size:clamp(15px,1.7vw,20px);letter-spacing:2.2px;line-height:1.2}
 small{display:block;color:var(--c);font:700 10px ui-monospace,monospace;letter-spacing:1.6px;margin:2px 0}
 nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:68vw;z-index:12}
 button{background:var(--bg);border:1px solid var(--bd);color:#fff;padding:8px 11px;font:inherit;border-radius:9px;cursor:pointer;backdrop-filter:blur(6px);transition:background .15s,transform .1s}
@@ -334,7 +334,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
 <section id="atlas" hidden>
   <div class="atlas-box">
     <div class="atlas-head">
-      <div><small>SAPPORO 2091　1:1</small><h2>札幌都市図</h2></div>
+      <div><small>SAPPORO 2091　1:1</small><h2>ネオ札幌都市図</h2></div>
       <button id="back">散策に戻る (ESC)</button>
     </div>
     <div id="express" role="group" aria-label="主な行き先">
@@ -352,7 +352,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
       <div class="map-card">
         <div id="mapLevels" role="group" aria-label="地図の階"></div>
         <div class="map-stage">
-          <canvas id="blueprint" width="1104" height="1008" role="img" aria-label="札幌の都市図。右の一覧からも移動できます"></canvas>
+          <canvas id="blueprint" width="1104" height="1008" role="img" aria-label="ネオ札幌の都市図。右の一覧からも移動できます"></canvas>
           <div id="mapTools" role="group" aria-label="地図の操作">
             <button type="button" data-map="in" aria-label="拡大" title="拡大"><svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg></button>
             <button type="button" data-map="out" aria-label="縮小" title="縮小"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button>

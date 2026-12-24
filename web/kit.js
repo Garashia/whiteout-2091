@@ -22,7 +22,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
   function place(x, z, name, {near = 150, far = 700, low = -1e4, high = 1e4, rooms = 1e9, inside = false, centre = [x, z]} = {}) {
     ox = x; oz = z;
     if (!T) return;
-    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, batches: new Map(), custom: [], models: [], signs: []};
+    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, batches: new Map(), custom: [], models: [], signs: [], hits: []};
     sections.push(section);
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
@@ -45,7 +45,10 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
     quat.setFromUnitVectors(up, axis.normalize());
     put((a + x) / 2, (b + y) / 2, (c + z) / 2, r, len, r2, col, kind, geo, quat);
   }
-  function hit(x, y, z, w, h, d) { addCol(ox + x, oz + z, w, d, y - h / 2, y + h / 2); }
+  function hit(x, y, z, w, h, d) {
+    addCol(ox + x, oz + z, w, d, y - h / 2, y + h / 2);
+    if (T) section?.hits.push([x, y, z, w, h, d]);
+  }
   function solid(x, y, z, w, h, d, col, kind, geo) { put(x, y, z, w, h, d, col, kind, geo); hit(x, y, z, w, h, d); }
   function floor(x, y, z, w, d, col, kind = 'inside', thick = .12) {
     put(x, y - thick / 2, z, w, thick, d, col, kind);
@@ -329,7 +332,13 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
           if (kind === 'pane') mesh.renderOrder = 2;
           block.add(mesh);
         }
-      }).catch(e => console.warn('Missing model ' + model.file, e));
+      }).catch(e => {
+        // Without the file, plain masonry stands where the walls stop a visitor.
+        console.warn('Missing model ' + model.file, e);
+        const mesh = new T.InstancedMesh(geometryFor('box'), materialFor('brick', false), part.hits.length);
+        part.hits.forEach(([x, y, z, w, h, d], k) => { mesh.setMatrixAt(k, matrix.makeScale(w, h, d).setPosition(x, y, z)); mesh.setColorAt(k, new T.Color(0x94503c)); });
+        mesh.computeBoundingSphere(); block.add(mesh);
+      });
       part.batches.clear(); part.custom.length = 0; part.signs.length = 0;
     }
     // Articles are drawn from one instanced set each, refilled as the visitor moves.
