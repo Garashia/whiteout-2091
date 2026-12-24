@@ -378,14 +378,153 @@ class SpriteAnimation {
 
 return {clamp, overlaps, behaviorEvents, validateBehaviors, moveBody, GameLoop, Input, Camera, Particles, Sound, Sprite, Assets, SpriteAnimation};
 })();
-// map.js
+// infill.js
 const module1 = (() => {
+// Fill the gaps between the large buildings of an ordinary block. Real Sapporo
+// blocks have a continuous street wall of narrow lots, a lane through the
+// middle, coin parking and back yards. Everything here is deterministic.
+const EDGE = 42.6;          // Street wall, just behind the 16.5m sidewalk line.
+const LANE = 3.3;           // Half width of the service lane through the block.
+
+const hit = (a, b, gap) => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.z0 < b.z1 + gap && a.z1 > b.z0 - gap;
+
+// kinds: [style, pattern, palette key, weight]. Patterns come from facade.js.
+const CHARACTERS = {
+  downtown: {floors: [4, 11], lot: [9, 17], depth: [15, 24], gap: .7, parking: 1,
+    kinds: [[0, 1, 'TILE'], [0, 2, 'TILE'], [0, 1, 'PANEL'], [2, 0, 'DARK'], [0, 5, 'PANEL'], [1, 2, 'TOWN']]},
+  nightlife: {floors: [5, 10], lot: [7, 13], depth: [14, 20], gap: .6, parking: 1,
+    kinds: [[1, 2, 'TOWN'], [1, 1, 'DARK'], [1, 5, 'TOWN'], [0, 2, 'TILE'], [1, 1, 'TOWN']]},
+  residential: {floors: [3, 14], lot: [13, 24], depth: [13, 17], gap: 2.6, parking: 2,
+    kinds: [[0, 4, 'TILE'], [0, 4, 'PANEL'], [0, 4, 'TILE'], [0, 2, 'TILE'], [0, 1, 'PANEL'], [0, 4, 'TOWN']]},
+  workshop: {floors: [2, 6], lot: [14, 26], depth: [16, 24], gap: 2.4, parking: 2,
+    kinds: [[0, 2, 'TILE'], [7, 7, 'PANEL'], [0, 1, 'PANEL'], [0, 4, 'TILE'], [7, 7, 'METAL'], [0, 2, 'TOWN']]}
+};
+
+function fillBlock(out, character, hash, {open = [], maxFloors = 99} = {}) {
+  const {cx, cz, i, j} = out;
+  const spec = CHARACTERS[character];
+  let salt = 300;
+  const r = () => hash(i, j, salt++);
+  const pick = ([lo, hi]) => lo + (hi - lo) * r();
+  // Local rectangles that must stay clear: towers, trees, declared plazas.
+  const solid = out.buildings.filter(b => b.y0 < 2.8).map(b => ({
+    x0: b.x - b.w / 2 - cx, x1: b.x + b.w / 2 - cx, z0: b.z - b.d / 2 - cz, z1: b.z + b.d / 2 - cz
+  }));
+  const keep = [...open.map(([x0, z0, x1, z1]) => ({x0, z0, x1, z1})),
+    ...out.trees.map(t => ({x0: t.x - cx - 3, x1: t.x - cx + 3, z0: t.z - cz - 3, z1: t.z - cz + 3}))];
+  const placed = [];
+  const clear = (q, gap) => !solid.some(s => hit(q, s, gap)) && !keep.some(s => hit(q, s, .4)) && !placed.some(s => hit(q, s, .45));
+
+  // The lane runs east-west where the towers leave room for it.
+  keep.push({x0: -EDGE, x1: EDGE, z0: -LANE, z1: LANE});
+  out.lane = !solid.some(s => s.z0 < LANE && s.z1 > -LANE && s.x1 - s.x0 > 40);
+
+  function lots(side) {
+    const along = side === 'n' || side === 's';
+    const sign = side === 's' || side === 'e' ? 1 : -1;
+    let at = -EDGE;
+    let guard = 0;
+    while (at < EDGE - 5.5 && guard++ < 40) {
+      const w = Math.min(pick(spec.lot), EDGE - at);
+      let fitted = null;
+      for (const width of [w, w * .72, 6.4]) {
+        if (width < 5.8 || at + width > EDGE + .01) continue;
+        for (const depth of [pick(spec.depth), 12, 8.5]) {
+          const front = sign * EDGE, back = sign * (EDGE - depth);
+          const lo = Math.min(front, back), hi = Math.max(front, back);
+          const q = along ? {x0: at, x1: at + width, z0: lo, z1: hi} : {x0: lo, x1: hi, z0: at, z1: at + width};
+          if (clear(q, 1.1)) { fitted = q; break; }
+        }
+        if (fitted) break;
+      }
+      if (!fitted) { at += 2.3; continue; }
+      const width = along ? fitted.x1 - fitted.x0 : fitted.z1 - fitted.z0;
+      fitted.side = side;
+      // An occasional open lot becomes timed parking with real cars.
+      if (width > 12 && r() < .09 * spec.parking) fitted.parking = true;
+      placed.push(fitted);
+      at += width + spec.gap + (r() > .86 ? 2.6 : 0);
+    }
+  }
+  for (const side of (i + j) % 2 ? ['n', 's', 'e', 'w'] : ['e', 'w', 'n', 's']) lots(side);
+
+  out.lots = [];
+  let index = 0;
+  for (const q of placed) {
+    const w = q.x1 - q.x0, d = q.z1 - q.z0;
+    const x = cx + (q.x0 + q.x1) / 2, z = cz + (q.z0 + q.z1) / 2;
+    if (q.parking) {
+      out.lots.push({x, z, w, d, side: q.side, seed: r()});
+      continue;
+    }
+    const [style, pattern, palette] = spec.kinds[Math.floor(r() * spec.kinds.length)];
+    // Neighbours differ in height. Slender lots do not become towers.
+    const cap = Math.min(maxFloors, spec.floors[1], 2 + Math.floor(Math.min(w, d) * .85));
+    const floors = Math.max(2, Math.round(spec.floors[0] + (cap - spec.floors[0]) * r() ** 1.35));
+    const storey = pattern === 4 ? 3.05 : pattern === 2 ? 3.45 : 3.95;
+    const h = Math.round((floors > 2 ? 5.2 : 3.7) * 10 + ((floors - 1) * storey + 1.2) * 10) / 10;
+    out.addBuilding(x, z, w, d, h, style, {
+      infill: true, front: q.side, pattern, palette,
+      id: `cell.${i}.${j}.lot.${index++}`,
+      title: `${out.addr} ${pattern === 4 ? '共同住宅' : pattern === 7 ? '作業所' : '沿道ビル'}（${floors}階）`,
+      intent: '大きな建物の間を埋め、歩道に沿って連続した街並みをつくる中小の建物。',
+      issue: '外観のみ。入口は閉まっている。'
+    });
+  }
+  // Yards behind the street wall: cars, sheds and snow piles go here.
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const q = {x0: Math.min(sx * 5, sx * 17), x1: Math.max(sx * 5, sx * 17), z0: Math.min(sz * 4.6, sz * 15), z1: Math.max(sz * 4.6, sz * 15)};
+    if (clear(q, 1.2)) out.lots.push({x: cx + sx * 11, z: cz + sz * 9.8, w: 12, d: 10.4, side: 'yard', seed: r()});
+  }
+  // Cars in each bay, with matching planar hit boxes.
+  out.cars = [];
+  for (const lot of out.lots) {
+    const along = lot.side === 'e' || lot.side === 'w';
+    const span = along ? lot.d : lot.w, deep = along ? lot.w : lot.d;
+    const bays = Math.floor((span - 1) / 2.7);
+    const rows = deep > 14 ? [-1, 1] : [0];
+    for (const row of rows) for (let k = 0; k < bays; k++) {
+      if (hash(i * 31 + k, j * 17 + Math.round(lot.x), 41 + row) > .62) continue;
+      const a = (k - (bays - 1) / 2) * 2.7, b = row * (deep / 2 - 3);
+      const x = lot.x + (along ? b : a), z = lot.z + (along ? a : b);
+      const angle = along ? Math.PI / 2 : 0;
+      out.cars.push({x, z, angle: angle + (row > 0 ? Math.PI : 0), tone: hash(i + k, j - k, 77)});
+      const [w, d] = along ? [4.4, 1.86] : [1.86, 4.4];
+      out.colliders.push({x: x - w / 2, y: z - d / 2, w, h: d});
+    }
+  }
+}
+
+// Which faces of each building look onto the sidewalk? Shops, canopies and
+// signs belong only there.
+function exposeFronts(out) {
+  const {cx, cz, buildings} = out;
+  for (const b of buildings) {
+    if (b.y0 > .5) continue;
+    const x0 = b.x - b.w / 2, x1 = b.x + b.w / 2, z0 = b.z - b.d / 2, z1 = b.z + b.d / 2;
+    const blockedBy = (u0, u1, v0, v1) => buildings.some(o => o !== b && o.y0 < .5 &&
+      o.x - o.w / 2 < u1 && o.x + o.w / 2 > u0 && o.z - o.d / 2 < v1 && o.z + o.d / 2 > v0);
+    const reach = 7;
+    b.open = {
+      n: z0 - (cz - 43.5) < 12 && !blockedBy(x0 + .5, x1 - .5, z0 - reach, z0 - .05),
+      s: cz + 43.5 - z1 < 12 && !blockedBy(x0 + .5, x1 - .5, z1 + .05, z1 + reach),
+      w: x0 - (cx - 43.5) < 12 && !blockedBy(x0 - reach, x0 - .05, z0 + .5, z1 - .5),
+      e: cx + 43.5 - x1 < 12 && !blockedBy(x1 + .05, x1 + reach, z0 + .5, z1 - .5)
+    };
+  }
+}
+
+return {fillBlock, exposeFronts};
+})();
+// map.js
+const module2 = (() => {
 // Sapporo 2091 1:1 Human Life-Size Asymmetric Urban Masterplan
 // 1 world unit = 1.0 meter (player eye height = 1.72m).
 // Real Sapporo 1-chome pitch: ~109m plot + ~20-36m avenue -> CELL = 120m
 // Roadway = 18m (4 lanes, ±9.0m from grid line), Sidewalks = 7.5m on each side (9.0m..16.5m),
 // Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
 const {clamp, overlaps} = module0;
+const {fillBlock, exposeFronts} = module1;
 
 const CELL = 120;
 const ROAD_HALF = 9.0;       // 18.0m 4-lane asphalt carriageway
@@ -528,6 +667,8 @@ function getCell(i, j) {
   const key = i + ':' + j;
   if (cellCache.has(key)) return cellCache.get(key);
   const cell = buildCell(i, j);
+  delete cell.addBuilding;
+  exposeFronts(cell);
   cellCache.set(key, cell);
   return cell;
 }
@@ -568,6 +709,10 @@ function buildCell(i, j) {
       roofType: opts.roofType || 'flat',
       sign: opts.sign || false,
       podium: opts.podium || false,
+      infill: opts.infill || false,
+      front: opts.front,
+      pattern: opts.pattern,
+      palette: opts.palette,
       intent: opts.intent || `${area}（${addr}）の87m街区内に非対称配置した等身大${STYLE_NAMES[style]}（幅${Math.round(bw)}m×奥行${Math.round(bd)}m×高さ${Math.round(bh)}m・約${floors}階建）。歩道幅7.5mを確保しつつスカイラインに高低差を生む設計。`,
       issue: opts.issue || (y0 > 3
         ? `問題点: 地上${Math.round(y0)}mに浮く上層ボリューム／空中構造のため、外周窓はGPUインテリアルマッピングによる擬似室内描画となり直接内部へは入れない。`
@@ -583,6 +728,8 @@ function buildCell(i, j) {
       out.reflectW = Math.max(bw, bd) * 0.5;
     }
   };
+
+  out.addBuilding = addBox;
 
   // Life-size tree scale: s = 1.0 -> ~7.5m tall street tree; s = 1.4 -> ~10.5m park tree
   const addTree = (tx, tz, s = 1.15, deciduous = false, led = false) => {
@@ -617,12 +764,13 @@ function buildCell(i, j) {
     out.zone = ZONE.CANAL;
     out.kind = 'canal';
     // Canal water channel: 36m wide (cx±18m), 86m long between North/South avenue bridges
-    out.colliders.push({x: cx - 18, y: cz - 43, w: 36, h: 86});
+    // Flat map only. The 3D solver walks the modelled banks (canal.js).
+    out.colliders.push({x: cx - 18, y: cz - 43, w: 36, h: 86, planOnly: true});
     out.debugZoneNote = {
       id: `cell.${i}.${j}.canal`,
       title: `${addr} 創成川サイバー運河・東西連絡橋`,
-      intent: `札幌の東西を分ける創成川緑地を幅36mの鏡面運河とネオン護岸に再構成。南北端に幅34mの橋梁デッキを通し、西側の歴史都心と東側の近未来特区を非対称に接続。`,
-      issue: `問題点: 水面は平面シェーダー（y=0）上のリップル反射表現のため、実際の掘り込み水位差（約2.5m）は護岸パラペットによる視覚的演出で補っている。`
+      intent: `札幌の東西を分ける創成川緑地。街路を幅36mで切り下げ、両岸の歩廊、階段、橋を立体で組んだ。`,
+      issue: `水面は簡略な反射表現。建物の像は実際の配置と一致しない。`
     };
     if (j === -7) {
       addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
@@ -634,10 +782,8 @@ function buildCell(i, j) {
       });
       return out;
     }
-    for (const side of [-24, 24]) {
-      for (const tz of [-30, -10, 10, 30]) {
-        addTree(cx + side, cz + tz, 1.15, true, j >= -4 && j <= 2);
-      }
+    for (const side of [-1, 1]) {
+      for (const tz of [-36, -19, -2, 15, 32]) addTree(cx + side * 36.4, cz + tz, 1.2, true, j >= -4 && j <= 2);
     }
     return out;
   }
@@ -808,6 +954,7 @@ function buildCell(i, j) {
       intent: `高層ガラス棟の足元に非対称に寄り添う低層エネルギー施設。`,
       issue: `問題点: 冷却蒸気パーティクル演出は未実装。`
     });
+    fillBlock(out, 'downtown', hash2, {maxFloors: 8});
     return out;
   }
 
@@ -816,15 +963,9 @@ function buildCell(i, j) {
     out.zone = ZONE.PIT;
     out.kind = 'pit';
     out.landmark = 'quantum_pit';
-    out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80});
+    out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80, planOnly: true});
     out.reflectH = 52;
     out.reflectStyle = STYLE.NEO_ARCOLOGY;
-    out.debugZoneNote = {
-      id: 'landmark.quantum_pit',
-      title: '東一丁目・量子再開発メガピット＆大型タワークレーン2基（80m四方）',
-      intent: `参考画像2（JRタワーから見下ろした旧エスタ／新幹線再開発の巨大掘削現場）を実寸80m×80mの量子炉建設ピットと高さ78m・62mの傾斜タワークレーン2基としてサイバーパンク化。`,
-      issue: `問題点: 地面メッシュ（y=0）を切り抜かず黒色遮光スラブと鉄骨梁で掘削深度を表現しているため、真上から覗き込むとピット底の視差が浅く見える角度がある。`
-    };
     return out;
   }
 
@@ -888,6 +1029,7 @@ function buildCell(i, j) {
         issue: `問題点: 赤れんが庁舎正面の真正面から見ると一部角度でドーム旗竿と重なるため、北西・南西にオフセットさせている。`
       });
       addTree(cx + 26, cz, 1.3, true, false);
+      fillBlock(out, 'residential', hash2, {maxFloors: 9});
       return out;
     }
     out.zone = ZONE.FOREST;
@@ -1087,6 +1229,7 @@ function buildCell(i, j) {
       intent: `148m超高層の足元南東側に非対称に張り出す暖色ガラス商業アトリウム。`,
       issue: `問題点: 高層棟との間のスリット通路は狭いため衝突判定を一体街区寄りに設定。`
     });
+    fillBlock(out, 'downtown', hash2);
     return out;
   }
   if (i === -2 && j === -1) {
@@ -1105,6 +1248,7 @@ function buildCell(i, j) {
       intent: `北洋銀行本店ビル周辺の金融街ボリュームを再現する中層オフィス棟。`,
       issue: `問題点: 1F銀行窓口ロビーはインテリアルマッピング描画のみ。`
     });
+    fillBlock(out, 'downtown', hash2, {maxFloors: 9});
     return out;
   }
   if (i === -1 && j === 1) {
@@ -1192,31 +1336,39 @@ function buildCell(i, j) {
   }
 
   if (isSusukino) {
-    // 4 life-size multi-tenant Susukino entertainment towers (34-38m wide) separated by walkable 6m neon back-alleys!
+    // A tower on each corner, narrow tenant buildings between them and a pair
+    // of crossing back lanes through the block.
     const h1 = 44 + Math.floor(r0 * 52);
     const h2 = 32 + Math.floor(r1 * 42);
     const h3 = 52 + Math.floor(r2 * 64);
     const h4 = 28 + Math.floor(r3 * 36);
-    addBox(cx - 21, cz - 20, 36, 34, h1, STYLE.CYBER_MAGENTA, {
+    const corner = (sx, sz, w, d, h, style, opts) =>
+      addBox(cx + sx * (42.6 - w / 2), cz + sz * (42.6 - d / 2), w, d, h, style, opts);
+    corner(-1, -1, 25 + r1 * 6, 23 + r2 * 5, h1, STYLE.CYBER_MAGENTA, {
       title: `${addr} 薄野ネオン歓楽ビル北西棟（${h1}m）`,
       sign: true, roofType: r0 > 0.6 ? 'holoRing' : 'flat', accent: 0xff2e8c,
-      intent: `すすきの特有の大型袖看板と多層テナントが入る等身大歓楽ビル。中央に幅8mの路地裏通路を残して配置。`
+      intent: `すすきの特有の大型袖看板と多層テナントが入る角地の歓楽ビル。裏手は路地に面する。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx + 22, cz - 21, 34, 32, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
-      title: `${addr} 薄野サイバー飲食ビル北東棟（${h2}m）`,
+    corner(1, -1, 24 + r2 * 6, 22 + r3 * 5, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
+      title: `${addr} 薄野飲食ビル北東棟（${h2}m）`,
       sign: true, accent: 0x37f6ff,
-      intent: `北西棟と高さを変えて非対称に並ぶ飲食店・バー複合ビル。`
+      intent: `北西棟と高さを変えて並ぶ飲食店・バーの複合ビル。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx - 22, cz + 21, 34, 32, h4, STYLE.CYBER_CYAN, {
-      title: `${addr} 薄野低層レジャー棟南西（${h4}m）`,
+    corner(-1, 1, 23 + r3 * 7, 22 + r1 * 5, h4, STYLE.CYBER_CYAN, {
+      title: `${addr} 薄野レジャー棟南西（${h4}m）`,
       sign: true, accent: 0xffbc3b,
-      intent: `南西角の圧迫感を抑えつつ路面ネオン看板を強調した中低層ビル。`
+      intent: `南西角の高さを抑え、路面の看板を見せる中低層ビル。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx + 20, cz + 20, 38, 34, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
-      title: `${addr} 薄野フラッグシップホテル塔南東（${h3}m）`,
+    corner(1, 1, 27 + r0 * 6, 24 + r1 * 5, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
+      title: `${addr} 薄野ホテル塔南東（${h3}m）`,
       sign: true, roofType: 'spire', accent: 0xff2e8c,
-      intent: `街区南東角に突出する高層ホテル＆ナイトクラブ棟。ニッカ看板交差点周辺の猥雑で立体的なスカイラインを形成。`
+      intent: `南東角に突出する高層ホテル。歓楽街の立体的なスカイラインを形づくる。`,
+      issue: `客室とロビーは外観のみ。`
     });
+    fillBlock(out, 'nightlife', hash2);
     return out;
   }
 
@@ -1269,12 +1421,14 @@ function buildCell(i, j) {
         intent: `低層プラントの対角コーナーに聳える次世代ITオフィス塔。`
       });
     }
+    fillBlock(out, r2 > .45 ? 'workshop' : 'residential', hash2, {maxFloors: 9});
     return out;
   }
 
   // Central / West / North Urban Grid: True 1:1 Office & Commercial Buildings
   const centrality = Math.max(0.42, 1.16 - Math.hypot(i * 0.9, (j + 2) * 0.75) * 0.055);
   const pattern = Math.floor(r0 * 4);
+  const openCorner = [];
 
   if (pattern === 0 || isEkimae) {
     const eastSide = i >= 0;
@@ -1340,8 +1494,15 @@ function buildCell(i, j) {
     });
     addTree(cx - side * 28, cz + side * 24, 1.25, true, isCoreNorth);
     addTree(cx - side * 28, cz - side * 8, 1.15, false, false);
+    // Leave the corner garden open on both streets.
+    const near = -side * 17, far = -side * 43;
+    openCorner.push([Math.min(near, far), side > 0 ? 8 : -43, Math.max(near, far), side > 0 ? 43 : -8]);
+    out.garden = {x: cx - side * 29, z: cz + side * 26, w: 25, d: 32};
   }
 
+  const outer = Math.abs(i) > 5 || j <= -8 || j >= 7;
+  fillBlock(out, outer ? 'residential' : 'downtown', hash2,
+    {open: openCorner, maxFloors: isEkimae || isCoreNorth ? 11 : outer ? 12 : 8});
   return out;
 }
 
@@ -1381,7 +1542,7 @@ function buildCityDataTextureBuffer() {
 return {CELL, ROAD_HALF, SIDEWALK_OUTER, PLOT_HALF, HALF_GRID, MAP_SIZE, STYLE, STYLE_NAMES, ZONE, SEASONS, TIMES, PLACES, gridAddress, districtName, getCell, isWalkable, buildCityDataTextureBuffer};
 })();
 // park-red.js
-const module2 = (() => {
+const module3 = (() => {
 // Local metres. See docs/park-red.md for plan sources, constraints and departures.
 // The same layout drives hit volumes, navigation and rendering. No Three dependency
 // in the map/physics pass. A batch belongs to one block and one visibility range.
@@ -1968,7 +2129,7 @@ function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
 return {buildParkRed};
 })();
 // clock-hall.js
-const module3 = (() => {
+const module4 = (() => {
 // City of Sapporo, Clock Tower preservation plan, pp. 2–3 and survey sheets 1–5.
 // Metres from the west door. +x east along the hall, +z south across the wing.
 const X = 149, Z = -180, wing = 8.484, end = wing + 16.362;
@@ -2425,7 +2586,7 @@ function buildClockHall({T, group, addCol, addSlab, addSlabWithHole, addRamp, no
 return {buildClockHall};
 })();
 // south.js
-const module4 = (() => {
+const module5 = (() => {
 // Ground in metres. +Z is south. Plan sources and what was adapted: docs/south.md.
 const arcade = [
   // Each list is a set of fictional frontage widths, not a list of actual tenants.
@@ -3006,7 +3167,7 @@ function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
 return {underSouthRoof, buildSouth};
 })();
 // tv-tower.js
-const module5 = (() => {
+const module6 = (() => {
 // Odori Nishi 1. The listed 35 m leg spacing, 14 stages and 144 m top
 // constrain this silhouette. Intermediate widths are interpolated by eye.
 function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}) {
@@ -3186,12 +3347,787 @@ function buildTvTower({T,group,addCol,addSlab,addSlabWithHole,note,label}) {
 
 return {buildTvTower};
 })();
+// ground.js
+const module7 = (() => {
+// Places where the street plane is genuinely cut away. The shader, the walking
+// solver and the weather all read the same numbers.
+const {CELL} = module2;
+
+const CANAL = Object.freeze({cell: 2, x: 300, half: 18, end: 43, walk: -3.2, water: -3.95});
+const PIT = Object.freeze({x: 180, z: -540, half: 38, depth: -15});
+
+function inCanal(x, z) {
+  if (Math.abs(x - CANAL.x) >= CANAL.half) return false;
+  const j = Math.floor(z / CELL);
+  return j >= -24 && j <= 24;
+}
+// Bridges keep the street plane, so only the open reach counts as a hole.
+function groundCut(x, z) {
+  if (inCanal(x, z)) return Math.abs(z - (Math.floor(z / CELL) + .5) * CELL) < CANAL.end;
+  return Math.abs(x - PIT.x) < PIT.half && Math.abs(z - PIT.z) < PIT.half;
+}
+
+return {CANAL, PIT, inCanal, groundCut};
+})();
+// snow.js
+const module8 = (() => {
+// Metre-scale, stationary accumulation. The street, the courier and the trail
+// have different time scales but all stop when the simulation pauses.
+const PRINTS = 12;
+function createSnow() {
+  const depth = {value:.65}, coat = {value:0}, night = {value:1}, lite = {value:false};
+  // xz, angle, remaining strength. A vec4 array requires no extra sampler.
+  const trail = {value:new Float32Array(4*PRINTS)};
+  let next = 0, distance = 0;
+  function season(winter, dark) {
+    night.value = Number(dark);
+    if (!winter) {
+      depth.value = coat.value = next = distance = 0;
+      trail.value.fill(0);
+    } else if (!depth.value) depth.value = .65;
+  }
+  function update(dt, outside, state, lastX, lastZ) {
+    if (!depth.value || !(dt>0)) return;
+    depth.value = Math.min(1,depth.value+dt*.35/60);
+    coat.value = Math.max(0, Math.min(1,coat.value+dt*(outside ? 1/24 : -1/6)));
+    const a=trail.value;
+    for(let i=3;i<a.length;i+=4)a[i]=Math.max(0,a[i]-dt/22);
+    const dx=state.x-lastX, dz=state.z-lastZ, step=Math.hypot(dx,dz);
+    if (!outside || Math.abs(state.y)>.055 || Math.abs(state.vy)>.05 || step>1.5) {
+      distance=0;
+      return;
+    }
+    distance+=step;
+    const stride=Math.min(1.35,.51+.043*step/dt);
+    if (step<.00001 || distance<stride) return;
+    distance%=stride;
+    const side=next%2 ? .086 : -.086;
+    const i=next*4;
+    a[i]=state.x+side*dz/step;
+    a[i+1]=state.z-side*dx/step;
+    a[i+2]=Math.atan2(dx,dz);
+    a[i+3]=1;
+    next=(next+1)%PRINTS;
+  }
+  return {depth, coat, night, lite, trail, season, update};
+}
+
+const footprintShader = `
+  uniform vec4 uBoot[${PRINTS}];
+  float pressedSnow(vec2 p) {
+    float pressure=0.;
+    for(int i=0; i<${PRINTS}; i++) {
+      vec4 boot=uBoot[i];
+      vec2 d=p-boot.xy;
+      if (boot.w<=0. || dot(d,d)>.045) continue;
+      vec2 dir=vec2(sin(boot.z),cos(boot.z));
+      vec2 q=vec2(dot(d,vec2(dir.y,-dir.x)),dot(d,dir));
+      vec2 sole=vec2(q.x,q.y-.055)/vec2(.075,.106);
+      vec2 heel=vec2(q.x,q.y+.091)/vec2(.061,.053);
+      float sd=min(length(sole),length(heel));
+      float tread=.84+.16*smoothstep(-.3,.5,cos(q.y*178.));
+      float mark=(1.-smoothstep(.72,1.09,sd))*tread;
+      pressure=max(pressure,mark*boot.w);
+    }
+    return pressure;
+  }
+`;
+
+// The material still handles lights, emissive windows, environment and fog.
+// Add snow just before output, under the same fog and colour transform.
+const surface = `
+  varying vec4 vSnowSurface;
+  uniform float uSettled, uSnowNight;
+  uniform bool uSnowLite;
+  float snowHash(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float snowNoise(vec2 p){
+    vec2 cell=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(snowHash(cell),snowHash(cell+vec2(1,0)),f.x),
+               mix(snowHash(cell+vec2(0,1)),snowHash(cell+vec2(1)),f.x),f.y);
+  }
+  vec3 snowCover(vec3 color) {
+    float up=vSnowSurface.w;
+    if (uSettled<=0. || up<.135) return color;
+    // Long wind streaks and short ripples remain fixed across chunk rebuilds.
+    vec2 p=vSnowSurface.xz+vSnowSurface.y*vec2(.73,.39);
+    float gust=snowNoise(p*vec2(.54,1.32));
+    float ridge=0.;
+    float sparkle=0.;
+    vec3 eye=cameraPosition-vSnowSurface.xyz;
+    if (!uSnowLite && dot(eye,eye)<8100.) {
+      float nearFade=1.-smoothstep(625.,8100.,dot(eye,eye));
+      ridge=(snowNoise(p*vec2(3.7,8.1))-.5)*nearFade;
+      sparkle=smoothstep(.965,1.,snowHash(floor(p*61.)))*nearFade;
+    }
+    float load=uSettled+.38*(gust-.5)+.19*ridge;
+    float slope=smoothstep(.14,.69,up);
+    float amount=smoothstep(.11,.78,load-.54*(1.-slope))*smoothstep(.135,.30,up);
+    vec3 ice=mix(vec3(.51,.68,.84),vec3(.092,.164,.315),uSnowNight);
+    vec3 frost=mix(vec3(1.,.976,.955),vec3(.47,.69,.923),uSnowNight);
+    vec3 tint=mix(ice,frost,clamp(.12+.52*up+.24*gust+.21*ridge,0.,1.));
+    return mix(color,tint+.17*sparkle,amount*.956);
+  }
+`;
+
+// For batches that mix exterior and interior geometry the caller supplies an
+// instanced float. For props, a local height cutoff protects sheltered seats,
+// stairwells and advertising under awnings. Glass is never opted in.
+function snowSurface(material, snow, {mixed=false, minHeight=-100}={}) {
+  const compile=material.onBeforeCompile;
+  const key=material.customProgramCacheKey();
+  material.customProgramCacheKey=()=>key+'-snow-'+mixed+'-'+minHeight;
+  material.onBeforeCompile=function(shader,renderer) {
+    compile.call(this,shader,renderer);
+    Object.assign(shader.uniforms, {
+      uSettled:snow.depth, uSnowNight:snow.night, uSnowLite:snow.lite
+    });
+    shader.vertexShader='varying vec4 vSnowSurface;\n'+
+      (mixed?'attribute float snowExposure;\n':'')+
+      shader.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        vec4 snowWorld=vec4(transformed,1.);
+        #ifdef USE_INSTANCING
+          snowWorld=instanceMatrix*snowWorld;
+        #endif
+        float skyward=inverseTransformDirection(transformedNormal,viewMatrix).y;
+        vSnowSurface=vec4((modelMatrix*snowWorld).xyz,
+          skyward*${mixed?'snowExposure':'step('+minHeight.toFixed(3)+',position.y)'});
+      `);
+    shader.fragmentShader=surface+shader.fragmentShader.replace('#include <opaque_fragment>',
+      'outgoingLight=snowCover(outgoingLight);\n#include <opaque_fragment>');
+  };
+  return material;
+}
+
+return {createSnow, footprintShader, snowSurface};
+})();
+// kit.js
+const module9 = (() => {
+// Shared construction kit for the walkable set pieces. One function describes a
+// place for both passes: without T it only registers floors and hit volumes.
+// With T it batches the same parts by material and visibility range.
+const {snowSurface} = module8;
+
+const noop = () => {};
+const PI = Math.PI;
+
+function createKit({T, group, snow, addCol = noop, addSlab = noop, addRamp = noop, note = noop}) {
+  const sections = [], geometries = {}, materials = {};
+  const uniforms = {kNight: {value: 0}, kWinter: {value: 0}, kTime: {value: 0},
+    kSky: {value: T && new T.Color()}, kHorizon: {value: T && new T.Color()}};
+  const matrix = T && new T.Matrix4(), v = T && new T.Vector3(), s3 = T && new T.Vector3();
+  const q = T && new T.Quaternion(), e = T && new T.Euler(), up = T && new T.Vector3(0, 1, 0);
+  let ox = 0, oz = 0, section;
+
+  // Local metres from here on. `near` limits small parts, `far` the outline.
+  function place(x, z, name, {near = 150, far = 700} = {}) {
+    ox = x; oz = z;
+    if (!T) return;
+    section = {x, z, name, near, far, batches: new Map(), custom: []};
+    sections.push(section);
+  }
+  function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
+    if (!T) return;
+    const key = geo + '|' + kind;
+    if (!section.batches.has(key)) section.batches.set(key, {geo, kind, matrix: [], colors: []});
+    const b = section.batches.get(key);
+    if (angle.isQuaternion) q.copy(angle);
+    else q.setFromEuler(e.set(rx, angle, rz, 'YXZ'));
+    matrix.compose(v.set(x, y, z), q, s3.set(w, h, d));
+    b.matrix.push(...matrix.elements); b.colors.push(col);
+  }
+  const quat = T && new T.Quaternion(), axis = T && new T.Vector3();
+  // Straight member between two points. Square by default, round for pipes.
+  function beam(a, b, c, x, y, z, r, col, kind = 'detail', geo = 'box', r2 = r) {
+    if (!T) return;
+    axis.set(x - a, y - b, z - c);
+    const len = axis.length();
+    if (len < .001) return;
+    quat.setFromUnitVectors(up, axis.normalize());
+    put((a + x) / 2, (b + y) / 2, (c + z) / 2, r, len, r2, col, kind, geo, quat);
+  }
+  function hit(x, y, z, w, h, d) { addCol(ox + x, oz + z, w, d, y - h / 2, y + h / 2); }
+  function solid(x, y, z, w, h, d, col, kind, geo) { put(x, y, z, w, h, d, col, kind, geo); hit(x, y, z, w, h, d); }
+  function floor(x, y, z, w, d, col, kind = 'inside', thick = .12) {
+    put(x, y - thick / 2, z, w, thick, d, col, kind);
+    addSlab(ox + x, oz + z, w, d, y);
+  }
+  // Stair flight along x or z, rising from (lo,y0) to (hi,y1). Treads are
+  // drawn, the solver uses the matching incline.
+  function stair(along, lo, hi, cross, width, y0, y1, col, {rail = 0x3b444f, kind = 'body', nosing = 0xd8b45a, sides = 3} = {}) {
+    const run = Math.abs(hi - lo), n = Math.max(2, Math.round(Math.abs(y1 - y0) / .165)), dir = Math.sign(hi - lo);
+    const a = Math.min(lo, hi), b = Math.max(lo, hi), ya = lo < hi ? y0 : y1, yb = lo < hi ? y1 : y0;
+    if (along === 'x') addRamp(ox + a, ox + b, oz + cross - width / 2, oz + cross + width / 2, ya, yb, 'x');
+    else addRamp(ox + cross - width / 2, ox + cross + width / 2, oz + a, oz + b, ya, yb, 'z');
+    for (let k = 0; k < n; k++) {
+      const t = (k + .5) / n, p = lo + dir * run * t, y = y0 + (y1 - y0) * (k + (y1 > y0 ? 1 : 0)) / n;
+      const lip = p - dir * (run / n / 2 - .03) * Math.sign(y1 - y0);
+      if (along === 'x') { put(p, y - .16, cross, run / n + .02, .32, width, col, kind); put(lip, y + .006, cross, .05, .014, width - .2, nosing, 'detail'); }
+      else { put(cross, y - .16, p, width, .32, run / n + .02, col, kind); put(cross, y + .006, lip, width - .2, .014, .05, nosing, 'detail'); }
+    }
+    for (const s of [-1, 1]) {
+      if (!(sides & (s < 0 ? 1 : 2))) continue;
+      const c = cross + s * (width / 2 - .05);
+      if (along === 'x') beam(lo, y0 + .95, c, hi, y1 + .95, c, .07, rail);
+      else beam(c, y0 + .95, lo, c, y1 + .95, hi, .07, rail);
+      for (let k = 0; k <= Math.ceil(run / 1.3); k++) {
+        const t = k / Math.ceil(run / 1.3), p = lo + (hi - lo) * t, y = y0 + (y1 - y0) * t;
+        if (along === 'x') put(p, y + .47, c, .05, .95, .05, rail, 'detail'); else put(c, y + .47, p, .05, .95, .05, rail, 'detail');
+      }
+      // Hit volumes follow the slope in short steps.
+      const parts = Math.ceil(run / 1.5);
+      for (let k = 0; k < parts; k++) {
+        const t0 = k / parts, t1 = (k + 1) / parts, p = lo + (hi - lo) * (t0 + t1) / 2;
+        const lowY = Math.min(y0 + (y1 - y0) * t0, y0 + (y1 - y0) * t1);
+        const c2 = cross + s * (width / 2 + .04);
+        if (along === 'x') hit(p, lowY + .55, c2, run / parts, 1.1, .08); else hit(c2, lowY + .55, p, .08, 1.1, run / parts);
+      }
+    }
+  }
+  // Post and bar railing with an optional hit volume.
+  function railing(x0, y, z0, x1, z1, {h = 1.05, col = 0x3b444f, step = 1.6, bars = 3, block = h, kind = 'detail', cap = col} = {}) {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / step));
+    for (let k = 0; k <= n; k++) put(x0 + (x1 - x0) * k / n, y + h / 2, z0 + (z1 - z0) * k / n, .06, h, .06, col, kind);
+    beam(x0, y + h, z0, x1, y + h, z1, .08, cap, kind);
+    for (let k = 1; k <= bars; k++) beam(x0, y + h * k / (bars + 1), z0, x1, y + h * k / (bars + 1), z1, .03, col, 'detail');
+    if (block) hit((x0 + x1) / 2, y + block / 2, (z0 + z1) / 2, Math.abs(x1 - x0) + .1, block, Math.abs(z1 - z0) + .1);
+  }
+  function lamp(x, y, z, h = 3.2, col = 0x2f3843) {
+    put(x, y + .2, z, .34, .4, .34, col, 'body', 'eight');
+    put(x, y + h / 2, z, .12, h, .12, col, 'body', 'eight');
+    put(x, y + h + .22, z, .38, .44, .38, 0xffdca0, 'glow', 'eight');
+    put(x, y + h + .5, z, .54, .12, .54, col, 'body', 'eight');
+  }
+  function bench(x, y, z, angle = 0, w = 2.4) {
+    const c = Math.cos(angle), s = Math.sin(angle);
+    const at = (a, h, b, ww, hh, dd, col) => put(x + a * c + b * s, y + h, z - a * s + b * c, ww, hh, dd, col, 'detail', 'box', angle);
+    for (const a of [-w * .36, w * .36]) at(a, .21, 0, .1, .42, .48, 0x2f3843);
+    for (const b of [-.18, 0, .18]) at(0, .44, b, w, .06, .15, 0x93623f);
+    for (const h of [.66, .84]) at(0, h, -.27, w, .13, .05, 0x93623f);
+    const k = Math.abs(c) > .7;
+    hit(x, y + .4, z, k ? w : .6, .8, k ? .6 : w);
+  }
+  function custom(geometry, col, kind, x = 0, y = 0, z = 0) {
+    if (T) section.custom.push({geometry, col, kind, x, y, z});
+  }
+  const describe = (id, title, area, x, y, z, w, h, d, intent, issue) => note(id, title, area, ox + x, y, oz + z, w, h, d, intent, issue);
+
+  // -- Rendering -----------------------------------------------------------------
+  function geometryFor(name) {
+    if (geometries[name]) return geometries[name];
+    const lathe = (points, n = 24) => new T.LatheGeometry(points.map(([r, y]) => new T.Vector2(r, y)), n);
+    const prism = pts => {
+      const shape = new T.Shape(pts.map(([x, y]) => new T.Vector2(x, y)));
+      return new T.ExtrudeGeometry(shape, {depth: 1, bevelEnabled: false}).translate(0, 0, -.5);
+    };
+    const arch = (inner, solidTop) => {
+      // Unit-wide semicircular opening or the spandrel around it.
+      const shape = new T.Shape();
+      if (solidTop) {
+        shape.moveTo(-.5, 0); shape.lineTo(-.5, .56); shape.lineTo(.5, .56); shape.lineTo(.5, 0);
+        shape.absarc(0, 0, .5, 0, PI, false);
+      } else if (inner) {
+        shape.absarc(0, 0, .5, 0, PI, false);
+        const cut = new T.Path(); cut.absarc(0, 0, inner, 0, PI, false); shape.holes.push(cut);
+        const ring = new T.Shape(); ring.absarc(0, 0, .5, 0, PI, false); ring.absarc(0, 0, inner, PI, 0, true);
+        return new T.ExtrudeGeometry(ring, {depth: 1, bevelEnabled: false, curveSegments: 14}).translate(0, 0, -.5);
+      } else shape.absarc(0, 0, .5, 0, PI, false);
+      return new T.ExtrudeGeometry(shape, {depth: 1, bevelEnabled: false, curveSegments: 14}).translate(0, 0, -.5);
+    };
+    const make = {
+      box: () => new T.BoxGeometry(),
+      round: () => new T.CylinderGeometry(.5, .5, 1, 28),
+      pipe: () => new T.CylinderGeometry(.5, .5, 1, 10),
+      eight: () => new T.CylinderGeometry(.5, .5, 1, 8).rotateY(PI / 8),
+      cone: () => new T.ConeGeometry(.5, 1, 20),
+      taper: () => new T.CylinderGeometry(.36, .5, 1, 28),
+      ball: () => new T.SphereGeometry(.5, 20, 12),
+      hemi: () => new T.SphereGeometry(.5, 28, 9, 0, PI * 2, 0, PI / 2).scale(1, 2, 1),
+      rock: () => new T.IcosahedronGeometry(.5, 1),
+      ring: () => new T.TorusGeometry(.5, .018, 6, 48).rotateX(PI / 2),
+      gable: () => prism([[-.5, 0], [.5, 0], [0, 1]]),
+      hip: () => { const g = new T.CylinderGeometry(.18, Math.SQRT1_2, 1, 4).rotateY(PI / 4); g.computeVertexNormals(); return g.toNonIndexed(); },
+      pyramid: () => { const g = new T.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(PI / 4).toNonIndexed(); g.computeVertexNormals(); return g; },
+      archfill: () => arch(0, false),
+      archring: () => arch(.40, false),
+      spandrel: () => arch(0, true),
+      kettle: () => lathe([[0, 0], [.42, 0], [.5, .06], [.5, .42], [.47, .52], [.36, .66], [.20, .78], [.10, .86], [.075, 1], [0, 1]], 32),
+      column: () => lathe([[.62, 0], [.62, .03], [.54, .045], [.5, .06], [.5, .5], [.43, .93], [.47, .945], [.6, .965], [.6, 1], [0, 1]], 18),
+      baluster: () => lathe([[.5, 0], [.5, .1], [.24, .16], [.5, .42], [.22, .74], [.45, .86], [.45, 1]], 8),
+      vault: () => {
+        const g = new T.CylinderGeometry(.5, .5, 1, 24, 1, true, 0, PI).rotateX(PI / 2).rotateZ(PI);
+        g.scale(1, 2, 1); return g;
+      }
+    }[name];
+    if (!make) throw Error('Unknown part ' + name);
+    return geometries[name] = make();
+  }
+  const masonry = {
+    brick: ['vec2(.24,.075)', '.72+.40*shade', 'vec3(.40,.30,.23)', '.05', '.12'],
+    stone: ['vec2(1.24,.48)', '.86+.20*shade', 'vec3(.30,.28,.25)', '.010', '.026'],
+    panel: ['vec2(2.4,1.2)', '.94+.09*shade', 'vec3(.20,.22,.25)', '.006', '.012'],
+    paver: ['vec2(.6,.3)', '.84+.26*shade', 'vec3(.25,.25,.26)', '.016', '.032'],
+    plank: ['vec2(4.,.18)', '.78+.34*shade', 'vec3(.10,.06,.04)', '.003', '.05']
+  };
+  function materialFor(kind) {
+    if (materials[kind]) return materials[kind];
+    const flat = ['glow', 'neon', 'glass', 'water', 'window', 'pane'].includes(kind);
+    let m = flat ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial();
+    if (kind === 'pane') Object.assign(m, {transparent: true, opacity: .34, depthWrite: false, side: T.DoubleSide});
+    if (kind === 'sheet' || kind === 'roofside') m.side = T.DoubleSide;
+    m.customProgramCacheKey = () => 'kit-' + kind;
+    m.onBeforeCompile = s => {
+      Object.assign(s.uniforms, uniforms);
+      const head = 'uniform float kNight,kWinter,kTime;\nuniform vec3 kSky,kHorizon;\nvarying vec3 kP,kN,kL;\n';
+      s.vertexShader = 'varying vec3 kP,kN,kL;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+        vec4 kw=vec4(transformed,1.); vec3 kn=normal;
+        #ifdef USE_INSTANCING
+          kw=instanceMatrix*kw; kn=mat3(instanceMatrix)*(normal/vec3(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),dot(instanceMatrix[1].xyz,instanceMatrix[1].xyz),dot(instanceMatrix[2].xyz,instanceMatrix[2].xyz)));
+        #endif
+        kL=kw.xyz; kP=(modelMatrix*kw).xyz; kN=normalize(kn);`);
+      let color = '';
+      const wall = masonry[kind.replace('in-', '')];
+      if (wall) {
+        const [size, tone, joint, jx, jy] = wall;
+        color = `
+          vec2 bp=abs(kN.y)>.6?kP.xz:vec2(abs(kN.x)>.6?kP.z:kP.x,kP.y);
+          vec2 cell=bp/${size}; cell.x+=.5*mod(floor(cell.y),2.);
+          vec2 bf=fract(cell),aa=fwidth(cell);
+          float shade=fract(52.98*fract(dot(floor(cell),vec2(.06711,.00584))));
+          vec2 je=min(bf,1.-bf);
+          vec2 jm=1.-smoothstep(vec2(${jx},${jy}),vec2(${jx},${jy})*1.9+aa*.5,je);
+          vec3 laid=mix(diffuseColor.rgb*(${tone}),${joint},max(jm.x,jm.y)*.8);
+          diffuseColor.rgb=mix(laid,diffuseColor.rgb*.97,smoothstep(.3,1.1,max(aa.x*.6,aa.y)));`;
+      }
+      const reflect = `
+          vec3 kd=normalize(kP-cameraPosition),kr=reflect(kd,normalize(kN));
+          float kf=pow(1.-clamp(abs(dot(kd,kN)),0.,1.),3.);
+          vec3 ksky=mix(mix(kHorizon,kSky,.4),kSky,sqrt(clamp(kr.y*1.5,0.,1.)));
+          ksky=mix(ksky,mix(vec3(.15,.19,.25),vec3(.03,.045,.09),kNight),(1.-smoothstep(.10,.16,kr.y))*.62);`;
+      if (kind === 'glow') color = 'diffuseColor.rgb*=mix(.62,1.08,kNight);';
+      if (kind === 'neon') color = 'diffuseColor.rgb=mix(mix(vec3(.45,.48,.52),diffuseColor.rgb,.30)*.8,diffuseColor.rgb*1.1,kNight);';
+      if (kind === 'window') color = reflect + `
+          float kh=fract(sin(dot(floor(kL.xz*.31)+floor(kL.y*.24),vec2(12.99,78.2)))*43758.5);
+          vec3 lit=diffuseColor.rgb*mix(.30,.34+.72*step(.28,kh),kNight);
+          diffuseColor.rgb=mix(lit,ksky,clamp(mix(.44,.07,kNight)+kf*.4,0.,.9));`;
+      if (kind === 'glass') color = reflect + `
+          diffuseColor.rgb=mix(diffuseColor.rgb*mix(.42,.36,kNight),ksky,clamp(mix(.58,.22,kNight)+kf*.4,0.,.94));`;
+      if (kind === 'pane') color = reflect + `
+          diffuseColor.rgb=mix(diffuseColor.rgb,ksky,.62); diffuseColor.a=clamp(.13+kf*.55,0.,.74);`;
+      if (kind === 'water') color = `
+          vec2 wp=kP.xz; float t=kTime;
+          vec2 slope=vec2(cos(wp.x*1.7+t*1.1+sin(wp.y*.7))+.6*cos(wp.x*3.9-wp.y*2.1+t*1.9),cos(wp.y*1.3-t*1.4+sin(wp.x*.8))+.6*sin(wp.y*4.3+wp.x*1.7+t*2.2));
+          vec3 wd=normalize(kP-cameraPosition);
+          float fade=1./(1.+length(kP-cameraPosition)*.03);
+          vec3 wn=normalize(vec3(slope.x*.045*fade,1.,slope.y*.045*fade)),wr=reflect(wd,wn);
+          float wf=.04+.96*pow(1.-clamp(-dot(wd,wn),0.,1.),4.);
+          vec3 wsky=mix(mix(kHorizon,kSky,.35),kSky,sqrt(clamp(wr.y*1.4,0.,1.)));
+          // Embankment, then a broken skyline with lit windows after dark.
+          float az=atan(wr.z,wr.x)*8.+(kP.x+kP.z)*.03,sk=.16+.34*fract(sin(floor(az)*91.7)*4375.5);
+          float mass=1.-smoothstep(sk,sk+.05,wr.y);
+          float win=step(.72,fract(sin(dot(floor(vec2(az*5.,wr.y*26.)),vec2(12.98,78.23)))*4375.8));
+          vec3 night=vec3(.018,.03,.06)+win*mix(vec3(.9,.62,.3),vec3(.25,.72,.9),fract(floor(az)*.37))*.55;
+          wsky=mix(wsky,mix(vec3(.17,.21,.26),night,kNight),mass*.85);
+          vec3 deep=mix(vec3(.035,.10,.115),vec3(.008,.022,.04),kNight);
+          vec3 wc=mix(deep,wsky,clamp(wf*1.25+.12,0.,1.));
+          float ice=kWinter*smoothstep(.34,.72,.5+.5*sin(wp.x*.31+1.3*sin(wp.y*.19))*sin(wp.y*.27+1.7*sin(wp.x*.13))+diffuseColor.r-.5);
+          vec3 frozen=mix(vec3(.70,.79,.86),vec3(.13,.20,.32),kNight)*(.93+.07*sin(wp.x*9.+wp.y*7.));
+          diffuseColor.rgb=mix(wc,frozen,ice*.92);`;
+      s.fragmentShader = head + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>')
+        .replace('#include <color_fragment>', '#include <color_fragment>\n{' + color + '}');
+      if (!flat) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        ${kind.startsWith('in') ? 'totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.10,.09,.08),vec3(.38,.31,.24),kNight);' : 'totalEmissiveRadiance+=diffuseColor.rgb*kNight*(vec3(.07,.085,.13)+vec3(.26,.20,.14)*exp(-max(kP.y,0.)*.20));'}`);
+    };
+    // Interior, plant and glazing parts never take snow.
+    if (!flat && !kind.startsWith('in') && !['leaf', 'summer'].includes(kind) && snow) m = snowSurface(m, snow);
+    return materials[kind] = m;
+  }
+  const seasonal = {snow: w => w, leaf: w => !w, summer: w => !w};
+  function finish({sky = [0x5f9fdc, 0xdfeaf2, 0x0b1534, 0x2c4478]} = {}) {
+    if (!T) return;
+    for (const part of sections) {
+      const block = new T.Group();
+      block.position.set(part.x, 0, part.z); block.name = part.name; block.visible = false;
+      group.add(block); part.block = block;
+      for (const b of part.batches.values()) {
+        const mesh = new T.InstancedMesh(geometryFor(b.geo), materialFor(b.kind), b.colors.length);
+        mesh.instanceMatrix.array.set(b.matrix);
+        b.colors.forEach((c, i) => mesh.setColorAt(i, new T.Color(c)));
+        mesh.name = b.kind; mesh.computeBoundingSphere();
+        if (b.kind === 'pane') mesh.renderOrder = 2;
+        block.add(mesh);
+      }
+      for (const c of part.custom) {
+        const m = materialFor(c.kind), mesh = new T.InstancedMesh(c.geometry, m, 1);
+        mesh.setMatrixAt(0, matrix.makeTranslation(c.x, c.y, c.z));
+        mesh.setColorAt(0, new T.Color(c.col)); mesh.name = c.kind; mesh.computeBoundingSphere();
+        if (c.kind === 'pane') mesh.renderOrder = 2;
+        block.add(mesh);
+      }
+      part.batches.clear(); part.custom.length = 0;
+    }
+    const color = [new T.Color(sky[0]), new T.Color(sky[1]), new T.Color(sky[2]), new T.Color(sky[3])];
+    return ({x, z, time, night, winter, light}) => {
+      uniforms.kNight.value = Number(night); uniforms.kWinter.value = Number(winter); uniforms.kTime.value = time;
+      uniforms.kSky.value.copy(color[night ? 2 : 0]); uniforms.kHorizon.value.copy(color[night ? 3 : 1]);
+      for (const p of sections) {
+        const dist = Math.hypot(x - p.x, z - p.z);
+        p.block.visible = dist < p.far * (light ? .62 : 1);
+        if (!p.block.visible) continue;
+        for (const m of p.block.children) {
+          const rule = seasonal[m.name];
+          m.visible = (m.name !== 'detail' && m.name !== 'in-detail' || dist < p.near * (light ? .6 : 1)) && (!rule || rule(winter));
+        }
+      }
+    };
+  }
+  return {place, put, beam, hit, solid, floor, stair, railing, lamp, bench, custom, describe, finish,
+    addCol, addSlab, addRamp, T, at: () => [ox, oz]};
+}
+
+return {createKit};
+})();
+// canal.js
+const module10 = (() => {
+// Sosei river: a real cutting between the two avenues, with a riverside walk
+// 3.2m below the street that continues under every bridge.
+const {CELL} = module2;
+const {CANAL} = module7;
+const {createKit} = module9;
+
+const STONE = 0x8f8a80, COPING = 0xb4aea2, STEEL = 0x36424f, PAVE = 0x9b948a, CYAN = 0x46e6ff, ROSE = 0xff5c93;
+
+function buildCanal(plan, first = -24, last = 24) {
+  const k = createKit(plan), {put, hit, solid, floor, beam, railing, lamp, bench} = k;
+  const {walk, water, end, half} = CANAL;
+  for (let j = first; j <= last; j++) {
+    const cz = (j + .5) * CELL, seed = Math.abs(j * 37 + 11) % 7;
+    k.place(CANAL.x, cz, '創成川 ' + j, {near: 130, far: 620});
+    const central = j >= -9 && j <= 7;
+    for (const s of [-1, 1]) {
+      // Retaining wall, coping and promenade run the full cell, bridges included.
+      put(s * (half + .4), -2.75, 0, .8, 5.5, 120, STONE, 'stone');
+      hit(s * (half + .55), -3.2, 0, 1.1, 5.6, 120);
+      put(s * (half + .15), .1, 0, .9, .2, 2 * end, COPING);
+      put(s * 15.3, walk - .15, 0, 5.4, .3, 120, PAVE, 'paver');
+      plan.addSlab(CANAL.x + s * 15.3, cz, 5.6, 120, walk);
+      put(s * 12.9, walk + .03, 0, .5, .1, 120, COPING);
+      put(s * 12.45, walk - .32, 0, .5, .5, 120, STONE, 'stone');
+      put(s * 11.95, walk - .56, 0, .6, .5, 120, STONE, 'stone');
+      put(s * 12.68, walk + .02, 0, .05, .07, 120, s < 0 ? CYAN : ROSE, 'neon');
+      put(s * (half - .03), -.12, 0, .05, .07, 2 * end, s < 0 ? CYAN : ROSE, 'neon');
+      // Wall pilasters, drains and low lights.
+      for (let q = -5; q <= 5; q++) {
+        put(s * (half - .1), -1.6, q * 10.9, .3, 3.2, .9, 0x7e796f, 'stone');
+        put(s * (half - .3), walk + .62, q * 10.9 + 2.4, .1, .16, .5, 0xffd9a0, 'glow');
+        if (q % 2) put(s * (half - .06), walk + .5, q * 10.9 + 5, .1, .5, .5, 0x23282e, 'detail', 'pipe', 0, 0, Math.PI / 2);
+      }
+      // The parapet at the water's edge.
+      railing(s * 12.86, walk, -60, s * 12.86, 60, {h: 1.02, col: STEEL, step: 2, bars: 2, block: 0});
+      hit(s * 12.6, walk + 1.6, 0, .5, 4.4, 120);
+
+      // Flight down from the street, one on each bank.
+      const z0 = s * -30.6, z1 = s * -24.2, land = s * -32.3;
+      const x = s * 16.7;
+      put(x, -.1, land, 2.4, .2, 3.4, COPING);
+      plan.addSlab(CANAL.x + s * 16.85, cz + land, 2.7, 3.6, 0);
+      put(x, (walk - .2) / 2, land, 2.4, -walk - .2, 3.4, STONE, 'stone');
+      hit(x, (walk - .4) / 2, land, 2.4, -walk - .4, 3.4);
+      k.stair('z', z1, z0, x, 2.2, walk, 0, COPING, {rail: STEEL});
+      for (let n = 0; n < 8; n++) {
+        const t = (n + .5) / 8, h = -walk * t;
+        solid(s * 15.62, walk + h / 2, z1 + (z0 - z1) * t, .16, h, 6.4 / 8 + .01, STONE, 'stone');
+      }
+      const edge = {h: 1.05, col: STEEL, step: 1.5, bars: 4, block: 2.6};
+      railing(s * 15.55, 0, land - 1.7, s * 15.55, land + 1.7, edge);
+      const back = land - s * 1.7;
+      railing(s * 15.55, 0, back, s * 17.8, back, edge);
+      // Street railing with an opening at the landing.
+      const gapLo = land - 1.7, gapHi = land + 1.7;
+      railing(s * (half + .1), 0, -end, s * (half + .1), gapLo, edge);
+      railing(s * (half + .1), 0, gapHi, s * (half + .1), end, edge);
+
+      // Riverside garden at street level.
+      put(s * 22, .035, 0, 4, .07, 86, 0xa29a8d, 'paver');
+      for (const t of [-1, 1]) put(s * 22 + t * 2.05, .06, 0, .12, .12, 86, COPING);
+      for (let q = -2; q <= 2; q++) {
+        lamp(s * 24.7, 0, q * 17.2, 3.4);
+        k.hit(s * 24.7, 1.4, q * 17.2, .3, 2.8, .3);
+        if (q < 2) bench(s * 24.9, .02, q * 17.2 + 8.6, -s * Math.PI / 2);
+        const pz = q * 17.2 + 2.6, on = (q + seed) % 3;
+        put(s * 31, .22, pz, 6.4, .44, 9.6, COPING);
+        put(s * 31, .44, pz, 5.9, .1, 9.1, 0x4b3c30);
+        k.hit(s * 31, .35, pz, 6.4, .7, 9.6);
+        put(s * 31, .54, pz, 5.7, .22, 8.9, 0xe4eef5, 'snow');
+        for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) {
+          put(s * 31 + (b - 1) * 1.8, .78, pz + (a - 2) * 1.75, 1.7, .75, 1.6, on ? 0x47764a : 0x5b7f46, 'leaf', 'rock', a + b);
+          if (on) put(s * 31 + (b - 1) * 1.8 + .2, 1.08, pz + (a - 2) * 1.75, .85, .4, .8, [0, 0xb98cd6, 0xe39ab6][on], 'leaf', 'rock', a * 2 + b);
+        }
+      }
+      // Hedge between the garden and the avenue sidewalk.
+      for (const q of [-1, 1]) {
+        put(s * 41.6, .55, q * 23, 1.1, 1.1, 34, 0x3f6a45, 'leaf');
+        put(s * 41.6, .42, q * 23, 1, .84, 34, 0x5b5148, 'snow');
+        put(s * 41.6, .9, q * 23, 1.15, .3, 34.1, 0xe7f0f6, 'snow');
+        k.hit(s * 41.6, .55, q * 23, 1.1, 1.1, 34);
+      }
+    }
+    // Water below everything, including the dark reach under the bridge decks.
+    put(0, water - .1, 0, 24, .2, 120, 0x808080, 'water');
+
+    // Half a bridge at each end of the cell.
+    for (const e of [-1, 1]) {
+      const z = e * 51.5;
+      put(0, -.46, z, 2 * half + .8, .86, 17, 0x5e6872, 'in-panel');
+      for (let q = -2; q <= 2; q++) put(0, -1.02, e * 44.6 + e * (q + 2) * 3.5, 2 * half, .34, .5, STEEL);
+      put(0, -.55, e * (end + .12), 2 * half, 1.05, .3, STEEL);
+      put(0, -.02, e * (end + .1), 2 * half + .4, .24, .8, COPING);
+      put(0, -.92, e * (end - .06), 2 * half - 1, .07, .06, e < 0 ? CYAN : ROSE, 'neon');
+      // Shallow arch ribs spring from piers in the water.
+      for (const x of [-6.2, 6.2]) {
+        put(x, -2.5, z, 1.1, 3.4, 16.6, STONE, 'stone');
+        put(x, -4.1, z, 1.7, .7, 17, 0x6d685f, 'stone');
+        for (const s of [-1, 1]) for (let n = 0; n < 4; n++) {
+          const f = u => -2.3 + 1.35 * Math.sin(u * Math.PI / 2), a = n / 4, b = (n + 1) / 4;
+          beam(x + s * a * 5.6, f(a), e * (end + .3), x + s * b * 5.6, f(b), e * (end + .3), .34, STEEL, 'body');
+        }
+      }
+      railing(-half, .1, e * (end + .12), half, e * (end + .12), {h: 1.05, col: STEEL, step: 1.8, bars: 4, block: 2.6, cap: 0x9aa3ab});
+      for (const x of [-half, -6, 6, half]) {
+        put(x, .75, e * (end + .12), .8, 1.5, .8, COPING, 'stone');
+        put(x, 1.55, e * (end + .12), .96, .14, .96, STONE);
+        lamp(x, 1.5, e * (end + .12), 1.7);
+      }
+      for (const s of [-1, 1]) for (const q of [46.5, 52.5, 58.5]) put(s * 15.3, -.92, e * q, 3.4, .05, .26, 0xffe3b0, 'glow');
+    }
+
+    // Boats, stepping weirs and planters vary by reach.
+    if (central && seed % 2 === 0) {
+      const bz = -8 + seed * 3, s = seed % 4 ? 1 : -1, x = s * 9.4;
+      put(x, water + .32, bz, 3.1, .72, 13, 0x25323f);
+      put(x, water + .72, bz, 3.3, .12, 13.2, 0xd8d3c6);
+      put(x, water + 1.42, bz + .8, 2.7, 1.3, 9, 0xcfe4ea, 'glass');
+      put(x, water + 2.14, bz + .8, 3.1, .14, 9.6, 0xe8e6de);
+      for (let n = 0; n < 6; n++) put(x, water + 1.42, bz - 3.7 + n * 1.8, 2.76, 1.34, .1, 0x3a4753);
+      for (const t of [-1, 1]) put(x + t * 1.6, water + .5, bz, .05, .08, 12.6, t < 0 ? CYAN : 0xffd27a, 'neon');
+      put(x, water + .32, bz - 7.2, 2, .6, 1.6, 0x25323f, 'body', 'gable', 0, Math.PI / 2);
+      beam(x + s * 1.6, water + .8, bz - 5.4, s * 12.8, walk + .5, bz - 7, .05, 0xcab98c);
+      beam(x + s * 1.6, water + .8, bz + 5.4, s * 12.8, walk + .5, bz + 7, .05, 0xcab98c);
+    }
+    if (central) for (const s of [-1, 1]) for (const q of [-12, 6, 24]) {
+      bench(s * 17.1, walk, s * q + 4, -s * Math.PI / 2);
+      put(s * 17.2, walk + .35, s * q, 1, .7, 2, COPING);
+      put(s * 17.2, walk + .95, s * q, .9, .8, 1.8, 0x547a4c, 'leaf', 'rock');
+      put(s * 17.2, walk + .72, s * q, .9, .12, 1.8, 0xe6eff5, 'snow');
+      k.hit(s * 17.2, walk + .5, s * q, 1, 1, 2);
+    }
+    if (j >= -4 && j <= 3 && plan.note) k.describe('canal.reach.' + j, '創成川・水辺の歩廊（' + (j < 0 ? '北' : '南') + '）', '創成川サイバー運河',
+      0, -2, 0, 36, 4, 86, '街路より3.2m低い両岸の歩廊。各岸の階段で下り、橋の下をくぐって南北へ歩ける。', '水面は簡略な反射表現。遊覧艇は係留のみで乗船できない。');
+  }
+  return k.finish();
+}
+
+return {buildCanal};
+})();
+// pit.js
+const module11 = (() => {
+// East 1 redevelopment: an excavation with real depth, propped walls, a
+// reactor base under construction and two lattice tower cranes.
+const {PIT} = module7;
+const {createKit} = module9;
+
+const RUST = 0x7d5138, STEEL = 0x55616d, CONC = 0x99a0a3, EARTH = 0x6a5645, WHITE = 0xe6e8e6, RED = 0xc63a30, AMBER = 0xe09a2a;
+
+function buildPit(plan) {
+  const k = createKit(plan), {put, hit, solid, beam, railing} = k;
+  const H = PIT.half, D = PIT.depth;
+  k.place(PIT.x, PIT.z, '東1丁目 掘削現場', {near: 190, far: 760});
+  // Soldier piles and lagging on four sides, with a drainage kerb.
+  for (const s of [-1, 1]) for (const along of [0, 1]) {
+    const side = (a, y, b, w, h, d, col, kind = 'in-body', geo) => along ? put(a, y, s * b, w, h, d, col, kind, geo) : put(s * b, y, a, d, h, w, col, kind, geo);
+    side(0, D / 2, H + .3, 2 * H + 1, -D, .6, 0x5d4a3a, 'in-plank');
+    side(0, -.1, H + .4, 2 * H + 2, .5, 1.2, CONC);
+    for (let q = -18; q <= 18; q++) side(q * 2.1, D / 2, H - .08, .3, -D, .26, RUST, 'in-detail');
+    for (const y of [-3.4, -8.2, -12]) side(0, y, H - .4, 2 * H, .62, .62, RUST);
+  }
+  // Cross props leave the core open. King posts carry the crossings.
+  for (const y of [-3.4, -8.2]) for (const a of [-27, -17, 17, 27]) {
+    for (const dz of [-.5, .5]) { put(0, y, a + dz, 2 * H - 1, .55, .3, RUST, 'in-body'); put(a + dz, y - .6, 0, .3, .55, 2 * H - 1, RUST, 'in-body'); }
+  }
+  for (const a of [-27, -17, 17, 27]) for (const b of [-27, -17, 17, 27]) put(a, D / 2 - 1, b, .5, -D - 1, .5, STEEL, 'in-body');
+  // Ground: uneven earth, then the blinding slab and reinforcement.
+  put(0, D - .3, 0, 2 * H, .6, 2 * H, EARTH, 'in-body');
+  for (let n = 0; n < 34; n++) {
+    const a = n * 2.4, r = 21 + n % 5 * 3.4;
+    put(Math.cos(a) * r, D + .1, Math.sin(a) * r, 5 + n % 3 * 2, 1.1 + n % 4 * .4, 5, n % 3 ? EARTH : 0x7b6652, 'in-body', 'rock', a);
+  }
+  put(0, D + .25, 0, 44, .5, 44, CONC, 'in-panel');
+  for (let n = -10; n <= 10; n++) { put(n * 2, D + .62, 0, .06, .06, 42, RUST, 'in-detail'); put(0, D + .68, n * 2, 42, .06, .06, RUST, 'in-detail'); }
+  // The circular reactor base: poured shells, coils and starter bars.
+  for (let n = 0; n < 40; n++) {
+    const a = n * Math.PI / 20, c = Math.cos(a), s = Math.sin(a), low = n > 26 && n < 36;
+    put(s * 13, D + (low ? 1.8 : 3.4), c * 13, 2.1, low ? 3.6 : 6.8, 1.2, CONC, 'in-panel', 'box', a);
+    if (n % 2 === 0) for (const o of [-.4, .4]) put(s * (13 + o), D + (low ? 4.3 : 7.5), c * (13 + o), .06, 1.5, .06, RUST, 'in-detail');
+    if (n % 4 === 0) {
+      put(s * 9, D + 2.5, c * 9, 1.3, 4.6, 2.2, 0x3f6f86, 'in-body', 'box', a);
+      put(s * 8.6, D + 2.5, c * 8.6, .9, 3.4, 1.6, 0x58e4ff, 'neon', 'box', a);
+    }
+  }
+  put(0, D + .9, 0, 13, .9, 13, 0x3b4754, 'in-body', 'round');
+  put(0, D + 1.5, 0, 9.6, .3, 9.6, 0x58e4ff, 'neon', 'round');
+  put(0, D + 3.3, 0, 3.4, 4, 3.4, 0x718391, 'in-body', 'round');
+  put(0, D + 5.6, 0, 4.4, .5, 4.4, AMBER, 'in-body', 'round');
+  // Lift core rising toward the street, shuttered on its top lift.
+  for (const [x, z, w, d] of [[-20, -20, 9, .5], [-20, -13, 9, .5], [-24.3, -16.5, .5, 7], [-15.7, -16.5, .5, 7]]) {
+    put(x, D + 7.2, z, w, 14.4, d, CONC, 'in-panel');
+    put(x, D + 15.4, z, w + .3, 2.6, d + .35, 0xc79a55, 'in-plank');
+  }
+  // Scaffold wraps the core.
+  for (const x of [-26, -23, -20, -17, -14]) for (const z of [-21.6, -11.4]) put(x, D + 8.5, z, .07, 17, .07, STEEL, 'in-detail');
+  for (let y = 0; y < 9; y++) for (const z of [-21.6, -11.4]) {
+    put(-20, D + 1 + y * 1.9, z, 12.4, .06, .06, STEEL, 'in-detail');
+    put(-20, D + .95 + y * 1.9, z - Math.sign(z + 16) * .5, 12.2, .05, .8, 0xa9864f, 'in-detail');
+  }
+  // Haul road: two inclined ramps against the east and south walls.
+  const ramp = (x0, y0, z0, x1, y1, z1, w) => {
+    const len = Math.hypot(x1 - x0, y1 - y0, z1 - z0), run = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(y1 - y0, run);
+    if (x0 === x1) put(x0, (y0 + y1) / 2 - .5, (z0 + z1) / 2, w, 1, len, EARTH, 'in-body', 'box', 0, -a * Math.sign(z1 - z0));
+    else put((x0 + x1) / 2, (y0 + y1) / 2 - .5, z0, len, 1, w, EARTH, 'in-body', 'box', 0, 0, a * Math.sign(x1 - x0));
+  };
+  ramp(33, 0, -36, 33, -7.6, 26, 8);
+  put(32.5, -11.2, 32.5, 11, 7.6, 11, EARTH, 'in-body');
+  ramp(28, -7.6, 33, -14, D, 33, 8);
+  for (let q = 0; q < 8; q++) put(28.8, -1 - q * .93, -30 + q * 8, .12, 1.1, .12, AMBER, 'in-detail');
+
+  // Plant: excavator, dumpers and stacked material.
+  function digger(x, y, z, a, col) {
+    const c = Math.cos(a), s = Math.sin(a);
+    const at = (u, h, v, w, hh, d, tint, rx = 0) => put(x + u * c + v * s, y + h, z - u * s + v * c, w, hh, d, tint, 'in-body', 'box', a, rx);
+    for (const t of [-1.2, 1.2]) at(t, .5, 0, .7, 1, 4, 0x24272b);
+    at(0, 1.6, .3, 2.9, 1.3, 3.4, col); at(-.8, 2.6, -.7, 1.1, 1.5, 1.6, 0x2a3640);
+    const p = (u, h, v) => [x + u * c + v * s, y + h, z - u * s + v * c];
+    const q = [p(.4, 1.8, -1.2), p(.4, 5.4, -4), p(.4, 3.2, -7.2), p(.4, 1.2, -6.6)];
+    for (let n = 0; n < 3; n++) beam(...q[n], ...q[n + 1], .46, col, 'in-body');
+    at(.4, .9, -6.4, 1.3, 1, 1, 0x33383d);
+  }
+  function truck(x, y, z, a, load) {
+    const c = Math.cos(a), s = Math.sin(a);
+    const at = (u, h, v, w, hh, d, tint, geo = 'box') => put(x + u * c + v * s, y + h, z - u * s + v * c, w, hh, d, tint, 'in-body', geo, a);
+    at(0, .9, 0, 2.3, .3, 7.4, 0x2a2e33); at(0, 1.9, -2.7, 2.3, 1.9, 1.7, WHITE); at(0, 2.2, -3.56, 2, .8, .06, 0x1d2830);
+    at(0, 1.8, 1.1, 2.4, 1.4, 4.9, AMBER); if (load) at(0, 2.6, 1.1, 2.1, 1.1, 4.4, EARTH, 'rock');
+    for (const u of [-1, 1]) for (const v of [-2.5, 1.4, 2.7]) at(u, .5, v, .4, 1, 1, 0x17191c);
+  }
+  digger(24, D + .3, 8, 2.2, AMBER); digger(-29, D + .3, 20, -.7, 0xd9b030); digger(8, D + .3, 28, .6, AMBER);
+  truck(20, D + .4, 20, 2.6, true); truck(33, -3.9, -4, 0, false); truck(-10, D + .4, 28, 1.7, true);
+  for (let n = 0; n < 5; n++) put(-30, D + .5 + n * .3, -4, 9, .22, 2.4, RUST, 'in-body');
+  for (let n = 0; n < 4; n++) put(-30 + n * 1.3, D + 1, 5, .9, .9, 7, 0x6f7b84, 'in-body', 'pipe', 0, Math.PI / 2);
+  // Floodlights and safety lines give the depth a scale after dark.
+  for (const [x, z] of [[-36, -36], [36, -36], [36, 36], [-36, 36]]) {
+    put(x * 1.07, 3, z * 1.07, .24, 6, .24, STEEL); put(x * 1.06, 6.1, z * 1.06, 1.5, .8, .5, 0xfff0cf, 'glow', 'box', Math.atan2(-x, -z), .5);
+  }
+  for (const y of [-1.2, -6, -11]) for (const s of [-1, 1]) { put(0, y, s * (H - .8), 70, .06, .06, 0xffb84d, 'glow'); put(s * (H - .8), y, 0, .06, .06, 70, 0xffb84d, 'glow'); }
+
+  // Hoarding on the plot line. Clear panels sit at eye height on the west.
+  const F = 41.8;
+  for (const s of [-1, 1]) for (const along of [0, 1]) for (let q = -10; q <= 10; q++) {
+    const a = q * 4, west = !along && s < 0;
+    if (west && a > 15 && a < 29) continue;
+    const wall = (y, h, col, kind) => along ? put(a, y, s * F, 3.94, h, .1, col, kind) : put(s * F, y, a, .1, h, 3.94, col, kind);
+    if (west || !along && q % 5 === 0 || along && q % 4 === 0) { wall(.5, 1, WHITE); wall(1.75, 1.5, 0xaad2e0, 'pane'); wall(2.75, .5, WHITE); }
+    else { wall(1.5, 3, q % 2 ? WHITE : 0xd8dcdc); wall(2.3, .22, RED, 'detail'); }
+    if (along) put(a + 2, 1.5, s * (F - .16), .12, 3, .12, STEEL, 'detail'); else put(s * (F - .16), 1.5, a + 2, .12, 3, .12, STEEL, 'detail');
+  }
+  for (const [x, z, w, d] of [[0, -F, 84, .4], [0, F, 84, .4], [F, 0, .4, 84], [-F, -14, .4, 56], [-F, 36, .4, 14]]) hit(x, 1.5, z, w, 3.2, d);
+
+  // Public viewing deck in the south-west: stairs, balcony and information.
+  k.floor(-37.3, 2.4, 22, 9, 13, 0x9a7650, 'plank', .24);
+  for (const x of [-41, -33.6]) for (const z of [16.4, 27.6]) put(x, .6, z, .3, 3.4, .3, STEEL);
+  put(-33.4, .1, 22, .5, .6, 13, STEEL);
+  k.stair('x', -46.6, -41.8, 25.4, 3.4, 0, 2.4, 0xaab0b2, {rail: STEEL});
+  railing(-32.9, 2.4, 15.6, -32.9, 28.4, {block: 2.6, bars: 4, col: STEEL});
+  railing(-41.7, 2.4, 15.6, -32.9, 15.6, {block: 2.6, bars: 4, col: STEEL});
+  railing(-41.7, 2.4, 28.4, -32.9, 28.4, {block: 2.6, bars: 4, col: STEEL});
+  railing(-41.7, 2.4, 15.6, -41.7, 23.6, {block: 2.6, bars: 4, col: STEEL});
+  hit(-41.7, 1.1, 19.6, .2, 2.2, 8); hit(-41.7, 1.1, 27.7, .2, 2.2, 1.2);
+  put(-39.4, 3.6, 15.9, 3.4, 1.5, .1, 0x16324a); put(-39.4, 3.6, 15.97, 3.1, 1.2, .04, 0xbfe9f2, 'glow');
+  for (const z of [18.6, 22, 25.2]) { put(-33.7, 3.1, z, .1, 1.4, .1, STEEL, 'detail'); put(-33.6, 3.9, z, .5, .34, .3, 0x39434d, 'detail'); }
+
+  // Site offices stacked in the north-east corner.
+  for (const y of [0, 2.9]) {
+    put(33, y + 1.45, -41.6 + 6.4, 14, 2.7, 5, WHITE); k.put(33, y + 1.6, -37.75 + 5.1, 12.4, 1, .1, 0xbcd6de, 'window');
+    put(33, y + 2.85, -35.2, 14.4, .18, 5.5, STEEL);
+  }
+
+  // Tower cranes. The slewing part is its own section, so it can turn.
+  function mast(x, z, h, col, w) {
+    k.place(PIT.x + x, PIT.z + z, 'タワークレーン基部', {near: 420, far: 900});
+    const r = w / 2, bay = w * 1.25, n = Math.round((h - D) / bay);
+    put(0, D + .6, 0, 6, 1.2, 6, CONC, 'in-body');
+    for (const [a, b] of [[-r, -r], [r, -r], [r, r], [-r, r]]) put(a, (h + D) / 2, b, .26, h - D, .26, col);
+    for (let q = 0; q < n; q++) {
+      const y = D + 1 + q * bay, up = q % 2 ? 1 : -1;
+      for (const s of [-1, 1]) {
+        put(0, y, s * r, w, .1, .1, col, 'body'); put(s * r, y, 0, .1, .1, w, col, 'body');
+        beam(-r * up, y, s * r, r * up, y + bay, s * r, .1, col, 'body'); beam(s * r, y, -r * up, s * r, y + bay, r * up, .1, col, 'body');
+      }
+    }
+  }
+  function jib(x, z, h, col, len, lift, w) {
+    const part = k.T ? (k.place(PIT.x + x, PIT.z + z, 'クレーン旋回体', {near: 420, far: 900}), true) : false;
+    if (!part) return () => {};
+    put(0, h + .4, 0, w * 1.5, .8, w * 1.5, STEEL, 'body', 'round');
+    put(0, h + 1.6, 4.4, 3, 1.7, 7.6, col); put(0, h + 2.4, 7.8, 3.6, 2.8, 2.2, 0x7b8084);
+    put(w * .95, h + 2, -1.4, 1.5, 2.1, 2, WHITE); put(w * .95, h + 2.2, -2.44, 1.3, 1.2, .06, 0x33454f, 'glass');
+    const c = Math.cos(lift), s = Math.sin(lift), P = (t, a, b) => [a, h + 1.8 + t * s + b * c, -1.6 - t * c + b * s];
+    const n = Math.round(len / 2.6);
+    for (const [a, b] of [[-.8, 0], [.8, 0], [0, 1.3]]) beam(...P(0, a, b), ...P(len, a * .4, b * .4), .2, col, 'body');
+    for (let q = 0; q < n; q++) {
+      const t = q * len / n, u = (q + 1) * len / n, f = 1 - .6 * q / n, g = q % 2 ? 1 : -1, paint = Math.floor(q / 4) % 2 ? WHITE : col;
+      beam(...P(t, -.8 * f, 0), ...P(t, .8 * f, 0), .1, paint, 'body');
+      beam(...P(t, -.8 * f, 0), ...P(u, 0, 1.3 * f), .1, paint, 'body'); beam(...P(t, .8 * f, 0), ...P(u, 0, 1.3 * f), .1, paint, 'body');
+      beam(...P(t, -.8 * f * g, 0), ...P(u, .8 * f * g, 0), .1, paint, 'body');
+    }
+    const top = [0, h + 9.5, 2.6];
+    for (const a of [-.9, .9]) { beam(a, h + 1.6, .4, ...top, .22, col, 'body'); beam(a, h + 1.6, 6.8, ...top, .22, col, 'body'); }
+    for (const a of [-.25, .25]) beam(top[0] + a, top[1], top[2], ...P(len * .96, a, .4), .06, 0x2c3238, 'body');
+    const tip = P(len, 0, 0);
+    beam(...tip, tip[0], tip[1] - h * .55, tip[2], .07, 0x2c3238, 'body');
+    put(tip[0], tip[1] - h * .55 - .5, tip[2], .8, 1, .8, AMBER); put(tip[0], tip[1] - h * .55 - 3, tip[2], 5, .5, .5, RUST);
+    for (const a of [-2.2, 2.2]) beam(tip[0], tip[1] - h * .55 - .9, tip[2], tip[0] + a, tip[1] - h * .55 - 2.8, tip[2], .05, 0x2c3238, 'body');
+    put(tip[0], tip[1] + .5, tip[2], .5, .5, .5, 0xff3328, 'neon', 'ball'); put(top[0], top[1] + .4, top[2], .45, .45, .45, 0xff3328, 'neon', 'ball');
+    return true;
+  }
+  mast(-24, 24, 47, RED, 2.4); jib(-24, 24, 47, RED, 38, .92, 2.4);
+  mast(25, -22, 33, AMBER, 2.1); jib(25, -22, 33, AMBER, 33, .62, 2.1);
+  const tick = k.finish();
+
+  plan.note?.('landmark.quantum_pit', '東一丁目・量子再開発の掘削現場', '東一丁目・量子再開発コア', PIT.x, -7, PIT.z, 80, 15, 80,
+    '地面を76m四方、深さ15mまで掘り、土留め・切梁・炉の基礎・搬路を工事の順に組んだ。', '底部へは降りられない。建設機械は停車したまま。');
+  plan.note?.('landmark.quantum_deck', '掘削現場の見学デッキ', '東一丁目・量子再開発コア', PIT.x - 37, 3.5, PIT.z + 22, 9, 3, 13,
+    '西の歩道から階段で上がり、掘削の底とクレーンを見渡す公開デッキ。', '双眼鏡は飾り。');
+  if (!tick) return;
+  return frame => {
+    tick(frame);
+    const heads = plan.group.children.filter(c => c.name === 'クレーン旋回体');
+    heads.forEach((c, n) => { c.rotation.y = (n ? 2.5 : -.7) + (n ? .55 : .42) * Math.sin(frame.time * (n ? .031 : .023)); });
+  };
+}
+
+return {buildPit};
+})();
 // landmarks.js
-const module6 = (() => {
-const {buildParkRed} = module2;
-const {buildClockHall} = module3;
-const {buildSouth} = module4;
-const {buildTvTower} = module5;
+const module12 = (() => {
+const {buildParkRed} = module3;
+const {buildClockHall} = module4;
+const {buildSouth} = module5;
+const {buildTvTower} = module6;
+const {buildCanal} = module10;
+const {buildPit} = module11;
 
 // Min/max east and south in game metres, then the distance to retain the
 // silhouette. The observation tower remains visible down the length of Odori.
@@ -3199,16 +4135,21 @@ const places = [
   ['Odori and Aka-renga',buildParkRed,-1200,120,-360,120,350],
   ['Clock hall',buildClockHall,120,240,-240,-120,420],
   ['Tanukikoji and Susukino',buildSouth,-600,240,240,480,350],
-  ['Sapporo TV Tower',buildTvTower,160,200,40,80,1650]
+  ['Sapporo TV Tower',buildTvTower,160,200,40,80,1650],
+  ['Sosei river, far north',plan=>buildCanal(plan,-24,-13),240,360,-2880,-1440,500],
+  ['Sosei river, north',plan=>buildCanal(plan,-12,-4),240,360,-1440,-360,560],
+  ['Sosei river, centre',plan=>buildCanal(plan,-3,6),240,360,-360,840,560],
+  ['Sosei river, south',plan=>buildCanal(plan,7,24),240,360,840,3000,500],
+  ['Quantum pit',buildPit,120,240,-600,-480,800]
 ];
 
 function registerLandmarks(plan) {
   for (const [,build] of places) build({...plan,T:null,group:null});
 }
 
-function createLandmarks(T,scene) {
+function createLandmarks(T,scene,snow) {
   const noop=()=>{};
-  const drawOnly={T,addCol:noop,addSlab:noop,addSlabWithHole:noop,addRamp:noop,note:noop,label:noop};
+  const drawOnly={T,snow,addCol:noop,addSlab:noop,addSlabWithHole:noop,addRamp:noop,note:noop,label:noop};
   const layers=places.map(([name,build,x0,x1,z0,z1,range])=>{
     const group = new T.Group();
     group.name = name;
@@ -3233,10 +4174,10 @@ function createLandmarks(T,scene) {
 return {registerLandmarks, createLandmarks};
 })();
 // tram-loop.js
-const module7 = (() => {
+const module13 = (() => {
 // S06. A single pair of closed tracks shared by the road shader and timetable.
 // Metres, seconds and +X leading end, matching the A17 mesh and fallback.
-const {CELL} = module1;
+const {CELL} = module2;
 
 const west=0, east=3*CELL, north=-4*CELL, south=3*CELL;
 const BEND=18, OFFSET=3, GAUGE=1.68;
@@ -3400,10 +4341,10 @@ function createTramLoop(trams) {
 return {TRAM_CIRCUIT, TRAM_STOPS, tramRailsGLSL, createTramLoop};
 })();
 // tram-stops.js
-const module8 = (() => {
+const module14 = (() => {
 // S06 passenger islands. All placements follow the timetable's road normals.
 // Local +X points along the passing car. Local +Z faces the track.
-const {TRAM_STOPS} = module7;
+const {TRAM_STOPS} = module13;
 
 const names = {
   '駅前通北':'Ekimae-dori Kita', '時計台通':'Tokeidai-dori', '大通公園':'Odori Park',
@@ -3546,7 +4487,7 @@ function buildTramStops(b) {
 return {buildTramStops};
 })();
 // underground.js
-const module9 = (() => {
+const module15 = (() => {
 // B1 plan in metres. Negative Z leads to the station, positive Z to Odori.
 // The existing north–south tunnel and its stairwells stay at x = ±16.5.
 // Two additional streets at x = ±32 link back at three 12 m wide crossings.
@@ -4185,7 +5126,7 @@ function buildArcade(b) {
 return {buildArcade};
 })();
 // terminal-front.js
-const module10 = (() => {
+const module16 = (() => {
 // The south face is at z = -618. The star clock, hand animation, main portal
 // steelwork and the 7.9 m curtain-wall grid come from architecture.glb.
 const steel = 0x536676, alloy = 0xb0bfc8, pearl = 0xdce3e4, navy = 0x182d43;
@@ -4576,7 +5517,7 @@ function buildFront(b) {
 return {buildFront};
 })();
 // terminal-concourse.js
-const module11 = (() => {
+const module17 = (() => {
 // Continuous public route from the station square to the two island platforms.
 // Coordinates coincide with station.js ramps. The cut in the 1F slab leads to B1.
 const passage = {minX:7.4,maxX:12.6,minZ:-645,maxZ:-621};
@@ -4821,8 +5762,8 @@ function buildConcourse(b){
 return {passage, gatePositions, buildConcourse};
 })();
 // terminal-hall.js
-const module12 = (() => {
-const {gatePositions} = module11;
+const module18 = (() => {
+const {gatePositions} = module17;
 // 1F, looking north (-Z) from the south entrance. The original gate bodies,
 // west wall cabinets and their colliders belong to generateNeoStation.
 const ink = 0x122536, rubber = 0x0a141f, steel = 0x94a9bb, white = 0xdbe5e7;
@@ -5186,13 +6127,13 @@ function buildGates(b) {
 return {buildGates};
 })();
 // station.js
-const module13 = (() => {
-const {passage,gatePositions} = module11;
+const module19 = (() => {
+const {passage,gatePositions} = module17;
 // 1:1 Human Life-Size Editable Neo Sapporo Station & 24.5m Rideable Futuristic Trains
 // Concourse width = 236m, Platform length = 236m, Train car = 24.5m x 3.38m x 3.75m,
 // JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
 const {clamp} = module0;
-const {STYLE} = module1;
+const {STYLE} = module2;
 
 const STATION_STORAGE_KEY = 'whiteout2091.station.v1';
 
@@ -6154,10 +7095,10 @@ class NeoTrainFleet {
 return {STATION_STORAGE_KEY, TRACK_Z, TRACK_DIR, PLATFORM_Y, MEZZANINE_Y, TRAIN_FLOOR_Y, CAR_LENGTH, CAR_GAP, CAR_WIDTH, CAR_HEIGHT, DEFAULT_STATION_CONFIG, STATION_PRESETS, sanitizeStationConfig, loadStationConfig, saveStationConfig, resetStationConfig, generateNeoStation, StationSignBoards, NeoTrainFleet};
 })();
 // terminal-platform.js
-const module14 = (() => {
+const module20 = (() => {
 // Close-up layer only. station.js owns the deck, stair openings, colliders,
 // overhead departure boards, sliding glass, bridge plates and train movement.
-const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module13;
+const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module19;
 
 const center = -762, sides = [-1, 1];
 const frost = 0xe0e8ea, steel = 0x869bae, iron = 0x364956, graphite = 0x182733;
@@ -6545,154 +7486,17 @@ function buildPlatforms(b) {
 
 return {buildPlatforms};
 })();
-// snow.js
-const module15 = (() => {
-// Metre-scale, stationary accumulation. The street, the courier and the trail
-// have different time scales but all stop when the simulation pauses.
-const PRINTS = 12;
-function createSnow() {
-  const depth = {value:.65}, coat = {value:0}, night = {value:1}, lite = {value:false};
-  // xz, angle, remaining strength. A vec4 array requires no extra sampler.
-  const trail = {value:new Float32Array(4*PRINTS)};
-  let next = 0, distance = 0;
-  function season(winter, dark) {
-    night.value = Number(dark);
-    if (!winter) {
-      depth.value = coat.value = next = distance = 0;
-      trail.value.fill(0);
-    } else if (!depth.value) depth.value = .65;
-  }
-  function update(dt, outside, state, lastX, lastZ) {
-    if (!depth.value || !(dt>0)) return;
-    depth.value = Math.min(1,depth.value+dt*.35/60);
-    coat.value = Math.max(0, Math.min(1,coat.value+dt*(outside ? 1/24 : -1/6)));
-    const a=trail.value;
-    for(let i=3;i<a.length;i+=4)a[i]=Math.max(0,a[i]-dt/22);
-    const dx=state.x-lastX, dz=state.z-lastZ, step=Math.hypot(dx,dz);
-    if (!outside || Math.abs(state.y)>.055 || Math.abs(state.vy)>.05 || step>1.5) {
-      distance=0;
-      return;
-    }
-    distance+=step;
-    const stride=Math.min(1.35,.51+.043*step/dt);
-    if (step<.00001 || distance<stride) return;
-    distance%=stride;
-    const side=next%2 ? .086 : -.086;
-    const i=next*4;
-    a[i]=state.x+side*dz/step;
-    a[i+1]=state.z-side*dx/step;
-    a[i+2]=Math.atan2(dx,dz);
-    a[i+3]=1;
-    next=(next+1)%PRINTS;
-  }
-  return {depth, coat, night, lite, trail, season, update};
-}
-
-const footprintShader = `
-  uniform vec4 uBoot[${PRINTS}];
-  float pressedSnow(vec2 p) {
-    float pressure=0.;
-    for(int i=0; i<${PRINTS}; i++) {
-      vec4 boot=uBoot[i];
-      vec2 d=p-boot.xy;
-      if (boot.w<=0. || dot(d,d)>.045) continue;
-      vec2 dir=vec2(sin(boot.z),cos(boot.z));
-      vec2 q=vec2(dot(d,vec2(dir.y,-dir.x)),dot(d,dir));
-      vec2 sole=vec2(q.x,q.y-.055)/vec2(.075,.106);
-      vec2 heel=vec2(q.x,q.y+.091)/vec2(.061,.053);
-      float sd=min(length(sole),length(heel));
-      float tread=.84+.16*smoothstep(-.3,.5,cos(q.y*178.));
-      float mark=(1.-smoothstep(.72,1.09,sd))*tread;
-      pressure=max(pressure,mark*boot.w);
-    }
-    return pressure;
-  }
-`;
-
-// The material still handles lights, emissive windows, environment and fog.
-// Add snow just before output, under the same fog and colour transform.
-const surface = `
-  varying vec4 vSnowSurface;
-  uniform float uSettled, uSnowNight;
-  uniform bool uSnowLite;
-  float snowHash(vec2 p){
-    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z);
-  }
-  float snowNoise(vec2 p){
-    vec2 cell=floor(p),f=fract(p);
-    f=f*f*(3.-2.*f);
-    return mix(mix(snowHash(cell),snowHash(cell+vec2(1,0)),f.x),
-               mix(snowHash(cell+vec2(0,1)),snowHash(cell+vec2(1)),f.x),f.y);
-  }
-  vec3 snowCover(vec3 color) {
-    float up=vSnowSurface.w;
-    if (uSettled<=0. || up<.135) return color;
-    // Long wind streaks and short ripples remain fixed across chunk rebuilds.
-    vec2 p=vSnowSurface.xz+vSnowSurface.y*vec2(.73,.39);
-    float gust=snowNoise(p*vec2(.54,1.32));
-    float ridge=0.;
-    float sparkle=0.;
-    vec3 eye=cameraPosition-vSnowSurface.xyz;
-    if (!uSnowLite && dot(eye,eye)<8100.) {
-      float nearFade=1.-smoothstep(625.,8100.,dot(eye,eye));
-      ridge=(snowNoise(p*vec2(3.7,8.1))-.5)*nearFade;
-      sparkle=smoothstep(.965,1.,snowHash(floor(p*61.)))*nearFade;
-    }
-    float load=uSettled+.38*(gust-.5)+.19*ridge;
-    float slope=smoothstep(.14,.69,up);
-    float amount=smoothstep(.11,.78,load-.54*(1.-slope))*smoothstep(.135,.30,up);
-    vec3 ice=mix(vec3(.51,.68,.84),vec3(.092,.164,.315),uSnowNight);
-    vec3 frost=mix(vec3(1.,.976,.955),vec3(.47,.69,.923),uSnowNight);
-    vec3 tint=mix(ice,frost,clamp(.12+.52*up+.24*gust+.21*ridge,0.,1.));
-    return mix(color,tint+.17*sparkle,amount*.956);
-  }
-`;
-
-// For batches that mix exterior and interior geometry the caller supplies an
-// instanced float. For props, a local height cutoff protects sheltered seats,
-// stairwells and advertising under awnings. Glass is never opted in.
-function snowSurface(material, snow, {mixed=false, minHeight=-100}={}) {
-  const compile=material.onBeforeCompile;
-  const key=material.customProgramCacheKey();
-  material.customProgramCacheKey=()=>key+'-snow-'+mixed+'-'+minHeight;
-  material.onBeforeCompile=function(shader,renderer) {
-    compile.call(this,shader,renderer);
-    Object.assign(shader.uniforms, {
-      uSettled:snow.depth, uSnowNight:snow.night, uSnowLite:snow.lite
-    });
-    shader.vertexShader='varying vec4 vSnowSurface;\n'+
-      (mixed?'attribute float snowExposure;\n':'')+
-      shader.vertexShader.replace('#include <project_vertex>',`
-        #include <project_vertex>
-        vec4 snowWorld=vec4(transformed,1.);
-        #ifdef USE_INSTANCING
-          snowWorld=instanceMatrix*snowWorld;
-        #endif
-        float skyward=inverseTransformDirection(transformedNormal,viewMatrix).y;
-        vSnowSurface=vec4((modelMatrix*snowWorld).xyz,
-          skyward*${mixed?'snowExposure':'step('+minHeight.toFixed(3)+',position.y)'});
-      `);
-    shader.fragmentShader=surface+shader.fragmentShader.replace('#include <opaque_fragment>',
-      'outgoingLight=snowCover(outgoingLight);\n#include <opaque_fragment>');
-  };
-  return material;
-}
-
-return {createSnow, footprintShader, snowSurface};
-})();
 // terminal.js
-const module16 = (() => {
-const {buildTramStops} = module8;
-const {buildArcade} = module9;
+const module21 = (() => {
+const {buildTramStops} = module14;
+const {buildArcade} = module15;
 // The same plan is used for collision tests, the editor and both quality modes.
 // Positive Z faces the station square. All dimensions and sign offsets are metres.
-const {buildFront} = module10;
-const {buildGates} = module12;
-const {buildPlatforms} = module14;
-const {buildConcourse} = module11;
-const {snowSurface} = module15;
+const {buildFront} = module16;
+const {buildGates} = module18;
+const {buildPlatforms} = module20;
+const {buildConcourse} = module17;
+const {snowSurface} = module8;
 
 function terminalPlan(cfg,colliders,addSlab=()=>{}) {
   const batches = new Map(), panels = new Map();
@@ -6874,15 +7678,16 @@ function createTerminal(T,scene,snow) {
 return {terminalPlan, createTerminal};
 })();
 // interiors.js
-const module17 = (() => {
-const {registerLandmarks} = module6;
-const {terminalPlan} = module16;
-const {passage} = module11;
+const module22 = (() => {
+const {registerLandmarks} = module12;
+const {terminalPlan} = module21;
+const {passage} = module17;
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
 // Physical Sky-Elevators, Escalators/Stairs, Debug Object Notes, and Unified 3D Physics Solver.
 const {clamp, overlaps} = module0;
-const {CELL, HALF_GRID, STYLE, getCell} = module1;
-const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module13;
+const {CELL, HALF_GRID, STYLE, getCell} = module2;
+const {groundCut, inCanal} = module7;
+const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module19;
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
 // completely clear of the 18m asphalt carriageway (x ∈ [-9.0m, +9.0m])!
@@ -7270,7 +8075,17 @@ function buildOpenWorld(stationCfg) {
         sectors.get(key).push(c);
       }
   }
-  return {sectors, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  // Floors and inclines get a coarser index of the same kind.
+  const surfaces = new Map();
+  for (const [kind, list] of [['slabs', slabs], ['ramps', ramps]]) for (const s of list) {
+    for (let i = Math.floor(s.minX / 64); i <= Math.floor(s.maxX / 64); i++)
+      for (let j = Math.floor(s.minZ / 64); j <= Math.floor(s.maxZ / 64); j++) {
+        const key = i * 1024 + j;
+        if (!surfaces.has(key)) surfaces.set(key, {slabs: [], ramps: []});
+        surfaces.get(key)[kind].push(s);
+      }
+  }
+  return {sectors, surfaces, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -7324,9 +8139,11 @@ function supportY(x, z, currentY) {
       break;
     }
   }
-  if (!inHole && 0 <= maxStep) best = Math.max(best, 0);
+  if (!inHole && 0 <= maxStep && !groundCut(x, z)) best = Math.max(best, 0);
 
-  for (const s of ow.slabs) {
+  const near = ow.surfaces.get(Math.floor(x / 64) * 1024 + Math.floor(z / 64));
+  if (!near) return best > -500 ? best : CHIKAHO_Y;
+  for (const s of near.slabs) {
     if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ && s.y <= maxStep) {
       let cut = false;
       if (s.holes) {
@@ -7340,7 +8157,7 @@ function supportY(x, z, currentY) {
       if (!cut && s.y > best) best = s.y;
     }
   }
-  for (const r of ow.ramps) {
+  for (const r of near.ramps) {
     if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
       const t = r.axis === 'z'
         ? clamp((z - r.minZ) / Math.max(0.01, r.maxZ - r.minZ), 0, 1)
@@ -7375,7 +8192,7 @@ function isClear3D(x, y, z, radius = 0.65) {
       for (let dj = -1; dj <= 1; dj++) {
         const cell = getCell(ci + di, cj + dj);
         for (const col of cell.colliders) {
-          if (y < 70 && overlaps(foot, col)) return false;
+          if (y < 70 && !col.planOnly && overlaps(foot, col)) return false;
         }
       }
     }
@@ -7430,7 +8247,7 @@ function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
   }
 
   // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
-  if (state.y < -1.0 && state.y > -2.5) {
+  if (state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
     let inHole = false;
     for (const h of ALL_PASSAGES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {
@@ -7448,14 +8265,14 @@ function isClearHorizontal(x, y, z, r = 0.4) {
 return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, supportY, stepOpenWorldPlayer, isClearHorizontal};
 })();
 // game.js
-const module18 = (() => {
+const module23 = (() => {
 // Carol 2D Seamless Open-World Classic Mode — automatic roof-cutaway interiors,
 // Chikaho B1F underground tunnel cutaway, and shared live Neo Sapporo Station config!
 const {clamp, GameLoop, Sound} = module0;
-const {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} = module1;
-const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module17;
-const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module13;
-const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module7;
+const {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} = module2;
+const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module22;
+const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module19;
+const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module13;
 
 function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
@@ -7910,5 +8727,5 @@ function start() {
 
 return {start};
 })();
-module18.start();
+module23.start();
 </script></body></html>

@@ -5,6 +5,7 @@ import {passage} from './terminal-concourse.js';
 // Physical Sky-Elevators, Escalators/Stairs, Debug Object Notes, and Unified 3D Physics Solver.
 import {clamp, overlaps} from './engine.js';
 import {CELL, HALF_GRID, STYLE, getCell} from './map.js';
+import {groundCut, inCanal} from './ground.js';
 import {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} from './station.js';
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
@@ -393,7 +394,17 @@ function buildOpenWorld(stationCfg) {
         sectors.get(key).push(c);
       }
   }
-  return {sectors, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  // Floors and inclines get a coarser index of the same kind.
+  const surfaces = new Map();
+  for (const [kind, list] of [['slabs', slabs], ['ramps', ramps]]) for (const s of list) {
+    for (let i = Math.floor(s.minX / 64); i <= Math.floor(s.maxX / 64); i++)
+      for (let j = Math.floor(s.minZ / 64); j <= Math.floor(s.maxZ / 64); j++) {
+        const key = i * 1024 + j;
+        if (!surfaces.has(key)) surfaces.set(key, {slabs: [], ramps: []});
+        surfaces.get(key)[kind].push(s);
+      }
+  }
+  return {sectors, surfaces, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -447,9 +458,11 @@ export function supportY(x, z, currentY) {
       break;
     }
   }
-  if (!inHole && 0 <= maxStep) best = Math.max(best, 0);
+  if (!inHole && 0 <= maxStep && !groundCut(x, z)) best = Math.max(best, 0);
 
-  for (const s of ow.slabs) {
+  const near = ow.surfaces.get(Math.floor(x / 64) * 1024 + Math.floor(z / 64));
+  if (!near) return best > -500 ? best : CHIKAHO_Y;
+  for (const s of near.slabs) {
     if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ && s.y <= maxStep) {
       let cut = false;
       if (s.holes) {
@@ -463,7 +476,7 @@ export function supportY(x, z, currentY) {
       if (!cut && s.y > best) best = s.y;
     }
   }
-  for (const r of ow.ramps) {
+  for (const r of near.ramps) {
     if (x >= r.minX && x <= r.maxX && z >= r.minZ && z <= r.maxZ) {
       const t = r.axis === 'z'
         ? clamp((z - r.minZ) / Math.max(0.01, r.maxZ - r.minZ), 0, 1)
@@ -498,7 +511,7 @@ function isClear3D(x, y, z, radius = 0.65) {
       for (let dj = -1; dj <= 1; dj++) {
         const cell = getCell(ci + di, cj + dj);
         for (const col of cell.colliders) {
-          if (y < 70 && overlaps(foot, col)) return false;
+          if (y < 70 && !col.planOnly && overlaps(foot, col)) return false;
         }
       }
     }
@@ -553,7 +566,7 @@ export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false
   }
 
   // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
-  if (state.y < -1.0 && state.y > -2.5) {
+  if (state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
     let inHole = false;
     for (const h of ALL_PASSAGES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {

@@ -4,6 +4,7 @@
 // Roadway = 18m (4 lanes, ±9.0m from grid line), Sidewalks = 7.5m on each side (9.0m..16.5m),
 // Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
 import {clamp, overlaps} from './engine.js';
+import {fillBlock, exposeFronts} from './infill.js';
 
 export const CELL = 120;
 export const ROAD_HALF = 9.0;       // 18.0m 4-lane asphalt carriageway
@@ -146,6 +147,8 @@ export function getCell(i, j) {
   const key = i + ':' + j;
   if (cellCache.has(key)) return cellCache.get(key);
   const cell = buildCell(i, j);
+  delete cell.addBuilding;
+  exposeFronts(cell);
   cellCache.set(key, cell);
   return cell;
 }
@@ -186,6 +189,10 @@ function buildCell(i, j) {
       roofType: opts.roofType || 'flat',
       sign: opts.sign || false,
       podium: opts.podium || false,
+      infill: opts.infill || false,
+      front: opts.front,
+      pattern: opts.pattern,
+      palette: opts.palette,
       intent: opts.intent || `${area}（${addr}）の87m街区内に非対称配置した等身大${STYLE_NAMES[style]}（幅${Math.round(bw)}m×奥行${Math.round(bd)}m×高さ${Math.round(bh)}m・約${floors}階建）。歩道幅7.5mを確保しつつスカイラインに高低差を生む設計。`,
       issue: opts.issue || (y0 > 3
         ? `問題点: 地上${Math.round(y0)}mに浮く上層ボリューム／空中構造のため、外周窓はGPUインテリアルマッピングによる擬似室内描画となり直接内部へは入れない。`
@@ -201,6 +208,8 @@ function buildCell(i, j) {
       out.reflectW = Math.max(bw, bd) * 0.5;
     }
   };
+
+  out.addBuilding = addBox;
 
   // Life-size tree scale: s = 1.0 -> ~7.5m tall street tree; s = 1.4 -> ~10.5m park tree
   const addTree = (tx, tz, s = 1.15, deciduous = false, led = false) => {
@@ -235,12 +244,13 @@ function buildCell(i, j) {
     out.zone = ZONE.CANAL;
     out.kind = 'canal';
     // Canal water channel: 36m wide (cx±18m), 86m long between North/South avenue bridges
-    out.colliders.push({x: cx - 18, y: cz - 43, w: 36, h: 86});
+    // Flat map only. The 3D solver walks the modelled banks (canal.js).
+    out.colliders.push({x: cx - 18, y: cz - 43, w: 36, h: 86, planOnly: true});
     out.debugZoneNote = {
       id: `cell.${i}.${j}.canal`,
       title: `${addr} 創成川サイバー運河・東西連絡橋`,
-      intent: `札幌の東西を分ける創成川緑地を幅36mの鏡面運河とネオン護岸に再構成。南北端に幅34mの橋梁デッキを通し、西側の歴史都心と東側の近未来特区を非対称に接続。`,
-      issue: `問題点: 水面は平面シェーダー（y=0）上のリップル反射表現のため、実際の掘り込み水位差（約2.5m）は護岸パラペットによる視覚的演出で補っている。`
+      intent: `札幌の東西を分ける創成川緑地。街路を幅36mで切り下げ、両岸の歩廊、階段、橋を立体で組んだ。`,
+      issue: `水面は簡略な反射表現。建物の像は実際の配置と一致しない。`
     };
     if (j === -7) {
       addBox(cx, -762, 120, 56, 2.0, STYLE.STATION_TECH, {
@@ -252,10 +262,8 @@ function buildCell(i, j) {
       });
       return out;
     }
-    for (const side of [-24, 24]) {
-      for (const tz of [-30, -10, 10, 30]) {
-        addTree(cx + side, cz + tz, 1.15, true, j >= -4 && j <= 2);
-      }
+    for (const side of [-1, 1]) {
+      for (const tz of [-36, -19, -2, 15, 32]) addTree(cx + side * 36.4, cz + tz, 1.2, true, j >= -4 && j <= 2);
     }
     return out;
   }
@@ -426,6 +434,7 @@ function buildCell(i, j) {
       intent: `高層ガラス棟の足元に非対称に寄り添う低層エネルギー施設。`,
       issue: `問題点: 冷却蒸気パーティクル演出は未実装。`
     });
+    fillBlock(out, 'downtown', hash2, {maxFloors: 8});
     return out;
   }
 
@@ -434,15 +443,9 @@ function buildCell(i, j) {
     out.zone = ZONE.PIT;
     out.kind = 'pit';
     out.landmark = 'quantum_pit';
-    out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80});
+    out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80, planOnly: true});
     out.reflectH = 52;
     out.reflectStyle = STYLE.NEO_ARCOLOGY;
-    out.debugZoneNote = {
-      id: 'landmark.quantum_pit',
-      title: '東一丁目・量子再開発メガピット＆大型タワークレーン2基（80m四方）',
-      intent: `参考画像2（JRタワーから見下ろした旧エスタ／新幹線再開発の巨大掘削現場）を実寸80m×80mの量子炉建設ピットと高さ78m・62mの傾斜タワークレーン2基としてサイバーパンク化。`,
-      issue: `問題点: 地面メッシュ（y=0）を切り抜かず黒色遮光スラブと鉄骨梁で掘削深度を表現しているため、真上から覗き込むとピット底の視差が浅く見える角度がある。`
-    };
     return out;
   }
 
@@ -506,6 +509,7 @@ function buildCell(i, j) {
         issue: `問題点: 赤れんが庁舎正面の真正面から見ると一部角度でドーム旗竿と重なるため、北西・南西にオフセットさせている。`
       });
       addTree(cx + 26, cz, 1.3, true, false);
+      fillBlock(out, 'residential', hash2, {maxFloors: 9});
       return out;
     }
     out.zone = ZONE.FOREST;
@@ -705,6 +709,7 @@ function buildCell(i, j) {
       intent: `148m超高層の足元南東側に非対称に張り出す暖色ガラス商業アトリウム。`,
       issue: `問題点: 高層棟との間のスリット通路は狭いため衝突判定を一体街区寄りに設定。`
     });
+    fillBlock(out, 'downtown', hash2);
     return out;
   }
   if (i === -2 && j === -1) {
@@ -723,6 +728,7 @@ function buildCell(i, j) {
       intent: `北洋銀行本店ビル周辺の金融街ボリュームを再現する中層オフィス棟。`,
       issue: `問題点: 1F銀行窓口ロビーはインテリアルマッピング描画のみ。`
     });
+    fillBlock(out, 'downtown', hash2, {maxFloors: 9});
     return out;
   }
   if (i === -1 && j === 1) {
@@ -810,31 +816,39 @@ function buildCell(i, j) {
   }
 
   if (isSusukino) {
-    // 4 life-size multi-tenant Susukino entertainment towers (34-38m wide) separated by walkable 6m neon back-alleys!
+    // A tower on each corner, narrow tenant buildings between them and a pair
+    // of crossing back lanes through the block.
     const h1 = 44 + Math.floor(r0 * 52);
     const h2 = 32 + Math.floor(r1 * 42);
     const h3 = 52 + Math.floor(r2 * 64);
     const h4 = 28 + Math.floor(r3 * 36);
-    addBox(cx - 21, cz - 20, 36, 34, h1, STYLE.CYBER_MAGENTA, {
+    const corner = (sx, sz, w, d, h, style, opts) =>
+      addBox(cx + sx * (42.6 - w / 2), cz + sz * (42.6 - d / 2), w, d, h, style, opts);
+    corner(-1, -1, 25 + r1 * 6, 23 + r2 * 5, h1, STYLE.CYBER_MAGENTA, {
       title: `${addr} 薄野ネオン歓楽ビル北西棟（${h1}m）`,
       sign: true, roofType: r0 > 0.6 ? 'holoRing' : 'flat', accent: 0xff2e8c,
-      intent: `すすきの特有の大型袖看板と多層テナントが入る等身大歓楽ビル。中央に幅8mの路地裏通路を残して配置。`
+      intent: `すすきの特有の大型袖看板と多層テナントが入る角地の歓楽ビル。裏手は路地に面する。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx + 22, cz - 21, 34, 32, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
-      title: `${addr} 薄野サイバー飲食ビル北東棟（${h2}m）`,
+    corner(1, -1, 24 + r2 * 6, 22 + r3 * 5, h2, r1 > 0.5 ? STYLE.CYBER_CYAN : STYLE.GLASS_CURTAIN, {
+      title: `${addr} 薄野飲食ビル北東棟（${h2}m）`,
       sign: true, accent: 0x37f6ff,
-      intent: `北西棟と高さを変えて非対称に並ぶ飲食店・バー複合ビル。`
+      intent: `北西棟と高さを変えて並ぶ飲食店・バーの複合ビル。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx - 22, cz + 21, 34, 32, h4, STYLE.CYBER_CYAN, {
-      title: `${addr} 薄野低層レジャー棟南西（${h4}m）`,
+    corner(-1, 1, 23 + r3 * 7, 22 + r1 * 5, h4, STYLE.CYBER_CYAN, {
+      title: `${addr} 薄野レジャー棟南西（${h4}m）`,
       sign: true, accent: 0xffbc3b,
-      intent: `南西角の圧迫感を抑えつつ路面ネオン看板を強調した中低層ビル。`
+      intent: `南西角の高さを抑え、路面の看板を見せる中低層ビル。`,
+      issue: `上階のテナントへは入れない。`
     });
-    addBox(cx + 20, cz + 20, 38, 34, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
-      title: `${addr} 薄野フラッグシップホテル塔南東（${h3}m）`,
+    corner(1, 1, 27 + r0 * 6, 24 + r1 * 5, h3, r2 > 0.45 ? STYLE.NEO_ARCOLOGY : STYLE.CYBER_MAGENTA, {
+      title: `${addr} 薄野ホテル塔南東（${h3}m）`,
       sign: true, roofType: 'spire', accent: 0xff2e8c,
-      intent: `街区南東角に突出する高層ホテル＆ナイトクラブ棟。ニッカ看板交差点周辺の猥雑で立体的なスカイラインを形成。`
+      intent: `南東角に突出する高層ホテル。歓楽街の立体的なスカイラインを形づくる。`,
+      issue: `客室とロビーは外観のみ。`
     });
+    fillBlock(out, 'nightlife', hash2);
     return out;
   }
 
@@ -887,12 +901,14 @@ function buildCell(i, j) {
         intent: `低層プラントの対角コーナーに聳える次世代ITオフィス塔。`
       });
     }
+    fillBlock(out, r2 > .45 ? 'workshop' : 'residential', hash2, {maxFloors: 9});
     return out;
   }
 
   // Central / West / North Urban Grid: True 1:1 Office & Commercial Buildings
   const centrality = Math.max(0.42, 1.16 - Math.hypot(i * 0.9, (j + 2) * 0.75) * 0.055);
   const pattern = Math.floor(r0 * 4);
+  const openCorner = [];
 
   if (pattern === 0 || isEkimae) {
     const eastSide = i >= 0;
@@ -958,8 +974,15 @@ function buildCell(i, j) {
     });
     addTree(cx - side * 28, cz + side * 24, 1.25, true, isCoreNorth);
     addTree(cx - side * 28, cz - side * 8, 1.15, false, false);
+    // Leave the corner garden open on both streets.
+    const near = -side * 17, far = -side * 43;
+    openCorner.push([Math.min(near, far), side > 0 ? 8 : -43, Math.max(near, far), side > 0 ? 43 : -8]);
+    out.garden = {x: cx - side * 29, z: cz + side * 26, w: 25, d: 32};
   }
 
+  const outer = Math.abs(i) > 5 || j <= -8 || j >= 7;
+  fillBlock(out, outer ? 'residential' : 'downtown', hash2,
+    {open: openCorner, maxFloors: isEkimae || isCoreNorth ? 11 : outer ? 12 : 8});
   return out;
 }
 

@@ -4,6 +4,7 @@ import {snowSurface} from './snow.js';
 import {CELL, STYLE, ZONE, getCell} from './map.js';
 import {CHIKAHO_HOLES} from './interiors.js';
 import {createAvatar} from './avatar.js';
+import {inCanal} from './ground.js';
 
 const HALF = Math.PI * .5;
 const FULL = Math.PI;
@@ -253,12 +254,14 @@ export function installDistrict(T,scene,player,trams,snow) {
       if(cell.openWorld||cell.zone===ZONE.FOREST)continue;
       for(const b of cell.buildings){
         if(b.south||b.y0!==0||b.h<5||b.style>=STYLE.MEIJI_BRICK)continue;
-        const sx=b.x<cell.cx?-1:1,sz=b.z<cell.cz?-1:1;
+        // Only elevations that actually meet the sidewalk get a shopfront.
+        const open=b.open;
+        if(!open||b.pattern===7)continue;
         const seed=Math.floor(b.x*3+b.z*11)+i+3*j;
-        if(Math.abs(b.x-cell.cx)+b.w/2>29)
-          shopRow(b,sx,b.d,sx*HALF,b.w/2,false,seed);
-        if(Math.abs(b.z-cell.cz)+b.d/2>29)
-          shopRow(b,sz,b.w,sz>0?0:FULL,b.d/2,true,seed+2);
+        for(const s of [-1,1]){
+          if(s<0?open.w:open.e)shopRow(b,s,b.d,s*HALF,b.w/2,false,seed+s);
+          if(s<0?open.n:open.s)shopRow(b,s,b.w,s>0?0:FULL,b.d/2,true,seed+2+s);
+        }
       }
     }
     for(const b of batches.values()){
@@ -279,7 +282,7 @@ export function installDistrict(T,scene,player,trams,snow) {
   let nearestAt=-1;
   function draw(state,light,winter,night,time){
     const {x,y,z}=state;
-    rebuild(x,z,light,winter,night,y< -2||y>28);
+    rebuild(x,z,light,winter,night,(y< -2 && !inCanal(x,z))||y>28);
     if(hands.length===2){
       // Clock is on Japan time even if the local system runs in another zone.
       const minutes=Date.now()/60000+540;

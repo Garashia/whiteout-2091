@@ -1,4 +1,8 @@
 import {createLandmarks} from './landmarks.js';
+import {facadeMaterial, skinOf} from './facade.js';
+import {dressBuilding, dressCell, createSigns, createCars, signageLevel, mix as mixHex} from './dress.js';
+import {createFlora} from './flora.js';
+import {CANAL, PIT, groundCut, inCanal} from './ground.js';
 import {underSouthRoof} from './south.js';
 import {createTramLoop,tramRailsGLSL} from './tram-loop.js';
 import {createTerminal} from './terminal.js';
@@ -30,7 +34,7 @@ export function start() {
   const camera = new T.PerspectiveCamera(70, 1, 0.12, 4600);
   const sound = new Sound();
   const snow = createSnow();
-  const drawLandmarks = createLandmarks(T,scene);
+  const drawLandmarks = createLandmarks(T,scene,snow);
   const terminal = createTerminal(T,scene,snow);
 
   let timeIdx = 0;   // 0 = 夜 (Night), 1 = 朝 (Morning)
@@ -302,265 +306,15 @@ export function start() {
     return mesh;
   }
 
-  const MAX_BLOCKS = 2600;
+  const MAX_BLOCKS = 7000;
   const blockGeo = cube.clone();
   const uv = blockGeo.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.125);
-  blockGeo.setAttribute('variant', new T.InstancedBufferAttribute(new Float32Array(MAX_BLOCKS), 1));
-
-  // Analytical ray-box 3D Interior Mapping (インテリアルマッピング)
-  const blockMat = new T.MeshLambertMaterial({map: tex});
-  blockMat.onBeforeCompile = s => {
-    s.uniforms.uNight = shaderUniforms.uNight;
-    s.uniforms.uLite = shaderUniforms.uLite;
-    s.uniforms.uSkyTop = shaderUniforms.uSkyTop;
-    s.uniforms.uSkyHorizon = shaderUniforms.uSkyHorizon;
-
-    s.vertexShader = `
-      attribute float variant;
-      varying float vStyle;
-      varying vec3 vWPos;
-      varying vec3 vONorm;
-      varying vec3 vBSize;
-      varying vec3 vMetricPos;
-      varying vec3 vSeed;
-    ` + s.vertexShader
-      .replace('#include <uv_vertex>', `#include <uv_vertex>
-        vStyle = variant;
-        float bHeight = length(instanceMatrix[1].xyz);
-        vSeed = instanceMatrix[3].xyz;
-        float uy = vMapUv.y;
-        if (bHeight > 32.0 && variant < 4.5 && uy > 0.17 && uy < 0.88) {
-          float rep = max(1.0, floor(bHeight / 26.0));
-          uy = 0.17 + fract((uy - 0.17) / 0.71 * rep) * 0.71;
-        }
-        vMapUv = vec2(vMapUv.x + variant * 0.125, uy);`)
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        vBSize = vec3(
-          length(instanceMatrix[0].xyz),
-          length(instanceMatrix[1].xyz),
-          length(instanceMatrix[2].xyz)
-        );
-        vMetricPos = (transformed + 0.5) * vBSize;
-        vONorm = objectNormal;
-        vWPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
-
-    s.fragmentShader = `
-      uniform float uNight;
-      uniform float uLite;
-      uniform vec3 uSkyTop;
-      uniform vec3 uSkyHorizon;
-      varying float vStyle;
-      varying vec3 vWPos;
-      varying vec3 vONorm;
-      varying vec3 vBSize;
-      varying vec3 vMetricPos;
-      varying vec3 vSeed;
-
-      float imHash(vec3 p) {
-        p = fract(p * 0.1031);
-        p += dot(p, p.yzx + 33.33);
-        return fract((p.x + p.y) * p.z);
-      }
-
-      vec3 traceInteriorRoom(vec3 P0, vec3 D, vec3 norm, vec3 cellSize, float style, bool isLobby) {
-        vec3 roomIdx = floor(P0 / cellSize);
-        vec3 fPos = fract(P0 / cellSize);
-        vec3 rD = D / cellSize;
-        vec3 sD = vec3(rD.x >= 0.0 ? 1.0 : -1.0, rD.y >= 0.0 ? 1.0 : -1.0, rD.z >= 0.0 ? 1.0 : -1.0);
-        vec3 safeD = sD * max(abs(rD), vec3(0.0002));
-        vec3 wall = max(sD, vec3(0.0));
-        vec3 tW = (wall - fPos) / safeD;
-        float tHit = min(tW.x, min(tW.y, tW.z));
-        vec3 hit = clamp(fPos + safeD * tHit, 0.0, 1.0);
-
-        float isXFace = step(0.5, abs(norm.x));
-        float hSeed = imHash(roomIdx + vSeed * 0.071);
-        float hTone = imHash(roomIdx * 1.7 + vec3(3.1, 7.7, 1.9));
-        float hFurn = imHash(roomIdx * 2.3 + vec3(9.4, 2.2, 5.5));
-
-        // Room illumination probability & color temperature per architectural style
-        float litChance = isLobby ? 0.94 : (style > 4.5 ? 0.72 : (style < 1.5 ? 0.76 : 0.60));
-        float isLit = step(1.0 - litChance, hSeed);
-        // Subtle gradient in room brightness even among lit rooms
-        float litLevel = isLit * (0.48 + 0.52 * hFurn);
-        // At morning, daylight softly fills rooms; at night, lit offices glow dramatically
-        float lightPower = mix(0.26 + 0.24 * isLit, 0.05 + 1.18 * litLevel, uNight);
-
-        vec3 warmLamp = vec3(1.00, 0.78, 0.48);
-        vec3 coolOffice = vec3(0.76, 0.91, 1.00);
-        vec3 cyanLab = vec3(0.32, 0.95, 1.00);
-        vec3 magentaClub = vec3(1.00, 0.34, 0.68);
-        vec3 roomTint = mix(coolOffice, warmLamp, smoothstep(0.35, 0.85, hTone));
-        if (style > 4.5) roomTint = mix(warmLamp, vec3(1.0, 0.88, 0.66), hTone); // Heritage amber chandelier
-        else if (abs(style - 1.0) < 0.4 && hTone > 0.62) roomTint = magentaClub;
-        else if (abs(style - 4.0) < 0.4 && hTone > 0.52) roomTint = cyanLab;
-        else if (isLobby) roomTint = mix(warmLamp, vec3(0.86, 0.97, 1.0), step(0.45, hTone));
-
-        // Distinguish ceiling, floor, back wall, and side partition walls
-        float tBack = mix(tW.z, tW.x, isXFace);
-        float tSide = mix(tW.x, tW.z, isXFace);
-        float hitYWall = step(tW.y, min(tBack, tSide));
-        float hitBack = (1.0 - hitYWall) * step(tBack, tSide);
-
-        float bu = mix(hit.x, hit.z, isXFace);
-        float bd = mix(hit.z, hit.x, isXFace);
-        // Ambient occlusion near room corners & ceiling/floor seams
-        float depthFactor = mix(1.0 - hit.z, 1.0 - hit.x, isXFace);
-        float aoY = smoothstep(0.0, 0.18, hit.y) * (1.0 - smoothstep(0.82, 1.0, hit.y));
-        float aoU = smoothstep(0.0, 0.14, bu) * (1.0 - smoothstep(0.86, 1.0, bu));
-
-        vec3 baseCol = vec3(0.24, 0.28, 0.36);
-        if (hitYWall > 0.5) {
-          if (safeD.y > 0.0) {
-            // CEILING with recessed glowing office light panels / heritage chandelier!
-            vec2 lp = abs(vec2(bu, bd) - 0.5);
-            float panel = style > 4.5
-              ? (1.0 - smoothstep(0.08, 0.24, length(vec2(bu, bd) - 0.5)))
-              : step(lp.x, 0.26) * step(lp.y, 0.14);
-            baseCol = vec3(0.32, 0.35, 0.42) + roomTint * panel * (1.25 * isLit + 0.15);
-          } else {
-            // FLOOR (dark carpet / warm wood parquet / polished lobby stone)
-            float plank = fract(bu * 6.0) * 0.06;
-            baseCol = (style > 4.5 ? vec3(0.26, 0.16, 0.12) : vec3(0.11, 0.14, 0.20)) + plank;
-            baseCol *= 0.65 + 0.35 * aoU;
-          }
-        } else if (hitBack > 0.5) {
-          // BACK WALL with inner corridor door, art frame or whiteboard silhouette
-          vec3 wallTint = style > 4.5 ? vec3(0.42, 0.33, 0.26) : vec3(0.28, 0.33, 0.42);
-          float innerDoor = step(abs(bu - 0.5), 0.16) * step(hit.y, 0.72);
-          float board = step(abs(bu - 0.5), 0.28) * step(0.42, hit.y) * step(hit.y, 0.76);
-          baseCol = wallTint * (0.68 + 0.32 * aoY * aoU);
-          if (hFurn > 0.55) baseCol = mix(baseCol, wallTint * 0.42, innerDoor);
-          else if (hFurn < 0.35) baseCol = mix(baseCol, mix(vec3(0.85, 0.92, 0.98), roomTint, 0.35), board * 0.65);
-          // Subtle soft glow near top wall wash
-          baseCol += roomTint * smoothstep(0.62, 1.0, hit.y) * 0.25 * isLit;
-        } else {
-          // SIDE PARTITION WALLS with subtle wainscoting / shelves
-          vec3 sideTint = style > 4.5 ? vec3(0.36, 0.28, 0.22) : vec3(0.22, 0.26, 0.34);
-          float dado = step(hit.y, 0.28);
-          baseCol = sideTint * mix(1.0, 0.62, dado) * (0.65 + 0.35 * aoY);
-        }
-
-        // Depth falloff inside room so deeper back walls feel genuinely distant
-        float dNorm = clamp(mix(norm.z > 0.0 ? 1.0 - hit.z : hit.z, norm.x > 0.0 ? 1.0 - hit.x : hit.x, isXFace), 0.0, 1.0);
-        vec3 col = baseCol * roomTint * lightPower * mix(1.08, 0.62, dNorm * 0.7);
-
-        // Mid-room furniture plane (depth = 0.48) — skipped in lightweight mode!
-        if (uLite < 0.5) {
-          float d0 = mix(norm.z > 0.0 ? 1.0 - fPos.z : fPos.z, norm.x > 0.0 ? 1.0 - fPos.x : fPos.x, isXFace);
-          float dRay = mix(-norm.z * safeD.z, -norm.x * safeD.x, isXFace);
-          if (dRay > 0.001) {
-            float tMid = (0.48 - d0) / dRay;
-            if (tMid > 0.0 && tMid < tHit) {
-              vec3 mp = fPos + safeD * tMid;
-              float mu = mix(mp.x, mp.z, isXFace);
-              float mv = mp.y;
-              if (hFurn > 0.22 && mv < 0.28 && abs(mu - 0.5) < 0.34) {
-                col = mix(col, vec3(0.05, 0.07, 0.11) + roomTint * 0.08 * isLit, 0.85); // Desk / Table
-              }
-              if (hFurn > 0.35 && isLit > 0.5 && mv > 0.29 && mv < 0.46 && abs(mu - 0.5) < 0.17) {
-                col = mix(col, mix(vec3(0.45, 0.88, 1.0), roomTint, 0.35) * 1.15, 0.88); // Glowing monitor / holo screen
-              }
-              if (hSeed > 0.66 && mu < 0.14 && mv < 0.82) {
-                col *= 0.22; // Interior column / bookshelf
-              }
-              if (hFurn > 0.72 && mu > 0.86 && mv < 0.68) {
-                col *= 0.30; // Filing cabinet / planter silhouette
-              }
-            }
-          }
-          // Partial Venetian blinds / curtain on ~25% of rooms
-          float winV = fPos.y;
-          if (hFurn < 0.25 && winV > 0.58) {
-            float slat = 0.55 + 0.45 * sin(winV * 70.0);
-            col = mix(col, vec3(0.28, 0.34, 0.44) * (0.28 + 0.72 * litLevel * uNight) * slat, 0.78);
-          }
-        }
-        return col;
-      }
-    ` + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      float isVertFace = step(abs(vONorm.y), 0.5);
-      float isSolidTower = step(3.5, min(vBSize.x, vBSize.z));
-
-      bool stationWing = abs(vSeed.z + 618.) < .1 && abs(abs(vSeed.x) - 78.5) < .1;
-      if (isVertFace > .5 && (isSolidTower > .5 || stationWing)) {
-        bool isLobby = vMetricPos.y < 7.4;
-        float rW = vStyle > 4.5 ? 4.2 : (abs(vStyle - 3.0) < 0.4 ? 3.8 : 4.4);
-        float rH = isLobby ? 7.4 : (vStyle > 4.5 ? 4.6 : 3.8);
-        if(stationWing) { rW = 3.95; rH = 3.52; }
-        float rD = 4.6;
-        vec3 cellSize = vec3(rW, rH, rD);
-        vec3 P0 = vMetricPos - vONorm * 0.004;
-        vec3 fPos = fract(P0 / cellSize);
-        float winU = mix(fPos.x, fPos.z, step(0.5, abs(vONorm.x)));
-        float winV = fPos.y;
-
-        // Window aperture mask & architectural frame per style
-        float inGlass = 0.0;
-        vec3 frameTint = vec3(0.0);
-        if (abs(vStyle - 2.0) < 0.4) {
-          // Glass Curtain Wall: sleek thin mullions & narrow floor slab spandrel
-          inGlass = step(0.055, winU) * step(winU, 0.945) * step(0.09, winV) * step(winV, 0.94);
-          frameTint = vec3(0.09, 0.14, 0.22);
-        } else if (abs(vStyle - 3.0) < 0.4) {
-          // JR Monolith: crisp vertical architectural louvers + dark spandrels
-          inGlass = step(0.14, winU) * step(winU, 0.86) * step(0.15, winV) * step(winV, 0.90);
-          frameTint = vec3(0.46, 0.54, 0.65);
-        } else if (abs(vStyle - 7.0) < 0.4) {
-          // Station Tech: wide horizontal panoramic glass bands
-          inGlass = step(0.05, winU) * step(winU, 0.95) * step(0.18, winV) * step(winV, 0.86);
-        } else if (abs(vStyle - 4.0) < 0.4) {
-          // Neo-Arcology: deep recessed holo-bays inside diagonal exo-truss frame
-          float diag = min(abs(winU - winV), abs(winU - (1.0 - winV)));
-          inGlass = step(0.11, winU) * step(winU, 0.89) * step(0.14, winV) * step(winV, 0.88) * step(0.075, diag);
-        } else if (vStyle > 4.5) {
-          // Meiji Brick & Taisho Stone: classical arched multi-pane windows!
-          float inRect = step(0.20, winU) * step(winU, 0.80) * step(0.14, winV) * step(winV, 0.64);
-          float inArch = step(length(vec2(winU - 0.5, (winV - 0.64) * 1.25)), 0.30) * step(0.62, winV);
-          float muntin = step(0.032, abs(winU - 0.5)) * step(0.032, abs(winV - 0.44));
-          inGlass = max(inRect, inArch) * muntin;
-        } else {
-          // Cyber Cyan & Susukino Magenta: keep lower sign/storefront band intact, interior-map upper windows!
-          float upperBand = step(6.2, vMetricPos.y);
-          float notVertSign = step(0.24, fract(vMapUv.x * 8.0));
-          inGlass = upperBand * notVertSign * step(0.10, winU) * step(winU, 0.90) * step(0.16, winV) * step(winV, 0.88);
-        }
-
-        if (inGlass > 0.5) {
-          vec3 D = normalize(vWPos - cameraPosition);
-          vec3 roomCol = traceInteriorRoom(P0, D, vONorm, cellSize, vStyle, isLobby);
-
-          // Exterior Fresnel Sky & Horizon Glass Reflection
-          vec3 V = -D;
-          vec3 N = normalize(vONorm);
-          vec3 R = reflect(-V, N);
-          float fres = pow(1.0 - clamp(abs(dot(V, N)), 0.0, 1.0), 2.4);
-          vec3 skyR = mix(uSkyHorizon, uSkyTop, clamp(R.y * 0.72 + 0.32, 0.0, 1.0));
-          float glassRefStr = abs(vStyle - 2.0) < 0.4 ? 0.58 : (abs(vStyle - 3.0) < 0.4 ? 0.38 : 0.24);
-          vec3 combined = mix(roomCol, skyR, clamp(0.12 + fres * 0.68, 0.0, 0.82) * glassRefStr);
-
-          // Replace window texel cleanly with 3D ray-cast interior room + glass reflection!
-          diffuseColor.rgb = combined * 0.22;
-          totalEmissiveRadiance += combined * 0.94;
-        } else {
-          // Preserve masonry/atlas signs/neon trim outside window glass
-          if (abs(vStyle - 2.0) < 0.4 || abs(vStyle - 3.0) < 0.4) {
-            diffuseColor.rgb = mix(diffuseColor.rgb, frameTint, 0.55);
-          }
-          float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-          float glowM = smoothstep(0.45, 0.78, lum + sat * 0.5);
-          totalEmissiveRadiance += diffuseColor.rgb * glowM * mix(0.18, 1.25, uNight);
-        }
-      } else {
-        // Horizontal roofs & thin hollow landmark walls keep crisp atlas texture
-        float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-        float sat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-        float glowM = smoothstep(0.45, 0.78, lum + sat * 0.48);
-        totalEmissiveRadiance += diffuseColor.rgb * glowM * mix(0.18, 1.2, uNight);
-      }`);
-  };
+  const variants = new T.InstancedBufferAttribute(new Float32Array(MAX_BLOCKS), 1);
+  const skins = new T.InstancedBufferAttribute(new Float32Array(MAX_BLOCKS * 4), 4);
+  blockGeo.setAttribute('variant', variants);
+  blockGeo.setAttribute('skin', skins);
+  const blockMat = facadeMaterial(T, tex, shaderUniforms);
   const blocks = batch(blockGeo, blockMat, MAX_BLOCKS);
 
   function makeGlowLambert() {
@@ -579,19 +333,25 @@ export function start() {
     return m;
   }
 
-  const trim = batch(cube.clone(), makeGlowLambert(), 16000);
+  const trim = batch(cube.clone(), makeGlowLambert(), 42000);
   const pyramidGeo = new T.ConeGeometry(0.7071, 1, 4);
   pyramidGeo.rotateY(Math.PI * 0.25);
   const pitchedRoofs = batch(pyramidGeo, makeGlowLambert(), 900);
   const octGeo = new T.CylinderGeometry(0.72, 1.0, 1, 8);
-  const domes = batch(octGeo, makeGlowLambert(), 900);
+  const domes = batch(octGeo, makeGlowLambert(), 2600);
   const ringGeo = new T.TorusGeometry(1, 0.08, 6, 20);
   ringGeo.rotateX(Math.PI * 0.5);
   const holoRings = batch(ringGeo, new T.MeshBasicMaterial({color: 0xffffff}), 750);
 
-  const pines = batch(new T.ConeGeometry(2.6, 7.6, 7), new T.MeshLambertMaterial({color: 0xffffff}), 4200);
-  const canopies = batch(new T.DodecahedronGeometry(2.8, 1), makeGlowLambert(), 3600);
-
+  // Right-angled prism for monopitch roofs: high edge on local -x.
+  const wedgeGeo = new T.BufferGeometry();
+  {
+    const v = [[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5],[-.5,.5,-.5],[-.5,.5,.5]];
+    const f = [[0,3,5],[0,5,4],[1,4,5],[1,5,2],[3,2,5],[0,4,1]];
+    wedgeGeo.setAttribute('position', new T.Float32BufferAttribute(f.flat().flatMap(k => v[k]), 3));
+    wedgeGeo.computeVertexNormals();
+  }
+  const wedges = batch(wedgeGeo, makeGlowLambert(), 260);
   // Building caps and trees point at the sky. The shared city batches also
   // contain interior floors, so mark just the outdoor instances during streaming.
   for (const m of [blocks, trim]) {
@@ -599,7 +359,10 @@ export function start() {
     m.geometry.setAttribute('snowExposure',mask);
     snowSurface(m.material,snow,{mixed:true});
   }
-  for(const m of [pitchedRoofs,domes,pines,canopies])snowSurface(m.material,snow);
+  for(const m of [pitchedRoofs,domes,wedges])snowSurface(m.material,snow);
+  const flora = createFlora(T,scene,snow);
+  const signs = createSigns(T,scene);
+  const cars = createCars(T,scene,m=>snowSurface(m,snow));
   let exterior = true;
 
   function put(m, x, y, z, w, h, d, col, rx = 0, ry = 0, rz = 0) {
@@ -704,149 +467,92 @@ export function start() {
   // ---------------------------------------------------------------------------
   let lastKey = '';
 
+  function putBlock(b, x, y, z, w, h, d) {
+    if (blocks.count >= MAX_BLOCKS) return;
+    const {pattern, color} = skinOf(b);
+    variants.setX(blocks.count, b.style);
+    tmpColor.set(color);
+    skins.setXYZW(blocks.count, tmpColor.r, tmpColor.g, tmpColor.b, pattern);
+    put(blocks, x, y, z, w, h, d);
+  }
+
   function rebuild(ci, cj) {
     const key = [ci, cj, light, seasonIdx, timeIdx, district.detailed].join(':');
     if (lastKey === key) return;
     lastKey = key;
     const openWorld = getOpenWorld();
 
-    blocks.count = trim.count = pitchedRoofs.count = domes.count = holoRings.count = pines.count = canopies.count = 0;
+    const batches = [blocks, trim, pitchedRoofs, domes, holoRings, wedges];
+    for (const m of batches) m.count = 0;
     const season = SEASONS[seasonIdx];
     const isWinter = season.id === 'winter';
     const isNight = TIMES[timeIdx].id === 'night';
-    const R = light ? 3 : 5;
+    const R = light ? 4 : 8;
     const maxDist = (R + 1.8) * CELL;
     const pwx = ci * CELL + CELL * 0.5, pwz = cj * CELL + CELL * 0.5;
 
+    const kit = {
+      night: isNight, winter: isWinter, signage: 1,
+      trim: (...a) => put(trim, ...a),
+      dome: (x, y, z, w, h, d, col) => put(domes, x, y, z, w, h, d, col),
+      ring: (x, y, z, r, col) => put(holoRings, x, y, z, r, r, 1, col),
+      wedge: (x, y, z, w, h, d, col, turn) => put(wedges, x, y, z, w, h, d, col, 0, turn, 0),
+      block: (x, y, z, w, h, d, {style, skin}) => putBlock({style, skin}, x, y, z, w, h, d),
+      sign: signs.add,
+      car: cars.add
+    };
     district.startTrees();
+    flora.start(season, seasonIdx, isNight);
+    signs.start(isNight);
+    cars.start();
     exterior = true;
-    // Stream regular exterior 1:1 city blocks & streetscape details
-    for (let i = ci - R; i <= ci + R; i++) {
-      for (let j = cj - R; j <= cj + R; j++) {
-        const cell = getCell(i, j);
-        const cx = cell.cx, cz = cell.cz;
+    // Nearest cells first, so detail never runs out in front of the player.
+    const visible = [];
+    for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) {
+      const ring = Math.max(Math.abs(i - ci), Math.abs(j - cj));
+      if (Math.hypot(i - ci, j - cj) <= R + .5) visible.push([ring, i, j]);
+    }
+    visible.sort((a, b) => a[0] - b[0]);
+    for (const [ring, i, j] of visible) {
+      const cell = getCell(i, j);
+      const lod = light ? (ring ? ring > 2 ? 2 : 1 : 0) : ring < 2 ? 0 : ring < 5 ? 1 : 2;
+      kit.signage = signageLevel(i, j);
+      for (const b of cell.buildings) {
+        if (b.south || b.custom) continue;
+        if (district.detailed && b.id.startsWith('station.apia_dome.')) continue;
+        putBlock(b, b.x, b.y0 + b.h * 0.5, b.z, b.w, b.h, b.d);
+        dressBuilding(b, lod, kit);
+      }
+      if (lod < 2) dressCell(cell, kit);
 
-        for (const b of cell.buildings) {
-          if (b.south) continue;
-          if (district.detailed && b.id.startsWith('station.apia_dome.')) continue;
-          if (blocks.count >= MAX_BLOCKS) break;
-          blocks.geometry.attributes.variant.setX(blocks.count, b.style);
-          put(blocks, b.x, b.y0 + b.h * 0.5, b.z, b.w, b.h, b.d);
-
-          if (b.y0 === 0) {
-            put(trim, b.x, 0.16, b.z, b.w + 3.2, 0.32, b.d + 3.2, isWinter ? 0x8da6c3 : 0x3f4f6b);
-          }
-          put(trim, b.x, b.y0 + b.h + 0.22, b.z, b.w + 0.45, 0.44, b.d + 0.45, 0x263858);
-
-          if (b.style !== STYLE.MEIJI_BRICK && b.style !== STYLE.TAISHO_STONE) {
-            put(trim, b.x, b.y0 + Math.min(6.4, b.h * 0.4), b.z, b.w + 0.5, 0.34, b.d + 0.5, b.accent);
-          }
-
-          if (b.sign && b.h > 32) {
-            const side = b.x >= cx ? -1 : 1;
-            const sx = b.x + side * (b.w * 0.5 + 1.15);
-            const sh = Math.min(28, b.h * 0.42);
-            put(trim, sx, b.y0 + b.h * 0.56, b.z + b.d * 0.24, 0.72, sh, 3.2, b.accent);
-          }
-
-          const topY = b.y0 + b.h;
-          if (b.roofType === 'stepped') {
-            put(trim, b.x, topY + 3.2, b.z, b.w * 0.62, 6.4, b.d * 0.62, 0x243659);
-            put(trim, b.x, topY + 6.6, b.z, b.w * 0.64, 0.45, b.d * 0.64, b.accent);
-          } else if (b.roofType === 'spire') {
-            put(trim, b.x + b.w * 0.15, topY + 3.4, b.z - b.d * 0.15, b.w * 0.38, 6.8, b.d * 0.38, 0x1d2d4e);
-            put(trim, b.x + b.w * 0.15, topY + 17, b.z - b.d * 0.15, 0.68, 24, 0.68, 0x9ab8d9);
-            put(trim, b.x + b.w * 0.15, topY + 29.4, b.z - b.d * 0.15, 1.2, 1.2, 1.2, 0xff3366);
-          } else if (b.roofType === 'mast') {
-            for (let seg = 0; seg < 6; seg++) {
-              const wSeg = 6.2 - seg * 0.75;
-              put(trim, b.x, topY + 3.0 + seg * 5.8, b.z, wSeg, 5.4, wSeg, seg % 2 === 0 ? 0xee2e3d : 0xf4f8ff);
-            }
-            put(trim, b.x, topY + 42, b.z, 0.65, 14, 0.65, 0xff3355);
-          } else if (b.roofType === 'holoRing') {
-            put(domes, b.x, topY + 3.2, b.z, b.w * 0.30, 6.4, b.d * 0.30, 0x1e3257);
-            put(holoRings, b.x, topY + 9.0, b.z, b.w * 0.42, b.w * 0.42, 1, b.accent);
-            put(holoRings, b.x, topY + 13.0, b.z, b.w * 0.28, b.w * 0.28, 1, 0xff4496);
-          } else if (b.roofType === 'slant') {
-            put(pitchedRoofs, b.x, topY + 5.2, b.z, b.w, 10.4, b.d, 0x2a4672);
-          } else if (b.roofType === 'helipad') {
-            put(trim, b.x, topY + 1.0, b.z, b.w * 0.52, 1.6, b.d * 0.52, 0x1e2c4a);
-            put(holoRings, b.x, topY + 2.0, b.z, b.w * 0.21, b.w * 0.21, 1, 0x4bfaff);
-          }
+      if (cell.landmark === 'akapla_avenue' && isWinter) {
+        for (let s = -40; s <= 40; s += 10) {
+          const hBank = 1.25 + rnd(i * 17 + s) * 0.75;
+          put(domes, cell.cx + s, hBank * 0.45, cell.cz - 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
+          put(domes, cell.cx + s, hBank * 0.45, cell.cz + 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
         }
-
-        if (cell.landmark === 'akapla_avenue' && isWinter) {
-          for (let s = -40; s <= 40; s += 10) {
-            const hBank = 1.25 + rnd(i * 17 + s) * 0.75;
-            put(domes, cx + s, hBank * 0.45, cz - 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
-            put(domes, cx + s, hBank * 0.45, cz + 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
-          }
-        } else if (cell.landmark === 'brewery_east') {
-          put(pitchedRoofs, cx - 10, 25 + 5.2, cz, 64, 10.4, 72, 0x3b4459);
-        } else if (cell.landmark === 'hokudai_hall' || cell.landmark === 'odori_archive') {
-          const b0 = cell.buildings[0];
-          if (b0) put(pitchedRoofs, b0.x, b0.h + 5.0, b0.z, b0.w + 1.8, 10.0, b0.d + 1.8, 0x3e9b82);
-        } else if (cell.landmark === 'quantum_pit') {
-          put(trim, cx, 0.55, cz, 82, 1.1, 82, 0x26344f);
-          put(trim, cx, 1.14, cz, 76, 0.16, 76, 0x060b18);
-          for (const gOff of [-22, 0, 22]) {
-            put(trim, cx + gOff, 1.4, cz, 2.0, 1.3, 75, 0x7c5a43);
-            put(trim, cx, 1.4, cz + gOff, 75, 1.3, 2.0, 0x7c5a43);
-          }
-          put(holoRings, cx, 2.0, cz, 22, 22, 1, 0x3cf8ff);
-          put(holoRings, cx, 4.2, cz, 13.5, 13.5, 1, 0xff9f38);
-          // 76m Primary Red/White Tower Crane + 58m Secondary Amber Crane
-          put(trim, cx - 24, 28, cz + 22, 3.4, 56, 3.4, 0xe83548);
-          put(trim, cx - 10, 62, cz + 6, 2.1, 48, 2.1, 0xf2f6ff, 0.58, 0.65, -0.45);
-          put(trim, cx + 2, 78, cz - 6, 1.4, 1.4, 1.4, 0xff2b55);
-          put(trim, cx + 24, 21, cz - 20, 2.8, 42, 2.8, 0xffae2b);
-          put(trim, cx + 34, 46, cz - 10, 1.8, 38, 1.8, 0xffc44d, -0.35, 0.2, -0.62);
-        }
-
-        if (cell.zone === ZONE.CANAL) {
-          put(trim, cx - 18.6, 0.42, cz, 1.2, 0.85, 86, 0x45f8ff);
-          put(trim, cx + 18.6, 0.42, cz, 1.2, 0.85, 86, 0x45f8ff);
-          put(trim, cx, 0.22, cz - 51.5, 42, 0.44, 17, 0x2c3e5e);
-          put(trim, cx, 0.22, cz + 51.5, 42, 0.44, 17, 0x2c3e5e);
-        }
-
-        for (let tIdx = 0; tIdx < cell.trees.length; tIdx++) {
-          const tr = cell.trees[tIdx], s = tr.s;
-          if (tr.deciduous) {
-            if (isWinter && tr.led && Math.hypot(tr.x-pwx,tr.z-pwz)<(light?135:208) && district.addTree(tr)) continue;
-            const trunkCol = (tr.led && isNight) ? (tIdx % 2 === 0 ? 0x3a88ff : 0x9e4bff) : 0x3b2f2f;
-            put(trim, tr.x, 2.6 * s, tr.z, 0.58 * s, 5.2 * s, 0.58 * s, trunkCol);
-            if (isWinter) {
-              const ledCol = isNight && tr.led ? ((i + tIdx) % 3 === 1 ? 0x574369 : 0x36557f) : 0x93aecb;
-              const cs = (tr.led && isNight ? 1.18 : 0.92) * s;
-              put(canopies, tr.x, 6.0 * s, tr.z, cs, cs * 1.18, cs, ledCol);
-              if (tr.led && isNight) put(canopies, tr.x + 0.8 * s, 7.3 * s, tr.z - 0.6 * s, cs * 0.68, cs * 0.68, cs * 0.68, 0x76d4ff);
-            } else {
-              const cCol = (i + j + tIdx) % 3 === 0 ? season.deciduousB : season.deciduousA;
-              put(canopies, tr.x, 6.3 * s, tr.z, 1.38 * s, 1.46 * s, 1.38 * s, cCol);
-              if (tr.led && isNight) put(trim, tr.x, 4.4 * s, tr.z, 0.9 * s, 0.42 * s, 0.9 * s, 0x55d8ff);
-            }
-          } else {
-            put(pines, tr.x, 3.4 * s, tr.z, s, s, s, season.foliageA);
-            put(pines, tr.x, 5.2 * s, tr.z, s * 0.88, s * 0.88, s * 0.88, season.foliageB);
-          }
-        }
+      }
+      for (const tr of cell.trees) {
+        const distance = Math.hypot(tr.x - pwx, tr.z - pwz);
+        // The Blender tree carries its own bulbs; use it closest to the player.
+        if (isWinter && tr.led && tr.deciduous && !tr.species && distance < (light ? 135 : 208) && district.addTree(tr)) continue;
+        flora.add(tr, light ? distance * 1.8 : distance);
       }
     }
 
     // Stream seamless open-world hollow landmarks, Chikaho underground, stairs & sky-decks!
-    exterior = false;
     for (const b of openWorld.blocks) {
       if (Math.abs(b.x - pwx) > maxDist + 140 || Math.abs(b.z - pwz) > maxDist + 140) continue;
-      if (blocks.count >= MAX_BLOCKS) break;
-      blocks.geometry.attributes.variant.setX(blocks.count, b.style);
-      put(blocks, b.x, b.y, b.z, b.w, b.h, b.d);
+      exterior = !!b.sky;
+      putBlock(b, b.x, b.y, b.z, b.w, b.h, b.d);
     }
     for (const trm of openWorld.trims) {
       if (trm.portal && district.detailed) continue;
       if (Math.abs(trm.x - pwx) > maxDist + 160 || Math.abs(trm.z - pwz) > maxDist + 340) continue;
+      exterior = !!trm.sky;
       put(trim, trm.x, trm.y, trm.z, trm.w, trm.h, trm.d, trm.col, trm.rx || 0, trm.ry || 0, trm.rz || 0);
     }
+    exterior = false;
     for (const rf of openWorld.roofs) {
       if (Math.abs(rf.x - pwx) > maxDist + 120 || Math.abs(rf.z - pwz) > maxDist + 120) continue;
       put(pitchedRoofs, rf.x, rf.y, rf.z, rf.w, rf.h, rf.d, rf.col);
@@ -860,18 +566,19 @@ export function start() {
       put(holoRings, rg.x, rg.y, rg.z, rg.r, rg.r, 1, rg.col);
     }
     for (const tr of openWorld.trees) {
-      if (Math.abs(tr.x - pwx) > maxDist + 120 || Math.abs(tr.z - pwz) > maxDist + 120) continue;
-      const cCol = isWinter ? 0x69d8ff : season.deciduousA;
-      put(trim, tr.x, tr.y + 1.4 * tr.s, tr.z, 0.42 * tr.s, 2.8 * tr.s, 0.42 * tr.s, 0x45322e);
-      put(canopies, tr.x, tr.y + 3.4 * tr.s, tr.z, 0.95 * tr.s, 1.0 * tr.s, 0.95 * tr.s, cCol);
+      const distance = Math.hypot(tr.x - pwx, tr.z - pwz);
+      if (distance < maxDist + 120) flora.add({...tr, s: tr.s * .5, deciduous: true}, distance);
     }
 
     district.endTrees();
-    blocks.geometry.attributes.variant.needsUpdate = true;
-    for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, pines, canopies]) {
+    flora.end();
+    signs.end();
+    cars.end();
+    variants.needsUpdate = skins.needsUpdate = true;
+    for (const m of batches) {
       m.instanceMatrix.needsUpdate = true;
-      const exposure=m.geometry.attributes.snowExposure;
-      if(exposure)exposure.needsUpdate=true;
+      const exposure = m.geometry.attributes.snowExposure;
+      if (exposure) exposure.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
     }
   }
@@ -1011,6 +718,9 @@ export function start() {
         float zone = floor(info.a * 255.0 + 0.5);
         vec2 local = P.xz - (cell * 120.0 + 60.0);
         vec2 q = abs(local);
+        // The river cutting and the excavation are modelled below street level.
+        if (cell.x == ${CANAL.cell.toFixed(1)} && abs(cell.y) < 24.5 && q.x < ${CANAL.half.toFixed(1)} && q.y < ${CANAL.end.toFixed(1)}) discard;
+        if (abs(P.x - ${PIT.x.toFixed(1)}) < ${PIT.half.toFixed(1)} && abs(P.z + ${(-PIT.z).toFixed(1)}) < ${PIT.half.toFixed(1)}) discard;
         float a = min(60.0 - q.x, 60.0 - q.y); // Distance from street centerline (0..60m)
         float b = max(60.0 - q.x, 60.0 - q.y);
         float grain = mix(hash(floor(P.xz * 29.0)),.5, smoothstep(3.,17.,distance(cameraPosition,P)));
@@ -1069,12 +779,8 @@ export function start() {
               base = mix(vec3(0.36, 0.31, 0.30), vec3(0.06, 0.07, 0.13), uNight);
               wetness = 0.45;
             }
-          } else if (abs(zone - 3.0) < 0.4 && abs(local.x) < 18.0 && abs(local.y) < 43.0) {
-            float ripple = sin(P.z * 1.6 + uTime * 3.0) * 0.03;
-            base = mix(vec3(0.10, 0.30, 0.48), vec3(0.02, 0.07, 0.16), uNight) + ripple;
-            wetness = 0.95;
-          } else if (abs(zone - 2.0) < 0.4 || abs(zone - 7.0) < 0.4) {
-            bool path = abs(local.y) < 4.5 || abs(local.x) < 3.8;
+          } else if (abs(zone - 2.0) < 0.4 || abs(zone - 7.0) < 0.4 || abs(zone - 3.0) < 0.4) {
+            bool path = abs(zone - 3.0) < 0.4 ? q.x < 25.6 || q.y < 1.6 : abs(local.y) < 4.5 || abs(local.x) < 3.8;
             base = path ? mix(vec3(0.55, 0.56, 0.60), vec3(0.08, 0.11, 0.20), uNight) : uParkCol * mix(1.0, 0.42, uNight) + grain * 0.05;
             wetness = path ? 0.42 : 0.06;
           } else if (abs(zone - 4.0) < 0.4 || abs(zone - 5.0) < 0.4) {
@@ -1145,10 +851,11 @@ export function start() {
           }
         }
 
+        // Wet asphalt belongs to thaw and night. A dry morning keeps a faint sheen.
+        if (uCurbSnow < .5 && wetness < .85) wetness *= mix(.34, .8, uNight);
         if (trace && wetness > 0.12) {
           vec3 d = reflect(V, vec3(0.0, 1.0, 0.0));
           float rough = wetness > 0.85 ? 0.006 : 0.014;
-          if (abs(zone - 3.0) < 0.4) d.xz += vec2(sin(P.z * 2.5 + uTime * 3.0), cos(P.x * 2.4 - uTime * 2.4)) * 0.025;
           d.xz += (slush - .5 + .16*(grain-.5)) * rough;
           d.y = max(0.015, d.y + rough * (.24*grain+.76*slush));
           vec3 refl = bounce(d);
@@ -1856,7 +1563,10 @@ export function start() {
   function outdoors(zone) {
     if (underSouthRoof(state.x,state.y,state.z)) return false;
     if (Math.abs(state.x-180)<13 && Math.abs(state.z-60)<13 && state.y<29) return false;
-    if (state.ridingTrain || state.y < -1.5 || zone?.isIndoors) return false;
+    if (state.ridingTrain || zone?.isIndoors) return false;
+    // The riverside walk is open to the sky except beneath the bridges.
+    if (state.y < -.5 && inCanal(state.x, state.z)) return groundCut(state.x, state.z);
+    if (state.y < -1.5) return false;
     if(state.y>3.65)return true;
     return !CHIKAHO_HOLE_RECTS.some(([x0,z0,x1,z1])=>
       state.x>x0 && state.x<x1 && state.z>z0 && state.z<z1);
@@ -1975,7 +1685,7 @@ export function start() {
 
     const locZone = queryLocationZone(state.x, state.y, state.z);
     const tm = TIMES[timeIdx];
-    const isUnderground = state.y < -1.5;
+    const isUnderground = state.y < -1.5 && !inCanal(state.x, state.z);
 
     // Smooth atmospheric fog adaptation for underground Chikaho & high-altitude sky-decks
     const fogScale = isUnderground ? 0.52 : (state.y > 50 ? 0.62 : 1.0);
