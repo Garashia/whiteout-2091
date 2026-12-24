@@ -2,7 +2,7 @@ import {createLandmarks} from './landmarks.js';
 import {facadeMaterial, skinOf} from './facade.js';
 import {dressBuilding, dressCell, createSigns, createCars, signageLevel, mix as mixHex} from './dress.js';
 import {createFlora} from './flora.js';
-import {CANAL, PIT, groundCut, inCanal} from './ground.js';
+import {groundCut, inCanal} from './ground.js';
 import {underSouthRoof} from './south.js';
 import {createTramLoop,tramRailsGLSL} from './tram-loop.js';
 import {createTerminal} from './terminal.js';
@@ -22,7 +22,9 @@ import {
   STATION_PRESETS, StationSignBoards, NeoTrainFleet, PLATFORM_Y
 } from './station.js';
 import {CityRadar} from './radar.js';
-import {patchSunlight, createSunlight, createOcclusion, sunGLSL} from './light.js';
+import {patchSunlight, createSunlight, createOcclusion, createBloom} from './light.js';
+import {streetFragment, streetUniforms} from './street.js';
+import {finishMaterial} from './surfaces.js';
 import {createSky} from './sky.js';
 import {onModel} from './models.js';
 import {installDistrict} from './district.js';
@@ -301,7 +303,8 @@ export function start() {
     uNight: {value: 1.0},
     uLite: {value: 0.0},
     uSkyTop: {value: new T.Color(0x091128)},
-    uSkyHorizon: {value: new T.Color(0x274178)}
+    uSkyHorizon: {value: new T.Color(0x274178)},
+    uSun: sunlight.uniforms.uSunDir
   };
 
   function batch(geo, mat, count) {
@@ -323,8 +326,11 @@ export function start() {
   const blocks = batch(blockGeo, blockMat, MAX_BLOCKS);
 
   function makeGlowLambert() {
-    const m = new T.MeshLambertMaterial({color: 0xffffff});
-    m.onBeforeCompile = s => {
+    const m = finishMaterial(T, 'paint', {sky: .42});
+    const compile = m.onBeforeCompile, key = m.customProgramCacheKey();
+    m.customProgramCacheKey = () => key + '-trim';
+    m.onBeforeCompile = (s, r) => {
+      compile(s, r);
       s.uniforms.uNight = shaderUniforms.uNight;
       s.fragmentShader = 'uniform float uNight;\n' + s.fragmentShader.replace(
         '#include <emissivemap_fragment>',
@@ -332,7 +338,7 @@ export function start() {
          float cMax = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
          float cMin = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
          float neon = smoothstep(0.32, 0.65, (cMax - cMin) + max(0.0, cMax - 0.78));
-         totalEmissiveRadiance += diffuseColor.rgb * neon * mix(0.35, 1.25, uNight);`
+         totalEmissiveRadiance += diffuseColor.rgb * neon * mix(0.18, 1.9, uNight);`
       );
     };
     return m;
@@ -431,10 +437,10 @@ export function start() {
 
   function putBlock(b, x, y, z, w, h, d) {
     if (blocks.count >= MAX_BLOCKS) return;
-    const {pattern, color} = skinOf(b);
+    const {pattern, color, finish = 0} = skinOf(b);
     variants.setX(blocks.count, b.style);
     tmpColor.set(color);
-    skins.setXYZW(blocks.count, tmpColor.r, tmpColor.g, tmpColor.b, pattern);
+    skins.setXYZW(blocks.count, tmpColor.r, tmpColor.g, tmpColor.b, pattern + finish * .25);
     put(blocks, x, y, z, w, h, d);
   }
 
@@ -553,7 +559,7 @@ export function start() {
   
 
   const groundUniforms = {
-    atlas: {value: tex},
+    ...streetUniforms(T),
     cityMap: {value: cityMapTex},
     trace: {value: true},
     ...sunlight.uniforms,
@@ -561,7 +567,6 @@ export function start() {
     uWalker: {value: new T.Vector3()},
     uTime: {value: 0},
     uNight: {value: 1.0},
-    uRefBoost: {value: 1.0},
     uTreeLed: {value: 1.0},
     uCurbSnow: {value: 1.0},
     uSnowDepth: snow.depth,
@@ -614,249 +619,7 @@ export function start() {
         P = (modelMatrix * vec4(position, 1.0)).xyz;
         gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
       }`,
-    fragmentShader: `
-      uniform sampler2D atlas, cityMap, uSnowField;
-      uniform float uSnowDepth;
-      ${footprintShader}
-      ${tramRailsGLSL}
-      ${sunGLSL}
-      uniform bool trace;
-      uniform vec4 uHoles[${holeVecs.length}];
-      uniform vec3 uWalker;
-      uniform float uTime, uNight, uRefBoost, uTreeLed, uCurbSnow, uFogDens;
-      uniform vec3 uFogCol, uSkyCol, uParkCol;
-      varying vec3 P;
-
-      float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 73.1))) * 21713.7); }
-
-      vec4 cellInfo(vec2 c){
-        vec2 uv = (c + 32.5) / 64.0;
-        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 7.0/255.0);
-        return texture2D(cityMap, uv);
-      }
-
-      vec3 bounce(vec3 d){
-        vec2 cell = floor(P.xz / 120.0);
-        vec2 s = sign(d.xz);
-        vec2 inv = s / max(abs(d.xz), vec2(0.0001));
-        for (int n = 0; n < 7; n++) {
-          vec4 info = cellInfo(cell);
-          float h = info.r * 255.0;
-          float style = floor(info.g * 255.0 + 0.5);
-          float hw = max(12.0, info.b * 255.0 / 2.5);
-          vec2 o = cell * 120.0 + 60.0 - P.xz;
-          if (h > 1.0) {
-            vec2 nearT = o * inv - hw * abs(inv);
-            vec2 farT  = o * inv + hw * abs(inv);
-            float t = max(nearT.x, nearT.y);
-            if (t > 0.0 && t < min(farT.x, farT.y)) {
-              float hitY = d.y * t;
-              if (hitY < h) {
-                vec2 hit = d.xz * t - o;
-                float u = nearT.x > nearT.y ? s.x * hit.y : -s.y * hit.x;
-                float uy = clamp(hitY / h, 0.02, 0.98);
-                if (h > 32.0 && style < 4.5 && uy > 0.17 && uy < 0.88) {
-                  uy = 0.17 + fract((uy - 0.17) / 0.71 * floor(h / 26.0)) * 0.71;
-                }
-                vec3 texC = texture2D(atlas, vec2((style + clamp(0.5 + u / (hw * 2.0), 0.02, 0.98)) * 0.125, uy)).rgb;
-                // The thin station wall is not a square office tower. Suppress the
-                // repeated cyan bands from its proxy on the plaza and track bed.
-                if (style > 6.5) texC = mix(vec3(.015,.033,.06), texC, .14);
-                return texC * mix(0.65, 1.32, uNight) * exp(-t * 0.0045);
-              }
-            }
-          }
-          vec2 stepT = (o + s * 60.0) * inv;
-          if (stepT.x < stepT.y) cell.x += s.x; else cell.y += s.y;
-        }
-        return uSkyCol * mix(0.75, 0.35, uNight);
-      }
-
-      void main(){
-        // Cut 6 stairwell holes strictly inside the East & West pedestrian sidewalks (|x| ∈ [10.6m, 15.6m])!
-        for (int i = 0; i < ${holeVecs.length}; i++) {
-          if (P.x > uHoles[i].x && P.x < uHoles[i].z && P.z > uHoles[i].y && P.z < uHoles[i].w) discard;
-        }
-
-        vec2 cell = floor(P.xz / 120.0);
-        vec4 info = cellInfo(cell);
-        float zone = floor(info.a * 255.0 + 0.5);
-        vec2 local = P.xz - (cell * 120.0 + 60.0);
-        vec2 q = abs(local);
-        // The river cutting and the excavation are modelled below street level.
-        if (cell.x == ${CANAL.cell.toFixed(1)} && abs(cell.y) < 24.5 && q.x < ${CANAL.half.toFixed(1)} && q.y < ${CANAL.end.toFixed(1)}) discard;
-        if (abs(P.x - ${PIT.x.toFixed(1)}) < ${PIT.half.toFixed(1)} && abs(P.z + ${(-PIT.z).toFixed(1)}) < ${PIT.half.toFixed(1)}) discard;
-        float a = min(60.0 - q.x, 60.0 - q.y); // Distance from street centerline (0..60m)
-        float b = max(60.0 - q.x, 60.0 - q.y);
-        float grain = mix(hash(floor(P.xz * 29.0)),.5, smoothstep(3.,17.,distance(cameraPosition,P)));
-        float slush = .5+.25*sin(P.x*4.6+sin(P.z*1.1))+.25*sin(P.z*3.5+cos(P.x*2.6));
-        vec3 V = normalize(P - cameraPosition);
-
-        // Default: 18.0m 4-Lane Asphalt Carriageway (a < 9.0m)
-        vec3 base = mix(vec3(0.18, 0.21, 0.27), vec3(0.018, 0.028, 0.064), uNight) + grain * 0.018;
-        float wetness = 0.34 + 0.12 * grain + .1*slush;
-        bool exposed = false;
-
-        // Offset tram islands leave the pedestrian axes unobstructed.
-        bool parkWalk=P.x>-1210. && P.x<230. && (abs(P.z-34.)<2. || abs(P.z-86.)<2.);
-        bool arcadeWalk=P.x>-590. && P.x<230. && abs(P.z-300.)<3.;
-        bool kita3=P.x>-525. && P.x< -150. && abs(P.z+300.)<3.;
-        bool crossing=parkWalk||arcadeWalk||kita3;
-        if (a < 9.0) {
-          // Centerline, 4-lane divider / tram rail bands, and 5m pedestrian zebra crosswalks
-          bool centerDash = !crossing && a < 0.16 && mod(b, 10.0) < 5.5 && b > 17.5;
-          bool laneLine = !crossing && abs(a - 4.5) < 0.10 && mod(b, 12.0) < 4.5 && b > 17.5;
-          bool zebra = (crossing || (b > 16.8 && b < 22.0)) && a < 8.3 && mod(a, 1.5) < 0.78;
-          // Keep both grooves under the corresponding tread of the Blender wheelset.
-          float rail=tramRailDistance(P.xz);
-          if (rail<.093) {
-            base = rail<.046?vec3(.24,.27,.34):vec3(.009,.015,.023);
-            wetness=.8;
-            exposed = true;
-          } else if (centerDash || laneLine || zebra) {
-            base += vec3(mix(0.44, 0.30, uNight));
-            exposed = true;
-          }
-        } else if (a < 16.5) {
-          // 7.5m Pedestrian Sidewalk (9.0m .. 16.5m from street center — hosts all 6 Chikaho entrances!)
-          vec2 tile=fract(P.xz*vec2(1.25,.8));
-          float tileGrid = 1.-smoothstep(.0,.014,min(tile.x,tile.y));
-          vec3 walkPave = mix(vec3(0.48, 0.52, 0.58), vec3(0.034, 0.057, 0.105), uNight) - tileGrid * 0.03 + (grain-.5)*.016;
-          base = walkPave;
-          wetness = 0.13 + slush*.14;
-          // Granite curb stone (9.0..9.38m)
-          if (a < 9.38) base = mix(vec3(0.62, 0.65, 0.70), vec3(0.14, 0.18, 0.28), uNight);
-          // Yellow tactile paving guide strip (点字誘導ブロック) along sidewalk at a ≈ 10.1m!
-          if ((abs(a - 10.1) < (crossing ? .32 : .17) && b > 16.5) || (crossing && abs(a-9.7)<.32)) {
-            base = mix(vec3(0.92, 0.74, 0.14), vec3(0.58, 0.44, 0.08), uNight * 0.55) * (.73+.27*step(.32,fract(a*14.)));
-            exposed = true;
-          }
-        } else {
-          // 87m × 87m Block Plot Interior (a >= 16.5m)
-          if (abs(zone - 1.0) < 0.4) {
-            if (abs(local.y) < 13.0) {
-              base = mix(vec3(0.14, 0.17, 0.24), vec3(0.012, 0.022, 0.055), uNight);
-              wetness = 0.92;
-            } else if (uCurbSnow > 0.5 && abs(local.y) < 18.5) {
-              base = vec3(0.84, 0.92, 1.0) + grain * 0.08;
-              wetness = 0.04;
-            } else {
-              base = mix(vec3(0.36, 0.31, 0.30), vec3(0.06, 0.07, 0.13), uNight);
-              wetness = 0.45;
-            }
-          } else if (abs(zone - 2.0) < 0.4 || abs(zone - 7.0) < 0.4 || abs(zone - 3.0) < 0.4) {
-            bool path = abs(zone - 3.0) < 0.4 ? q.x < 25.6 || q.y < 1.6 : abs(local.y) < 4.5 || abs(local.x) < 3.8;
-            base = path ? mix(vec3(0.55, 0.56, 0.60), vec3(0.08, 0.11, 0.20), uNight) : uParkCol * mix(1.0, 0.42, uNight) + grain * 0.05;
-            wetness = path ? 0.42 : 0.06;
-          } else if (abs(zone - 4.0) < 0.4 || abs(zone - 5.0) < 0.4) {
-            float tileG = step(0.92, fract(P.x * 0.4)) + step(0.92, fract(P.z * 0.4));
-            base = mix(vec3(0.42, 0.46, 0.54), vec3(0.04, 0.06, 0.13), uNight) + tileG * 0.03;
-            wetness = .27 + slush*.14;
-          } else {
-            base = uCurbSnow > 0.5
-              ? mix(vec3(0.78, 0.86, 0.96), vec3(0.36, 0.49, 0.74), uNight) + grain * 0.08
-              : mix(vec3(0.44, 0.46, 0.51), vec3(0.07, 0.09, 0.17), uNight) + grain * 0.04;
-            wetness = uCurbSnow > 0.5 ? 0.08 : 0.26;
-          }
-        }
-
-        if (uCurbSnow > 0.5 && uSnowDepth > 0.0) {
-          // Fixed world coordinates keep the drifts in place as the ground plane streams.
-          vec2 wind = vec2(P.x + .39*P.z, P.z - .39*P.x);
-          vec4 field = texture2D(uSnowField, wind * vec2(.039,.064)) - .5;
-          if (trace) field += .52 * (texture2D(uSnowField, P.xz * .227) - .5);
-          float drift = field.r + .12*field.a;
-          float slope = dot(field.gb, vec2(.31,-.62)) + .16*field.a;
-          float depth = uSnowDepth;
-          float cover = 0.0;
-          float shade = .56 + .52*field.r + slope;
-
-          if (a < 9.0) {
-            // Two wet wheel paths per lane. Cross both sets through junctions.
-            vec2 across = 60.0 - q;
-            vec2 lane = 2.25 + 4.5 * step(vec2(4.5), across);
-            vec2 grooves = abs(abs(across - lane + .24*field.r) - .79);
-            float wheel = min(grooves.x, grooves.y) + .066*field.a;
-            float tread = 1.0 - smoothstep(.11,.39,wheel);
-            float compaction = 1.0 - smoothstep(.28,.94,wheel);
-            cover = depth * clamp(.37 + .28*depth + 1.35*drift - .35*compaction - .43*tread, .025, .82);
-            shade -= .32*compaction + .22*(1.-smoothstep(8.,9.,a));
-            wetness += .22*tread;
-          } else if (a < 16.5) {
-            // A thawed, scuffed walking lane with wind-packed snow at its margins.
-            float worn = 1.0 - smoothstep(.36,2.55,abs(a - 12.8 + .88*field.r));
-            cover = clamp(.23 + .94*depth + 1.42*drift - .65*worn, 0., 1.);
-            shade -= .31*worn;
-            wetness += .18*worn;
-          } else if (wetness < .85) {
-            // Leave the canal and the mirror surface of Akapla open.
-            cover = wetness < .1 ? 1.0 : clamp(.70*depth + 1.35*drift, 0., .88);
-          }
-
-          if (a < 17.5 && wetness < .85 && !crossing) {
-            // Asymmetric light and blue lee sides along both ploughed edges.
-            float curb = a < 12.8 ? a - 9.27 : 16.34 - a;
-            float face = curb + 1.25*drift;
-            float bank = 1.0 - smoothstep(.22, .61 + .97*depth, abs(face));
-            if (a < 12.8) bank *= smoothstep(2.3,3.5,abs(b - 19.4));
-            float sun = q.x > q.y ? -sign(local.x) : sign(local.y);
-            cover = mix(cover, 1.0, bank);
-            shade += bank * (.1 + face * sun * (a < 12.8 ? 1.45 : -1.45));
-          }
-          if (!exposed && cover > 0.) {
-            vec3 blue = mix(vec3(.40,.56,.76), vec3(.085,.16,.32), uNight);
-            vec3 crest = mix(vec3(.98,.98,1.), vec3(.52,.69,.94), uNight);
-            vec3 snowCol = mix(blue, crest, clamp(shade,0.,1.)) + (grain-.5)*.064;
-            base = mix(base, snowCol, cover);
-            wetness = mix(wetness, .055, cover);
-            // Evaluate only around the player, never on signs, water or rails.
-            if (distance(P.xz,uWalker.xz)<(trace?16.:6.)) {
-              base *= 1. - vec3(.67,.59,.45) * pressedSnow(P.xz) * smoothstep(.015,.55,cover);
-            }
-          }
-        }
-
-        // Wet asphalt belongs to thaw and night. A dry morning keeps a faint sheen.
-        if (uCurbSnow < .5 && wetness < .85) wetness *= mix(.34, .8, uNight);
-        if (trace && wetness > 0.12) {
-          vec3 d = reflect(V, vec3(0.0, 1.0, 0.0));
-          float rough = wetness > 0.85 ? 0.006 : 0.014;
-          d.xz += (slush - .5 + .16*(grain-.5)) * rough;
-          d.y = max(0.015, d.y + rough * (.24*grain+.76*slush));
-          vec3 refl = bounce(d);
-
-          if (abs(zone - 1.0) < 0.4 && uTreeLed > 0.2 && abs(local.y) < 14.0) {
-            float treeWave = pow(0.5 + 0.5 * cos(P.x * 0.28), 3.0);
-            float edgeGlow = smoothstep(2.0, 12.5, abs(local.y));
-            vec3 ledC = mix(vec3(0.18, 0.56, 1.0), vec3(0.68, 0.24, 1.0), 0.5 + 0.5 * sin(P.x * 0.09));
-            refl += ledC * treeWave * edgeGlow * 1.45 * uTreeLed;
-          }
-          float reflectance = wetness * (.41+.37*pow(1.-abs(V.y),2.));
-          base = mix(base, base * 0.4 + refl * uRefBoost, reflectance);
-        }
-
-        // Sun and the walker's own shadow, traced against a standing capsule.
-        float sun = sunAt(P + vec3(0., .02, 0.));
-        vec2 ray = uSunDir.xz / max(.05, uSunDir.y);
-        vec2 rel = uWalker.xz - P.xz;
-        float up = clamp(dot(rel, ray) / max(.001, dot(ray, ray)), uWalker.y, uWalker.y + 1.62);
-        float body = 1. - smoothstep(.10, .24 + .05 * up, length(rel - ray * up));
-        sun *= 1. - body * .8 * step(uWalker.y, 4.) * uSunShade;
-        base *= mix(mix(vec3(.47,.57,.74), vec3(.70,.77,.90), uNight), vec3(1.), sun);
-
-        // Local light spill from the six glass stair entrances.
-        if(abs(P.x)<22. && abs(P.x)>5.){
-          vec2 gate = vec2(abs(P.x)-13.1,min(abs(P.z+552.),min(abs(P.z+336.),abs(P.z+32.))));
-          float pool=exp(-dot(gate*vec2(.35,.24),gate*vec2(.35,.24)));
-          base+=pool*mix(vec3(.043,.112,.147),vec3(.045,.155,.191),uNight)*(.66+.6*grain);
-        }
-        vec2 foot = P.xz - uWalker.xz;
-        float shoe = 1. - smoothstep(.002,.37,dot(foot,foot));
-        base *= 1.-.72*shoe*(1.-smoothstep(.06,1.6,abs(uWalker.y)));
-        float dist2 = dot(P - cameraPosition, P - cameraPosition);
-        float fogF = 1.0 - exp(-uFogDens * uFogDens * dist2);
-        gl_FragColor = vec4(mix(base, uFogCol, clamp(fogF, 0.0, 1.0)), 1.0);
-      }`
+    fragmentShader: streetFragment(holeVecs.length)
   }));
   ground.rotation.x = -Math.PI * 0.5;
   scene.add(ground);
@@ -897,13 +660,19 @@ export function start() {
   const district = installDistrict(T, scene, player, trams, snow);
   const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r);
 
-  const target = new T.WebGLRenderTarget(1, 1);
-  const occlusion = createOcclusion(T, target, camera);
+  // Two HDR pictures alternate, so wet streets can mirror the previous one.
+  const pictures = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType}));
+  for (const p of pictures) p.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
+  let target = pictures[0];
+  const lastView = new T.Matrix4();
+  const occlusion = createOcclusion(T, camera);
+  const bloom = createBloom(T);
   const post = new T.Scene();
   const flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const fx = {
     img: {value: target.texture},
     ao: {value: occlusion.texture},
+    bloom: {value: bloom.texture},
     depth: {value: target.depthTexture},
     px: {value: new T.Vector2()},
     sun: {value: new T.Vector2()},
@@ -914,12 +683,12 @@ export function start() {
   post.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
     uniforms: fx,
     vertexShader: `varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img, ao, depth; uniform bool lite, portrait; uniform float night;
+    fragmentShader: `varying vec2 v; uniform vec2 px, sun; uniform sampler2D img, ao, depth, bloom; uniform bool lite, portrait; uniform float night;
       void main(){
         // Opaque avatar fragments tag the otherwise unused target alpha. This
         // keeps white silk, skin and snow-lit hair out of the neon bloom pass.
         vec4 src = texture2D(img, v);
-        vec3 col = src.rgb;
+        vec3 col = src.r < 6e4 && src.g < 6e4 && src.b < 6e4 ? src.rgb : vec3(0.);
         if (!lite && src.a > .5) {
           // Edge-directed smoothing for railings, window frames and wires.
           vec3 weights = vec3(.299,.587,.114);
@@ -943,25 +712,19 @@ export function start() {
           float shade=total>.01?sum/total:1.;
           shade=mix(shade,1.,night*smoothstep(.30,.75,max(col.r,max(col.g,col.b))));
           col*=mix(mix(vec3(.30,.36,.50),vec3(.26,.28,.38),night),vec3(1.),shade);
-          vec3 glow = vec3(0.0);
-          vec3 blur = vec3(0.);
-          float weight = .001;
-          float thresh = mix(0.68, 0.43, night);
-          for (int i = 1; i <= 12; i++) {
-            float a = float(i) * 2.4;
-            vec2 p = v + vec2(cos(a), sin(a)) * (1.0 + float(i)) * px;
-            vec4 tap = texture2D(img, p);
-            glow += max(tap.rgb - thresh, 0.0)*tap.a;
-            if (portrait) {
-              blur += tap.rgb*tap.a;
-              weight += tap.a;
+          if (portrait) {
+            vec3 blur = vec3(0.); float weight = .001;
+            for (int i = 1; i <= 12; i++) {
+              float a = float(i) * 2.4;
+              vec4 tap = texture2D(img, v + vec2(cos(a), sin(a)) * (1.0 + float(i)) * px);
+              blur += min(tap.rgb, vec3(4.))*tap.a; weight += tap.a;
             }
+            col = mix(col,blur/weight,.92)*.63;
           }
-          if (portrait) col = mix(col,blur/weight,.92)*.63;
-          col += glow * (portrait ? .035 : mix(0.063, 0.102, night));
+          col += texture2D(bloom, v).rgb * (portrait ? .03 : mix(.045, .085, night));
           if (sun.x >= 0.0 && sun.x <= 1.0 && sun.y >= 0.0 && sun.y <= 1.0) {
             for (int i = 1; i <= 10; i++) {
-              vec3 ray = texture2D(img, mix(v, sun, float(i) * 0.085)).rgb;
+              vec3 ray = min(texture2D(img, mix(v, sun, float(i) * 0.085)).rgb, vec3(2.));
               float halo=smoothstep(.83,1.,1.-length(mix(v,sun,float(i)*.085)-sun));
             col += max(ray - 0.68, 0.0) * .018 * halo;
             }
@@ -970,7 +733,14 @@ export function start() {
         }
         col *= mix(.94,1.14 - 0.62 * dot(v - 0.5, v - 0.5),src.a);
         // Soft shoulder: snow and lamps keep their colour below clipping.
-        if (!portrait) col = mix(col, .72 + .28 * (1. - exp(-(col - .72) / .28)), step(.72, col));
+        if (!portrait) {
+          col *= mix(.93, 1.12, night);
+          col = mix(col, .56 + .44 * (1. - exp(-(col - .56) / .44)), step(.56, col));
+          // Slight toe and a cool-to-warm split, as a camera profile would give.
+          float grey = dot(col, vec3(.2126,.7152,.0722));
+          col = mix(vec3(grey), col, 1.06);
+          col = pow(max(col, 0.), vec3(1.07, 1.06, 1.04));
+        }
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }`
@@ -1049,14 +819,13 @@ export function start() {
     hemiLight.intensity = isNight ? 0.58 : 1.12;
 
     dirLight.color.setHex(tm.sunColor);
-    dirLight.intensity = isNight ? 0.44 : 2.5;
+    dirLight.intensity = isNight ? 0.34 : 4.2;
     dirLight.position.set(tm.sunDir[0] * 140, tm.sunDir[1] * 140, tm.sunDir[2] * 140);
     sunlight.set(tm.sunDir, dirLight.color, dirLight.intensity);
 
     sunOrb.material.color.setHex(tm.sunColor);
 
     groundUniforms.uNight.value = isNight ? 1.0 : 0.0;
-    groundUniforms.uRefBoost.value = tm.reflectionBoost;
     groundUniforms.uTreeLed.value = tm.treeLed;
     groundUniforms.uCurbSnow.value = sn.curbSnow;
     snow.season(sn.id==='winter',isNight);
@@ -1066,6 +835,11 @@ export function start() {
     groundUniforms.uParkCol.value.setRGB(sn.parkGround[0], sn.parkGround[1], sn.parkGround[2]);
 
     sky.set(tm, seasonIdx, isNight, tm.fog);
+    sky.bake(renderer);
+    // Outgoing radiance of a white, level surface under sky and sun.
+    groundUniforms.uAmb.value.copy(hemiLight.color).multiplyScalar(hemiLight.intensity / Math.PI).add(new T.Color(isNight ? 0x0a1022 : 0x8fa9c6).multiplyScalar(isNight ? .5 : .75));
+    groundUniforms.uSunE.value.copy(dirLight.color).multiplyScalar(dirLight.intensity / Math.PI);
+    groundUniforms.uSkyTop.value.setHex(isNight ? 0x04070f : 0x4a7fc0);
 
     weatherMat.color.setHex(isNight ? sn.particleColor : sn.particleDay);
     weatherMat.size = sn.particleSize*.79;
@@ -1354,7 +1128,8 @@ export function start() {
       renderer.setSize(w, h, false);
       target.setSize(w, h);
     }
-    occlusion.resize(target.width, target.height);
+    for (const p of pictures) p.setSize(target.width, target.height);
+    occlusion.resize(target.width, target.height); bloom.resize(target.width, target.height);
     fx.px.value.set(1 / target.width, 1 / target.height);
     camera.aspect = canvas.width / canvas.height;
     camera.updateProjectionMatrix();
@@ -1763,7 +1538,7 @@ export function start() {
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
     sky.update(camera, state, simTime, isUnderground);
-    sunlight.update(state, isUnderground || !!locZone?.isIndoors && state.y < 90, light, now / 1000);
+    sunlight.update(state, isUnderground || !!locZone?.isIndoors && state.y < 90, light, now / 1000, timeIdx === 0);
 
     debugInspector.update({x: state.x, y: state.y, z: state.z, yaw}, simTime);
 
@@ -1795,12 +1570,19 @@ export function start() {
     const posLabel = `${crossing ? '南4条通' : gridAddress(ci,cj)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
+    if (!portraitBuffer) {
+      groundUniforms.uPrev.value = target.texture; groundUniforms.uPrevDepth.value = target.depthTexture;
+      groundUniforms.uPrevVP.value.copy(lastView);
+      target = pictures[target === pictures[0] ? 1 : 0];
+      fx.img.value = target.texture; fx.depth.value = target.depthTexture;
+      lastView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert());
+    }
     if (portraitBuffer) {
       drawPortrait();
     } else {
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
-      if (!light) occlusion.render(renderer);
+      if (!light) { occlusion.render(renderer, target); bloom.render(renderer, target, timeIdx === 0); }
       renderer.setRenderTarget(null);
       renderer.render(post, flat);
     }

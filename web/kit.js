@@ -2,6 +2,8 @@
 // place for both passes: without T it only registers floors and hit volumes.
 // With T it batches the same parts by material and visibility range.
 import {snowSurface} from './snow.js';
+import {finishMaterial} from './surfaces.js';
+import {loadParts} from './models.js';
 
 const noop = () => {};
 const PI = Math.PI;
@@ -18,7 +20,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
   function place(x, z, name, {near = 150, far = 700} = {}) {
     ox = x; oz = z;
     if (!T) return;
-    section = {x, z, name, near, far, batches: new Map(), custom: []};
+    section = {x, z, name, near, far, batches: new Map(), custom: [], models: []};
     sections.push(section);
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
@@ -105,6 +107,11 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
   function custom(geometry, col, kind, x = 0, y = 0, z = 0) {
     if (T) section.custom.push({geometry, col, kind, x, y, z});
   }
+  // Named groups from a Blender file: PREFIX.GROUP.KIND. Detail and interior
+  // groups fade out with distance, the shell carries the silhouette.
+  function model(file, prefix, {x = 0, y = 0, z = 0, turn = 0, inner = 120} = {}) {
+    if (T) section.models.push({file, prefix, x, y, z, turn, inner});
+  }
   const describe = (id, title, area, x, y, z, w, h, d, intent, issue) => note(id, title, area, ox + x, y, oz + z, w, h, d, intent, issue);
 
   // -- Rendering -----------------------------------------------------------------
@@ -157,19 +164,23 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
     if (!make) throw Error('Unknown part ' + name);
     return geometries[name] = make();
   }
-  const masonry = {
-    brick: ['vec2(.24,.075)', '.72+.40*shade', 'vec3(.40,.30,.23)', '.05', '.12'],
-    stone: ['vec2(1.24,.48)', '.86+.20*shade', 'vec3(.30,.28,.25)', '.010', '.026'],
-    panel: ['vec2(2.4,1.2)', '.94+.09*shade', 'vec3(.20,.22,.25)', '.006', '.012'],
-    paver: ['vec2(.6,.3)', '.84+.26*shade', 'vec3(.25,.25,.26)', '.016', '.032'],
-    plank: ['vec2(4.,.18)', '.78+.34*shade', 'vec3(.10,.06,.04)', '.003', '.05']
+  const FINISHES = {
+    brick: ['brick'], stone: ['tuff'], panel: ['concrete'], paver: ['sett'], plank: ['oak'], slate: ['slate'], copper: ['copper'], scratch: ['scratch'],
+    body: ['paint'], detail: ['paint'], sheet: ['paint'], roofside: ['paint'], leaf: ['turf'], summer: ['turf'], snow: ['snow'],
+    metal: ['paint', {metal: 1, gloss: .62}], brass: ['paint', {metal: 1, gloss: .42}], enamel: ['paint', {gloss: .5}], cloth: ['turf', {bump: .5}]
   };
-  function materialFor(kind) {
-    if (materials[kind]) return materials[kind];
+  function materialFor(kind, painted = false) {
+    const id = kind + (painted ? '+' : '');
+    if (materials[id]) return materials[id];
     const flat = ['glow', 'neon', 'glass', 'water', 'window', 'pane'].includes(kind);
-    let m = flat ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial();
+    if (!flat) {
+      const inside = kind.startsWith('in'), [name, options = {}] = FINISHES[kind.replace(/^in-|^inside$/, '')] || FINISHES.body;
+      const m = finishMaterial(T, name, {...options, vertexColors: painted, inside, grime: inside ? .25 : 1,
+        side: kind === 'sheet' || kind === 'roofside' ? T.DoubleSide : undefined});
+      return materials[id] = inside || ['leaf', 'summer'].includes(kind) || !snow ? m : snowSurface(m, snow);
+    }
+    const m = new T.MeshBasicMaterial({vertexColors: painted});
     if (kind === 'pane') Object.assign(m, {transparent: true, opacity: .34, depthWrite: false, side: T.DoubleSide});
-    if (kind === 'sheet' || kind === 'roofside') m.side = T.DoubleSide;
     m.customProgramCacheKey = () => 'kit-' + kind;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, uniforms);
@@ -181,26 +192,13 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
         #endif
         kL=kw.xyz; kP=(modelMatrix*kw).xyz; kN=normalize(kn);`);
       let color = '';
-      const wall = masonry[kind.replace('in-', '')];
-      if (wall) {
-        const [size, tone, joint, jx, jy] = wall;
-        color = `
-          vec2 bp=abs(kN.y)>.6?kP.xz:vec2(abs(kN.x)>.6?kP.z:kP.x,kP.y);
-          vec2 cell=bp/${size}; cell.x+=.5*mod(floor(cell.y),2.);
-          vec2 bf=fract(cell),aa=fwidth(cell);
-          float shade=fract(52.98*fract(dot(floor(cell),vec2(.06711,.00584))));
-          vec2 je=min(bf,1.-bf);
-          vec2 jm=1.-smoothstep(vec2(${jx},${jy}),vec2(${jx},${jy})*1.9+aa*.5,je);
-          vec3 laid=mix(diffuseColor.rgb*(${tone}),${joint},max(jm.x,jm.y)*.8);
-          diffuseColor.rgb=mix(laid,diffuseColor.rgb*.97,smoothstep(.3,1.1,max(aa.x*.6,aa.y)));`;
-      }
       const reflect = `
           vec3 kd=normalize(kP-cameraPosition),kr=reflect(kd,normalize(kN));
           float kf=pow(1.-clamp(abs(dot(kd,kN)),0.,1.),3.);
           vec3 ksky=mix(mix(kHorizon,kSky,.4),kSky,sqrt(clamp(kr.y*1.5,0.,1.)));
           ksky=mix(ksky,mix(vec3(.15,.19,.25),vec3(.03,.045,.09),kNight),(1.-smoothstep(.10,.16,kr.y))*.62);`;
-      if (kind === 'glow') color = 'diffuseColor.rgb*=mix(.62,1.08,kNight);';
-      if (kind === 'neon') color = 'diffuseColor.rgb=mix(mix(vec3(.45,.48,.52),diffuseColor.rgb,.30)*.8,diffuseColor.rgb*1.1,kNight);';
+      if (kind === 'glow') color = 'diffuseColor.rgb*=mix(.70,2.6,kNight);';
+      if (kind === 'neon') color = 'diffuseColor.rgb=mix(mix(vec3(.45,.48,.52),diffuseColor.rgb,.30)*.8,diffuseColor.rgb*2.2,kNight);';
       if (kind === 'window') color = reflect + `
           float kh=fract(sin(dot(floor(kL.xz*.31)+floor(kL.y*.24),vec2(12.99,78.2)))*43758.5);
           vec3 lit=diffuseColor.rgb*mix(.30,.34+.72*step(.28,kh),kNight);
@@ -230,12 +228,8 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
           diffuseColor.rgb=mix(wc,frozen,ice*.92);`;
       s.fragmentShader = head + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>')
         .replace('#include <color_fragment>', '#include <color_fragment>\n{' + color + '}');
-      if (!flat) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        ${kind.startsWith('in') ? 'totalEmissiveRadiance+=diffuseColor.rgb*mix(vec3(.10,.09,.08),vec3(.38,.31,.24),kNight);' : 'totalEmissiveRadiance+=diffuseColor.rgb*kNight*(vec3(.07,.085,.13)+vec3(.26,.20,.14)*exp(-max(kP.y,0.)*.20));'}`);
     };
-    // Interior, plant and glazing parts never take snow.
-    if (!flat && !kind.startsWith('in') && !['leaf', 'summer'].includes(kind) && snow) m = snowSurface(m, snow);
-    return materials[kind] = m;
+    return materials[id] = m;
   }
   const seasonal = {snow: w => w, leaf: w => !w, summer: w => !w};
   function finish({sky = [0x5f9fdc, 0xdfeaf2, 0x0b1534, 0x2c4478]} = {}) {
@@ -259,6 +253,17 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
         if (c.kind === 'pane') mesh.renderOrder = 2;
         block.add(mesh);
       }
+      for (const model of part.models) loadParts(model.file).then(parts => {
+        for (const [name, source] of parts) {
+          const [prefix, group, kind] = name.split('.');
+          if (prefix !== model.prefix) continue;
+          const mesh = new T.Mesh(source.geometry, materialFor(kind, true));
+          mesh.position.set(model.x, model.y, model.z); mesh.rotation.y = model.turn;
+          mesh.name = group === 'detail' ? 'detail' : kind; mesh.userData.within = group === 'inside' ? model.inner : 0;
+          if (kind === 'pane') mesh.renderOrder = 2;
+          block.add(mesh);
+        }
+      }).catch(e => console.warn('Missing model ' + model.file, e));
       part.batches.clear(); part.custom.length = 0;
     }
     const color = [new T.Color(sky[0]), new T.Color(sky[1]), new T.Color(sky[2]), new T.Color(sky[3])];
@@ -271,11 +276,11 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
         if (!p.block.visible) continue;
         for (const m of p.block.children) {
           const rule = seasonal[m.name];
-          m.visible = (m.name !== 'detail' && m.name !== 'in-detail' || dist < p.near * (light ? .6 : 1)) && (!rule || rule(winter));
+          m.visible = (m.name !== 'detail' && m.name !== 'in-detail' || dist < p.near * (light ? .6 : 1)) && (!rule || rule(winter)) && !(m.userData.within && dist > m.userData.within);
         }
       }
     };
   }
-  return {place, put, beam, hit, solid, floor, stair, railing, lamp, bench, custom, describe, finish,
+  return {place, put, beam, hit, solid, floor, stair, railing, lamp, bench, custom, model, describe, finish,
     addCol, addSlab, addRamp, T, at: () => [ox, oz]};
 }

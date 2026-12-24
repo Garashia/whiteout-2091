@@ -11,7 +11,23 @@ export function patchSunlight(T) {
     float citySun = 1.;
     ${sunFilter}
   ` + C.shadowmap_pars_fragment;
-  C.lights_fragment_begin = C.lights_fragment_begin.replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, `
+  C.lights_pars_begin = lampGLSL + C.lights_pars_begin;
+  C.lights_fragment_begin = C.lights_fragment_begin.replace('#if ( NUM_RECT_AREA_LIGHTS > 0 )', `
+    #if defined( RE_Direct ) && defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+    if (directionalLightShadows[1].shadowRadius > 0.) {
+      vec3 lampP = cameraPosition - transpose(mat3(viewMatrix)) * vViewPosition;
+      if (lampP.y > -1. && lampP.y < 34.) for (int k = 0; k < 4; k++) {
+        vec4 lampAt = streetLamp(k, lampP);
+        vec3 toLamp = lampAt.xyz - lampP;
+        float gap = dot(toLamp, toLamp);
+        directLight.direction = normalize((viewMatrix * vec4(toLamp, 0.)).xyz);
+        directLight.color = lampTone(lampAt.xyz) * lampAt.w * directionalLightShadows[1].shadowRadius * lampFall(toLamp, gap);
+        directLight.visible = true;
+        RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+      }
+    }
+    #endif
+    #if ( NUM_RECT_AREA_LIGHTS > 0 )`).replace(/directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*;/, `
     #if NUM_DIR_LIGHT_SHADOWS > 1
     {
       vec3 near = vDirectionalShadowCoord[0].xyz, far = vDirectionalShadowCoord[1].xyz;
@@ -32,6 +48,36 @@ export function patchSunlight(T) {
     }
     #endif`);
 }
+// Street lamps stand on a fixed grid (district.js), so the nearest four can be
+// solved in the shader. No light objects, and every wall and car receives them.
+export const lampGLSL = `
+#ifndef STREET_LAMPS
+#define STREET_LAMPS
+  float lampZone(vec2 p) {
+    float west = p.y < -840. ? -420. : p.y > 600. ? -1260. : -1620.;
+    if (p.x < west || (p.x > -1200. && p.x < -720. && p.y > -480. && p.y < -120.)) return 0.;
+    return p.y > -820. && p.y < -500. && p.x > -480. && p.x < 350. && !(abs(p.x) < 12. && p.y > -590.) ? 0. : 1.;
+  }
+  float lampRow(float v) {
+    float cell = floor(v / 120.), o = v - cell * 120.;
+    float at = o < 43.5 ? 26. : o < 77.5 ? 61. : 94.;
+    if (o < 0.) at = 26.;
+    return cell * 120. + at;
+  }
+  vec4 streetLamp(int k, vec3 p) {
+    vec2 line = floor(p.xz / 120. + .5) * 120.;
+    float side = k == 0 || k == 2 ? 1. : -1.;
+    vec2 at = k < 2 ? vec2(line.x + 6.6 * side, lampRow(p.z)) : vec2(lampRow(p.x), line.y + 6.6 * side);
+    return vec4(at.x, 7.3, at.y, lampZone(at));
+  }
+  vec3 lampTone(vec3 at) { return mix(vec3(1., .74, .46), vec3(1., .86, .70), step(.5, fract(floor(at.x / 120.) * .5 + floor(at.z / 120.) * .5))); }
+  float lampFall(vec3 to, float gap) {
+    float cone = smoothstep(.10, .62, to.y / sqrt(gap));
+    float reach = clamp(1. - gap / 1500., 0., 1.);
+    return (78. * cone + 9.) / (gap + 5.) * reach * reach;
+  }
+#endif
+`;
 export const sunFilter = `
     float sunMap(sampler2D map, vec3 c, float bias, float spread) {
       if (c.z > 1.) return 1.;
@@ -51,7 +97,7 @@ export function createSunlight(T, scene, renderer, light) {
   const far = new T.DirectionalLight();
   scene.add(far, light.target, far.target);
   const uniforms = {
-    uSunNear: {value: null}, uSunFar: {value: null}, uSunShade: {value: 0}, uSunDir: {value: new T.Vector3(0, 1, 0)},
+    uSunNear: {value: null}, uSunFar: {value: null}, uSunShade: {value: 0}, uLamps: {value: 0}, uSunDir: {value: new T.Vector3(0, 1, 0)},
     uSunNearM: {value: new T.Matrix4()}, uSunFarM: {value: new T.Matrix4()}
   };
   for (const [l, size, texels] of [[light, NEAR, 2048], [far, FAR, 2048]]) {
@@ -94,12 +140,13 @@ export function createSunlight(T, scene, renderer, light) {
       dir.fromArray(direction).normalize(); far.color.copy(color); far.intensity = intensity;
       uniforms.uSunDir.value.copy(dir); key = farKey = '';
     },
-    update(state, indoors, lite, time) {
+    update(state, indoors, lite, time, dark) {
       const on = !lite;
       if (light.castShadow !== on) { light.castShadow = far.castShadow = on; far.visible = on; key = farKey = ''; }
       const want = on && !indoors ? 1 : 0, dt = Math.min(.1, Math.max(0, time - last)); last = time;
       strength += Math.max(-dt * 2.6, Math.min(dt * 2.6, want - strength));
       light.shadow.radius = strength;
+      far.shadow.radius = uniforms.uLamps.value = dark ? strength : 0;
       uniforms.uSunShade.value = light.shadow.map && far.shadow.map ? strength : 0;
       uniforms.uSunNear.value = light.shadow.map?.texture; uniforms.uSunFar.value = far.shadow.map?.texture;
       uniforms.uSunNearM.value.copy(light.shadow.matrix); uniforms.uSunFarM.value.copy(far.shadow.matrix);
@@ -120,8 +167,9 @@ export function createSunlight(T, scene, renderer, light) {
 export const sunGLSL = `
   uniform sampler2D uSunNear, uSunFar;
   uniform mat4 uSunNearM, uSunFarM;
-  uniform float uSunShade;
+  uniform float uSunShade, uLamps;
   uniform vec3 uSunDir;
+  ${lampGLSL}
   float unpackRGBAToDepth(const in vec4 v){ return dot(v, vec4(255./256./(256.*256.*256.), 255./256./(256.*256.), 255./256./256., 255./256.)); }
   ${sunFilter}
   float sunAt(vec3 p) {
@@ -134,12 +182,11 @@ export const sunGLSL = `
     return mix(1., mix(b, a, inner), uSunShade);
   }`;
 
-export function createOcclusion(T, target, camera) {
-  target.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
+export function createOcclusion(T, camera) {
   const buffer = new T.WebGLRenderTarget(1, 1, {depthBuffer: false});
   const scene = new T.Scene(), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const uniforms = {
-    depth: {value: target.depthTexture}, inverse: {value: camera.projectionMatrixInverse}, project: {value: camera.projectionMatrix},
+    depth: {value: null}, inverse: {value: camera.projectionMatrixInverse}, project: {value: camera.projectionMatrix},
     size: {value: new T.Vector2()}, range: {value: new T.Vector2(camera.near, camera.far)}
   };
   scene.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
@@ -174,6 +221,48 @@ export function createOcclusion(T, target, camera) {
   return {
     texture: buffer.texture,
     resize(w, h) { buffer.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1)); uniforms.size.value.set(buffer.width, buffer.height); },
-    render(renderer) { renderer.setRenderTarget(buffer); renderer.render(scene, flat); }
+    render(renderer, target) { uniforms.depth.value = target.depthTexture; renderer.setRenderTarget(buffer); renderer.render(scene, flat); }
+  };
+}
+
+// Progressive bloom on an HDR image: six halvings, then tent-filtered sums.
+export function createBloom(T) {
+  const levels = Array.from({length: 6}, () => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, depthBuffer: false}));
+  const scene = new T.Scene(), flat = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+  scene.add(quad); quad.frustumCulled = false;
+  const pass = (body, extra = {}) => new T.ShaderMaterial({
+    uniforms: {img: {value: null}, px: {value: new T.Vector2()}, knee: {value: 1}}, depthTest: false, depthWrite: false, ...extra,
+    vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `varying vec2 v; uniform sampler2D img; uniform vec2 px; uniform float knee; void main(){ ${body} }`
+  });
+  const tap = (x, y) => `texture2D(img, v + px * vec2(${x.toFixed(1)}, ${y.toFixed(1)}))`;
+  const bright = pass(`
+    vec3 sum = vec3(0.); float total = 0.;
+    for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+      vec4 t = texture2D(img, v + px * (vec2(float(x), float(y)) * 2. - 1.));
+      float m = max(t.r, max(t.g, t.b)); if (!(m < 6e4)) continue; float w = t.a / (1. + m);
+      sum += min(t.rgb, vec3(9.)) * smoothstep(knee * .8, knee * 1.5, m) * w; total += w;
+    }
+    gl_FragColor = vec4(sum / max(total, .001), 1.);`);
+  const down = pass(`vec4 c = ${tap(0, 0)} * .125 + (${tap(-1, -1)} + ${tap(1, -1)} + ${tap(-1, 1)} + ${tap(1, 1)}) * .125
+    + (${tap(-2, 0)} + ${tap(2, 0)} + ${tap(0, -2)} + ${tap(0, 2)}) * .0625 + (${tap(-2, -2)} + ${tap(2, -2)} + ${tap(-2, 2)} + ${tap(2, 2)}) * .03125; gl_FragColor = vec4(c.rgb, 1.);`);
+  const up = pass(`vec4 c = ${tap(0, 0)} * .25 + (${tap(-1, 0)} + ${tap(1, 0)} + ${tap(0, -1)} + ${tap(0, 1)}) * .125
+    + (${tap(-1, -1)} + ${tap(1, -1)} + ${tap(-1, 1)} + ${tap(1, 1)}) * .0625; gl_FragColor = vec4(c.rgb, 1.);`, {blending: T.AdditiveBlending, transparent: true});
+  return {
+    texture: levels[0].texture,
+    resize(w, h) { for (const l of levels) { w = Math.max(2, w >> 1); h = Math.max(2, h >> 1); l.setSize(w, h); } },
+    render(renderer, source, night) {
+      const draw = (material, from, to) => {
+        quad.material = material; material.uniforms.img.value = from.texture; material.uniforms.px.value.set(1 / from.width, 1 / from.height);
+        renderer.setRenderTarget(to); renderer.render(scene, flat);
+      };
+      const auto = renderer.autoClear;
+      bright.uniforms.knee.value = night ? .72 : 1.35;
+      draw(bright, source, levels[0]);
+      for (let k = 1; k < levels.length; k++) draw(down, levels[k - 1], levels[k]);
+      renderer.autoClear = false;
+      for (let k = levels.length - 1; k > 0; k--) draw(up, levels[k], levels[k - 1]);
+      renderer.autoClear = auto;
+    }
   };
 }

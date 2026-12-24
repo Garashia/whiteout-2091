@@ -209,7 +209,7 @@ def export(name, blend=None, attributes=True):
                    export_materials='EXPORT', export_animations=False)
     props = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
     if attributes and 'export_vertex_color' in props:
-        options.update(export_vertex_color='ACTIVE', export_all_vertex_colors=True)
+        options.update(export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
     bpy.ops.export_scene.gltf(**{k: v for k, v in options.items() if k in props})
     if blend:
         Path(blend).parent.mkdir(parents=True, exist_ok=True)

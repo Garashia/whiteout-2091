@@ -1,6 +1,7 @@
 // Relief geometry for the procedural blocks: roofscapes, balconies, fins,
 // canopies, signs, parked cars and corner gardens. The caller owns the batches.
 import {loadParts} from './models.js';
+import {reflectSky} from './surfaces.js';
 import {STYLE} from './map.js';
 import {PATTERN as P, gridOf, skinOf, seedOf} from './facade.js';
 
@@ -376,7 +377,7 @@ export function createCars(T, scene, dressMaterial, capacity = 900) {
   geometry.setAttribute('normal', new T.Float32BufferAttribute(normal, 3));
   geometry.setAttribute('color', new T.Float32BufferAttribute(color, 3));
   geometry.setIndex(index);
-  const material = dressMaterial(new T.MeshLambertMaterial({vertexColors: true}));
+  const material = dressMaterial(reflectSky(new T.MeshStandardMaterial({vertexColors: true, roughness: .24, metalness: .12}), 1.1));
   // Street-side cars use the Blender bodies. Beyond that a simple shape is enough.
   const kinds = ['taxi', 'kei', 'suv', 'van'];
   const meshes = [...kinds, 'far'].map(name => {

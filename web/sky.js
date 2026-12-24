@@ -1,6 +1,7 @@
 // Sky dome and the western mountains. The dome meets the fog colour at the
 // horizon, so distant blocks dissolve into it instead of ending on a flat blue.
 import {loadParts} from './models.js';
+import {setEnvironment} from './surfaces.js';
 
 const noise = `
   float skyHash(vec2 p){ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
@@ -11,13 +12,13 @@ const noise = `
 export function createSky(T, scene) {
   const uniforms = {
     uNight: {value: 1}, uTime: {value: 0}, uSeason: {value: 0}, uFog: {value: new T.Color()},
-    uSun: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: new T.Color()}, uRelief: {value: null}
+    uSun: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: new T.Color()}, uGround: {value: new T.Color()}, uRelief: {value: null}
   };
   const dome = new T.Mesh(new T.SphereGeometry(1, 40, 24), new T.ShaderMaterial({
     uniforms, side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.); gl_Position.z=gl_Position.w*.99999; }',
     fragmentShader: `
-      varying vec3 d; uniform float uNight,uTime,uSeason; uniform vec3 uFog,uSun,uSunCol;
+      varying vec3 d; uniform float uNight,uTime,uSeason; uniform vec3 uFog,uSun,uSunCol,uGround;
       ${noise}
       void main(){
         vec3 v=normalize(d); float up=max(v.y,0.),toSun=max(dot(v,uSun),0.);
@@ -51,11 +52,16 @@ export function createSky(T, scene) {
           float a=max(n*.86,cirrus)*smoothstep(.015,.17,up);
           col=mix(col,mix(cloudDay,cloudNight,uNight),a*mix(1.,.72,uNight));
         }
+        col=mix(col,uGround,smoothstep(-.02,-.12,v.y));
         gl_FragColor=vec4(col,1.);
       }`
   }));
   dome.renderOrder = -20; dome.frustumCulled = false; dome.userData.noShadow = true; dome.name = 'Sky';
   scene.add(dome);
+
+  let filter, baked;
+  const studio = new T.Scene(), lamp = new T.Mesh(dome.geometry, dome.material);
+  studio.add(lamp); lamp.frustumCulled = false; lamp.scale.setScalar(10);
 
   const range = new T.Group(); range.name = 'Western mountains'; scene.add(range);
   const material = new T.ShaderMaterial({
@@ -93,7 +99,8 @@ export function createSky(T, scene) {
         c+=run*uNight*vec3(.62,.58,.46)*(uSeason<.5?1.:.18)*(.55+.45*smoothstep(.2,.9,sin(u.y*560.)));
         // Aerial perspective: haze pools in the valleys and by the plain.
         float haze=mix(.30,.40,uNight)+.42*exp(-max(q.y,0.)/95.);
-        gl_FragColor=vec4(mix(c,uFog,clamp(haze,0.,.96)),1.);
+        vec3 air=uFog+uNight*mix(vec3(.030,.085,.12),vec3(.14,.035,.085),smoothstep(-.7,.7,normalize(w-cameraPosition).z))*.55;
+        gl_FragColor=vec4(mix(c,air,clamp(haze,0.,.96)),1.);
       }`
   });
   const beacons = new T.Group(); range.add(beacons);
@@ -109,7 +116,14 @@ export function createSky(T, scene) {
     }
   }).catch(e => console.warn('Using the plain horizon', e));
   return {
+    // Filtered copy of the dome for physically based reflections.
+    bake(renderer) {
+      filter ??= new T.PMREMGenerator(renderer);
+      const next = filter.fromScene(studio, 0, .1, 100);
+      setEnvironment(next.texture); baked?.dispose(); baked = next;
+    },
     set(tm, seasonIndex, night, fog) {
+      uniforms.uGround.value.setHex(night ? (seasonIndex ? 0x10141f : 0x33415f) : seasonIndex ? 0x6b6c68 : 0xc3ccd6);
       uniforms.uNight.value = Number(night); uniforms.uSeason.value = seasonIndex;
       uniforms.uFog.value.setHex(fog); uniforms.uSun.value.fromArray(tm.sunDir).normalize(); uniforms.uSunCol.value.setHex(tm.sunColor);
     },
