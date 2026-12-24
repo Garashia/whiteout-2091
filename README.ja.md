@@ -2,9 +2,9 @@
 
 [3D版で遊ぶ](https://garashia.github.io/whiteout-2091/) · [クラシック2D版](https://garashia.github.io/whiteout-2091/classic.html) · [Blender制作データ](art/README.ja.md) · [English](README.md)
 
-![架空の札幌の駅前広場](docs/screenshots/terminal.jpg)
+![ネオ札幌超電導駅の南口広場](docs/screenshots/terminal.jpg)
 
-2091年の架空の札幌を歩くゲームです。冬の並木道を抜けて駅へ向かい、歩道の階段から地下歩行空間「チ・カ・ホ」へ。地上に戻ったら、大通公園を見渡せる展望デッキに上がってみてください。ミッションや制限時間はありません。
+2091年の架空の街「ネオ札幌」を歩くゲームです。冬の並木道を抜けて駅へ向かい、歩道の階段から地下歩行空間「チ・カ・ホ」へ。地上に戻ったら、テレビ塔のエレベーターで大通公園を見渡せる展望デッキに上がってみてください。ミッションや制限時間はありません。
 
 ## VRoid アバター
 
@@ -18,13 +18,25 @@
 
 駅前広場から三人称で始まります。自販機のラベルや店先の電飾看板をじっくり見るなら、一人称に切り替えてみてください。
 
-**都市図**には屋外の名所11地点と、駅・地下街・市電などの15地点があります。主な9地点には上部のボタンから直接移動できます。
+**都市図**には屋外の名所11地点と、駅・地下街・市電などの15地点があります。ドラッグで移動、ホイールかピンチで拡大し、地下から4階までの階を切り替えられます。拡大すると駅の間取りや店名が読めます。ピンか右の一覧を押すと移動します。
+
+![階を切り替えられる都市図](docs/screenshots/atlas.jpg)
 
 ### 都心の5か所を歩く
 
-[大通公園](https://garashia.github.io/whiteout-2091/?spot=odori)では西2丁目から西へ池や花壇をたどれます。東のテレビ塔ではリフトで展望回廊へ。[狸小路](https://garashia.github.io/whiteout-2091/?spot=tanuki)から駅前通を南へ歩くと[すすきの交差点](https://garashia.github.io/whiteout-2091/?spot=susukino)です。南西角の外階段から3階広場へ上がれます。[赤れんが庁舎](https://garashia.github.io/whiteout-2091/?spot=akarenga)と[時計台](https://garashia.github.io/whiteout-2091/?spot=clock)は正面から入り、2階まで歩けます。
+[大通公園](https://garashia.github.io/whiteout-2091/?spot=odori)では西2丁目から西へ池や花壇をたどれます。東のテレビ塔ではエレベーターで展望回廊へ。[狸小路](https://garashia.github.io/whiteout-2091/?spot=tanuki)から駅前通を南へ歩くと[すすきの交差点](https://garashia.github.io/whiteout-2091/?spot=susukino)です。南西角の外階段から3階広場へ上がれます。[赤れんが庁舎](https://garashia.github.io/whiteout-2091/?spot=akarenga)と[時計台](https://garashia.github.io/whiteout-2091/?spot=clock)は正面から入り、2階まで歩けます。
 
 **課題**で散策中のコメントを切り替えます。吹き出しを押すと全文が開き、もう一度押すと閉じます。**デバッグ**で課題を編集・保存し、**地図で読む**で選択したコメントを散策画面に表示できます。[時計台で課題を表示](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [資料、実装範囲と歩行テスト](docs/neo-sapporo.md)
+
+### 煉瓦と石と、2091年の灯り
+
+[開拓赤煉瓦・量子ビヤホール](https://garashia.github.io/whiteout-2091/?spot=brewery_hall)は西の大扉から入れます。木の小屋組の下に、超電導の冷却環を巻いた銅の仕込み釜が3基並びます。すすきのの南西にある豊平大正公会堂・電脳交響ホールは、北の玄関から客席を抜けて舞台へ上がれます。植物園の電脳バイオ大温室は東西の扉を通り抜けられます。北大総合博物館、大通西の資料館、第二貯蔵庫群は外観だけです。
+
+どの建物も昼は煉瓦と石、夜は軒やアーチに沿ったネオンが灯ります。
+
+![夜の量子ビヤホール](docs/screenshots/brewery.jpg)
+
+![量子ビヤホールの館内](docs/screenshots/beerhall.jpg)
 
 ### 地下街から列車まで
 
@@ -32,17 +44,25 @@
 
 ![北一条地下街の東通り](docs/screenshots/arcade.jpg)
 
-中央の通路を北へ進み、突き当たりの右にある[駅直結階段](https://garashia.github.io/whiteout-2091/?spot=station_link)を上がると1階です。[中央改札](https://garashia.github.io/whiteout-2091/?spot=station_gates)の左手に券売機、右手に[有人窓口と案内所](docs/screenshots/tickets.jpg)があります。発車標の下を通って左折し、西階段から2階へ。右手の最初の階段が[1・2番線](https://garashia.github.io/whiteout-2091/?spot=station_platform)、次が[3・4番線](https://garashia.github.io/whiteout-2091/?spot=station_platform_b)です。
+中央の通路を北へ進み、突き当たりの右にある[駅直結階段](https://garashia.github.io/whiteout-2091/?spot=station_link)を上がると1階です。[中央改札](https://garashia.github.io/whiteout-2091/?spot=station_gates)の左手に券売機、右手に[有人窓口と案内所](docs/screenshots/tickets.jpg)があります。改札を抜けたら、東西どちらかのエスカレーターか階段で2階へ。2階からは、手前が[1・2番線](https://garashia.github.io/whiteout-2091/?spot=station_platform)、奥が[3・4番線](https://garashia.github.io/whiteout-2091/?spot=station_platform_b)です。各ホームへはエレベーターでも上がれます。扉の前で待ち、籠に乗ったら行き先の階を選んでください。
 
 ![1階の発車標と中央改札](docs/screenshots/gates.jpg)
 
 3階には長さ236mの島式ホームが2面あります。停車中にホームドアと車両の扉が開いたら、そのまま乗り込めます。車内では一人称に切り替わります。開いた扉から降りるか、**ホームへ戻る**を押すと降車します。改札は自由に通過できます。券売機での購入や窓口の手続きはありません。
 
+駅の東隣はネオ札幌駅ビルです。1〜4階に79店が並び、エスカレーターとエレベーターでつながっています。38階の展望室へは直通エレベーターで上がれます。3階は駅の2階と連絡橋で結ばれています。買い物はできません。
+
+![ネオ札幌駅ビルの館内](docs/screenshots/mall.jpg)
+
+4本の線路は1本ずつ独立した高架で街を横切り、創成川をアーチ橋で渡って、東西の端の車両基地へ入ります。
+
+![夏の高架](docs/screenshots/viaduct.jpg)
+
 [南口広場](https://garashia.github.io/whiteout-2091/?spot=station_south) · [地下連絡口の写真](docs/screenshots/link.jpg) · [3階ホームの写真](docs/screenshots/platform.jpg)
 
 ### 市電環状線
 
-[駅前通北](https://garashia.github.io/whiteout-2091/?spot=tram_station)から[狸小路](https://garashia.github.io/whiteout-2091/?spot=tanuki)方面へ走る市電を見られます。架空の複線環状線を3編成が内回り・外回りで走り、全10電停で各6秒停車します。ピンクの線が経路、動く点が車両です。車体と接触すると押し出されます。[窓越しの客室](docs/screenshots/cabin.jpg)には見る角度とともに奥行きが変わるインテリアマッピングを使っています。市電への乗車と信号連動は未実装です。
+[駅前通北](https://garashia.github.io/whiteout-2091/?spot=tram_station)から[狸小路](https://garashia.github.io/whiteout-2091/?spot=tanuki)方面へ走る市電を見られます。架空の複線環状線を3編成が内回り・外回りで走り、全10電停で各6秒停車します。都市図では緑の線が経路、動く点が車両です。車体と接触すると押し出されます。[窓越しの客室](docs/screenshots/cabin.jpg)には見る角度とともに奥行きが変わるインテリアマッピングを使っています。市電への乗車と信号連動は未実装です。
 
 ![ガラスの風よけと電停に停車中の市電](docs/screenshots/tram.jpg)
 
@@ -58,7 +78,7 @@
 | ジャンプ | スペース | キーボードのみ |
 | 視点切替 | 「三人称」「一人称」をクリック | 同じボタンをタップ |
 | 都市図・移動先の選択 | M | 都市図またはレーダー |
-| リフト・ホームに戻る | E | その場で表示されるボタン |
+| エレベーター・ホームに戻る | E | その場で表示されるボタン |
 | 朝と夜の切替・季節変更 | T・G | 時刻・季節ボタン |
 | 駅と列車の編集 | N | 駅・列車編集 |
 | 3D上の課題コメント | I | 課題 |
@@ -70,7 +90,7 @@
 
 ## 手元で遊ぶ
 
-リポジトリ直下で `python3 -m http.server 8080` を実行し、[localhost:8080](http://localhost:8080/) を開きます。3D版はWebGLを使い、Three.js 0.160.0 と glTF ローダーを jsDelivr から読み込みます。駅正面や天窓、店舗、街路設備、路面電車には[Blenderで制作したモデル](art/README.ja.md)を使っています。モデルの読み込みに失敗した箇所は、簡易形状になるか、一部の装飾が省略されます。3D版を起動できない場合は、過去のゲーム画面7枚のプレビューと2D版へのリンクを表示します。
+リポジトリ直下で `python3 -m http.server 8080` を実行し、[localhost:8080](http://localhost:8080/) を開きます。3D版はWebGLを使い、Three.js 0.160.0 と glTF ローダーを jsDelivr から読み込みます。駅正面、街路設備、路面電車、樹木、什器、歴史的建造物、高架には[Blenderで制作したモデル](art/README.ja.md)を使い、近づいたときに読み込みます。モデルの読み込みに失敗した箇所は、簡易形状になるか、一部の装飾が省略されます。3D版を起動できない場合は、過去のゲーム画面7枚のプレビューと2D版へのリンクを表示します。
 
 [クラシック2D版](classic.html)は上から街を眺めるCanvasゲームです。HTMLファイルを保存すればオフラインで遊べます。描画と操作は2D版専用です。
 

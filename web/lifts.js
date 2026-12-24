@@ -7,7 +7,7 @@ import {clamp} from './engine.js';
 export const CAB = Object.freeze({w: 2.8, d: 2.6, h: 2.45, door: 1.6, sill: 1.56});
 
 // `turn` is the direction of the door: 0 opens south, PI/2 east.
-const lift = (id, name, x, z, turn, stops, {speed = 2.5, accel = 1.1, accent = 0xffc36a, area = '札幌中央超電導駅'} = {}) => Object.freeze({
+const lift = (id, name, x, z, turn, stops, {speed = 2.5, accel = 1.1, accent = 0xffc36a, area = 'ネオ札幌超電導駅'} = {}) => Object.freeze({
   id, name, x, z, turn, speed, accel, accent, area, r: 1.9, c: Math.cos(turn), s: Math.sin(turn),
   stops: Object.freeze(stops.map(([y, tag, label]) => Object.freeze({y, tag, label}))), yBottom: stops[0][0], yTop: stops.at(-1)[0]
 });

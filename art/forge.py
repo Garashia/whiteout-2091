@@ -51,6 +51,7 @@ class Forge:
         self.groups = {}
         self.group = 'shell'
         self.frame = Matrix()
+        self.canopy = None  # centre that leaf cards face away from, so a plant is lit as one body
 
     def _add(self, bm, tint, kind, matrix=None, shade=None):
         bm.transform(self.frame @ (matrix or Matrix()))
@@ -268,11 +269,14 @@ class Forge:
                         e.smooth = False
             bm.to_mesh(mesh)
             bm.free()
+            if self.canopy and kind.endswith(('leaf', 'leafcard')):
+                centre = Vector(self.canopy)
+                mesh.normals_split_custom_set([((mesh.vertices[l.vertex_index].co - centre).normalized() + Vector((0, 0, .8))).normalized() for l in mesh.loops])
             mesh.materials.append(material(kind))
             obj = bpy.data.objects.new(mesh.name, mesh)
             obj.location = at
             bpy.context.collection.objects.link(obj)
-            if soft and kind != 'leafcard':
+            if soft and not kind.endswith('leafcard'):
                 w = obj.modifiers.new('Rounded edges', 'WEIGHTED_NORMAL')
                 w.keep_sharp, w.weight = True, 90
             made.append(obj)

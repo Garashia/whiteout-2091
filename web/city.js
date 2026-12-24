@@ -240,7 +240,7 @@ export function start() {
         c.fillRect(0, 885, 512, 8);
         c.font = '900 40px sans-serif';
         c.textAlign = 'center';
-        c.fillText('札幌中央超電導駅 • MAGLEV', 256, 945);
+        c.fillText('ネオ札幌超電導駅 • MAGLEV', 256, 945);
         c.shadowBlur = 0;
       } else {
         const accent = i === 0 ? '#24f2ff' : '#ff2e88';
@@ -1577,10 +1577,10 @@ export function start() {
       camera.lookAt(state.x,state.y+h,state.z);
     }
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
-    drawLandmarks(state,simTime,timeIdx,seasonIdx,light);
+    camera.updateMatrixWorld();
+    drawLandmarks(state,simTime,timeIdx,seasonIdx,light,camera);
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
-    camera.updateMatrixWorld();
     sky.update(camera, state, simTime, isUnderground);
     lawn(seasonIdx, simTime, !light && !isUnderground && camera.position.y < 30);
     sunlight.update(state, isUnderground || !!locZone?.isIndoors && !locZone.glazed && state.y < 90, light, now / 1000, timeIdx === 0);

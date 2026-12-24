@@ -7,6 +7,7 @@ import {buildPit} from './pit.js';
 import {buildMall} from './mall.js';
 import {buildStationHall} from './station-hall.js';
 import {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} from './heritage.js';
+import {buildViaduct} from './viaduct.js';
 
 // Min/max east and south in game metres, then the distance to retain the
 // silhouette. The observation tower remains visible down the length of Odori.
@@ -20,6 +21,7 @@ const places = [
   ['Sosei river, centre',plan=>buildCanal(plan,-3,6),240,360,-360,840,560],
   ['Sosei river, south',plan=>buildCanal(plan,7,24),240,360,840,3000,500],
   ['Quantum pit',buildPit,120,240,-600,-480,800],
+  ['Viaduct',buildViaduct,-1920,1920,-794,-730,1300],
   ['Station building',buildMall,118,224,-704,-616,2600],
   ['Station hall',buildStationHall,-120,120,-806,-616,620],
   ['University museum',buildMuseum,-690,-630,-1056,-984,780],
@@ -32,6 +34,14 @@ const places = [
 
 export function registerLandmarks(plan) {
   for (const [,build] of places) build({...plan,T:null,group:null});
+}
+
+// Where the camera stands, its heading on the ground and half its width of view.
+// Null while it looks steeply up or down, when everything around may be in sight.
+function look({position,matrixWorld:{elements:m},fov,aspect}) {
+  const flat=Math.hypot(m[8],m[10]);
+  return flat<.6 ? null : {x:position.x,z:position.z,yaw:Math.atan2(-m[8],-m[10]),
+    half:Math.atan(Math.tan(fov*Math.PI/360)*aspect/flat)};
 }
 
 export function createLandmarks(T,scene,snow) {
@@ -59,9 +69,9 @@ export function createLandmarks(T,scene,snow) {
     };
     return draw;
   });
-  const update=(player,time,timeIndex,seasonIndex,light)=>{
+  const update=(player,time,timeIndex,seasonIndex,light,camera)=>{
     const {x,y,z}=player;
-    const frame={x,y,z,time,night:timeIndex===0,winter:seasonIndex===0,season:(seasonIndex+3)%4,light};
+    const frame={x,y,z,time,night:timeIndex===0,winter:seasonIndex===0,season:(seasonIndex+3)%4,light,view:camera && look(camera)};
     for(const draw of layers)draw(frame);
   };
   update.reset=()=>{for(const draw of layers)draw.reset();};

@@ -326,7 +326,7 @@ export class DebugInspector {
       const c=Math.cos(angle),s=Math.sin(angle);
       this._register({
         id:'station.forecourt.'+kind+'.'+index, title:(x<0?'西広場・':'東広場・')+title,
-        area:'札幌中央超電導駅', category:'facility', priority:2,
+        area:'ネオ札幌超電導駅', category:'facility', priority:2,
         x:x+s*offset, y:h*.5, z:z+c*offset,
         w:Math.abs(c)*width+Math.abs(s)*depth, h, d:Math.abs(c)*depth+Math.abs(s)*width,
         intent,issue
@@ -376,7 +376,7 @@ export class DebugInspector {
       this._register({
         id: `transit.train.${ti}`,
         title: `ネオ札幌駅 ${ti + 1}番線 超電導リニア実寸編成（1両24.5m×幅3.38m×高3.75m）`,
-        area: '札幌中央超電導駅',
+        area: 'ネオ札幌超電導駅',
         category: 'transit',
         priority: 3,
         dynamicKind: 'train',
@@ -726,7 +726,7 @@ export class DebugInspector {
     const tx = item.x + (dirX / len) * dist;
     const tz = item.z + (dirZ / len) * dist;
     const baseY = item.y - item.h * 0.5;
-    const ty = baseY < -2.0 ? -6.0 : baseY > 8.0 && item.area === '札幌中央超電導駅' && baseY < 22 ? baseY : 0;
+    const ty = baseY < -2.0 ? -6.0 : baseY > 8.0 && item.area === 'ネオ札幌超電導駅' && baseY < 22 ? baseY : 0;
     const yaw = Math.atan2(tx - item.x, tz - item.z);
     const pitch = clamp((item.y - (ty + 1.7)) / Math.max(16, dist * 1.35), -0.35, 0.48);
     this.onTeleport({x: clamp(tx, -2700, 2700), y: ty, z: clamp(tz, -2700, 2700), yaw, pitch});

@@ -20,11 +20,12 @@ made = []
 class prop:
     """`with prop('name') as f:` collects one article."""
 
-    def __init__(self, name, crease=50):
-        self.name, self.crease = name, crease
+    def __init__(self, name, crease=50, group='shell', canopy=None):
+        self.name, self.crease, self.group, self.canopy = name, crease, group, canopy
 
     def __enter__(self):
         self.f = Forge()
+        self.f.group, self.f.canopy = self.group, self.canopy
         return self.f
 
     def __exit__(self, *error):
@@ -737,13 +738,83 @@ with prop('lift_cab') as f:                           # inside 2.8 x 2.6 x 2.45,
                 f.lathe(c[0], c[1], .0005, [(.034, 0), (.034, .003), (.030, .003)], 0xffc36a, 'glow', 20)
         f.frame = Matrix()
 
+# -- Riverside garden. `summer` parts are put away in winter, `winter` parts in the other seasons.
+ELM, YEW = (.002, .502, .498, .998), (.002, .002, .498, .498)
+def tuft(f, c, a, tilt, s, uv, tint):
+    r = Vector((cos(a), sin(a), 0)) * s / 2
+    u = Vector((-sin(a) * sin(tilt), cos(a) * sin(tilt), cos(tilt))) * s
+    c = Vector(c)
+    f.card([c - r - u * .35, c + r - u * .35, c + r + u * .65, c - r + u * .65], uv, tint, 'green-leafcard')
+
+with prop('lavender', group='summer', canopy=(0, 0, -.5)) as f:  # 1.9 m of planting, knee high
+    # Narrow leaves one by one, then flower spikes. Stems and the finer leaves are only drawn nearby.
+    for k in range(270):
+        f.group = 'summer' if k < 100 else 'summernear'
+        a, r = rng.uniform(0, 2 * pi), 1.02 * rng.random() ** .5
+        w, h = (.026, rng.uniform(.26, .40)) if k < 100 else (.010, rng.uniform(.22, .44))
+        t, lean = rng.uniform(0, 2 * pi), rng.uniform(.06, .22)
+        o = Vector((r * cos(a), r * sin(a), 0))
+        side, out = Vector((-sin(t), cos(t), 0)) * w, Vector((cos(t), sin(t), 0)) * lean
+        f.poly([o - side * .6, o + side * .6, o + out * .4 + side + Vector((0, 0, h * .6)), o + out + Vector((0, 0, h)), o + out * .4 - side + Vector((0, 0, h * .6))],
+               rng.choice([0x8fa676, 0x6f8c5e, 0xa9bb8c, 0x7d9a70]), 'leaf', double=True)
+    for k in range(46):
+        a, r = rng.uniform(0, 2 * pi), 1.0 * rng.random() ** .5
+        x, y, h = r * cos(a), r * sin(a), rng.uniform(.42, .64)
+        lean = .12 * r + rng.uniform(-.03, .05)
+        top = Vector((x + lean * cos(a), y + lean * sin(a), h))
+        f.group = 'summernear'
+        f.beam((x, y, .1), top, .003, 0x7d9a66, 'body', 3)
+        for q in range(9):
+            b, e = q * 2.4, -.035 + q * .017
+            f.lathe(top.x + .010 * cos(b), top.y + .010 * sin(b), top.z + e, [(0, -.008), (.011, .001), (0, .012)], rng.choice([0x7a59c4, 0x9274d8, 0x6446ac]), 'cloth', 4)
+        f.group = 'summer'
+        f.lathe(*top, [(0, -.045), (.013, -.01), (.012, .06), (0, .115)], rng.choice([0x6a4bb4, 0x7c5cc8, 0x5a3fa0]), 'cloth', 4)
+
+with prop('roses', group='summer', canopy=(0, 0, -.1)) as f:                     # low shrub roses, 1.8 m across
+    for k in range(210):
+        a, r = rng.uniform(0, 2 * pi), .98 * rng.random() ** .5
+        z = rng.uniform(.12, .56 - .22 * r)
+        tuft(f, (r * cos(a), r * sin(a), z), rng.uniform(0, pi), rng.uniform(-.6, .9), rng.uniform(.17, .27), ELM, rng.choice([0x7cc060, 0x5f9f52, 0x9ad068, 0x4f8c48]))
+    for k in range(24):
+        a, r = rng.uniform(0, 2 * pi), .78 * rng.random() ** .5
+        c = (r * cos(a) * 1.02, r * sin(a) * 1.02, .70 - .26 * r + rng.uniform(-.05, .05))
+        tint = rng.choice([0xb02a4a, 0xc24468, 0x9c2038])
+        f.lathe(*c, [(0, -.028), (.046, -.008), (.050, .018), (.032, .012), (.024, .030), (0, .022)], tint, 'cloth', 6, turn=a)
+
+with prop('hedge', canopy=(0, 0, .3)) as f:                               # 2 m of clipped Japanese yew, 1.1 m high
+    f.box(0, 0, 0, 2.0, .80, .98, 0x2c3f22, 'body')
+    for k in range(520):
+        side = rng.choice([-1, 1, -1, 1, 0])
+        x = rng.uniform(-1, 1)
+        if side:
+            c, a, tilt = (x, side * rng.uniform(.44, .50), rng.uniform(.04, 1.0)), rng.uniform(-.35, .35), -side * rng.uniform(.15, .75)
+        else:
+            c, a, tilt = (x, rng.uniform(-.48, .48), rng.uniform(.98, 1.05)), rng.uniform(0, pi), rng.uniform(.75, 1.35) * rng.choice([-1, 1])
+        tuft(f, c, a, tilt, rng.uniform(.13, .21), YEW, rng.choice([0x7fb064, 0x5c8c4e, 0x9cc474, 0x6d9f5c]))
+with prop('hedge_snow', group='winter') as f:
+    hump = lambda u, v: .10 + .09 * sin(pi * v) ** .6 + .02 * sin(u * 4 * pi + 1.3) + .015 * sin(u * 6 * pi + v * 5)
+    f.sheet(lambda u, v: ((u - .5) * 2.0, (v - .5) * 1.12, .97 + hump(u, v) * min(1, 9 * v * (1 - v) + .1)), 24, 10, .03, 0xe9f1f7, 'snow')
+
 names = [n for n, _ in made]
 assert len(names) == len(set(names))
-# Lay the document out on a floor for editing; the game reads each mesh about its own origin.
+# Lighter copies for the middle distance (`shell1`) and the far end of a hall (`shell2`).
+for o in list(bpy.data.objects):
+    name, group, kind = o.name.split('.')
+    tris = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    if tris < 200 or group not in ('shell', 'detail') or kind.endswith('leafcard') or name.startswith('lift'):
+        continue
+    for level, ratio in ((1, .26), (2, .06)):
+        if group == 'detail' and level == 2:
+            continue
+        copy = bpy.data.objects.new(f'{name}.{group}{level}.{kind}', o.data.copy())
+        copy.data.name = copy.name
+        bpy.context.collection.objects.link(copy)
+        copy.modifiers.new('Fewer faces', 'DECIMATE').ratio = max(ratio, 40 / tris)
 export('fittings', None)
+# Lay the document out on a floor for editing; the game reads each mesh about its own origin.
 for k, (name, tris) in enumerate(sorted(made, key=lambda m: -m[1])):
     print(f'  {name:14}{tris:7}')
 for o in bpy.data.objects:
-    k = names.index(o.name.split('.')[0])
-    o.location = ((k % 8) * 3.6, -(k // 8) * 3.2, 0)
+    k, level = names.index(o.name.split('.')[0]), o.name.split('.')[1][-1]
+    o.location = ((k % 8) * 3.6 + (int(level) * 32 if level in '12' else 0), -(k // 8) * 3.2, 0)
 bpy.ops.wm.save_as_mainfile(filepath=str(root / 'art/editable/fittings.blend'), compress=True)

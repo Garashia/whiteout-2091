@@ -10,7 +10,7 @@ import {way, windowWall, slidingEntrance} from './mall.js';
 import {loadStationConfig, MEZZANINE_Y as M, PLATFORM_Y as P3} from './station.js';
 
 const F = .08, HALF = Math.PI / 2, WHITE = 0xf0eee8, STONE = 0xdcd5c8, STEEL = 0xffffff, IRON = 0x33373a, OAK = 0xb58a5c;
-const AREA = '札幌中央超電導駅';
+const AREA = 'ネオ札幌超電導駅';
 
 // Six rental units beside the gates follow the editor's shop count.
 const FRONT = [
@@ -193,7 +193,7 @@ function transferFloor(kit) {
   rail(x0, z0 - .3, x0, z1); rail(x0, z1, x1 - .6, z1); rail(95.7, z0 + .02, 117, z0 + .02);
   put(117.0, y + 4.3, (z0 - 702) / 2, .2, 8.6, 14, STONE, 'in-stone');
   fareGates(kit, {along: 'x', at: 103, y: M, centres: [-712.2, -709.96, -707.72, -705.48, -703.24, -701], reach: [-715.9, -696.1], back: true});
-  hangBoard(kit, 103, y + 3.7, -706, 11, HALF, way('札幌駅 のりかえ口', 'Transfer Gates  ·  Tracks 1–4', '↑'), way('駅ビル 3F 連絡口', 'Station Building 3F', '↑', '#8a4a2c'));
+  hangBoard(kit, 103, y + 3.7, -706, 11, HALF, way('ネオ札幌駅 のりかえ口', 'Transfer Gates  ·  Tracks 1–4', '↑'), way('駅ビル 3F 連絡口', 'Station Building 3F', '↑', '#8a4a2c'));
   sign(118.42, y + 3.62, -698.8, 5.4, .62, -HALF, wordmark(loadStationConfig().mallName + '  3F', 'STATION BUILDING', 0x2b3034, 0xf7f2e6, 0), {bright: 1.4});
   kit.describe('station.link', '2F 連絡改札と駅ビル連絡デッキ', A, cx, y + 1.6, (z0 + z1) / 2, w, 3.4, 20,
     '乗換コンコースの南東から自由通路の上を渡り、連絡改札を通って駅ビル3Fの本と雑貨の階へ入る。', '改札は常に開いた表示のみで、切符の確認は行わない。');
@@ -225,7 +225,7 @@ function envelope(kit) {
   windowWall(kit, {along: 'x', at: -804.4, a0: -118, a1: 118, out: -1, height: H, openings: [[-14, 14], [100, 116]]});
   windowWall(kit, {along: 'z', at: -118.4, a0: -804, a1: -619, out: -1, height: H});
   windowWall(kit, {along: 'z', at: 118.2, a0: -804, a1: -703.2, out: 1, height: H});
-  slidingEntrance(kit, {z: -804.4, x: 0, width: 28, out: -1, sign: wordmark('札幌駅　北口', 'SAPPORO STATION  NORTH EXIT', 0x24282b, 0xf6f3ea, 0), inside: -1});
+  slidingEntrance(kit, {z: -804.4, x: 0, width: 28, out: -1, sign: wordmark('ネオ札幌駅　北口', 'NEO SAPPORO STATION  NORTH EXIT', 0x24282b, 0xf6f3ea, 0), inside: -1});
   slidingEntrance(kit, {z: -804.4, x: 108, width: 16, out: -1, sign: wordmark('自由通路', 'NORTH–SOUTH PASSAGE', 0x24282b, 0xf6f3ea, 0), inside: -1});
   // Low roof between the wall and the train shed, then plant and skylights.
   put(0, H - .1, -800.3, 236, .5, 8, 0x9a9890, 'panel');

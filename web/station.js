@@ -21,7 +21,7 @@ export const CAR_HEIGHT = 3.75;
 export const DEFAULT_STATION_CONFIG = Object.freeze({
   stationName: 'NEO SAPPORO CENTRAL',
   stationTitleJa: 'ネオ札幌超電導駅',
-  mallName: '札幌駅ビル',
+  mallName: 'ネオ札幌駅ビル',
   notice: '乗車位置はホームの号車表示をご確認ください。   Please stand behind the yellow line.',
   accent: '#3ef8ff',
   subAccent: '#ff3f96',
@@ -233,7 +233,7 @@ export function generateNeoStation(cfg, api) {
   const {addSlabWithHole, addRamp, box, texBox, dome, ring, label, note} = api;
   const accent = hexToNum(cfg.accent, 0x3ef8ff);
   const subAccent = hexToNum(cfg.subAccent, 0xff3f96);
-  const area = '札幌中央超電導駅';
+  const area = 'ネオ札幌超電導駅';
 
   // ---- A. 1F Grand Central Concourse (x ∈ [-118, +118], z ∈ [-804, -618], y = 0.08m, 9.0m ceiling) ----
   // Shops, gates, lifts and the outer walls are in station-hall.js.
@@ -433,6 +433,8 @@ export class StationSignBoards {
     if (y < 18 || ry!==0) {
       const reverse=mesh.clone();
       reverse.rotation.y+=Math.PI;
+      // Platform boards hang on a 16 cm steel frame; their other face sits beyond it.
+      if (ry!==0) reverse.position.x-=Math.sin(ry)*.2;
       this.group.add(reverse);
     }
     return {cv, ctx, tex};

@@ -18,13 +18,23 @@ Winter snow deepens over one minute. Look for drifts at the curb, wet wheel trac
 
 Start in third person outside the station. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.
 
-Open **都市図** for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. The top row offers nine shortcuts.
+Open **都市図** for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. Drag to pan, scroll or pinch to zoom, and switch floors from the basement to 4F. Close up it shows station floor plans and shop names. Choose a pin or an entry in the list to travel.
+
+![City map with floor plans](docs/screenshots/atlas.jpg)
 
 ### Walking the city centre
 
-Explore the fountains and rose garden in [Odori Park](https://garashia.github.io/whiteout-2091/?spot=odori), then ride the TV tower lift for a view along the park. Follow [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki) to the tram tracks and walk south to the stairs on the southwest corner of [Susukino](https://garashia.github.io/whiteout-2091/?spot=susukino). Both the [Red Brick Office](https://garashia.github.io/whiteout-2091/?spot=akarenga) and [Clock Tower](https://garashia.github.io/whiteout-2091/?spot=clock) have walkable stairs to the second floor.
+Explore the fountains and rose garden in [Odori Park](https://garashia.github.io/whiteout-2091/?spot=odori), then take the TV tower lift for a view along the park. Follow [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki) to the tram tracks and walk south to the stairs on the southwest corner of [Susukino](https://garashia.github.io/whiteout-2091/?spot=susukino). Both the [Red Brick Office](https://garashia.github.io/whiteout-2091/?spot=akarenga) and [Clock Tower](https://garashia.github.io/whiteout-2091/?spot=clock) have walkable stairs to the second floor.
 
 Use **課題** to show object comments while walking. Tap a bubble to expand it or tap again to collapse. Save changes in **デバッグ** and choose **地図で読む** to read the selected comment in the world. [Try the Clock Tower with comments](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [References, adaptations and route tests in Japanese](docs/neo-sapporo.md)
+
+### Brick, stone and the lights of 2091
+
+Neo Sapporo keeps its old buildings and lights them after dark. Enter the [quantum beer hall](https://garashia.github.io/whiteout-2091/?spot=brewery_hall) through the west doors to find three copper kettles wrapped in superconducting coolers. The Toyohira symphony hall, south-west of Susukino, opens from the north porch to the seats and the stage. The bio conservatory in the botanic garden has doors at both ends. The university museum, the Odori archive and the brewery stores are exteriors only.
+
+![The quantum beer hall at night](docs/screenshots/brewery.jpg)
+
+![Inside the quantum beer hall](docs/screenshots/beerhall.jpg)
 
 ### From the shops to the trains
 
@@ -32,17 +42,25 @@ Start on [Kita-1 East](https://garashia.github.io/whiteout-2091/?spot=arcade_eas
 
 ![East shopping street beneath the city](docs/screenshots/arcade.jpg)
 
-Follow the central walkway north. At the far end, the [stairs on the right](https://garashia.github.io/whiteout-2091/?spot=station_link) lead into the station. At the [central gates](https://garashia.github.io/whiteout-2091/?spot=station_gates), look left for ticket machines and right for the [staffed counters and information desk](docs/screenshots/tickets.jpg). Pass under the departure board, turn left and climb the west stairs to 2F. The first flight on the right serves [tracks 1 and 2](https://garashia.github.io/whiteout-2091/?spot=station_platform). The next serves [3 and 4](https://garashia.github.io/whiteout-2091/?spot=station_platform_b).
+Follow the central walkway north. At the far end, the [stairs on the right](https://garashia.github.io/whiteout-2091/?spot=station_link) lead into the station. At the [central gates](https://garashia.github.io/whiteout-2091/?spot=station_gates), look left for ticket machines and right for the [staffed counters and information desk](docs/screenshots/tickets.jpg). Past the gates, take the escalator or stairs on either side to 2F. The nearer platform serves [tracks 1 and 2](https://garashia.github.io/whiteout-2091/?spot=station_platform), the farther one [3 and 4](https://garashia.github.io/whiteout-2091/?spot=station_platform_b). Lifts also reach both platforms: wait at the doors, step in and choose a floor.
 
 ![Live departures and the central gates](docs/screenshots/gates.jpg)
 
 Two 236 m island platforms serve the four tracks on 3F. Walk through an open platform gate and the matching carriage door. The camera switches to first person on board. Walk out through an open door or use **ホームへ戻る** to return immediately. The entrance gates allow free passage. Counters and machines are scenery.
 
+The station building next door has 79 shops on four floors, joined by escalators and lifts. An express lift climbs to the 38F observatory, and a link deck connects 3F with the station. Nothing is for sale.
+
+![Inside the station building](docs/screenshots/mall.jpg)
+
+Each of the four tracks crosses the city on its own viaduct, passes over the Sosei canal on tied arches and ends in a depot at either edge of town.
+
+![The viaduct in summer](docs/screenshots/viaduct.jpg)
+
 [South plaza](https://garashia.github.io/whiteout-2091/?spot=station_south) · [Station link photo](docs/screenshots/link.jpg) · [Platform photo](docs/screenshots/platform.jpg)
 
 ### Streetcar loop
 
-Watch a departure from [Ekimae-dori Kita](https://garashia.github.io/whiteout-2091/?spot=tram_station) towards [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki). Three streetcars run in both directions around a fictional double-track loop, stopping for six seconds at each of ten stops. Look for the pink route and moving dots on the map. Car bodies push pedestrians clear. View-dependent [cabin interiors](docs/screenshots/cabin.jpg) are visible through the windows. Streetcar boarding and traffic signal control are not implemented.
+Watch a departure from [Ekimae-dori Kita](https://garashia.github.io/whiteout-2091/?spot=tram_station) towards [Tanukikoji](https://garashia.github.io/whiteout-2091/?spot=tanuki). Three streetcars run in both directions around a fictional double-track loop, stopping for six seconds at each of ten stops. Look for the green route and moving dots on the map. Car bodies push pedestrians clear. View-dependent [cabin interiors](docs/screenshots/cabin.jpg) are visible through the windows. Streetcar boarding and traffic signal control are not implemented.
 
 ![Streetcar beside a glass windbreak at the first stop](docs/screenshots/tram.jpg)
 

@@ -40,7 +40,7 @@ const STREETS = [
 const AREAS = [
   {text: '大通公園', x: -700, z: 60, color: 'wood', size: 13}, {text: '北海道大学', x: -1080, z: -900, size: 15}, {text: '北大植物園', x: -900, z: -330, size: 12},
   {text: 'すすきの', x: -240, z: 520, size: 14}, {text: '創成川公園', x: 300, z: 300, size: 11, up: true}, {text: '創成イースト', x: 800, z: -130, size: 13},
-  {text: '札幌駅', x: -330, z: -760, size: 14}, {text: '円山・藻岩山麓', x: -1430, z: 700, size: 12}, {text: '北口', x: -190, z: -900, size: 11}
+  {text: 'ネオ札幌駅', x: -330, z: -760, size: 14}, {text: '円山・藻岩山麓', x: -1430, z: 700, size: 12}, {text: '北口', x: -190, z: -900, size: 11}
 ];
 
 function strokeRect(g, x, y, w, h, fill, edge, line = 1) {

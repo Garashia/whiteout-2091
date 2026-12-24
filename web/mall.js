@@ -131,8 +131,8 @@ function publicFloor(kit, f, cfg) {
   };
   hang(-17.5, 6.6, 3.4, 0, 'エレベーター・お手洗い', 'Lifts / Toilets', '→'); hang(16.4, 6.6, 3.4, 0, 'エレベーター・お手洗い', 'Lifts / Toilets', '←');
   hang(0, 33, 3.4, 0, f ? '下りエスカレーター' : '南口・駅前広場', f ? 'Down' : 'South Exit', f ? '→' : '↓');
-  if (f === 0) { hang(-28, 0, 3.4, HALF, '札幌駅 改札口', 'Sapporo Station', '←'); hang(-54, -32, 3.4, HALF, '北口・自由通路', 'North Exit', '←'); }
-  if (f === 2) { hang(-57, -30, 3.4, 0, '札幌駅 2F 乗換コンコース', 'Station Transfer Level', '↑'); hang(-28, 0, 3.4, HALF, '駅連絡口', 'To Station', '←'); }
+  if (f === 0) { hang(-28, 0, 3.4, HALF, 'ネオ札幌駅 改札口', 'Neo Sapporo Station', '←'); hang(-54, -32, 3.4, HALF, '北口・自由通路', 'North Exit', '←'); }
+  if (f === 2) { hang(-57, -30, 3.4, 0, 'ネオ札幌駅 2F 乗換', 'Station Transfer Level', '↑'); hang(-28, 0, 3.4, HALF, '駅連絡口', 'To Station', '←'); }
 }
 
 function floorGuide(name, here) {
@@ -222,7 +222,7 @@ function shell(kit, cfg) {
   bay(W0, -13, 0); bay(13, W1, 0); bay(-13, 13, 4.0);
   for (const x of [W0, -46, -31, -13, 13, 28, W1]) { put(x, wallH / 2, z + .25, 1.0, wallH, .9, 0xd8cfbd, 'stone'); put(x, .5, z + .27, 1.1, 1, 1.0, 0x6d6a66, 'panel'); hit(x, wallH / 2, z + .2, 1, wallH, .9); }
   put((W0 + W1) / 2, wallH - .25, z + .25, W1 - W0 + 1.4, 1.2, 1.1, 0xcfc6b5, 'stone'); put((W0 + W1) / 2, wallH + .40, z + .25, W1 - W0 + 1.6, .08, 1.3, 0x8d9296, 'metal');
-  slidingEntrance(kit, {x: 0, z, width: 26, out: 1, sign: wordmark(cfg.mallName, 'SAPPORO STATION BUILDING', 0x2b3034, 0xf7f2e6, 0)});
+  slidingEntrance(kit, {x: 0, z, width: 26, out: 1, sign: wordmark(cfg.mallName, 'NEO SAPPORO STATION BUILDING', 0x2b3034, 0xf7f2e6, 0)});
   // Roof: gravel ballast, parapet, plant screened by louvres.
   put((W0 + W1) / 2, ROOF - .10, 0, W1 - W0 + .8, .5, S - N + .8, 0x9a9890, 'panel');
   for (const [x, zz, w, d] of [[-46, -20, 20, 26], [-46, 18, 18, 22], [35, -14, 9, 40]]) {
@@ -300,7 +300,7 @@ function skyFloor(kit) {
 }
 
 export function buildMall(plan) {
-  const kit = createKit(plan), cfg = loadStationConfig(), area = '札幌駅・駅ビル';
+  const kit = createKit(plan), cfg = loadStationConfig(), area = 'ネオ札幌駅・駅ビル';
   kit.place(OX, OZ, 'Station building', {near: 190, far: 900, low: -3, high: 30, rooms: 200}); shell(kit, cfg);
   FLOORS.forEach((y, f) => {
     kit.place(OX, OZ, `Station building ${f + 1}F`, {near: 120, far: 210, low: y - (f ? 9.6 : 3), high: y + 9.6, rooms: 150, inside: true});

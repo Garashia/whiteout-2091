@@ -11,6 +11,13 @@
 | [architecture.blend](editable/architecture.blend) | 駅正面、時計の針、天窓、チ・カ・ホの出入口6か所、店舗と袖看板、積雪、電飾付きの冬木 | [architecture.py](architecture.py)、[district_atlas.py](district_atlas.py)、[winter_tree.py](winter_tree.py) |
 | [street.blend](editable/street.blend) | 矢羽根付きの街灯、縦型信号機、自販機、バス停 | [street.py](street.py)、[street_texture.py](street_texture.py) |
 | [tram.blend](editable/tram.blend) | 連接式の路面電車、台車、運転席のガラス、行先表示、発光ライン | [tram.py](tram.py)、[tram_texture.py](tram_texture.py) |
+| [heritage/](editable/heritage/) | 北大総合博物館、旧控訴院、量子ビヤホールと煙突、第二貯蔵庫群、電脳交響ホール、バイオ大温室 | [heritage.py](heritage.py) |
+| [viaduct/](editable/viaduct/) | 4線高架の標準区間、創成川のアーチ橋、車両基地 | [viaduct.py](viaduct.py) |
+| [flora.blend](editable/flora.blend) | ハルニレ、イチョウ、エゾマツ。遠近3段階、2種ずつ | [flora.py](flora.py)、[foliage.py](foliage.py) |
+| [fittings.blend](editable/fittings.blend) | 駅ビルと駅の什器、商品、家具、植栽 | [fittings.py](fittings.py) |
+| [cars.blend](editable/cars.blend)・[mountains.blend](editable/mountains.blend) | 駐車車両、藻岩山から手稲山までの山並み | [cars.py](cars.py)、[mountains.py](mountains.py) |
+
+表の後半の5組はテクスチャを持ちません。heritage、viaduct、fittings はメッシュ名を `接頭辞.群.材質` とし、[kit.js](../web/kit.js) が材質名に合わせて [surfaces.py](surfaces.py) の壁材を割り当てます。群は `shell`（遠くまで描く外形）、`detail`（近くだけ）、`inside`（館内だけ）です。fittings では `shell1` と `shell2` が中距離と遠距離用の軽い形、`summer` と `winter` が季節ものです。`neon` は昼に消え、夜に光ります。形を作る道具は [forge.py](forge.py)、書き出したGLBの圧縮は [pack.py](pack.py) にあります。1組だけ作り直すときは `blender -b --factory-startup -P art/heritage.py` のように実行すると、`web/assets/` と `art/editable/` を直接更新します。
 
 街区はプログラムで生成し、Blender モデルを組み合わせています。[district.js](../web/district.js) がプレイヤーの近くに同じ形状を繰り返し配置し、照明、接地影、冬の装飾を管理します。乗車できる駅の列車は [station.js](../web/station.js) で生成し、路面電車のモデルは市街地の路線に使っています。
 
@@ -18,7 +25,7 @@
 
 [β Ver AvatarSample_1（Sendagaya Shibu）](https://vroid.pixiv.help/hc/ja/articles/360012381793) はピクシブの CC0 モデルです。[元の VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) を取得したら、リポジトリ直下で `python3 art/shibu.py Sendagaya_Shibu.vrm` を実行します。VRM の利用については公式ページの VRoid Hub 利用規約に関する注記をご確認ください。ゲーム用の GLB には骨格、基本色テクスチャ、まばたきを残しています。動作と雪の表現は [avatar.js](../web/avatar.js) で制御します。
 
-## 3セットをまとめて生成する
+## まとめて生成する
 
 Linux での生成には Bash、glTF エクスポーター付きの Blender 4.3、Python 3 を使います。システムの Python と Blender の Python の両方に Pillow と NumPy が必要です。文字には Noto Sans CJK Bold、Noto Serif CJK Bold、DejaVu Sans を使用します。既定のフォントパスは Debian の `fonts-noto-cjk` と `fonts-dejavu-core` に合わせています。Blender にパスが通っていない場合は、環境変数 `BLENDER` に実行ファイルのパスを設定してください。
 
@@ -30,7 +37,7 @@ python3 -c 'import PIL, numpy'
 bash art/build.sh
 ```
 
-[build.sh](build.sh) は一時ディレクトリでモデルを生成し、Blender ファイルを開き直して画像の内蔵状態を確認します。GLB のヘッダー、メッシュ、埋め込み画像も検査します。出力先は `build/art/` で、`.blend` と `.glb` が各3ファイルできます。別の場所へ出力するには `bash art/build.sh /path/to/output` を実行します。出力先の同名ファイルは上書きされます。
+[build.sh](build.sh) は一時ディレクトリでモデルを生成し、Blender ファイルを開き直して画像の内蔵状態を確認します。GLB のヘッダー、メッシュ、埋め込み画像も検査します。出力先は `build/art/` です。別の場所へ出力するには `bash art/build.sh /path/to/output` を実行します。出力先の同名ファイルは上書きされます。
 
 生成元は Python スクリプトです。Blender で手作業の変更を加えた場合は別途保存してください。既定の出力先で生成した内容を確認してから、次の手順でリポジトリ内のファイルを更新できます。
 
@@ -55,4 +62,4 @@ python3 -m http.server 8080
 
 ## 検証
 
-Node.js 24 で `node tests/assets.mjs`、`node tests/chikaho.mjs`、`node tests/boarding.mjs`、`node tests/snow.mjs`、`node tests/terminal.mjs`、`node tests/tram-loop.mjs` を実行します。別途 Playwright、Chromium、Three.js 0.160.0 がある場合は `node tests/scene.mjs` でスマホ幅のブラウザと、GLB を読み込めない状況を確認できます。Chromium の場所は必要に応じて `CHROMIUM_PATH` で指定します。
+Node.js 24 で `node tests/assets.mjs`、`node tests/chikaho.mjs`、`node tests/boarding.mjs`、`node tests/snow.mjs`、`node tests/terminal.mjs`、`node tests/station.mjs`、`node tests/mall.mjs`、`node tests/heritage.mjs`、`node tests/landmarks.mjs`、`node tests/tram-loop.mjs` を実行します。別途 Playwright、Chromium、Three.js 0.160.0 がある場合は `node tests/scene.mjs` でスマホ幅のブラウザと、GLB を読み込めない状況を確認できます。Chromium の場所は必要に応じて `CHROMIUM_PATH` で指定します。

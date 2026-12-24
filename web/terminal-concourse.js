@@ -12,11 +12,13 @@ export function gatePositions(count) {
     i<=mid ? -1.53-(mid-i)*2.24 : 1.53+(i-mid-1)*2.24);
 }
 
-function wayfinding(b,x,y,z,w,yaw,ja,en,mark='↑',exit=false){
+// `back` is what the other face says: [ja, en, mark, exit], or null where another board covers it.
+const HOUSE=['ネオ札幌超電導駅','NEO SAPPORO CENTRAL','◆',false];
+function wayfinding(b,x,y,z,w,yaw,ja,en,mark='↑',exit=false,back=HOUSE){
   const {box,sign}=b;
   const h=w/5.7;
   const rot=Math.abs(Math.sin(yaw))>.5;
-  const draw=(g,W,H)=>{
+  const face=(ja,en,mark,exit)=>{const draw=(g,W,H)=>{
     g.scale(W/570,H/100);
     g.fillStyle=exit?'#ffce29':'#17232c';g.fillRect(0,0,570,100);
     g.fillStyle=exit?'#1d2427':'#fff';g.textBaseline='middle';
@@ -24,10 +26,10 @@ function wayfinding(b,x,y,z,w,yaw,ja,en,mark='↑',exit=false){
     g.font='bold 39px sans-serif';g.fillText(ja,102,32,454);
     g.font='600 22px sans-serif';g.fillText(en,104,76,450);
     if(!exit){g.fillStyle='#55bfa2';g.fillRect(0,94,570,6)}
-  };
-  draw.key=ja+en+mark;
+  };draw.key=ja+en+mark;return draw};
   box(x,y,z,w+.09,h+.09,.16,frame,'metal',0,yaw);
-  sign(x+Math.sin(yaw)*.095,y,z+Math.cos(yaw)*.095,w,h,yaw,draw);
+  sign(x+Math.sin(yaw)*.095,y,z+Math.cos(yaw)*.095,w,h,yaw,face(ja,en,mark,exit));
+  if(back)sign(x-Math.sin(yaw)*.095,y,z-Math.cos(yaw)*.095,w,h,yaw+Math.PI,face(...back));
   const top = y<0 ? -.74 : y<9 ? (z< -688?14.2:8.5) : 14.5;
   for(const s of [-1,1])box(x+(rot?0:s*w*.38),(top+y+h*.5)/2,z+(rot?s*w*.38:0),
     .045,top-y-h*.5,.045,steel);
@@ -151,7 +153,7 @@ export function buildConcourse(b){
       hit(cx,4.45,z,1.32,8.76,1.32);
     }
     stair(b,[x,.08,-690],[x,9,-718],5.18,54);
-    wayfinding(b,x,4.8,-687,6.6,0,'のりかえ　1–4 番線','Transfer  ·  All platforms','↗');
+    wayfinding(b,x,4.8,-687,6.6,0,'のりかえ　1–4 番線','Transfer  ·  All platforms','↗',false,['中央改札・南口','Central Gates  /  South Exit','↑',true]);
     wayfinding(b,x,12.3,-722,5.7,Math.PI,'中央改札・南口','Central Gates  /  South Exit','↓',true);
     // Metal and stone column wraps, aisle rhythm, low strip lighting.
     for(const cx of [s*44,s*84])for(const z of [-640,-682]){
@@ -214,20 +216,20 @@ export function buildConcourse(b){
     box(42*s,.103,-687.5,.31,.019,4.9,gold,'stone');
     box(5.7*s,.103,-651.65,.31,.019,66.55,gold,'stone');
     box(5.7*s,.103,-738,.31,.019,88,0x788887,'stone');
-    wayfinding(b,s*9,4.65,-633.6,6.1,0,'中央改札　きっぷ','Central Gates  /  Tickets','↑');
-    wayfinding(b,s*9,4.65,-634,6.1,Math.PI,'南口　バス・タクシー','South Exit  /  Bus & Taxi','↑',true);
-    wayfinding(b,s*10,4.85,-662,6.34,Math.PI,'南口・地下歩行空間','South Exit  /  Underground','↑',true);
+    wayfinding(b,s*9,4.65,-633.6,6.1,0,'中央改札　きっぷ','Central Gates  /  Tickets','↑',false,null);
+    wayfinding(b,s*9,4.65,-634,6.1,Math.PI,'南口　バス・タクシー','South Exit  /  Bus & Taxi','↑',true,null);
+    wayfinding(b,s*10,4.85,-662,6.34,Math.PI,'南口・地下歩行空間','South Exit  /  Underground','↑',true,['中央改札・のりば','Central Gates  /  All tracks','↑',false]);
   }
   // Recessed, illuminated wayfinding at the actual decision point.
   wayfinding(b,0,4.45,-681,8,0,'1–4 番線　東西階段','All platforms  /  East & West','↔');
   wayfinding(b,-42,12.59,-758,6.1,0,'3・4 番線','Tracks 3 and 4','↑');
-  wayfinding(b,10,3.73,-646.2,5.1,Math.PI,'地下歩行空間　大通','Odori  /  Underground','↓',true);
+  wayfinding(b,10,3.73,-646.2,5.1,Math.PI,'地下歩行空間　大通','Odori  /  Underground','↓',true,['中央改札・きっぷ','Central Gates  /  Tickets','↑',false]);
   // B1 approach from the passage, separated from the two sidewalk portals.
   hit(10,.66,-621,5.3,1.18,.13);
   box(10,.66,-621,5.3,1.18,.09,0xffffff,'glass');
   box(10,1.24,-621,5.32,.12,.13,frame);
   for(const x of [7.4,10,12.6])box(x,.64,-621,.09,1.18,.11,frame);
   stair(b,[10,-6,-621],[10,.08,-645],5.16,38);
-  wayfinding(b,10,-2.53,-617.4,4.85,0,'札幌駅　中央改札','Sapporo Station  /  Central Gates');
+  wayfinding(b,10,-2.53,-617.4,4.85,0,'ネオ札幌駅　中央改札','Neo Sapporo Station  /  Central Gates');
   for(const x of [-10,0,10])box(x,-.83,-613,.21,.09,14,lamp,'lit');
 }

@@ -129,8 +129,10 @@ function membrane(b) {
     strip(-.61,-617.43,1.04,.24,navy);
     if(i%2===0) {
       b.box(x,sill+.41,-617.29,2.85,.10,.08,amber,'lit');
-      b.beam([x0,17.68,-616.87],[x0,y0-1.48,-605.36],.32,.35,alloy);
-      b.box(x0,(y0+17.4)/2,-616.88,.38,y0-17.5,.52,steel);
+      // Over the crown board the ribs spring from its header, clear of the lettering.
+      const foot=Math.abs(x0)<19.5?22.4:17.68;
+      b.beam([x0,foot,-616.87],[x0,y0-1.48,-605.36],.32,.35,alloy);
+      b.box(x0,(y0+foot-.28)/2,-616.88,.38,y0-foot+.18,.52,steel);
     }
   }
   b.box(118,20.04,-611.05,.16,.45,13,alloy);

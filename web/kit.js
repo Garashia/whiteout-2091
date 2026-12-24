@@ -117,7 +117,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
   function model(file, prefix, {x = 0, y = 0, z = 0, turn = 0, inner = 120} = {}) {
     if (T) section.models.push({file, prefix, x, y, z, turn, inner});
   }
-  // One article from fittings.glb. `size` adds a hit volume: [width, height, depth].
+  // One article from fittings.glb. Parts named `summer` or `winter` follow the season. `size` adds a hit volume: [width, height, depth].
   const stock = new Map();
   function prop(name, x, y, z, turn = 0, {tint = 0xffffff, scale = 1, size, inside} = {}) {
     if (size) {
@@ -197,7 +197,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
   function materialFor(kind, painted = false) {
     const id = kind + (painted ? '+' : '');
     if (materials[id]) return materials[id];
-    if (kind.endsWith('leafcard')) return materials[id] = foliageMaterial(T, {inside: kind.startsWith('in-')});
+    if (kind.endsWith('leafcard')) return materials[id] = foliageMaterial(T, {inside: kind.startsWith('in-'), tinted: kind.startsWith('green')});
     const flat = ['glow', 'neon', 'glass', 'water', 'window', 'pane', 'in-glow', 'in-pane'].includes(kind);
     if (!flat) {
       const inside = kind.startsWith('in'), [name, options = {}] = FINISHES[kind.replace(/^in-|^inside$/, '')] || FINISHES.body;
@@ -341,44 +341,63 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       });
       part.batches.clear(); part.custom.length = 0; part.signs.length = 0;
     }
-    // Articles are drawn from one instanced set each, refilled as the visitor moves.
+    // Articles are drawn from one instanced set each, refilled as the visitor moves
+    // or turns. `shell1` and `shell2` are lighter copies for the middle and far distance.
     const shelves = [];
     if (stock.size) loadParts('fittings').then(parts => {
       for (const [key, list] of stock) {
-        const [name, where] = key.split('|');
+        const [name, where] = key.split('|'), meshes = [];
         for (const [full, source] of parts) {
-          const [prefix, part, kind] = full.split('.');
+          const [prefix, group_, kind] = full.split('.');
           if (prefix !== name) continue;
+          const part = group_.replace(/[12]$/, ''), level = Number(group_.slice(part.length));
           const mesh = new T.InstancedMesh(source.geometry, materialFor((where === 'in' ? 'in-' : '') + kind, true), list.length);
-          mesh.setColorAt(0, new T.Color(1, 1, 1)); mesh.count = 0; mesh.frustumCulled = true; mesh.name = 'stock'; mesh.userData.noShadow = part === 'detail';
+          mesh.setColorAt(0, new T.Color(1, 1, 1)); mesh.count = 0; mesh.frustumCulled = true; mesh.name = 'stock'; mesh.userData.noShadow = part !== 'shell';
           if (kind.endsWith('pane')) mesh.renderOrder = 2;
-          group.add(mesh); shelves.push({mesh, list, reach: part === 'detail' ? 26 : 90, tinted: kind === 'tinted'});
+          const last = ['1', '2'].filter(l => parts.has([prefix, part + l, kind].join('.'))).length;
+          group.add(mesh); meshes.push({mesh, level, last, reach: {detail: 26, summernear: 10, summer: 46}[part] ?? 90, season: part.replace('near', ''), white: kind !== 'tinted' && !mesh.material.vertexColors});
         }
+        shelves.push({list, meshes});
       }
       last = '';
     }).catch(e => console.warn('Missing model fittings', e));
     let last = '';
-    const white = new T.Color(1, 1, 1);
-    function restock(x, y, z, light) {
-      const key = [Math.round(x / 3), Math.round(y / 1.5), Math.round(z / 3), light].join();
+    const white = new T.Color(1, 1, 1), TURN = Math.PI / 18;
+    function restock(x, y, z, light, winter, view) {
+      const heading = view ? Math.round(view.yaw / TURN) : 'all';
+      const key = [Math.round(x / 3), Math.round(y / 1.5), Math.round(z / 3), light, winter, heading, view && view.half.toFixed(1)].join();
       if (key === last || !shelves.length) return;
       last = key;
-      for (const {mesh, list, reach, tinted} of shelves) {
-        const r2 = (reach * (light ? .6 : 1)) ** 2;
-        let n = 0;
+      const near = light ? .6 : 1, dx = view && Math.sin(heading * TURN), dz = view && Math.cos(heading * TURN);
+      for (const {list, meshes} of shelves) {
+        for (const m of meshes) m.n = 0;
         for (const p of list) {
           const dy = Math.max(0, Math.abs(p.y - y) - 1.5) * (y > 60 ? 1 : 5);
-          if ((p.x - x) ** 2 + (p.z - z) ** 2 + dy * dy > r2) continue;
-          mesh.instanceMatrix.array.set(p.matrix, n * 16); mesh.setColorAt(n++, tinted || mesh.material.vertexColors ? p.color : white);
+          const far = Math.hypot(p.x - x, p.z - z, dy);
+          if (far > 90 * near) continue;
+          if (view) {
+            const a = p.x - view.x, b = p.z - view.z, away = Math.hypot(a, b);
+            // Articles reach some 2 m around their origin; the visitor may step 3 m before the next refill.
+            if (away > 8 && Math.acos(Math.max(-1, Math.min(1, (a * dx + b * dz) / away))) > view.half + TURN / 2 + Math.asin(5 / away)) continue;
+          }
+          const level = far < 10 * near ? 0 : far < 30 * near ? 1 : 2;
+          for (const m of meshes) {
+            if (far > m.reach * near || Math.min(level, m.last) !== m.level || m.season === (winter ? 'summer' : 'winter')) continue;
+            m.mesh.instanceMatrix.array.set(p.matrix, m.n * 16); m.mesh.setColorAt(m.n++, m.white ? white : p.color);
+          }
         }
-        mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
-        if (n) mesh.computeBoundingSphere();
+        for (const {mesh, n} of meshes) {
+          mesh.count = n; mesh.visible = n > 0;
+          if (!n) continue;
+          for (const [at, size] of [[mesh.instanceMatrix, 16], [mesh.instanceColor, 3]]) { at.clearUpdateRanges(); at.addUpdateRange(0, n * size); at.needsUpdate = true; }
+          mesh.computeBoundingSphere();
+        }
       }
     }
     const color = [new T.Color(sky[0]), new T.Color(sky[1]), new T.Color(sky[2]), new T.Color(sky[3])];
     return frame => {
       const {x, y = 0, z, time, night, winter, light} = frame;
-      restock(x, y, z, light);
+      restock(x, y, z, light, Boolean(winter), frame.view);
       for (const f of ticks) f(frame);
       uniforms.kNight.value = Number(night); uniforms.kWinter.value = Number(winter); uniforms.kTime.value = time;
       uniforms.kSky.value.copy(color[night ? 2 : 0]); uniforms.kHorizon.value.copy(color[night ? 3 : 1]);
