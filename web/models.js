@@ -26,10 +26,25 @@ export function loadModel(name) {
 }
 export function modelStatus(name, state) { status(name, state); }
 export function onModel(f) { ready.add(f); }
-// Named meshes of a file, with the Blender names intact.
-export async function loadParts(name) {
-  const {scene} = await loadModel(name), parts = new Map();
-  scene.updateMatrixWorld(true);
-  scene.traverse(o => { if (o.isMesh) parts.set(o.userData.name || o.name, o); });
-  return parts;
+// Named meshes of a file, with the Blender names intact. Quantized positions
+// are written out in metres, so callers can instance or merge the geometry.
+const partSets = new Map();
+export function loadParts(name) {
+  if (!partSets.has(name)) partSets.set(name, (async () => {
+    const {scene} = await loadModel(name), {BufferAttribute, Vector3} = await import('three'), parts = new Map(), v = new Vector3();
+    scene.updateMatrixWorld(true);
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      const from = o.geometry.attributes.position, out = new Float32Array(from.count * 3);
+      if (!(from.array instanceof Float32Array)) {
+        for (let k = 0; k < from.count; k++) v.fromBufferAttribute(from, k).applyMatrix4(o.matrixWorld).toArray(out, k * 3);
+        o.geometry.setAttribute('position', new BufferAttribute(out, 3));
+        o.position.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrixWorld(true);
+        o.geometry.computeBoundingSphere(); o.geometry.computeBoundingBox();
+      }
+      parts.set(o.userData.name || o.name, o);
+    });
+    return parts;
+  })());
+  return partSets.get(name);
 }

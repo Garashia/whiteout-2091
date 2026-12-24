@@ -216,7 +216,7 @@ export class CityRadar {
 
   // Draw crisp zoomed X-Ray cutaway when inside Chikaho B1F, Neo Sapporo Station 1F/2F/3F, or a hollow landmark!
   drawXRayCutaway(g, W, H, zone, px, py, pz, yaw) {
-    const isSt = zone.id.startsWith('station') || zone.id === 'jr_lobby_1f';
+    const isSt = zone.id.startsWith('station');
     const minX = isSt ? -132 : zone.minX - 10;
     const maxX = isSt ? 232 : zone.maxX + 10;
     const minZ = isSt ? -818 : zone.minZ - 10;

@@ -2,10 +2,11 @@ import {registerLandmarks} from './landmarks.js';
 import {terminalPlan} from './terminal.js';
 import {passage} from './terminal-concourse.js';
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
-// Physical Sky-Elevators, Escalators/Stairs, Debug Object Notes, and Unified 3D Physics Solver.
+// Lifts, escalators and stairs, Debug Object Notes, and Unified 3D Physics Solver.
 import {clamp, overlaps} from './engine.js';
 import {CELL, HALF_GRID, STYLE, getCell} from './map.js';
 import {groundCut, inCanal} from './ground.js';
+import {LIFTS, cabAt, landingAt, liftClear, liftFloor} from './lifts.js';
 import {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} from './station.js';
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
@@ -28,26 +29,7 @@ const CHIKAHO_Y = -6.0;
 const CHIKAHO_MIN_X = -16.5, CHIKAHO_MAX_X = 16.5; // 33m-wide underground concourse spanning beneath roadway + both sidewalks!
 const CHIKAHO_MIN_Z = -645, CHIKAHO_MAX_Z = 20;    // 665m life-size length from Sapporo Station South to Odori!
 
-export const LIFTS = Object.freeze([
-  {
-    id: 'jr_lift',
-    x: 180, z: -660, r: 3.6,
-    yBottom: 0.08, yTop: 152.05,
-    name: 'JRモノリス 直通ガラスエレベーター',
-    topLabel: '38F 展望ロビー(152m)へ昇る',
-    bottomLabel: '1F 地上ロビーへ降りる',
-    accent: 0x56f8ff
-  },
-  {
-    id: 'tv_lift',
-    x: 180, z: 60, r: 3.6,
-    yBottom: 0.08, yTop: 90.38,
-    name: '大通テレビ塔 スカイリフト',
-    topLabel: '90m 展望デッキへ昇る',
-    bottomLabel: '1F 大通広場へ降りる',
-    accent: 0xff4593
-  }
-]);
+export {LIFTS};
 
 export const OPEN_INTERIOR_SPOTS = Object.freeze([
   {id:'station_south',name:'札幌駅・南口交通広場',short:'南口広場',tag:'南口',sub:'大時計・バスのりば',x:0,y:.01,z:-586,yaw:0,pitch:.17},
@@ -68,11 +50,11 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
   },
   {
     id: 'station_mall',
-    name: '駅ビル2F アトリウム＆乗換回廊',
-    short: '駅ビル2F モール',
-    tag: '駅ビル 2F (+9m)',
-    sub: '1Fと階段で接続・中央に吹き抜け',
-    x: 162, y: MEZZANINE_Y + 0.02, z: -636, yaw: 1.57, pitch: 0.06
+    name: '駅ビル1F 吹き抜け広場',
+    short: '駅ビル 吹き抜け',
+    tag: '駅ビル 1F–4F',
+    sub: '4層の店舗街。エスカレーターで上へ',
+    x: 180, y: 0.1, z: -624, yaw: 0, pitch: 0.12
   },
   {
     id: 'chikaho',
@@ -92,11 +74,11 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
   },
   {
     id: 'jr_skylobby',
-    name: 'JRモノリス・38F展望ロビー',
-    short: 'JRモノリス 38F',
+    name: '駅ビル 38F 展望室 T38',
+    short: '展望室 T38',
     tag: '展望 +152m',
-    sub: '実寸JRタワー級パノラマ・直通リフト完備',
-    x: 180, y: 152.05, z: -655.5, yaw: 0.08, pitch: 0.02
+    sub: '四方の窓辺と茶房。1Fへ直通エレベーター',
+    x: 180, y: 152.05, z: -653.5, yaw: Math.PI, pitch: 0.02
   },
   {
     id: 'tv_deck',
@@ -118,10 +100,11 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
 
 export const CUTAWAY_ZONES = Object.freeze([
   {id: 'station_platform',  name: 'ネオ札幌超電導駅・3Fホーム',     minX: -120, maxX: 120, minZ: -796, maxZ: -728, minY: 14.5, maxY: 30.0, floorY: PLATFORM_Y, accent: 0x3ef8ff},
-  {id: 'station_mezzanine', name: 'ネオ札幌駅・2F乗換＆駅ビル',     minX: -98,  maxX: 224, minZ: -796, maxZ: -616, minY: 6.8,  maxY: 14.4, floorY: MEZZANINE_Y, accent: 0xff3f96},
+  {id: 'station_mezzanine', name: 'ネオ札幌駅・2F乗換コンコース',   minX: -98,  maxX: 118.4, minZ: -796, maxZ: -616, minY: 6.8,  maxY: 14.4, floorY: MEZZANINE_Y, accent: 0xff3f96},
   {id: 'station_concourse', name: 'ネオ札幌超電導駅・1Fコンコース', minX: -119, maxX: 120, minZ: -805, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x45f8ff},
-  {id: 'jr_lobby_1f',       name: '駅ビル1F ガラスロビー',          minX: 120,  maxX: 224, minZ: -704, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x67f8ff},
-  {id: 'jr_skylobby_38f',   name: 'JRモノリス・38F展望スカイロビー', minX: 153,  maxX: 207, minZ: -684, maxZ: -636, minY: 150.0, maxY: 165.0, floorY: 152.0, accent: 0x67f8ff},
+  ...[['1F 北の食卓・おみやげ', .08], ['2F ファッション', 4.5], ['3F 本と雑貨・駅連絡口', 9], ['4F レストラン街', 13.5]].map(([name, y], k) => ({
+    id: `mall_${k + 1}f`, name: '駅ビル ' + name, tag: k + 1 + 'F', glazed: true, minX: 118.4, maxX: 222.6, minZ: -702.6, maxZ: -617.4, minY: y - .58, maxY: y + 3.84, floorY: y, accent: 0xd9a05a})),
+  {id: 'jr_skylobby_38f',   name: '駅ビル 38F 展望室 T38', tag: '38F', glazed: true, minX: 153.5,  maxX: 206.5, minZ: -683.5, maxZ: -636.5, minY: 150.0, maxY: 158.0, floorY: 152.0, accent: 0xd9a05a},
   {id: 'akarenga_hall',     name: '旧道庁・赤れんが庁舎 明治大広間', minX: -559, maxX: -521, minZ: -331, maxZ: -269, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffc675},
   {id: 'clock_tower',       name: '札幌市時計台・旧演武場', minX: 149, maxX: 174, minZ: -190, maxZ: -170, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
   {id: 'brewery_hall',      name: '開拓赤煉瓦・量子ビヤホール',       minX: 626,  maxX: 674, minZ: -449, maxZ: -391, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffa947},
@@ -139,6 +122,7 @@ function buildOpenWorld(stationCfg) {
   const colliders = [];
   const slabs = [];
   const ramps = [];
+  const belts = [];
   const labels = [];
   const debugNotes = []; // Structured design intent & issue annotations for EVERY open-world object!
 
@@ -146,6 +130,8 @@ function buildOpenWorld(stationCfg) {
   const addSlab = (cx, cz, w, d, y) => slabs.push({minX: cx - w * 0.5, maxX: cx + w * 0.5, minZ: cz - d * 0.5, maxZ: cz + d * 0.5, y});
   const addSlabWithHole = (minX, maxX, minZ, maxZ, y, holes = []) => slabs.push({minX, maxX, minZ, maxZ, y, holes});
   const addRamp = (minX, maxX, minZ, maxZ, yStart, yEnd, axis = 'z') => ramps.push({minX, maxX, minZ, maxZ, yStart, yEnd, axis});
+  // Moving steps: whoever stands on them is carried at `pace` metres a second.
+  const addBelt = (minX, maxX, minZ, maxZ, yMin, yMax, vx, vz) => belts.push({minX, maxX, minZ, maxZ, yMin, yMax, vx, vz});
   const box = (x, y, z, w, h, d, col, solid = false, rx = 0, ry = 0, rz = 0) => {
     trims.push({x, y, z, w, h, d, col, rx, ry, rz});
     if (solid) addCol(x, z, w, d, y - h * 0.5, y + h * 0.5);
@@ -310,7 +296,7 @@ function buildOpenWorld(stationCfg) {
   });
 
   // -------------------------------------------------------------------------
-  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,note,label});
+  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,note,label});
 
   // F. 1:1 創成イースト・開拓赤煉瓦 量子ビヤホール (cx = 650, cz = -420, 48m × 58m × 煙突54m!)
   // -------------------------------------------------------------------------
@@ -404,7 +390,7 @@ function buildOpenWorld(stationCfg) {
         surfaces.get(key)[kind].push(s);
       }
   }
-  return {sectors, surfaces, terminal, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  return {sectors, surfaces, terminal, belts, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
@@ -418,15 +404,12 @@ export function rebuildOpenWorld(stationCfg) {
   return worldCache;
 }
 
+/** What a visitor can do here: ride (inside a car) or call one at a landing. */
 export function findNearbyLift(x, y, z) {
-  for (const lift of LIFTS) {
-    if (Math.hypot(x - lift.x, z - lift.z) <= lift.r + 3.2) {
-      const atTop = Math.abs(y - lift.yTop) < 7;
-      const atBottom = Math.abs(y - lift.yBottom) < 7;
-      if (atTop || atBottom) return {...lift, atTop, targetY: atTop ? lift.yBottom : lift.yTop};
-    }
-  }
-  return null;
+  const inside = cabAt(x, y, z);
+  if (inside) return {car: inside, lift: inside.lift, inside: true, stop: inside.stop};
+  const at = landingAt(x, y, z);
+  return at && {...at, lift: at.car.lift, inside: false};
 }
 
 export function queryLocationZone(x, y, z) {
@@ -438,7 +421,7 @@ export function queryLocationZone(x, y, z) {
   for (const cz of CUTAWAY_ZONES) {
     if (cz.id==='clock_tower' && x>157.484 && Math.abs(z+180)>6.06) continue;
     if (x >= cz.minX && x <= cz.maxX && z >= cz.minZ && z <= cz.maxZ && y >= cz.minY && y <= cz.maxY) {
-      const fTag = cz.floorY > 120 ? '38F' : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && ['akarenga_hall','clock_tower'].includes(cz.id) ? '2F' : '1F');
+      const fTag = cz.tag ? cz.tag : cz.floorY > 60 ? '90m' : cz.floorY > 13 ? '3F' : cz.floorY > 5 ? '2F' : (y > 3.6 && ['akarenga_hall','clock_tower'].includes(cz.id) ? '2F' : '1F');
       return {...cz, floorTag: fTag, isUnderground: false, isIndoors: true};
     }
   }
@@ -459,6 +442,9 @@ export function supportY(x, z, currentY) {
     }
   }
   if (!inHole && 0 <= maxStep && !groundCut(x, z)) best = Math.max(best, 0);
+
+  const car = liftFloor(x, currentY, z);
+  if (car !== null) return car;
 
   const near = ow.surfaces.get(Math.floor(x / 64) * 1024 + Math.floor(z / 64));
   if (!near) return best > -500 ? best : CHIKAHO_Y;
@@ -488,9 +474,12 @@ export function supportY(x, z, currentY) {
   return best > -500 ? best : CHIKAHO_Y;
 }
 
-function isClear3D(x, y, z, radius = 0.65) {
+export function isClear3D(x, y, z, radius = 0.65) {
   const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
+  // A lift car and its doorway are narrower than any corridor.
+  const shaft = liftClear(x, y, z, radius);
+  if (shaft !== null) return shaft;
   const foot = {x: x - radius, y: z - radius, w: radius * 2, h: radius * 2};
   const yLo = y + 0.38, yHi = y + 1.68;
 
@@ -520,18 +509,17 @@ function isClear3D(x, y, z, radius = 0.65) {
 }
 
 export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
-  if (state.liftTargetY !== null && state.liftTargetY !== undefined) {
-    const speed = 48;
-    const diff = state.liftTargetY - state.y;
-    const step = Math.sign(diff) * Math.min(Math.abs(diff), speed * dt);
-    state.y += step;
+  const cab = cabAt(state.x, state.y, state.z);
+  if (cab && cab.goal !== null) {
+    // stepLifts() moves the car; the passenger may turn and shuffle inside it.
+    if (moveX && isClear3D(state.x + moveX, state.y, state.z)) state.x += moveX;
+    if (moveZ && isClear3D(state.x, state.y, state.z + moveZ)) state.z += moveZ;
+    state.y = cab.y;
     state.vy = 0;
-    if (Math.abs(diff) <= speed * dt + 0.05) {
-      state.y = state.liftTargetY;
-      state.liftTargetY = null;
-    }
+    state.liftTargetY = cab.lift.stops[cab.goal].y;
     return;
   }
+  state.liftTargetY = null;
 
   if (state.ridingTrain) {
     state.x += moveX;
@@ -543,6 +531,11 @@ export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false
   if (moveX !== 0 && isClear3D(state.x + moveX, state.y, state.z)) state.x += moveX;
   if (moveZ !== 0 && isClear3D(state.x, state.y, state.z + moveZ)) state.z += moveZ;
 
+  for (const b of getOpenWorld().belts) {
+    if (state.x < b.minX || state.x > b.maxX || state.z < b.minZ || state.z > b.maxZ || state.y < b.yMin - .3 || state.y > b.yMax + .3 || state.vy > .05) continue;
+    if (isClear3D(state.x + b.vx * dt, state.y, state.z + b.vz * dt, .3)) { state.x += b.vx * dt; state.z += b.vz * dt; }
+    break;
+  }
   const floorH = supportY(state.x, state.z, state.y);
   const grounded = Math.abs(state.y - floorH) < 0.2 && state.vy <= 0.05;
 

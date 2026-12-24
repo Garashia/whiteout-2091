@@ -6,9 +6,10 @@ import {footprintShader} from './snow.js';
 import {tramRailsGLSL} from './tram-loop.js';
 import {sunGLSL} from './light.js';
 import {finishTextures} from './surfaces.js';
+import {picture, traceGLSL} from './trace.js';
 
 export function streetUniforms(T) {
-  const out = {uPrev: {value: null}, uPrevDepth: {value: null}, uPrevVP: {value: new T.Matrix4()}, uAmb: {value: new T.Color()}, uSunE: {value: new T.Color()}, uSkyTop: {value: new T.Color()}};
+  const out = {...picture, uAmb: {value: new T.Color()}, uSunE: {value: new T.Color()}, uSkyTop: {value: new T.Color()}};
   for (const [key, name] of [['Asphalt', 'asphalt'], ['Sett', 'sett'], ['Snow', 'snow'], ['Turf', 'turf']]) {
     const t = finishTextures(T, name);
     out['t' + key] = {value: t.map}; out['n' + key] = {value: t.relief};
@@ -17,17 +18,15 @@ export function streetUniforms(T) {
 }
 
 export const streetFragment = holes => `
-  uniform sampler2D cityMap, uSnowField, uPrev, uPrevDepth;
+  uniform sampler2D cityMap, uSnowField;
   uniform sampler2D tAsphalt, nAsphalt, tSett, nSett, tSnow, nSnow, tTurf;
-  uniform mat4 uPrevVP;
   uniform float uSnowDepth;
   ${footprintShader}
   ${tramRailsGLSL}
   ${sunGLSL}
-  uniform bool trace;
   uniform vec4 uHoles[${holes}];
   uniform vec3 uWalker;
-  uniform float uTime, uNight, uTreeLed, uCurbSnow, uFogDens;
+  uniform float uNight, uTreeLed, uCurbSnow, uFogDens;
   uniform vec3 uFogCol, uSkyCol, uSkyTop, uParkCol, uAmb, uSunE;
   varying vec3 P;
 
@@ -39,36 +38,13 @@ export const streetFragment = holes => `
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec4(0.0, 0.0, 0.0, 7.0/255.0);
     return texture2D(cityMap, uv);
   }
-  float linearDepth(float z){ return .12 * 7000. / (7000. - z * (7000. - .12)); }
-
+  ${traceGLSL}
   // March through last frame's picture. Rays that leave it see the sky.
   vec3 mirror(vec3 from, vec3 d, float rough){
     vec3 sky = mix(uFogCol, mix(uSkyCol, uSkyTop, .7), sqrt(clamp(d.y * 1.4, 0., 1.)));
     sky = mix(sky, mix(vec3(.16,.19,.23), vec3(.018,.026,.05), uNight), (1. - smoothstep(.12, .30, d.y)) * .7);
-    if (!trace) return sky;
-    float jitter = hash(gl_FragCoord.xy * .37 + fract(uTime) * 7.), t = .35;
-    for (int i = 0; i < 26; i++) {
-      float stride = .22 + t * .19;
-      t += stride * (i == 0 ? .3 + jitter : 1.);
-      vec4 c = uPrevVP * vec4(from + d * t, 1.);
-      if (c.w <= 0.) break;
-      vec3 s = c.xyz / c.w * .5 + .5;
-      if (s.x < .002 || s.x > .998 || s.y < .002 || s.y > .998) break;
-      float gap = linearDepth(texture2D(uPrevDepth, s.xy).x), own = linearDepth(s.z);
-      if (own > gap + .02 && own < gap + stride * 1.6 + .6) {
-        float lo = t - stride, hi = t;
-        for (int k = 0; k < 4; k++) {
-          float m = (lo + hi) * .5; vec4 q = uPrevVP * vec4(from + d * m, 1.); vec3 w = q.xyz / q.w * .5 + .5;
-          if (linearDepth(w.z) > linearDepth(texture2D(uPrevDepth, w.xy).x)) { hi = m; s = w; } else lo = m;
-        }
-        vec2 spread = vec2(.0012, .0045) * rough * (1. + hi * .05);
-        vec3 seen = vec3(0.);
-        for (int k = -1; k <= 1; k++) seen += min(texture2D(uPrev, clamp(s.xy + spread * float(k), .002, .998)).rgb, vec3(6.));
-        vec2 rim = smoothstep(vec2(0.), vec2(.07), s.xy) * smoothstep(vec2(0.), vec2(.07), 1. - s.xy);
-        return mix(sky, seen / 3., rim.x * rim.y);
-      }
-    }
-    return sky;
+    vec4 seen = tracePicture(from, d, rough);
+    return mix(sky, seen.rgb, seen.a);
   }
 
   void main(){

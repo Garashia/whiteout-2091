@@ -241,3 +241,28 @@ s = Surface('turf', 3.0, 3.0, 1024, 127)
 blades = s.noise(300, 150, 2) * .5 + s.noise(150, 300, 2) * .5
 clump = s.noise(22, 22, 4)
 s.save(tint([0x5c6a34, 0x74844a, 0x8a9658, 0xa0a26c], .5 + .55 * blades + .3 * clump), blades * .010 + clump * .012, .95 + 0 * blades, .8, .55)
+
+# Polished 600 mm granite for station halls: tight joints, crystals, a low sheen.
+s = Surface('granite', 2.4, 2.4, 1024, 139)
+edge, rnd, u, v = s.bond([(.6, 0)] * 4, .003, .0002)
+face = step(-.0008, .0012, edge)
+f1, f2, tag = s.cells(230)
+g1, g2, big = s.cells(74)
+cloud = s.noise(5, 5, 5)
+grains = tint([0x8f8a83, 0xc6c1b8, 0xd8d3ca, 0xb3aca2, 0xe3dfd8], .5 * tag + .5 * np.where(big > .6, big, tag))
+grains = grains * (np.where(tag > .93, .42, 1.) * (.93 + .10 * rnd[..., 0]) * (1 + .07 * cloud))[..., None]
+s.save(lay(tint([0x6f6b65, 0x7a766f], .5 + .5 * s.noise(30)), grains, face), face * .0009 + (rnd[..., 1] - .5) * .00015 + s.noise(9, 9, 3) * .00016,
+       .16 + .06 * tag + .05 * s.noise(7, 7, 4) + .5 * (1 - face), 1.0, .25)
+
+# Fissured mineral-fibre ceiling board, 1200 x 600 mm, in a shadow-line grid.
+s = Surface('board', 2.4, 2.4, 1024, 149)
+edge, rnd, u, v = s.bond([(1.2, .6 * (k % 2)) for k in range(4)], .006, .0001)
+face = step(-.002, .002, edge)
+f1, f2, tag = s.cells(130, 90)
+pits = step(.30, .10, f1) * (tag > .55)
+s.save(lay(np.full((1024, 1024, 3), .42), tint([0xdedcd6, 0xe9e7e1, 0xf0eee9], .5 + .4 * s.noise(9, 9, 3)) * (1 - .30 * pits)[..., None], face), face * .003 - pits * .0010, .95 - 0 * face, .8, .3)
+
+# Vertically brushed stainless steel for lift doors, skirts and counters.
+s = Surface('hairline', 1.2, 1.2, 512, 151)
+hair = .6 * s.noise(256, 3) + .4 * s.noise(170, 9)
+s.save(tint([0xb9bbbc, 0xc9cacb, 0xd6d7d7], .5 + .35 * hair), hair * .00012, .30 + .10 * hair + .06 * s.noise(4, 4, 3), 1.0, .05)

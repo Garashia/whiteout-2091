@@ -2,13 +2,13 @@
 // place for both passes: without T it only registers floors and hit volumes.
 // With T it batches the same parts by material and visibility range.
 import {snowSurface} from './snow.js';
-import {finishMaterial} from './surfaces.js';
+import {finishMaterial, foliageMaterial} from './surfaces.js';
 import {loadParts} from './models.js';
 
 const noop = () => {};
 const PI = Math.PI;
 
-export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRamp = noop, note = noop}) {
+export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHole = noop, addRamp = noop, addBelt = noop, note = noop}) {
   const sections = [], geometries = {}, materials = {};
   const uniforms = {kNight: {value: 0}, kWinter: {value: 0}, kTime: {value: 0},
     kSky: {value: T && new T.Color()}, kHorizon: {value: T && new T.Color()}};
@@ -17,10 +17,12 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
   let ox = 0, oz = 0, section;
 
   // Local metres from here on. `near` limits small parts, `far` the outline.
-  function place(x, z, name, {near = 150, far = 700} = {}) {
+  // `low` and `high` bound the player heights from which small parts are drawn;
+  // `rooms` hides interiors seen from further away than that.
+  function place(x, z, name, {near = 150, far = 700, low = -1e4, high = 1e4, rooms = 1e9, inside = false, centre = [x, z]} = {}) {
     ox = x; oz = z;
     if (!T) return;
-    section = {x, z, name, near, far, batches: new Map(), custom: [], models: []};
+    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, batches: new Map(), custom: [], models: [], signs: []};
     sections.push(section);
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
@@ -112,6 +114,24 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
   function model(file, prefix, {x = 0, y = 0, z = 0, turn = 0, inner = 120} = {}) {
     if (T) section.models.push({file, prefix, x, y, z, turn, inner});
   }
+  // One article from fittings.glb. `size` adds a hit volume: [width, height, depth].
+  const stock = new Map();
+  function prop(name, x, y, z, turn = 0, {tint = 0xffffff, scale = 1, size, inside} = {}) {
+    if (size) {
+      const side = Math.abs(Math.sin(turn)) > .7, [w, h, d] = size;
+      hit(x, y + h / 2, z, side ? d : w, h, side ? w : d);
+    }
+    if (!T) return;
+    const key = name + ((inside ?? section.inside) ? '|in' : '|out');
+    if (!stock.has(key)) stock.set(key, []);
+    matrix.compose(v.set(ox + x, y, oz + z), q.setFromEuler(e.set(0, turn, 0, 'YXZ')), s3.setScalar(scale));
+    stock.get(key).push({x: ox + x, y, z: oz + z, matrix: matrix.toArray(), color: new T.Color(tint)});
+  }
+  // Flat artwork. draw(ctx, w, h) works in pixels; equal keys share one cell.
+  function sign(x, y, z, w, h, yaw, draw, {bright = 1, near = 90} = {}) {
+    if (T) section.signs.push({x, y, z, w, h, yaw, draw, bright, near});
+  }
+  const ticks = [];
   const describe = (id, title, area, x, y, z, w, h, d, intent, issue) => note(id, title, area, ox + x, y, oz + z, w, h, d, intent, issue);
 
   // -- Rendering -----------------------------------------------------------------
@@ -167,20 +187,23 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
   const FINISHES = {
     brick: ['brick'], stone: ['tuff'], panel: ['concrete'], paver: ['sett'], plank: ['oak'], slate: ['slate'], copper: ['copper'], scratch: ['scratch'],
     body: ['paint'], detail: ['paint'], sheet: ['paint'], roofside: ['paint'], leaf: ['turf'], summer: ['turf'], snow: ['snow'],
+    granite: ['granite', {polish: 1}], board: ['board'], steel: ['hairline', {metal: 1}], mirror: ['paint', {metal: 1, gloss: .12, bump: 0}],
+    glass: ['paint', {gloss: .22, bump: 0}], tinted: ['turf', {bump: .4}],
     metal: ['paint', {metal: 1, gloss: .62}], brass: ['paint', {metal: 1, gloss: .42}], enamel: ['paint', {gloss: .5}], cloth: ['turf', {bump: .5}]
   };
   function materialFor(kind, painted = false) {
     const id = kind + (painted ? '+' : '');
     if (materials[id]) return materials[id];
-    const flat = ['glow', 'neon', 'glass', 'water', 'window', 'pane'].includes(kind);
+    if (kind.endsWith('leafcard')) return materials[id] = foliageMaterial(T, {inside: kind.startsWith('in-')});
+    const flat = ['glow', 'neon', 'glass', 'water', 'window', 'pane', 'in-glow', 'in-pane'].includes(kind);
     if (!flat) {
       const inside = kind.startsWith('in'), [name, options = {}] = FINISHES[kind.replace(/^in-|^inside$/, '')] || FINISHES.body;
-      const m = finishMaterial(T, name, {...options, vertexColors: painted, inside, grime: inside ? .25 : 1,
+      const m = finishMaterial(T, name, {...options, vertexColors: painted, inside, grime: inside ? .22 : 1,
         side: kind === 'sheet' || kind === 'roofside' ? T.DoubleSide : undefined});
       return materials[id] = inside || ['leaf', 'summer'].includes(kind) || !snow ? m : snowSurface(m, snow);
     }
     const m = new T.MeshBasicMaterial({vertexColors: painted});
-    if (kind === 'pane') Object.assign(m, {transparent: true, opacity: .34, depthWrite: false, side: T.DoubleSide});
+    if (kind.endsWith('pane')) Object.assign(m, {transparent: true, opacity: .34, depthWrite: false, side: T.DoubleSide});
     m.customProgramCacheKey = () => 'kit-' + kind;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, uniforms);
@@ -197,6 +220,10 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
           float kf=pow(1.-clamp(abs(dot(kd,kN)),0.,1.),3.);
           vec3 ksky=mix(mix(kHorizon,kSky,.4),kSky,sqrt(clamp(kr.y*1.5,0.,1.)));
           ksky=mix(ksky,mix(vec3(.15,.19,.25),vec3(.03,.045,.09),kNight),(1.-smoothstep(.10,.16,kr.y))*.62);`;
+      if (kind === 'in-glow') color = 'diffuseColor.rgb*=1.75;';
+      if (kind === 'in-pane') color = `
+          vec3 kd=normalize(kP-cameraPosition); float kf=pow(1.-clamp(abs(dot(kd,normalize(kN))),0.,1.),4.);
+          diffuseColor=vec4(mix(vec3(.62,.70,.70),vec3(.86,.83,.77),kf),clamp(.055+kf*.5,0.,.6));`;
       if (kind === 'glow') color = 'diffuseColor.rgb*=mix(.70,2.6,kNight);';
       if (kind === 'neon') color = 'diffuseColor.rgb=mix(mix(vec3(.45,.48,.52),diffuseColor.rgb,.30)*.8,diffuseColor.rgb*2.2,kNight);';
       if (kind === 'window') color = reflect + `
@@ -231,6 +258,44 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
     };
     return materials[id] = m;
   }
+  // Signs of one place packed on shelves, about 150 pixels to the metre.
+  function lettering(part) {
+    if (!part.signs.length) return [];
+    const cells = new Map();
+    for (const s of part.signs) {
+      const wide = Math.max(48, Math.min(760, Math.round(s.w * 150))), high = Math.max(24, Math.round(wide * s.h / s.w));
+      const key = (s.draw.key ?? String(s.draw)) + '@' + (s.w / s.h).toFixed(2);
+      if (!cells.has(key) || cells.get(key).w < wide) cells.set(key, {draw: s.draw, w: wide, h: high});
+      s.cell = key;
+    }
+    const pages = [], order = [...cells.values()].sort((a, b) => b.h - a.h);
+    let page;
+    for (const c of order) {
+      if (!page || (page.x + c.w + 4 > 2048 && page.y + page.row + c.h + 4 > 2048)) pages.push(page = {x: 0, y: 0, row: 0, cells: []});
+      if (page.x + c.w + 4 > 2048) { page.y += page.row; page.x = page.row = 0; }
+      c.x = page.x + 2; c.y = page.y + 2; c.page = page; page.x += c.w + 4; page.row = Math.max(page.row, c.h + 4); page.cells.push(c);
+    }
+    return pages.map(page => {
+      const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = Math.min(2048, 2 ** Math.ceil(Math.log2(page.y + page.row)));
+      const ctx = canvas.getContext('2d');
+      for (const c of page.cells) { ctx.save(); ctx.translate(c.x, c.y); ctx.beginPath(); ctx.rect(0, 0, c.w, c.h); ctx.clip(); c.draw(ctx, c.w, c.h); ctx.restore(); }
+      const map = new T.CanvasTexture(canvas); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+      const at = [], uv = [], tone = [];
+      for (const s of part.signs) {
+        const c = cells.get(s.cell);
+        if (c.page !== page) continue;
+        const cs = Math.cos(s.yaw), sn = Math.sin(s.yaw);
+        for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+          at.push(s.x + cs * s.w * (a - .5), s.y + s.h * (b - .5), s.z - sn * s.w * (a - .5));
+          uv.push((c.x + .5 + a * (c.w - 1)) / 2048, 1 - (c.y + .5 + (1 - b) * (c.h - 1)) / canvas.height); tone.push(s.bright, s.bright, s.bright);
+        }
+      }
+      const g = new T.BufferGeometry();
+      g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(tone, 3));
+      const mesh = new T.Mesh(g, new T.MeshBasicMaterial({map, vertexColors: true})); mesh.name = 'lettering';
+      return mesh;
+    });
+  }
   const seasonal = {snow: w => w, leaf: w => !w, summer: w => !w};
   function finish({sky = [0x5f9fdc, 0xdfeaf2, 0x0b1534, 0x2c4478]} = {}) {
     if (!T) return;
@@ -243,14 +308,15 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
         mesh.instanceMatrix.array.set(b.matrix);
         b.colors.forEach((c, i) => mesh.setColorAt(i, new T.Color(c)));
         mesh.name = b.kind; mesh.computeBoundingSphere();
-        if (b.kind === 'pane') mesh.renderOrder = 2;
+        if (b.kind.endsWith('pane')) mesh.renderOrder = 2;
         block.add(mesh);
       }
+      for (const mesh of lettering(part)) block.add(mesh);
       for (const c of part.custom) {
         const m = materialFor(c.kind), mesh = new T.InstancedMesh(c.geometry, m, 1);
         mesh.setMatrixAt(0, matrix.makeTranslation(c.x, c.y, c.z));
         mesh.setColorAt(0, new T.Color(c.col)); mesh.name = c.kind; mesh.computeBoundingSphere();
-        if (c.kind === 'pane') mesh.renderOrder = 2;
+        if (c.kind.endsWith('pane')) mesh.renderOrder = 2;
         block.add(mesh);
       }
       for (const model of part.models) loadParts(model.file).then(parts => {
@@ -264,23 +330,63 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addRam
           block.add(mesh);
         }
       }).catch(e => console.warn('Missing model ' + model.file, e));
-      part.batches.clear(); part.custom.length = 0;
+      part.batches.clear(); part.custom.length = 0; part.signs.length = 0;
+    }
+    // Articles are drawn from one instanced set each, refilled as the visitor moves.
+    const shelves = [];
+    if (stock.size) loadParts('fittings').then(parts => {
+      for (const [key, list] of stock) {
+        const [name, where] = key.split('|');
+        for (const [full, source] of parts) {
+          const [prefix, part, kind] = full.split('.');
+          if (prefix !== name) continue;
+          const mesh = new T.InstancedMesh(source.geometry, materialFor((where === 'in' ? 'in-' : '') + kind, true), list.length);
+          mesh.setColorAt(0, new T.Color(1, 1, 1)); mesh.count = 0; mesh.frustumCulled = true; mesh.name = 'stock'; mesh.userData.noShadow = part === 'detail';
+          if (kind.endsWith('pane')) mesh.renderOrder = 2;
+          group.add(mesh); shelves.push({mesh, list, reach: part === 'detail' ? 26 : 90, tinted: kind === 'tinted'});
+        }
+      }
+      last = '';
+    }).catch(e => console.warn('Missing model fittings', e));
+    let last = '';
+    const white = new T.Color(1, 1, 1);
+    function restock(x, y, z, light) {
+      const key = [Math.round(x / 3), Math.round(y / 1.5), Math.round(z / 3), light].join();
+      if (key === last || !shelves.length) return;
+      last = key;
+      for (const {mesh, list, reach, tinted} of shelves) {
+        const r2 = (reach * (light ? .6 : 1)) ** 2;
+        let n = 0;
+        for (const p of list) {
+          const dy = Math.max(0, Math.abs(p.y - y) - 1.5) * (y > 60 ? 1 : 5);
+          if ((p.x - x) ** 2 + (p.z - z) ** 2 + dy * dy > r2) continue;
+          mesh.instanceMatrix.array.set(p.matrix, n * 16); mesh.setColorAt(n++, tinted || mesh.material.vertexColors ? p.color : white);
+        }
+        mesh.count = n; mesh.visible = n > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+        if (n) mesh.computeBoundingSphere();
+      }
     }
     const color = [new T.Color(sky[0]), new T.Color(sky[1]), new T.Color(sky[2]), new T.Color(sky[3])];
-    return ({x, z, time, night, winter, light}) => {
+    return frame => {
+      const {x, y = 0, z, time, night, winter, light} = frame;
+      restock(x, y, z, light);
+      for (const f of ticks) f(frame);
       uniforms.kNight.value = Number(night); uniforms.kWinter.value = Number(winter); uniforms.kTime.value = time;
       uniforms.kSky.value.copy(color[night ? 2 : 0]); uniforms.kHorizon.value.copy(color[night ? 3 : 1]);
       for (const p of sections) {
-        const dist = Math.hypot(x - p.x, z - p.z);
+        const dist = Math.hypot(x - p.cx, z - p.cz);
         p.block.visible = dist < p.far * (light ? .62 : 1);
         if (!p.block.visible) continue;
+        const level = y >= p.low && y <= p.high;
         for (const m of p.block.children) {
           const rule = seasonal[m.name];
+          if (m.name.startsWith('in') || m.name === 'lettering') { m.visible = level && dist < (m.name === 'in-detail' ? p.near : p.rooms) * (light ? .62 : 1); continue; }
           m.visible = (m.name !== 'detail' && m.name !== 'in-detail' || dist < p.near * (light ? .6 : 1)) && (!rule || rule(winter)) && !(m.userData.within && dist > m.userData.within);
         }
       }
     };
   }
-  return {place, put, beam, hit, solid, floor, stair, railing, lamp, bench, custom, model, describe, finish,
-    addCol, addSlab, addRamp, T, at: () => [ox, oz]};
+  return {place, put, beam, hit, solid, floor, stair, railing, lamp, bench, custom, model, prop, sign, describe, finish, tick: f => T && ticks.push(f), materialFor,
+    withParts: (file, f) => T && loadParts(file).then(f).catch(e => console.warn('Missing model ' + file, e)),
+    addCol, addSlab, addSlabWithHole, addRamp, addBelt, T, group, at: () => [ox, oz]};
 }

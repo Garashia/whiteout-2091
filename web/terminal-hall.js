@@ -1,7 +1,7 @@
 import {gatePositions} from './terminal-concourse.js';
 // 1F, looking north (-Z) from the south entrance. The original gate bodies,
 // west wall cabinets and their colliders belong to generateNeoStation.
-const ink = 0x122536, rubber = 0x0a141f, steel = 0x94a9bb, white = 0xdbe5e7;
+const ink = 0x2b2f32, rubber = 0x1b1d1f, steel = 0xb2b7b9, white = 0xe9e8e4;
 const jade = 0x00846e, mint = 0x64ffba, amber = 0xffbd38, oak = 0xaa7144;
 const navy = '#0d2134', paper = '#f5fbff', green = '#006b56', gold = '#ffca3e';
 
@@ -107,7 +107,7 @@ function ticketGates(b) {
 
   for(const side of [-1,1]){
     const end=side<0?gates[0]:gates.at(-1);
-    const len=28-Math.abs(end),mid=end+side*len*.5;
+    const len=32.1-Math.abs(end),mid=end+side*len*.5;
     box(mid,.59,z,len,1.03,.08,0x88aaba,'glass');
     box(mid,1.11,z,len,.08,.17,ink);
     box(mid,.17,z,len,.16,.14,rubber,'dark');

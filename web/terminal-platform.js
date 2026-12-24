@@ -3,7 +3,7 @@
 import {PLATFORM_Y as Y, TRACK_Z, CAR_GAP, CAR_LENGTH} from './station.js';
 
 const center = -762, sides = [-1, 1];
-const frost = 0xe0e8ea, steel = 0x869bae, iron = 0x364956, graphite = 0x182733;
+const frost = 0xe0e8ea, steel = 0xa9afb1, iron = 0x565b5d, graphite = 0x2a2d2f;
 const cedar = 0xc98d57, white = 0xfff5d8, ice = 0xd1f3ff;
 const facing = side => side > 0 ? 0 : Math.PI;
 
@@ -311,8 +311,8 @@ function seating(b, x, cz) {
 
 function waitingRoom(b,x,cz,w) {
   const {box,sign} = b;
-  // Cladding is attached to the closed waiting-room shell owned by station.js.
-  if (x<0) box(x,Y+3.5,cz,w+.42,.22,5.9,iron);
+  // The room itself is in station-hall.js. This adds its frame and fascias.
+  box(x,Y+3.5,cz,w+.42,.22,5.9,iron);
   for (const side of sides) {
     const wall = cz+side*2.83;
     box(x,Y+.36,wall,w+.20,.67,.17,steel);
@@ -326,7 +326,7 @@ function waitingRoom(b,x,cz,w) {
     }
     for (const dx of sides) sign(x+dx*(w/2-1.9),Y+.355,wall+side*.095,3.15,.46,facing(side),vent);
     const end = x + side*(w/2+.06);
-    box(end,Y+.36,cz,.13,.69,5.63,steel);
+    for (const s of sides) box(end,Y+.36,cz+s*2.0,.13,.69,1.6,steel);
     box(end,Y+3.03,cz,.22,.73,5.91,graphite);
     sign(end+side*.12,Y+3.03,cz,2.84,.61,side*Math.PI/2,lounge);
     box(end,Y+2.62,cz,.21,.058,5.78,white,'lit');

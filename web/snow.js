@@ -128,7 +128,7 @@ export function snowSurface(material, snow, {mixed=false, minHeight=-100}={}) {
           skyward*${mixed?'snowExposure':'step('+minHeight.toFixed(3)+',position.y)'});
       `);
     shader.fragmentShader=surface+shader.fragmentShader.replace('#include <opaque_fragment>',
-      'outgoingLight=snowCover(outgoingLight,'+(material.lights?'citySun':'1.')+');\n#include <opaque_fragment>');
+      'outgoingLight=snowCover(outgoingLight,'+(material.isMeshBasicMaterial?'1.':'citySun')+');\n#include <opaque_fragment>');
   };
   return material;
 }

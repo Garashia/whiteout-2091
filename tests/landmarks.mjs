@@ -2,8 +2,9 @@
 // Coordinates are [east, south, elevation] in metres. Only the initial position
 // is supplied to physics. In particular the return trip never resets height.
 import assert from 'node:assert/strict';
-import {findNearbyLift,getOpenWorld,isClearHorizontal,queryLocationZone,
+import {getOpenWorld,isClearHorizontal,queryLocationZone,
   stepOpenWorldPlayer,supportY} from '../web/interiors.js';
+import {Walker} from './walker.mjs';
 
 const world = getOpenWorld();
 assert(world.colliders.length && world.ramps.length && world.slabs.length);
@@ -32,21 +33,12 @@ function walk(p, [x,z,y], speed, label) {
   checkPoint(p,[x,z,y],label);
 }
 function roundTrip(name, speed, points, atEnd) {
-  const [x,z,y]=points[0],p={x,z,y,vy:0,ridingTrain:null,liftTargetY:null};
+  const [x,z,y]=points[0],p=new Walker(x,y,z);
   const label=name+' '+speed+'m/s';
   checkPoint(p,points[0],label+' start');
   for(const dest of points.slice(1))walk(p,dest,speed,label+' outbound');
   atEnd?.(p);
   for(const dest of points.slice(0,-1).reverse())walk(p,dest,speed,label+' return');
-}
-function ride(p,toTop) {
-  const lift=findNearbyLift(p.x,p.y,p.z);
-  assert.equal(lift?.id,'tv_lift');
-  assert.equal(lift.atTop,!toTop);
-  p.liftTargetY=lift.targetY;
-  for(let i=0;i<180 && p.liftTargetY!==null;i++)stepOpenWorldPlayer(p,0,0,dt);
-  assert.equal(p.liftTargetY,null,'TV tower lift timed out');
-  checkPoint(p,[180,60,toTop?90.38:.08],'TV lift arrival');
 }
 for(const speed of [5,12]) {
   roundTrip('Clock hall',speed,[[130,-180,0],[152,-180,.08],[152,-187.2,2],
@@ -57,13 +49,14 @@ for(const speed of [5,12]) {
   roundTrip('Susukino lane',speed,[[-73,372,0],[-73,429,0]]);
   roundTrip('Tanukikoji',speed,[[-582,300,0],[222,300,0]]);
   for(const z of [34,86])roundTrip('Odori promenade '+z,speed,[[-1182,z,0],[102,z,0]]);
-  roundTrip('TV tower',speed,[[150,60,0],[180,60,.08]],p=>{
-    ride(p,true);
+  roundTrip('TV tower',speed,[[150,60,0],[177.2,60,.08]],p=>{
+    p.ride('tv_lift',1);
     assert.equal(queryLocationZone(p.x,p.y,p.z)?.id,'tv_deck_90m');
-    for(const [x,z] of [[173,60],[173,53],[187,53],[187,67],[173,67],[173,60],[180,60]]) {
+    for(const [x,z] of [[173,60],[173,53],[187,53],[187,67],[173,67],[173,60],[177.2,60]]) {
       walk(p,[x,z,90.38],speed,'TV observation circuit');
     }
-    ride(p,false);
+    p.ride('tv_lift',0);
+    walk(p,[177.2,60,.08],speed,'TV tower exit');
   });
 }
 console.log('Landmarks passed at 5 and 12 m/s in both directions, including lift and deck.');

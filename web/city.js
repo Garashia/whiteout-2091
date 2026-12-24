@@ -14,9 +14,10 @@ import {
   districtName, gridAddress, getCell, isWalkable, buildCityDataTextureBuffer
 } from './map.js';
 import {
-  CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS,
+  CHIKAHO_HOLE_RECTS, OPEN_INTERIOR_SPOTS,
   getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, stepOpenWorldPlayer, isClearHorizontal
 } from './interiors.js';
+import {nextStop, sendCar, stepLifts} from './lifts.js';
 import {
   loadStationConfig, saveStationConfig, resetStationConfig,
   STATION_PRESETS, StationSignBoards, NeoTrainFleet, PLATFORM_Y
@@ -561,11 +562,9 @@ export function start() {
   const groundUniforms = {
     ...streetUniforms(T),
     cityMap: {value: cityMapTex},
-    trace: {value: true},
     ...sunlight.uniforms,
     uHoles: {value: holeVecs},
     uWalker: {value: new T.Vector3()},
-    uTime: {value: 0},
     uNight: {value: 1.0},
     uTreeLed: {value: 1.0},
     uCurbSnow: {value: 1.0},
@@ -890,7 +889,7 @@ export function start() {
   }
   $('portrait').onclick = () => setPortrait(!portrait);
   let simTime = 0, phase = 0, slow = 0, jumpQueued = false, velX = 0, velZ = 0;
-  let activeLift = null;
+  let activeLift = null, lastChime = null;
   const keys = new Set();
 
   function teleportTo(tx, tz, tyaw, tpitch, ty = 0) {
@@ -917,13 +916,47 @@ export function start() {
       teleportTo(0, -743, 0.0, 0.05, PLATFORM_Y + 0.02);
       return;
     }
-    if (state.liftTargetY !== null || !activeLift) return;
-    state.liftTargetY = activeLift.targetY;
-    state.x = activeLift.x;
-    state.z = activeLift.z;
-    state.vy = 0;
+    if (!activeLift) return;
+    if (activeLift.inside) chooseFloor(nextStop(activeLift.car));
+    else callLift();
+  }
+  // Landing button: brings the car here, or reopens it when it is waiting.
+  function callLift() {
+    const {car, stop} = activeLift;
+    if (car.goal !== null && car.goal !== stop) return;
     sound.unlock();
-    sound.tone(activeLift.atTop ? 580 : 320, 0.35, 'triangle', activeLift.atTop ? 260 : 780);
+    sound.tone(660, 0.12, 'sine', 880);
+    sendCar(car, stop);
+  }
+  function chooseFloor(stop) {
+    const car = activeLift?.inside && activeLift.car;
+    if (!car || car.goal !== null || !car.lift.stops[stop]) return;
+    sound.unlock();
+    sound.tone(520, 0.10, 'sine', 700);
+    sendCar(car, stop);
+  }
+  // The operating panel shows only while the visitor stands inside a car.
+  let panelKey = '';
+  function showFloorPanel() {
+    const panel = $('floors');
+    if (!panel) return;
+    const car = activeLift?.inside ? activeLift.car : null;
+    const key = car ? [car.lift.id, car.goal, car.stop].join() : '';
+    if (key === panelKey) return;
+    panelKey = key;
+    panel.hidden = !car;
+    if (!car) return;
+    panel.replaceChildren(...[...car.lift.stops.entries()].reverse().map(([k, stop]) => {
+      const b = document.createElement('button'), tag = document.createElement('b'), label = document.createElement('span');
+      tag.textContent = stop.tag; label.textContent = stop.label;
+      b.append(tag, label);
+      b.dataset.stop = k;
+      b.setAttribute('aria-pressed', String(car.goal === k));
+      b.classList.toggle('here', car.goal === null && car.stop === k);
+      b.disabled = car.goal !== null && car.goal !== k;
+      b.onclick = () => chooseFloor(k);
+      return b;
+    }));
   }
 
   const radar = ($('radar') && $('blueprint'))
@@ -946,6 +979,7 @@ export function start() {
     stationCfg = saveStationConfig(nextCfg);
     rebuildOpenWorld(stationCfg);
     trainFleet.rebuild(stationCfg);
+    drawLandmarks.reset();
     signBoards.update(stationCfg, trainFleet.status, true);
     radar?.setStationConfig(stationCfg);
     radar?.setLiveTrains(trainFleet.trains);
@@ -1256,6 +1290,7 @@ export function start() {
     if (e.code === 'KeyG' && !e.repeat && $('season')) $('season').click();
     if (e.code === 'Space' && !e.repeat && $('atlas').hidden) { e.preventDefault(); jumpQueued = true; }
     if (e.code === 'KeyE' && !e.repeat && $('atlas').hidden) triggerLift();
+    if (/^(Digit|Numpad)[1-9]$/.test(e.code) && !e.repeat && activeLift?.inside) chooseFloor(Number(e.code.at(-1)) - 1);
     if (e.code === 'Escape') {
       setPortrait(false);
       menu(false);
@@ -1268,7 +1303,7 @@ export function start() {
   addEventListener('blur', resetInput);
 
   if (!navigator.maxTouchPoints) {
-    $('hint').textContent = 'WASD 移動　Space ジャンプ　E リフト/降車　C 人物　I 課題　B デバッグ　N 駅編集　T 朝/夜　G 四季　M 都市図';
+    $('hint').textContent = 'WASD 移動　Space ジャンプ　E エレベーター/降車　C 人物　I 課題　B デバッグ　N 駅編集　T 朝/夜　G 四季　M 都市図';
   }
 
   $('run').onpointerdown = e => {
@@ -1378,6 +1413,7 @@ export function start() {
     const oldX = state.x, oldZ = state.z;
     const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
     const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
+    stepLifts(dt, [state]);
     stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
     tramLoop.update(dt,state);
     trainFleet.resolveBoarding(state);
@@ -1395,16 +1431,20 @@ export function start() {
       if (state.ridingTrain) {
         $('enter').hidden = false;
         $('enter').textContent = `🚄 乗車中: ${state.ridingTrain.name} (${state.ridingTrain.speedKmh} km/h) • ホームへ戻る [E]`;
-      } else if (state.liftTargetY !== null) {
-        $('enter').hidden = false;
-        $('enter').textContent = `🛗 移動中… ${Math.round(state.y)}m`;
-      } else if (activeLift) {
-        $('enter').hidden = false;
-        $('enter').textContent = `🛗 ${activeLift.atTop ? activeLift.bottomLabel : activeLift.topLabel} [E]`;
+      } else if (activeLift && !activeLift.inside) {
+        const {car, stop} = activeLift, here = car.goal === null && car.stop === stop;
+        $('enter').hidden = here && car.door > .8;
+        $('enter').textContent = car.goal === stop ? `🛗 ${car.lift.name} がまいります…` : car.goal !== null ? `🛗 ${car.lift.name} は移動中です`
+          : here ? '🛗 扉を開ける [E]' : `🛗 ${car.lift.name}を呼ぶ [E]`;
       } else {
         $('enter').hidden = true;
       }
     }
+    showFloorPanel();
+    if (activeLift?.inside && activeLift.car.chime !== lastChime) {
+      if (lastChime !== null) { sound.tone(784, 0.35, 'sine', 784); setTimeout(() => sound.tone(622, 0.5, 'sine', 622), 260); }
+      lastChime = activeLift.car.chime;
+    } else if (!activeLift?.inside) lastChime = null;
 
     phase += dt * speed * 2.0;
     legs[0].rotation.x = Math.sin(phase) * 0.55;
@@ -1538,7 +1578,7 @@ export function start() {
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     camera.updateMatrixWorld();
     sky.update(camera, state, simTime, isUnderground);
-    sunlight.update(state, isUnderground || !!locZone?.isIndoors && state.y < 90, light, now / 1000, timeIdx === 0);
+    sunlight.update(state, isUnderground || !!locZone?.isIndoors && !locZone.glazed && state.y < 90, light, now / 1000, timeIdx === 0);
 
     debugInspector.update({x: state.x, y: state.y, z: state.z, yaw}, simTime);
 
@@ -1561,7 +1601,8 @@ export function start() {
     if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
     else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
     else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
-    else if (locZone?.id === 'station_mezzanine') zoneLabel = `${stationCfg.stationTitleJa} • 2F/${stationCfg.mallName}`;
+    else if (locZone?.id === 'station_mezzanine') zoneLabel = `${stationCfg.stationTitleJa} • 2F乗換コンコース`;
+    else if (locZone?.id.startsWith('mall_')) zoneLabel = `${stationCfg.mallName} ${locZone.floorTag}`;
     if ($('zone').textContent !== zoneLabel) $('zone').textContent = zoneLabel;
 
     const altText = state.ridingTrain
@@ -1572,7 +1613,7 @@ export function start() {
 
     if (!portraitBuffer) {
       groundUniforms.uPrev.value = target.texture; groundUniforms.uPrevDepth.value = target.depthTexture;
-      groundUniforms.uPrevVP.value.copy(lastView);
+      (groundUniforms.uPrevVP.value ??= new T.Matrix4()).copy(lastView);
       target = pictures[target === pictures[0] ? 1 : 0];
       fx.img.value = target.texture; fx.depth.value = target.depthTexture;
       lastView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse.copy(camera.matrixWorld).invert());

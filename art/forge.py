@@ -9,6 +9,7 @@ from pathlib import Path
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
+from pack import pack
 
 root = Path(__file__).resolve().parent.parent
 
@@ -161,8 +162,96 @@ class Forge:
             f.smooth = smooth
         self._add(bm, tint, kind, Matrix.Translation((x, y, z)))
 
+    # -- Soft and round forms -----------------------------------------------
+    def rbox(self, x, y, z, w, d, h, tint, kind='body', r=.008, turn=0, tilt=(0, 0), steps=1):
+        """Box with rolled edges. Rounded normals come from `objects(soft=True)`."""
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1)
+        bmesh.ops.scale(bm, vec=(w, d, h), verts=bm.verts)
+        r = min(r, w * .45, d * .45, h * .45)
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=r, segments=steps, profile=.5, affect='EDGES')
+        self._add(bm, tint, kind, Matrix.Translation((x, y, z + h / 2)) @ Matrix.Rotation(turn, 4, 'Z')
+                  @ Matrix.Rotation(tilt[0], 4, 'X') @ Matrix.Rotation(tilt[1], 4, 'Y'))
+
+    def tube(self, points, r, tint, kind='metal', sides=8, closed=False):
+        """Round bar along a polyline; r is a number or one radius per point."""
+        pts = [Vector(p) for p in points]
+        n = len(pts)
+        radius = r if isinstance(r, (list, tuple)) else [r] * n
+        bm, rings, normal = bmesh.new(), [], None
+        for k, p in enumerate(pts):
+            a = pts[k - 1] if k or closed else p
+            b = pts[(k + 1) % n] if k < n - 1 or closed else p
+            t = (b - a).normalized()
+            if normal is None:
+                normal = t.orthogonal().normalized()
+            normal = (normal - t * normal.dot(t)).normalized()
+            side = t.cross(normal)
+            rings.append([bm.verts.new(p + (normal * cos(2 * pi * i / sides) + side * sin(2 * pi * i / sides)) * radius[k]) for i in range(sides)])
+        for k in range(n if closed else n - 1):
+            a, b = rings[k], rings[(k + 1) % n]
+            for i in range(sides):
+                bm.faces.new((a[i], a[(i + 1) % sides], b[(i + 1) % sides], b[i])).smooth = True
+        if not closed:
+            bm.faces.new(rings[0][::-1])
+            bm.faces.new(rings[-1])
+        self._add(bm, tint, kind)
+
+    def loft(self, rings, tint, kind='body', caps=True, matrix=None, shade=None):
+        """Skin equal-length rings of points, each counter-clockwise about the path."""
+        bm = bmesh.new()
+        made = [[bm.verts.new(p) for p in ring] for ring in rings]
+        n = len(made[0])
+        for a, b in zip(made, made[1:]):
+            for i in range(n):
+                f = bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i]))
+                f.smooth = True
+        if caps:
+            bm.faces.new(made[0][::-1])
+            bm.faces.new(made[-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        self._add(bm, tint, kind, matrix, shade)
+
+    def sheet(self, at, nu, nv, thick, tint, kind='body', matrix=None, shade=None):
+        """Solid shell around the surface at(u, v), u and v in 0..1."""
+        bm = bmesh.new()
+        grid = [[Vector(at(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
+        sides = []
+        for s in (1, -1):
+            layer = []
+            for j in range(nv + 1):
+                row = []
+                for i in range(nu + 1):
+                    du = grid[j][min(nu, i + 1)] - grid[j][max(0, i - 1)]
+                    dv = grid[min(nv, j + 1)][i] - grid[max(0, j - 1)][i]
+                    n = du.cross(dv)
+                    n = n.normalized() if n.length > 1e-9 else Vector((0, 0, 1))
+                    row.append(bm.verts.new(grid[j][i] + n * thick / 2 * s))
+                layer.append(row)
+            sides.append(layer)
+        for s, layer in enumerate(sides):
+            for j in range(nv):
+                for i in range(nu):
+                    q = (layer[j][i], layer[j][i + 1], layer[j + 1][i + 1], layer[j + 1][i])
+                    bm.faces.new(q if s == 0 else q[::-1]).smooth = True
+        top, low = sides
+        rim = [(0, i) for i in range(nu)] + [(j, nu) for j in range(nv)] + [(nv, i) for i in range(nu, 0, -1)] + [(j, 0) for j in range(nv, 0, -1)]
+        for (a, b), (c, d) in zip(rim, rim[1:] + rim[:1]):
+            bm.faces.new((low[a][b], low[c][d], top[c][d], top[a][b]))
+        self._add(bm, tint, kind, matrix, shade)
+
+    def card(self, corners, uv, tint, kind='leafcard', normal=None):
+        """Textured quad. `uv` holds u0, v0, u1, v1 of the atlas."""
+        bm = bmesh.new()
+        f = bm.faces.new([bm.verts.new(p) for p in corners])
+        layer = bm.loops.layers.uv.new('UVMap')
+        u0, v0, u1, v1 = uv
+        for loop, c in zip(f.loops, ((u0, v0), (u1, v0), (u1, v1), (u0, v1))):
+            loop[layer].uv = c
+        self._add(bm, tint, kind)
+
     # -- Output -------------------------------------------------------------
-    def objects(self, prefix, at=(0, 0, 0)):
+    def objects(self, prefix, at=(0, 0, 0), soft=False, crease=50):
         made = []
         for (group, kind), meshes in self.groups.items():
             bm = bmesh.new()
@@ -170,12 +259,22 @@ class Forge:
                 bm.from_mesh(m)
                 bpy.data.meshes.remove(m)
             mesh = bpy.data.meshes.new(f'{prefix}.{group}.{kind}')
+            if soft:
+                bm.normal_update()
+                for f in bm.faces:
+                    f.smooth = True
+                for e in bm.edges:
+                    if len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0) > radians(crease):
+                        e.smooth = False
             bm.to_mesh(mesh)
             bm.free()
             mesh.materials.append(material(kind))
             obj = bpy.data.objects.new(mesh.name, mesh)
             obj.location = at
             bpy.context.collection.objects.link(obj)
+            if soft and kind != 'leafcard':
+                w = obj.modifiers.new('Rounded edges', 'WEIGHTED_NORMAL')
+                w.keep_sharp, w.weight = True, 90
             made.append(obj)
         self.groups = {}
         return made
@@ -211,6 +310,7 @@ def export(name, blend=None, attributes=True):
     if attributes and 'export_vertex_color' in props:
         options.update(export_vertex_color='NAME', export_vertex_color_name='Color', export_all_vertex_colors=False)
     bpy.ops.export_scene.gltf(**{k: v for k, v in options.items() if k in props})
+    pack(out)
     if blend:
         Path(blend).parent.mkdir(parents=True, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
