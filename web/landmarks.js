@@ -50,7 +50,7 @@ function look({position,matrixWorld:{elements:m},fov,aspect}) {
 
 export function createLandmarks(T,scene,snow) {
   const noop=()=>{};
-  const drawOnly={T,snow,addCol:noop,addSlab:noop,addSlabWithHole:noop,addRamp:noop,addBelt:noop,note:noop,label:noop};
+  const drawOnly={T,snow,addCol:noop,addSlab:noop,addSlabWithHole:noop,addRamp:noop,addBelt:noop,addPost:noop,note:noop,label:noop};
   const layers=places.map(([name,build,x0,x1,z0,z1,range])=>{
     const group = new T.Group();
     group.name = name;

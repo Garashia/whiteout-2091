@@ -33,7 +33,7 @@ import {createSky} from './sky.js';
 import {onModel} from './models.js';
 import {createVeil} from './veil.js';
 import {sharpSamplers, saneLight, createSteadyPicture, FrameLoop} from './steady.js';
-import {installDistrict} from './district.js';
+import {installDistrict, stationFixtures} from './district.js';
 import {DebugInspector} from './debug.js';
 import {pieces, sheet, steady} from './split.js';
 
@@ -921,6 +921,29 @@ export function start() {
   }, (() => { try { return localStorage; } catch { return null; } })());
   const keys = new Set();
 
+  // People, shops and everything one can do arrive once the street stands.
+  let life = null, lifeAsked = false;
+  const sunNow = new T.Vector3(0, 1, 0), scenes = {k: 0, last: null, from: new T.Vector3(), quat: new T.Quaternion(), gaze: new T.Matrix4(), a: new T.Vector3(), b: new T.Vector3()};
+  function bringLife() {
+    lifeAsked = true;
+    import('./life.js').then(({createLife}) => {
+      life = createLife({
+        T, scene, camera, renderer, state, sound, district, snow, veil, tramLoop, trainFleet, trams, player, fixtures: stationFixtures, sun: sunNow,
+        teleport: teleportTo, get facing() { return facing; }, set facing(a) { facing = a; }, get yaw() { return yaw; },
+        aim(a, b) { yaw = a; pitch = b; }, turn(a) { yaw += a; facing += a; },
+        env: () => ({night: timeIdx === 0, season: seasonIdx, light}),
+        stop() { resetInput(); setPortrait(false); },
+        cut() { jumps++; steadyPicture.reset(); }
+      });
+      window.dispatchEvent(new Event('life'));
+      district.animate.life = life;
+    }).catch(e => console.warn('A quiet city today', e));
+  }
+  function interact() {
+    if (state.ridingTrain || activeLift) triggerLift();
+    else life?.action();
+  }
+
   const boom = {key: '', length: 0, outside: false, share: 0};
   let jumps = 0;
   function teleportTo(tx, tz, tyaw, tpitch, ty = 0) {
@@ -937,6 +960,7 @@ export function start() {
     velZ = 0;
     state.liftTargetY = null;
     state.ridingTrain = null;
+    life?.leave();
     if (tyaw !== null && tyaw !== undefined) yaw = tyaw;
     facing = yaw;
     setPortrait(false);
@@ -1177,7 +1201,7 @@ export function start() {
   }
 
   if ($('radarWrap')) $('radarWrap').onclick = () => menu(true);
-  if ($('enter')) $('enter').onclick = triggerLift;
+  if ($('enter')) $('enter').onclick = interact;
 
   function resize() {
     const budget = light ? 300000 : quality === 2 ? 1650000 : thrift ? 560000 : 860000;
@@ -1285,6 +1309,7 @@ export function start() {
     if (open && debugInspector.enabled) debugInspector.setEnabled(false);
   }
 
+  if ($('book')) $('book').onclick = () => { sound.unlock(); life?.openBook(); };
   $('map').onclick = () => { sound.unlock(); sound.tone(490, 0.08, 'sine', 660); menu(true); };
   $('back').onclick = () => menu(false);
   $('pause').onclick = () => {
@@ -1311,6 +1336,7 @@ export function start() {
 
   addEventListener('keydown', e => {
     sound.unlock();
+    if (life?.key(e)) return;
     if (e.code === 'KeyM' && !e.repeat) menu($('atlas').hidden);
     if (e.code === 'KeyI' && !e.repeat) $('issuesBtn').click();
     if (e.code === 'KeyB' && !e.repeat) {
@@ -1336,7 +1362,7 @@ export function start() {
     if (e.code === 'KeyT' && !e.repeat && $('time')) $('time').click();
     if (e.code === 'KeyG' && !e.repeat && $('season')) $('season').click();
     if (e.code === 'Space' && !e.repeat && $('atlas').hidden) { e.preventDefault(); jumpQueued = true; }
-    if (e.code === 'KeyE' && !e.repeat && $('atlas').hidden) triggerLift();
+    if (e.code === 'KeyE' && !e.repeat && $('atlas').hidden) interact();
     if (/^(Digit|Numpad)[1-9]$/.test(e.code) && !e.repeat && activeLift?.inside) chooseFloor(Number(e.code.at(-1)) - 1);
     if (e.code === 'Escape') {
       setPortrait(false);
@@ -1441,8 +1467,10 @@ export function start() {
     }
 
     const held = (a, b) => Number(keys.has(a) || keys.has(b));
-    const u = dx + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
-    const v = dy + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
+    let u = dx + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    let v = dy + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
+    const wish = Math.hypot(u, v);
+    if (life?.busy || life?.seated) { u = v = 0; jumpQueued = false; }
     if (portrait && (u || v || state.ridingTrain || jumpQueued)) setPortrait(false);
     const maxSpd = (run || held('ShiftLeft', 'ShiftRight')) ? 19.5 : 6.4;
     const mag = Math.hypot(u, v);
@@ -1494,6 +1522,9 @@ export function start() {
       if (lastChime !== null) { sound.tone(784, 0.35, 'sine', 784); setTimeout(() => sound.tone(622, 0.5, 'sine', 622), 260); }
       lastChime = activeLift.car.chime;
     } else if (!activeLift?.inside) lastChime = null;
+
+    life?.update(dt, life.seated ? wish : speed);
+    if (life?.target && !activeLift && !state.ridingTrain && $('enter')) { $('enter').hidden = false; if ($('enter').textContent !== life.target.label + ' [E]') $('enter').textContent = life.target.label + ' [E]'; }
 
     phase += dt * speed * 2.0;
     legs[0].rotation.x = Math.sin(phase) * 0.55;
@@ -1595,7 +1626,7 @@ export function start() {
     let fov = portrait ? 30 : 70 - 14 * share;
 
     // True 1:1 human eye height = 1.72m above floor in first-person!
-    camera.position.set(state.x, state.y + 1.72, state.z);
+    camera.position.set(state.x, state.y + (life?.eye ?? 1.72), state.z);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     if (share > 0) {
       const eyes = camera.position.clone(), gaze = camera.quaternion.clone();
@@ -1636,8 +1667,22 @@ export function start() {
       camera.position.set(state.x+tx*safe,state.y+eyeHeight,state.z+tz*safe);
       camera.lookAt(state.x,state.y+h,state.z);
     }
+    // A chosen view, as in a film: beside the vending machine, across a counter.
+    const shot = portrait ? null : life?.shot ?? null;
+    if (shot) scenes.last = shot;
+    scenes.k = clamp(scenes.k + (shot ? wait : -wait) / .42, 0, 1);
+    if (scenes.k > 0 && scenes.last) {
+      const k = scenes.k * scenes.k * (3 - 2 * scenes.k), v = scenes.last;
+      scenes.a.set(...v.from); scenes.b.set(...v.to);
+      if (!shot || v.cut !== true) { scenes.from.lerpVectors(camera.position, scenes.a, k); } else { scenes.k = 1; scenes.from.copy(scenes.a); }
+      scenes.quat.setFromRotationMatrix(scenes.gaze.lookAt(scenes.a, scenes.b, camera.up));
+      camera.quaternion.slerp(scenes.quat, scenes.k === 1 ? 1 : k); camera.position.copy(scenes.from);
+      fov += (v.fov * Math.max(1, .8 / camera.aspect) - fov) * (scenes.k === 1 ? 1 : k); player.visible = !v.own;
+    }
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld();
+    sunNow.set(...tm.sunDir).normalize();
+    life?.draw(wait, light);
     drawLandmarks(state,simTime,timeIdx,seasonIdx,light,camera);
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
@@ -1701,6 +1746,7 @@ export function start() {
 
     radar?.drawMini(state.x, state.y, state.z, yaw);
     veil.drawn(now, frameMs);
+    if (!lifeAsked && !veil.covering) bringLife();
   }
 
   const spotsById=new Map([...OPEN_INTERIOR_SPOTS,...PLACES.filter(p=>p.id)].map(s=>[s.id,s]));

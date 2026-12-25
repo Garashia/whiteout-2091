@@ -131,6 +131,8 @@ function buildOpenWorld(stationCfg) {
   const addSlabWithHole = (minX, maxX, minZ, maxZ, y, holes = []) => slabs.push({minX, maxX, minZ, maxZ, y, holes});
   const addRamp = (minX, maxX, minZ, maxZ, yStart, yEnd, axis = 'z') => ramps.push({minX, maxX, minZ, maxZ, yStart, yEnd, axis});
   // Moving steps: whoever stands on them is carried at `pace` metres a second.
+  const posts = []; // Clerks and guides, placed by the shops themselves.
+  const addPost = p => posts.push(p);
   const addBelt = (minX, maxX, minZ, maxZ, yMin, yMax, vx, vz) => belts.push({minX, maxX, minZ, maxZ, yMin, yMax, vx, vz});
   const box = (x, y, z, w, h, d, col, solid = false, rx = 0, ry = 0, rz = 0) => {
     trims.push({x, y, z, w, h, d, col, rx, ry, rz});
@@ -271,7 +273,7 @@ function buildOpenWorld(stationCfg) {
   });
 
   // -------------------------------------------------------------------------
-  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,note,label});
+  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,addPost,note,label});
 
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
   // Put each obstacle in every sector touched by its footprint. Rebuilt
@@ -295,7 +297,7 @@ function buildOpenWorld(stationCfg) {
         surfaces.get(key)[kind].push(s);
       }
   }
-  return {sectors, surfaces, terminal, belts, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  return {sectors, surfaces, terminal, belts, posts, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;
