@@ -60,7 +60,7 @@ export function createJourney(life, host) {
     const riders = seats.map((s, k) => ({...s, k})).filter(s => Math.abs(Math.sin(s.k * 77.7 + l.km)) > .72);
     riders.forEach(s => taken.add(s.k)); const list = riders.map(s => ({id: 'seat.' + s.k, figure: undefined, x: s.x, y: FLOOR, z: s.z + (s.z > 0 ? .24 : -.24), yaw: s.yaw, sit: true, act: ['', 'phone', ''][s.k % 3] || undefined, line: 'wait'}));
     list.push({id: 'wagon', figure: 'clerk', role: 'staff', trade: 'ekiben', shop: '車内販売', name: '車内販売', x: X + .9, y: FLOOR, z: .78, yaw: PI, counter: .4});
-    world.posts = () => list; world.benches = seats.filter((_, k) => !taken.has(k)).map(s => ({x: s.x, y: FLOOR, z: s.z + (s.z > 0 ? .24 : -.24), yaw: s.yaw, drop: .4, out: 0, back: 0, view: s.yaw + (s.z > 0 ? -1 : 1) * 1.05}));
+    world.posts = () => list; world.benches = seats.filter((_, k) => !taken.has(k)).map(s => ({x: s.x, y: FLOOR, z: s.z + (s.z > 0 ? .24 : -.24), yaw: s.yaw, drop: .4, out: 0, back: 0, view: s.yaw + (s.z > 0 ? -1 : 1) * 1.42})); // Out of the window, not along the carriage.
     GOODS.ekiben = [['eki.' + l.id, BENTO[l.id][0], BENTO[l.id][1], BENTO[l.id][2], 1], ['eki.tea', '急須のお茶', 180, 'ふたが湯のみになる。', 1], ['eki.ice', 'かたいアイス', 360, 'スプーンが刺さるまで、三駅。', 1], ['eki.pie', '栗のパイ', 240, 'ぽろぽろ落ちるのも旅のうち。', 1]];
     coach = await standTrain(l, X, FLOOR, 0, 3); coach?.doors(1, 0); host.teleport(X, 0, -PI / 2, -.02, FLOOR); ride = {l, end: 70, said: 0}; host.cut(); life.crowd.clear();
     region(l.id).catch(e => console.warn('No such town', e)); // Fetched while the snow goes by.

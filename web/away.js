@@ -65,12 +65,12 @@ export function createAway(T, host, region) {
   const heights = new T.DataTexture(Float32Array.from({length: 241 * 241}, (_, k) => H((k % 241) * 4 - 480, Math.floor(k / 241) * 4 - 480)), 241, 241, T.RedFormat, T.FloatType); heights.needsUpdate = true; heights.magFilter = heights.minFilter = T.NearestFilter;
   const u = {aShift: {value: 0}, aChart: {value: chartMap}, aGlow: {value: glowMap}, aNight: {value: 0}, aWinter: {value: 0}, aTime: {value: 0}, aSeason: {value: 0}, aFog: {value: new T.Color()}, aFogD: {value: 0}, aSky: {value: new T.Color()}, aSun: {value: new T.Vector3(0, 1, 0)}, aSunCol: {value: new T.Color(1, .82, .58)}, aHeights: {value: heights}, aSea: {value: sea ?? -999},
     aGrass: {value: [new T.Color(0x9a9468), new T.Color(0x7f9a52), new T.Color(region.green ?? 0x4d7a34), new T.Color(region.ochre ?? 0xa8843e)]}, aRock: {value: new T.Color(region.rock ?? 0x6a655e)}, aField: {value: new T.Color(region.soil ?? 0xb09a72)}, aSnowLine: {value: region.snowLine ?? 900}};
-  const tex = {tGrass: {value: finishTextures(T, 'turf').map}, tRoad: {value: finishTextures(T, 'asphalt').map}, tStone: {value: finishTextures(T, region.paving ?? 'sett').map}, tRock: {value: finishTextures(T, 'tuff').map}};
-  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-3-' + (region.beach ?? 1) + (region.woods ? '-woods' + region.id : '') + (region.farm ? '-farm2' + (region.farm.z ?? 0) : '');
+  const tex = {tGrass: {value: finishTextures(T, 'turf').map}, tRoad: {value: finishTextures(T, 'asphalt').map}, tStone: {value: finishTextures(T, region.paving ?? 'sett').map}, tRock: {value: finishTextures(T, 'tuff').map}, tSnow: {value: finishTextures(T, 'snow').relief}};
+  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-4-' + (region.beach ?? 1) + (region.woods ? '-woods' + region.id : '') + (region.farm ? '-farm2' + (region.farm.z ?? 0) : '');
   ground.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, tex);
     s.vertexShader = 'varying vec3 aP, aN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n aP = position; aN = normal;');
-    s.fragmentShader = `varying vec3 aP, aN; uniform sampler2D aChart, aGlow, tGrass, tRoad, tStone, tRock; uniform float aNight, aWinter, aSeason, aSea, aSnowLine; uniform vec3 aGrass[4], aRock, aField;
+    s.fragmentShader = `varying vec3 aP, aN; uniform sampler2D aChart, aGlow, tGrass, tRoad, tStone, tRock, tSnow; uniform float aNight, aWinter, aSeason, aSea, aSnowLine; uniform vec3 aGrass[4], aRock, aField;
       float aH(vec2 p){ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
       float aNo(vec2 p){ vec2 c=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(aH(c),aH(c+vec2(1,0)),f.x),mix(aH(c+vec2(0,1)),aH(c+vec2(1)),f.x),f.y); }
       ` + s.fragmentShader.replace('#include <color_fragment>', `
@@ -92,16 +92,18 @@ export function createAway(T, host, region) {
           vec3 tree = mix(broad, fir, smoothstep(.44, .60, kindOf)); if (aSeason < .5) tree = mix(mix(vec3(.26, .27, .31), vec3(.58, .62, .70), crown), mix(vec3(.10, .15, .17), vec3(.60, .66, .74), smoothstep(.35, .8, crown)), smoothstep(.44, .60, kindOf)); k = mix(k, tree, w * .92); }` : ''}
         float road = smoothstep(.40, .60, m.r), paved = smoothstep(.40, .60, m.g);
         vec3 tar = texture2D(tRoad, g / 4.).rgb * mix(1.1, .8, big), sett = texture2D(tStone, g / 3.).rgb * 1.05;
-        // Snow lies in the joints first and thins out over the high spots, so its edge is as fine as the stone.
-        float crumbs = aNo(g * 7.3) * .5 + aNo(g * 19.) * .5, lie = big * .55 + aNo(g * .43) * .45;
-        float onTar = aWinter * smoothstep(-.10, .14, lie - .50 + (crumbs - .5) * .36 - (dot(tar, vec3(.5)) - .10) * .8), onSett = aWinter * smoothstep(-.08, .16, lie - .60 + (crumbs - .5) * .30 - (dot(sett, vec3(.33)) - .28) * .9);
-        k = mix(k, mix(tar * mix(1., .74, aWinter), vec3(.74, .79, .86) * (.9 + .16 * crumbs), onTar * .86), road); k = mix(k, mix(sett * mix(1., .86, aWinter), vec3(.80, .85, .92) * (.9 + .14 * crumbs), onSett * .9), paved);
+        // Trodden snow: grains from the snow's own relief (which fades to flat with distance), in patches from a hand's width to a street's.
+        vec2 grain = texture2D(tSnow, g / 1.9).rg - .5, fleck = texture2D(tSnow, g.yx / .63 + .37).rg - .5;
+        float crumbs = clamp(.5 + (grain.x + grain.y + fleck.x - fleck.y) * 1.25, 0., 1.), lie = big * .42 + aNo(g * .43) * .28 + mix(.5, aNo(g * 1.9), near) * .20 + mix(.5, aNo(g * 5.1), near) * .10;
+        float onTar = aWinter * smoothstep(-.035, .060, lie - .50 + (crumbs - .5) * .34 - (dot(tar, vec3(.5)) - .10) * .8), onSett = aWinter * smoothstep(-.04, .08, lie - .58 + (crumbs - .5) * .30 - (dot(sett, vec3(.33)) - .28) * .9);
+        vec3 slush = mix(tar * mix(1., .80, aWinter), vec3(.40, .44, .50), aWinter * (.16 + .30 * crumbs)), packed_ = vec3(.72, .77, .85) * (.82 + .28 * crumbs);
+        k = mix(k, mix(slush, packed_, onTar * .82), road); k = mix(k, mix(sett * mix(1., .86, aWinter), vec3(.80, .85, .92) * (.84 + .24 * crumbs), onSett * .9), paved);
         float edge = aWinter * (smoothstep(.02, .25, max(m.r, m.g)) - smoothstep(.35, .5, max(m.r, m.g))); k = mix(k, vec3(.90, .94, 1.), clamp(edge, 0., 1.) * .8);
         float kerb = (smoothstep(.38, .48, m.r) - smoothstep(.52, .62, m.r)) * (1. - aWinter * .5); k = mix(k, vec3(.44, .43, .41), kerb * near);
         float lumps = near * max(powder * .9, max(onTar * road, onSett * paved) * .5) + near * (1. - aWinter) * (1. - road) * (1. - paved) * .35;
         diffuseColor.rgb = k;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        if (lumps > .01) { vec2 q = g * 2.3; float e = .35, h0 = aNo(q) + .45 * aNo(q * 4.1); vec2 d = vec2(aNo(q + vec2(e, 0.)) + .45 * aNo((q + vec2(e, 0.)) * 4.1), aNo(q + vec2(0., e)) + .45 * aNo((q + vec2(0., e)) * 4.1)) - h0; normal = normalize(normal - (viewMatrix * vec4(d.x, 0., d.y, 0.)).xyz * lumps * .55); }`)
+        if (lumps > .01) { vec2 d = (texture2D(tSnow, g / 1.9).rg - .5) * .9 + (texture2D(tSnow, g.yx / 7.3 + .21).rg - .5) * 1.3; normal = normalize(normal - (viewMatrix * vec4(d.x, 0., d.y, 0.)).xyz * lumps * 1.2); }`)
       .replace('#include <opaque_fragment>', `
         vec3 pool = abs(aP.x) < 478. && abs(aP.z) < 478. ? texture2D(aGlow, aP.xz / ${S}. + .5).rgb : vec3(0.); outgoingLight += diffuseColor.rgb * pool * pool * 3.2 * aNight;
         #include <opaque_fragment>`);
