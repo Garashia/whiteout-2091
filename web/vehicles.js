@@ -82,7 +82,7 @@ export function createCoachwork(T, light) {
         #endif
         gP = (gm * vec4(transformed, 1.)).xyz; gN = mat3(gm) * normal;`);
       const inks = {
-        pane: 'diffuseColor = vec4(mix(vec3(.30,.40,.44), sky, .55), clamp(.16 + f * .62, 0., .86));',
+        pane: 'diffuseColor = vec4(mix(mix(vec3(.30,.40,.44), sky, .55), vec3(.96,.68,.38), vNight * .72 * (1. - f)), clamp(mix(.16, .22, vNight) + f * mix(.62, .40, vNight), 0., .86));',
         'in-pane': 'diffuseColor = vec4(mix(vec3(.70,.78,.80), sky, .25), clamp(.07 + f * .35, 0., .5));',
         visor: 'diffuseColor.rgb = mix(vec3(.010,.013,.018), sky, clamp(.10 + f * .75, 0., .85));',
         mirror: 'diffuseColor.rgb = sky;',
@@ -113,6 +113,17 @@ export function createCoachwork(T, light) {
       const nose = front === false ? -1 : ['wedge', 'stream', 'cyber'].indexOf(front);
       m = local(m, [LIVERY + (nose >= 0 ? FACE + 'uniform int lNose; uniform vec3 lGlow; varying vec2 vT; vec3 mask;\n' : '') + 'uniform vec3 lA, lB, lC; uniform int lStyle; uniform float vNight, lTail;\n', 'diffuseColor.rgb *= livery(vQ, lA, lB, lC, lStyle);' + (nose >= 0 ? 'mask = face(vT, vQ.z, lNose); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.008, .010, .014), mask.x);' : '')],
         {lA: col(look.base), lB: col(look.band), lC: col(look.accent), lGlow: col(look.glow ?? 0x55f0ff), lStyle: {value: look.style ?? 0}, lNose: {value: nose}, lTail: {value: Number(tail)}, vNight: u.vNight}, 'skin' + (nose >= 0));
+      { // Under the station roof the platform lamps show the paint in its own colours at night as well.
+        const before = m.onBeforeCompile; m.onBeforeCompile = s => { before(s);
+          s.vertexShader = 'varying vec3 vW;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+          #ifdef USE_INSTANCING
+            vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
+          #else
+            vW = (modelMatrix * vec4(transformed, 1.)).xyz;
+          #endif`);
+          s.fragmentShader = 'varying vec3 vW;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `float hall = mix(.16, 1., vNight) * smoothstep(14., 16.2, vW.y) * smoothstep(-726., -730., vW.z) * smoothstep(-798., -794., vW.z) * (1. - smoothstep(108., 124., abs(vW.x)));
+          if (hall > .001) { float up = normalize(vM).y, row = .92 + .08 * cos(vW.x * 1.0472); outgoingLight += diffuseColor.rgb * vec3(1., .94, .84) * hall * row * (.40 + .34 * up + .16 * up * up); }
+          #include <opaque_fragment>`); }; }
       if (nose >= 0) { const before = m.onBeforeCompile; m.onBeforeCompile = s => { before(s);
         s.vertexShader = 'varying vec2 vT;\n' + s.vertexShader.replace('vQ = position;', 'vQ = position; vT = vec2(uv.x, 1. - uv.y);');
         s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .05, mask.x);')

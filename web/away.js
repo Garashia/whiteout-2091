@@ -204,7 +204,7 @@ at(x, z, name, options = {}) {
     };
   }
   { const g = glowCanvas.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'lighter'; const k = 512 / S; for (const [x, z, r, col, a] of lamps) { const X = (x + half) * k, Z = (z + half) * k, R = Math.max(1.5, r * k), f = g.createRadialGradient(X, Z, 0, X, Z, R); f.addColorStop(0, col); f.addColorStop(1, '#0000'); g.globalAlpha = a; g.fillStyle = f; g.fillRect(X - R, Z - R, 2 * R, 2 * R); } glowMap.needsUpdate = true; }
-  const free = trees.filter(t => clear(t.x, t.y + .1, t.z, .5) || Math.abs(t.x - AWAY_X) > 290 || Math.abs(t.z) > 290);
+  const free = trees.filter(t => region.loose?.(t.z) || clear(t.x, t.y + .1, t.z, .5) || Math.abs(t.x - AWAY_X) > 290 || Math.abs(t.z) > 290);
 
   return {
     id: region.id, region, site, land, floor, clear, posts: env => posts.filter(p => !p.when || p.when(env)).map(p => ({figure: p.trade ? /noodles|bakery|dining|cafe|market/.test(p.trade) ? 'shopkeeper' : 'clerk' : p.role === 'staff' ? 'staff' : undefined, ...p})), benches, trees: free, cars, map,

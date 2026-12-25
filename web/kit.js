@@ -21,10 +21,10 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
   // Local metres from here on. `near` limits small parts, `far` the outline.
   // `low` and `high` bound the player heights from which small parts are drawn;
   // `rooms` hides interiors seen from further away than that.
-  function place(x, z, name, {near = 150, far = 700, low = -1e4, high = 1e4, rooms = 1e9, inside = false, centre = [x, z]} = {}) {
+  function place(x, z, name, {near = 150, far = 700, low = -1e4, high = 1e4, rooms = 1e9, inside = false, centre = [x, z], glide} = {}) {
     ox = x; oz = z;
     if (!T) return;
-    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, batches: new Map(), custom: [], models: [], signs: [], hits: []};
+    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, glide, batches: new Map(), custom: [], models: [], signs: [], hits: []};
     sections.push(section);
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
@@ -201,6 +201,8 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       taper: () => new T.CylinderGeometry(.36, .5, 1, 28),
       ball: () => new T.SphereGeometry(.5, 20, 12),
       hemi: () => new T.SphereGeometry(.5, 28, 9, 0, PI * 2, 0, PI / 2).scale(1, 2, 1),
+      // A box with every edge rounded: car bodies, engine housings.
+      pillow: () => { const g = new T.SphereGeometry(1, 32, 20), v = g.attributes.position, f = a => Math.sign(a) * Math.abs(a) ** .38; for (let k = 0; k < v.count; k++) { const a = f(v.getX(k)), b = f(v.getY(k)), c = f(v.getZ(k)), r = .5 / Math.max(1, (a ** 8 + b ** 8 + c ** 8) ** .125); v.setXYZ(k, a * r, b * r, c * r); } g.computeVertexNormals(); return g; },
       rock: () => new T.IcosahedronGeometry(.5, 1),
       ring: () => new T.TorusGeometry(.5, .018, 6, 48).rotateX(PI / 2),
       gable: () => prism([[-.5, 0], [.5, 0], [0, 1]]),
@@ -467,7 +469,10 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       uniforms.kNight.value = Number(night); uniforms.kWinter.value = Number(winter); uniforms.kTime.value = time;
       uniforms.kSky.value.copy(color[night ? 2 : 0]); uniforms.kHorizon.value.copy(color[night ? 3 : 1]);
       for (const p of sections) {
-        const dist = Math.hypot(x - p.cx, z - p.cz);
+        // A section may ride along with something: `glide` tells how far it has moved, or null when it is away.
+        const slip = p.glide ? p.glide() : 0; if (slip === null) { p.block.visible = false; continue; }
+        if (p.glide) p.block.position.x = p.x + slip;
+        const dist = Math.hypot(x - p.cx - (p.glide ? slip + group.position.x : 0), z - p.cz);
         p.block.visible = dist < p.far * (light ? .62 : 1);
         if (!p.block.visible) continue;
         if (p.fetch.length) p.fetch = p.fetch.filter(f => dist > f.early * (y > 30 ? 3 : 1) || (f.start(dist < 150 ? 1 : dist < 500 ? 2 : 3), false));
