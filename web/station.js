@@ -705,6 +705,7 @@ export class NeoTrainFleet {
     for (let i = 0; i < this.trains.length; i++) {
       const tr = this.trains[i];
       const c = tr.cfg;
+      const stood = tr.doorOpen === 1;
       tr.doorOpen = 0;
       tr.speed = c.speed;
       if (c.dwell <= 0) {
@@ -719,9 +720,9 @@ export class NeoTrainFleet {
         if (tr.called && !riding) {
           // The passenger with a ticket is not kept waiting long, nor left behind.
           if (tr.line === tr.called ? tr.wide > 420 : tr.wide > 200) tr.shift += dt*2;
-          else if (tr.line === tr.called && tr.doorOpen === 1 && tr.held < 240) { tr.held += dt; tr.shift -= dt; }
+          else if (tr.line === tr.called && stood && tr.held < 240) { tr.held += dt; tr.shift -= dt; }
         }
-        const clock = simTime+i*8.6+tr.shift, u = ((clock%period)+period)%period;
+        const clock = simTime+i*8.6+tr.shift, u = clock >= 0 ? clock%period : clock%period+period;
         const t = u-ramp;
         if (t < 0 || t >= c.dwell) {
           const arrival = t < 0;
