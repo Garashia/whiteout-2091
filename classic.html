@@ -1904,7 +1904,8 @@ const PLACES = Object.freeze([
   {id:'tanuki', name:'狸小路・3丁目', label: '狸小路 3丁目', mark: '商', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
   {id:'susukino', name:'すすきの・南4条交差点', label: 'すすきの交差点', mark: '街', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
   {name: '豊平大正公会堂', label: '大正公会堂', mark: '館', sub: '幅56m双塔ネオルネサンス殿堂', i: -3, j: 5, x: -300, y: 0, z: 608, yaw: 3.14, pitch: 0.12, tag: '大正建築'},
-  {name: '創成川サイバー運河', label: '創成川 水辺', mark: '水', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'}
+  {name: '創成川サイバー運河', label: '創成川 水辺', mark: '水', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'},
+  {id:'marukita', name:'丸北百貨店 正面玄関', label:'丸北百貨店', mark:'百', sub:'コスメと服。1Fは化粧品、2Fは服と試着室', i:0, j:2, x:56, y:0, z:229, yaw:0, pitch:.16, tag:'百貨店'},
 ]);
 
 function hash2(i, j, salt = 0) {
@@ -5784,7 +5785,7 @@ const {passage,gatePositions} = module25;
 // JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
 const {clamp} = module0;
 const {STYLE} = module11;
-const {linesOn, serviceOf, sharing} = module26;
+const {lineOf, linesOn, serviceOf, sharing} = module26;
 
 const STATION_STORAGE_KEY = 'whiteout2091.station.v1';
 
@@ -5883,6 +5884,11 @@ const STATION_PRESETS = Object.freeze([
   }
 ]);
 
+/** What the four tracks ran before the expresses. A station saved back then still carries these
+    names, which would keep every express away, so they give way to today's timetable. */
+const RETIRED = new Set(['超電導はやぶさ 2091', 'エアポート快特 ZERO', '極光オーロラ超特急', 'ニセコ量子ライナー']);
+const RETIRED_TEXT = new Set(['STELLAR 2091', '超電導リニア全線平常運転 • ドア開時にそのまま乗車できます']);
+
 function isHexColor(v) {
   return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
 }
@@ -5901,7 +5907,8 @@ function sanitizeStationConfig(raw) {
   const trainsRaw = Array.isArray(src.trains) ? src.trains : [];
   const trains = [0, 1, 2, 3].map(idx => {
     const dt = d.trains[idx];
-    const t = trainsRaw[idx] && typeof trainsRaw[idx] === 'object' ? trainsRaw[idx] : {};
+    const saved = trainsRaw[idx] && typeof trainsRaw[idx] === 'object' ? trainsRaw[idx] : {};
+    const t = RETIRED.has(saved.name) ? {} : saved;
     // Only migrate the old track 3 label in saved stations and imported JSON.
     const dest = safeStr(t.dest, dt.dest, 24);
     const nose = ['wedge', 'stream', 'cyber'].includes(t.nose) ? t.nose : dt.nose;
@@ -5930,8 +5937,8 @@ function sanitizeStationConfig(raw) {
   return {
     stationName: safeStr(src.stationName, d.stationName, 36),
     stationTitleJa: safeStr(src.stationTitleJa, d.stationTitleJa, 24),
-    mallName: safeStr(src.mallName, d.mallName, 24),
-    notice: safeStr(src.notice, d.notice, 96),
+    mallName: safeStr(RETIRED_TEXT.has(src.mallName) ? '' : src.mallName, d.mallName, 24),
+    notice: safeStr(RETIRED_TEXT.has(src.notice) ? '' : src.notice, d.notice, 96),
     accent: isHexColor(src.accent) ? src.accent : d.accent,
     subAccent: isHexColor(src.subAccent) ? src.subAccent : d.subAccent,
     gateCount: clamp(Math.round(Number(src.gateCount) || d.gateCount), 5, 13),
@@ -6155,6 +6162,7 @@ class StationSignBoards {
     this.mez2 = this.makeBoard(14, 2.87, 0, MEZZANINE_Y + 3.69, -732, 0, 1024, 232);
     this.platA = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -744, Math.PI * 0.5, 960, 208);
     this.platB = this.makeBoard(14, 3.1, -2.0, PLATFORM_Y + 5.4, -780, Math.PI * 0.5, 960, 208);
+    this.sides = TRACK_Z.map((z, t) => this.makeSide(t));
     this.lastStamp = '';
   }
 
@@ -6178,6 +6186,38 @@ class StationSignBoards {
       this.group.add(reverse);
     }
     return {cv, ctx, tex};
+  }
+
+  /** Over each platform edge, so that nobody has to guess which side is which: one picture, hung five times,
+      between the doors so as not to hide their numbers. */
+  makeSide(t) {
+    const T = this.T, side = t % 2 ? 1 : -1, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 224;
+    const ctx = cv.getContext('2d'), tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+    const face = new T.PlaneGeometry(4.6, 1.0), mat = new T.MeshBasicMaterial({map: tex}), post = new T.BoxGeometry(.07, .4, .07), steel = new T.MeshLambertMaterial({color: 0x8d949c}), back = new T.MeshLambertMaterial({color: 0x23282f});
+    const row = new T.Group(); this.group.add(row);
+    for (const x of [-50.5, -25.25, 0, 25.25, 50.5]) {
+      const z = TRACK_Z[t] + side * (SCREEN_OFFSET + .42), y = PLATFORM_Y + 3.4, turn = side > 0 ? 0 : Math.PI;
+      const front = new T.Mesh(face, mat); front.position.set(x, y, z); front.rotation.y = turn;
+      const rear = new T.Mesh(face, back); rear.position.set(x, y, z - side * .03); rear.rotation.y = turn + Math.PI;
+      row.add(front, rear);
+      for (const u of [-1.9, 1.9]) { const leg = new T.Mesh(post, steel); leg.position.set(x + u, y - .69, z - side * .02); row.add(leg); }
+    }
+    return {cv, ctx, tex, row};
+  }
+
+  drawSide(board, t, cfg, st) {
+    const {cv, ctx, tex, row} = board, tr = cfg.trains[t], yours = lineOf(cfg.called?.[t]), here = yours && yours.name === tr.name;
+    row.position.x = tr.cars % 2 ? (CAR_LENGTH + CAR_GAP) / 2 : 0;
+    ctx.fillStyle = '#060f24'; ctx.fillRect(0, 0, 1024, 224);
+    ctx.fillStyle = tr.glowColor; ctx.fillRect(0, 0, 168, 224);
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'center'; ctx.fillStyle = '#071228';
+    ctx.font = '900 124px system-ui,sans-serif'; ctx.fillText(String(t + 1), 84, 92);
+    ctx.font = '800 30px system-ui,sans-serif'; ctx.fillText('番のりば', 84, 184);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffffff'; ctx.font = '900 60px system-ui,sans-serif'; ctx.fillText(`特急「${tr.name}」`, 196, 56, 800);
+    ctx.fillStyle = '#cfe8ff'; ctx.font = '700 42px system-ui,sans-serif'; ctx.fillText(`${tr.dest} ゆき・${tr.cars}両`, 200, 126, 500);
+    ctx.textAlign = 'right'; ctx.fillStyle = st.color; ctx.font = '800 36px system-ui,sans-serif'; ctx.fillText(st.label, 1000, 126, 290);
+    if (yours) { ctx.fillStyle = '#ffd84a'; ctx.fillRect(176, 166, 840, 50); ctx.fillStyle = '#1a1405'; ctx.textAlign = 'center'; ctx.font = '900 32px system-ui,sans-serif'; ctx.fillText(here ? '▶ お客さまの列車です' : `次にまいります：「${yours.name}」${yours.town}ゆき（お客さまの列車）`, 596, 193, 820); }
+    tex.needsUpdate = true;
   }
 
   drawCrown(cfg) {
@@ -6257,6 +6297,7 @@ class StationSignBoards {
     this.drawDepartureBoard(this.mez2, `2F 乗換ホーム案内`, cfg, statuses, [0, 1, 2, 3]);
     this.drawDepartureBoard(this.platA, 'Aホーム (1・2番線)', cfg, statuses, [0, 1]);
     this.drawDepartureBoard(this.platB, 'Bホーム (3・4番線)', cfg, statuses, [2, 3]);
+    this.sides.forEach((b, t) => this.drawSide(b, t, cfg, statuses[t] || {label: '走行中', color: '#8efaff'}));
   }
 }
 
@@ -6464,15 +6505,20 @@ class NeoTrainFleet {
       });
     });
     this.status = cfg.trains.map(() => ({label: '運行中', color: '#8efaff'}));
-    this.board = {...cfg, trains: [...cfg.trains]};
+    this.board = {...cfg, trains: [...cfg.trains], called: []};
   }
 
-  /** The next train on its track will be this express, and it waits for its passenger. */
+  /** The next train on its track will be this express, and it waits for its passenger.
+      A ticket is honoured however the station has been edited: a track given to another train goes back to the expresses. */
   call(id) {
-    for (const tr of this.trains) { const line = tr.lines?.find(l => l.id === id); if (line) { tr.called = line; tr.held = 0; return tr; } }
-    return null;
+    const line = lineOf(id), tr = line && this.trains[line.track]; if (!tr) return null;
+    if (!tr.lines) {
+      tr.lines = linesOn(line.track); tr.cfg = {...tr.cfg, speed: serviceOf(line).speed, dwell: serviceOf(line).dwell}; tr.leg = undefined;
+      this.relieve(tr, line, line.track);
+    }
+    tr.called = line; this.board.called[line.track] = line.id; this.board.turn = (this.board.turn ?? 0) + 1; return tr;
   }
-  uncall() { for (const tr of this.trains) tr.called = null; }
+  uncall() { for (const tr of this.trains) tr.called = null; this.board.called = []; this.board.turn = (this.board.turn ?? 0) + 1; }
   /** Out of sight at the far end of the line: another express takes over. */
   relieve(tr, line, i) {
     if (tr.line === line) return;
@@ -6500,7 +6546,7 @@ class NeoTrainFleet {
         if (tr.called && !riding) {
           // The passenger with a ticket is not kept waiting long, nor left behind.
           if (tr.line === tr.called ? tr.wide > 420 : tr.wide > 200) tr.shift += dt*2;
-          else if (tr.line === tr.called && stood && tr.held < 240) { tr.held += dt; tr.shift -= dt; }
+          else if (tr.line === tr.called && stood) { tr.held += dt; tr.shift -= dt; } // For as long as the ticket is held.
         }
         const clock = simTime+i*8.6+tr.shift, u = clock >= 0 ? clock%period : clock%period+period;
         const t = u-ramp;
@@ -10115,6 +10161,8 @@ const OPEN_INTERIOR_SPOTS = Object.freeze([
     sub: '4層の店舗街。エスカレーターで上へ',
     x: 180, y: 0.1, z: -624, yaw: 0, pitch: 0.12
   },
+  {id:'marukita_1f',name:'丸北百貨店 1F・化粧品売り場',short:'百貨店 1F 化粧品',tag:'百貨店 1F',sub:'正面のカウンターで色を試して化粧',x:56,y:.092,z:212,yaw:0,pitch:.08},
+  {id:'marukita_2f',name:'丸北百貨店 2F・服と試着室',short:'百貨店 2F 服',tag:'百貨店 2F',sub:'服を選んで、試着室の鏡で着替える',x:56,y:5.092,z:213,yaw:0,pitch:.08},
   {
     id: 'chikaho',
     name: '地下歩行空間 チ・カ・ホ (B1F)',

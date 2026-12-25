@@ -56,6 +56,8 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
     sub: '4層の店舗街。エスカレーターで上へ',
     x: 180, y: 0.1, z: -624, yaw: 0, pitch: 0.12
   },
+  {id:'marukita_1f',name:'丸北百貨店 1F・化粧品売り場',short:'百貨店 1F 化粧品',tag:'百貨店 1F',sub:'正面のカウンターで色を試して化粧',x:56,y:.092,z:212,yaw:0,pitch:.08},
+  {id:'marukita_2f',name:'丸北百貨店 2F・服と試着室',short:'百貨店 2F 服',tag:'百貨店 2F',sub:'服を選んで、試着室の鏡で着替える',x:56,y:5.092,z:213,yaw:0,pitch:.08},
   {
     id: 'chikaho',
     name: '地下歩行空間 チ・カ・ホ (B1F)',

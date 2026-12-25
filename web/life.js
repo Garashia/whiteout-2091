@@ -60,7 +60,7 @@ export function createLife(host) {
         const [px, py, pz, yaw, a] = env.night ? c.night : c.day;
         out.push({id: 'cast.' + c.id, cast: c, figure: warm && c.warm ? c.warm : c.figure, wear: c.wear, x: px, y: py, z: pz, yaw, act: a, greets: c.greets, turns: c.turns, counter: c.shop ? .9 : 0, seed: hash(c.id)});
       }
-      for (const p of getOpenWorld().posts) out.push({figure: /noodles|bakery|dining|cafe|market/.test(p.trade) ? 'shopkeeper' : p.trade === 'gate' ? 'staff' : 'clerk', ...p, act: p.act ?? 'clasp'});
+      for (const p of getOpenWorld().posts) out.push({figure: /noodles|bakery|dining|cafe|market/.test(p.trade) ? 'shopkeeper' : p.trade === 'gate' ? 'staff' : 'clerk', ...p, act: p.act ?? 'clasp', cast: p.cast && CAST.find(c => c.id === p.cast)}); // Buildings name their people by id.
       if (Math.abs(y) < 2) {
         const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
         for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
@@ -87,9 +87,9 @@ export function createLife(host) {
   // -- Taking turns: one thing at a time, with the camera where it matters ---------
   const forward = yaw => [-Math.sin(yaw), -Math.cos(yaw)];
   /** Camera beside someone: `turn` from their front, `far` metres away. */
-  const frame = (x, y, z, yaw, {turn = .5, far = 1.9, high = 1.5, to = 1.35, fov = 38, slide = 0, over = 0} = {}) => { // `over`: what is lower than this may be looked across.
+  const frame = (x, y, z, yaw, {turn = .5, far = 1.9, high = 1.5, to = 1.35, fov = 38, slide = 0, over = 0, tight = false} = {}) => { // `over`: what is lower than this may be looked across; `tight`: nothing is stepped round.
     let [fx, fz] = forward(yaw + turn), r = far;
-    while (r > .7 && !isClear3D(x + fx * r, y + over, z + fz * r, .2)) r -= .15;
+    while (!tight && r > .7 && !isClear3D(x + fx * r, y + over, z + fz * r, .2)) r -= .15;
     return {from: [x + fx * r, y + high, z + fz * r], to: [x + Math.cos(yaw) * slide, y + to, z - Math.sin(yaw) * slide], fov};
   };
   async function run(task) {
@@ -156,17 +156,21 @@ export function createLife(host) {
   }
 
   // -- Talking ---------------------------------------------------------------------
-  const HEAD = p => (FIGURES[p.figure].size * 1.42) * (p.move.sit ? .74 : 1);
+  /** The middle of somebody's face as they are standing or sitting now: across, up from the floor, along. */
+  const faceOf = p => { const v = new T.Vector3(); p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw; p.joints.head.getWorldPosition(v); return [v.x, v.y - p.y + .085 * p.root.scale.x * (p.info.head ?? 1), v.z]; };
   function speak(p) {
     return run(async () => {
       const q = p.post, who = q?.cast ?? null, c = env();
       face(p.x, p.z); p.talking = true;
-      const yaw = p.move.sit || q?.counter ? p.yaw : Math.atan2(-(state.x - p.x), -(state.z - p.z)), before = p.move.act;
-      const head = HEAD(p), back = [p.x - Math.sin(yaw) * 1.12, p.z - Math.cos(yaw) * 1.12];
+      // Where the face will be turned: a standing person turns right round, a seated one only the head.
+      const toward = Math.atan2(-(state.x - p.x), -(state.z - p.z)), off = Math.atan2(Math.sin(toward - p.yaw), Math.cos(toward - p.yaw)), before = p.move.act;
+      const yaw = p.move.sit ? p.yaw + Math.max(-.9, Math.min(.9, off)) : toward;
+      const back = [p.x - Math.sin(yaw) * 1.12, p.z - Math.cos(yaw) * 1.12];
       if (!q?.counter && !p.move.sit && Math.hypot(p.x - state.x, p.z - state.z) < 1 && isClear3D(back[0], state.y, back[1], .3)) [state.x, state.z] = back;
-      const best = [.62, -.62].map(turn => frame(p.x, p.y, p.z, yaw, {turn, far: 1.42 + (q?.counter ? .5 : 0), high: head + .08, to: head - .07, fov: 33, slide: -Math.sign(turn) * .05, over: q?.counter ? .65 : 0})).sort((a, b) => Math.hypot(b.from[0] - p.x, b.from[2] - p.z) - Math.hypot(a.from[0] - p.x, a.from[2] - p.z));
-      shot = best[0];
-      if (!p.move.sit && !who?.greets) p.move.act = 'talk';
+      // Square on to the face, through the visitor's own eyes. A seat has no room to step back into.
+      const [fx, head, fz] = faceOf(p), lens = p.move.sit ? {far: .95, fov: 36, tight: true} : {far: q?.counter ? 1.7 : 1.3, fov: 32, over: q?.counter ? .65 : 0};
+      shot = {...frame(fx, p.y, fz, yaw, {turn: 0, high: head + .02, to: head - .15, ...lens}), own: true}; // The face sits high, clear of the words.
+      p.move.act = p.move.sit ? undefined : who?.greets ? 'clasp' : 'talk';
       if (who) {
         c.met = purse.meet(who.id);
         if (c.met === 1) c.note(`${who.name}（${who.role}）と知り合った。`, '人');

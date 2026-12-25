@@ -5,6 +5,7 @@ import {LINES, lineOf} from './lines.js';
 import {GOODS} from './cast.js';
 import {createAway, AWAY_X} from './away.js';
 import {seatPlaces} from './express.js';
+import {CAR_GAP, CAR_LENGTH, PLATFORM_Y, TRACK_Z} from './station.js';
 
 const PI = Math.PI, yen = n => '¥' + n.toLocaleString('ja-JP'), HOME = {x: 0, z: -743, yaw: 0, y: 16.52};
 export const BENTO = {
@@ -110,6 +111,14 @@ export function createJourney(life, host) {
     s => { const r = world?.region; if (!r?.acts || ride) return null; let best = null; for (const a of r.acts) { const d = Math.hypot(s.x - AWAY_X - a.x, s.z - a.z); if (d < (a.r ?? 2.4) && Math.abs(s.y - (a.y ?? s.y)) < 2.5 && (!a.when || a.when(host.env())) && (!best || d < best.near)) best = {label: a.label, near: d * .8 + .1, run: () => run(() => a.run({life, host, world, ui, purse, foley, x: AWAY_X}))}; } return best; },
     s => { if (world || s.y > 14 || Math.abs(s.x) > 160 || s.z > -640) return null; let best = null; for (const m of MACHINES) { const d = Math.hypot(s.x - m[0], s.z - m[1]); if (Math.abs(s.y - m[2]) < 1.5 && d < 1.9 && (!best || d < best.near)) best = {label: '乗車券を買う', near: d + .1, run: tickets}; } return best; }
   );
+  /** With a ticket in the pocket: which platform, and whether the train is in. */
+  function platformGuide() {
+    const l = purse.data.ticket && !world && !state.ridingTrain && lineOf(purse.data.ticket); if (!l) return ui.guide(null);
+    const tr = host.trainFleet.trains[l.track]; if (!tr) return ui.guide(null);
+    const side = l.track % 2 ? 1 : -1, z = TRACK_Z[l.track] + side * 4.1, x = (tr.psd.length - 1) / 2 * (CAR_LENGTH + CAR_GAP), there = Math.abs(state.y - PLATFORM_Y) < 1.2 && Math.abs(state.z - z) < 7;
+    const now = tr.line?.id !== l.id ? (Math.abs(tr.x) < 1 ? 'いま停まっているのは別の列車。次にまいります' : 'もうすぐ入線します') : Math.abs(tr.x) > 420 ? 'もうすぐ入線します' : tr.doorOpen > .9 ? '停車中。開いたドアから乗れます' : Math.abs(tr.x) > 1 ? 'まもなく到着' : 'ドアが開くのを待っています';
+    ui.guide(`${l.town}ゆき 特急「${l.name}」　3F ${l.track + 1}番のりば`, now, there ? '' : 'ホームへ', () => { host.teleport(x, z, side > 0 ? 0 : PI, .02, PLATFORM_Y); host.cut(); });
+  }
   extras.push({
     update(dt) {
       const l = state.ridingTrain?.line;
@@ -118,6 +127,7 @@ export function createJourney(life, host) {
         if (away && asked !== l && !life.busy) { asked = l; run(() => conductor(lineOf(l))); }
       } else if (!l) asked = '';
       if (purse.data.ticket && !world && !host.trainFleet.trains.some(t => t.called)) host.trainFleet.call(purse.data.ticket);
+      platformGuide();
       if (!ride) return;
       clock += dt; const {l: q} = ride, left = ride.end - clock; speed += ((left < 7 ? 14 : 52) - speed) * Math.min(1, dt * .35); travelled += speed * dt; world.region.gone = travelled; host.slide(-(travelled % 480) + 240);
       if (coach) { const s = Math.sin(clock * 3.1) * .004 + Math.sin(clock * 7.3) * .002; coach.group.position.y = coach.group.userData.y ??= coach.group.position.y; coach.group.rotation.x = s * .3; }
