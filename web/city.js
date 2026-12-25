@@ -448,10 +448,13 @@ export function start() {
   let lastKey = '', afar = null;
   /** Leave the city for a place of its own (away.js), or come home with null. */
   function setAfar(world) {
+    const mood = afar?.region.mood !== world?.region.mood;
     if (afar && afar !== world) afar.dispose();
-    flora.shift(0); afar = world; setAway(world); lastKey = ''; sunlight.refresh();
+    flora.shift(0); afar = world; setAway(world); lastKey = ''; if (mood) applyEnvironment(); sunlight.refresh();
     for (const t of trams) t.visible = !world;
   }
+  /** The hour of the day. A town may have a daytime of its own: Kushiro its sunset, Nemuro its sunrise. */
+  const hour = () => timeIdx === 1 && afar?.region.mood ? {...TIMES[1], ...afar.region.mood} : TIMES[timeIdx];
 
   function putBlock(b, x, y, z, w, h, d) {
     if (blocks.count >= MAX_BLOCKS) return;
@@ -473,6 +476,7 @@ export function start() {
       for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, wedges]) m.count = 0;
       district.startTrees(); signs.start(false); cars.start(); flora.start(SEASONS[seasonIdx], seasonIdx, timeIdx === 0);
       for (const t of afar.trees) { const d = Math.hypot(t.x - state.x, t.z - state.z); if (d < (light ? 420 : 900)) flora.add(t, light ? d * 1.8 : d); }
+      for (const c of afar.cars) cars.add(c, Math.hypot(c.x - state.x, c.z - state.z) < 150);
       flora.end(); district.endTrees(); signs.end(); cars.end(); sunlight.refresh();
       return;
     }
@@ -840,7 +844,7 @@ export function start() {
   // 7. TIME (朝/夜) & SEASON (春/夏/秋/冬) ENVIRONMENT CONTROLLER
   // ---------------------------------------------------------------------------
   function applyEnvironment() {
-    const tm = TIMES[timeIdx];
+    const tm = hour();
     const sn = SEASONS[seasonIdx];
     const isNight = tm.id === 'night';
 
@@ -852,16 +856,16 @@ export function start() {
     shaderUniforms.uSkyTop.value.setHex(tm.sky);
     shaderUniforms.uSkyHorizon.value.setHex(tm.horizon);
 
-    hemiLight.color.setHex(isNight ? 0x8bb0ff : 0xd5e8ff);
+    hemiLight.color.setHex(isNight ? 0x8bb0ff : tm.hemi ?? 0xd5e8ff);
     hemiLight.groundColor.setHex(isNight ? 0x222c52 : 0x5c6f8a);
     hemiLight.intensity = isNight ? 0.58 : 1.12;
 
     dirLight.color.setHex(tm.sunColor);
-    dirLight.intensity = isNight ? 0.34 : 4.2;
+    dirLight.intensity = isNight ? 0.34 : 4.2 * (tm.strength ?? 1);
     dirLight.position.set(tm.sunDir[0] * 140, tm.sunDir[1] * 140, tm.sunDir[2] * 140);
     sunlight.set(tm.sunDir, dirLight.color, dirLight.intensity);
 
-    sunOrb.material.color.setHex(tm.sunColor);
+    sunOrb.material.color.setHex(tm.sunColor); if (tm.warm) sunOrb.material.color.setRGB(3, 2.2, 1.25);
 
     groundUniforms.uNight.value = isNight ? 1.0 : 0.0;
     groundUniforms.uTreeLed.value = tm.treeLed;
@@ -1610,7 +1614,7 @@ export function start() {
     rebuild(ci, cj);
 
     const locZone = queryLocationZone(state.x, state.y, state.z);
-    const tm = TIMES[timeIdx];
+    const tm = hour();
     const isUnderground = !afar && state.y < -1.5 && !inCanal(state.x, state.z);
 
     // Smooth atmospheric fog adaptation for underground Chikaho & high-altitude sky-decks

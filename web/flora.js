@@ -184,17 +184,19 @@ export function createFlora(T, scene, snow) {
       season = nextSeason; seasonIndex = index; night = isNight;
       for (const b of batches) b.count = 0;
     },
-    add({x, y = 0, z, s, deciduous, led, species}, distance) {
+    /** `tint`: foliage colours for spring, summer and autumn; `bark` its trunk. */
+    add({x, y = 0, z, s, deciduous, led, species, tint: own, bark: trunk}, distance) {
       const h = hash(x, z), kind = species || (deciduous ? 'elm' : 'spruce');
       const set = sets[kind][distance < 78 ? 0 : distance < 210 ? 1 : 2][h > .5 ? 1 : 0];
       const k = s * (.90 + .22 * hash(z, x));
       unit.position.set(x, y - .04, z); unit.rotation.set(0, h * 6.283, 0);
       unit.scale.set(k, k * (.94 + .14 * h), k); unit.updateMatrix();
-      const bark = kind === 'ginkgo' ? 0x857a70 : kind === 'spruce' ? 0x5d4a3e : h > .8 ? 0x9c9891 : 0x6d5d52;
+      const bark = trunk ?? (kind === 'ginkgo' ? 0x857a70 : kind === 'spruce' ? 0x5d4a3e : h > .8 ? 0x9c9891 : 0x6d5d52);
       const foliage = tint => { push(set.core, tint, seasonIndex === 1 && led ? 2.4 : 1); push(set.leaf, tint); };
       push(set.wood, bark);
       if (kind === 'spruce') foliage(h > .66 ? 0x33544a : h > .33 ? 0x2a4a3c : 0x3b5a48);
       else if (!seasonIndex) push(set.twig, bark);
+      else if (own) { push(set.core, own[seasonIndex - 1], own.glow?.[seasonIndex - 1] ?? 1); push(set.leaf, own[seasonIndex - 1], own.glow?.[seasonIndex - 1] ?? 1); }
       else if (kind === 'ginkgo') foliage([0, 0x9cc06a, 0x5c9a4a, h > .5 ? 0xf0b92e : 0xe3a51f][seasonIndex]);
       else if (seasonIndex === 1 && !led) foliage(h > .5 ? 0x9cc27a : 0x7fae69);
       else foliage(h > .62 ? season.deciduousB : season.deciduousA);

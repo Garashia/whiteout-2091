@@ -377,10 +377,10 @@ export function createCars(T, scene, dressMaterial, capacity = 900) {
   const paints = [0xe8e9e6, 0xe8e9e6, 0xb9bec4, 0x2b2f36, 0x32405a, 0x7b2028, 0x5d666f, 0x7d8d7a, 0xc9b58e];
   return {
     start() { for (const m of meshes) m.count = 0; },
-    add({x, z, angle, tone}, near = true) {
+    add({x, z, angle, tone, y = 0, tilt = 0}, near = true) {
       const kind = near ? tone < .12 ? 0 : 1 + Math.floor(tone * 97) % 3 : 4, mesh = meshes[kind];
       if (mesh.count >= mesh.instanceMatrix.count) return;
-      unit.position.set(x, 0, z); unit.rotation.set(0, angle, 0); unit.updateMatrix();
+      unit.position.set(x, y, z); unit.rotation.set(tilt, angle, 0, 'YXZ'); unit.updateMatrix();
       mesh.setMatrixAt(mesh.count, unit.matrix);
       mesh.setColorAt(mesh.count++, tint.set(kind ? paints[Math.floor(tone * 7919 % 1 * paints.length)] : tone < .06 ? 0x23262c : 0xe0a83a));
     },

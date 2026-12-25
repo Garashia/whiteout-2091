@@ -35,7 +35,7 @@ export function clothMaterial(T, colours = {}, {subject = false} = {}) {
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   m.userData.palette = palette.value;
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'cloth-v1' + subject;
+  m.customProgramCacheKey = () => 'cloth-v2' + subject;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, clothLight(T), {palette});
     s.vertexShader = 'attribute vec4 seam; varying vec4 cS; varying vec2 cU; varying vec3 cN, cP;\n' + s.vertexShader
@@ -84,6 +84,8 @@ export function clothMaterial(T, colours = {}, {subject = false} = {}) {
       vec3 lit = mix(mix(day, dark, clothNight), room, clothIndoor) * mix(.42, 1., smoothstep(.05, .95, shade));
       float rim = pow(1. - max(0., dot(n, look)), 3.) * .30;
       ink = ink * (lit + rim * mix(vec3(.5, .55, .6), vec3(.35, .55, .85), clothNight)) + shine * lit;
+      // Faces do not glow from the far end of a dark street.
+      ink *= 1. - clothNight * (1. - clothIndoor) * smoothstep(9., 38., distance(cameraPosition, cP)) * (zone == 0 || cU.x > 9.5 ? .58 : .34);
       if (zone == 9) ink = palette[9] * mix(.95, 2.6, max(clothNight, clothIndoor * .3));
 
       diffuseColor.rgb = ink;`)

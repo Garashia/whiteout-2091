@@ -54,7 +54,7 @@ Residents walk, wait, chat and mind the counters. Press **E** (or tap the button
 
 ![Trying on a coat before the mirror](docs/screenshots/dress.jpg)
 
-- Buy a ticket in the station hall and the express waits for you on its platform. Walk about the train, buy a boxed lunch and get off in one of twelve towns: Wakkanai, Asahikawa, Obihiro, Kushiro, Nemuro, Otaru, Hakodate, Tomakomai, Rusutsu, Niseko, Muroran or Lake Toya. The towns are in a first, simple form and a board in front of each station says that they will be rebuilt. `?town=hakodate` starts there
+- Buy a ticket in the station hall and the express waits for you on its platform. Walk about the train, buy a boxed lunch and get off in one of twelve towns: Wakkanai, Asahikawa, Obihiro, Kushiro, Nemuro, Otaru, Hakodate, Tomakomai, Rusutsu, Niseko, Muroran or Lake Toya. Every town has a map of its own with things to ride and do: a canal cruise, a ropeway, a penguin walk, a balloon, a canoe, a big wheel and a coaster, skating, skiing, a cart over a white bridge, a lake boat under fireworks and more. `?town=hakodate` starts there
 
 ![The Hachiman slope in Hakodate at night](docs/screenshots/hakodate.jpg)
 

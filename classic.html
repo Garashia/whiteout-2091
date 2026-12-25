@@ -554,7 +554,8 @@ const traceGLSL = `
         }
         vec2 spread = vec2(.0012, .0045) * rough * (1. + hi * .05);
         vec3 seen = vec3(0.);
-        for (int k = -1; k <= 1; k++) seen += min(texture2D(uPrev, clamp(s.xy + spread * float(k), .002, .998)).rgb, vec3(6.));
+        // A pixel that is not a number would feed on itself from picture to picture; it fails the comparison and is left out.
+        for (int k = -1; k <= 1; k++) { vec3 c = texture2D(uPrev, clamp(s.xy + spread * float(k), .002, .998)).rgb; if (c.r + c.g + c.b < 1e5) seen += min(c, vec3(6.)); }
         vec2 rim = smoothstep(vec2(0.), vec2(.07), s.xy) * smoothstep(vec2(0.), vec2(.07), 1. - s.xy);
         return vec4(seen / 3., rim.x * rim.y);
       }
@@ -1010,10 +1011,10 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
   // Local metres from here on. `near` limits small parts, `far` the outline.
   // `low` and `high` bound the player heights from which small parts are drawn;
   // `rooms` hides interiors seen from further away than that.
-  function place(x, z, name, {near = 150, far = 700, low = -1e4, high = 1e4, rooms = 1e9, inside = false, centre = [x, z]} = {}) {
+  function place(x, z, name, {near = 150, far = 700, low = -1e4, high = 1e4, rooms = 1e9, inside = false, centre = [x, z], glide} = {}) {
     ox = x; oz = z;
     if (!T) return;
-    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, batches: new Map(), custom: [], models: [], signs: [], hits: []};
+    section = {x, z, cx: centre[0], cz: centre[1], name, near, far, low, high, rooms, inside, glide, batches: new Map(), custom: [], models: [], signs: [], hits: []};
     sections.push(section);
   }
   function put(x, y, z, w, h, d, col, kind = 'body', geo = 'box', angle = 0, rx = 0, rz = 0) {
@@ -1158,7 +1159,30 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
       } else shape.absarc(0, 0, .5, 0, PI, false);
       return new T.ExtrudeGeometry(shape, {depth: 1, bevelEnabled: false, curveSegments: 14}).translate(0, 0, -.5);
     };
+    /** A boat's hull in a unit box, bow towards +x, keel at 0 and rail at 1; `band` is just the rail strake. The inside is open down to a deck. */
+    const hull = band => {
+      const n = 22, m = 9, pos = [], idx = [], ring = [];
+      const beam = t => .5 * (t < .55 ? .80 + .20 * Math.sin(t / .55 * PI / 2) : Math.cos((t - .55) / .45 * PI / 2) ** .72), rail = t => .80 + .20 * t * t * t + .05 * (1 - t) ** 3;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, b = Math.max(.004, beam(t)), top = rail(t), x = -.5 + t, line = [];
+        const at = (y, z) => { line.push([x + (t > .5 ? (y - .5) * .10 * ((t - .5) * 2) ** 2 : -(y - .5) * .02), y, z]); };
+        for (let j = 0; j <= m; j++) { const q = band ? .80 + .20 * j / m : j / m, y = top * q, w = (band ? 1.03 : 1) * (Math.min(1, .30 + .75 * Math.sin(q * PI / 2) ** .8)) * b; at(y, w); }
+        const w = line[m][2]; at(top, w - Math.min(w * .6, .045)); at(band ? top * .86 : .60, w - Math.min(w * .6, .05)); if (!band) at(.60, 0);
+        ring.push(line);
+      }
+      const k = ring[0].length, quad = (a, b, c, d, f) => (f ? idx.push(...a, ...b, ...c, ...a, ...c, ...d) : idx.push(...a, ...c, ...b, ...a, ...d, ...c)), mir = ([x, y, z]) => [x, y, -z];
+      for (let i = 0; i < n; i++) for (let j = 0; j < k - 1; j++) { const [a, b, c, d] = [ring[i][j], ring[i + 1][j], ring[i + 1][j + 1], ring[i][j + 1]]; quad(a, b, c, d, true); quad(mir(a), mir(b), mir(c), mir(d), false); }
+      if (!band) for (let j = 0; j < k - 1; j++) { const a = ring[0][j], b = ring[0][j + 1]; quad(a, b, mir(b), mir(a), true); }
+      pos.push(...idx); let g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
+      // Round the long sides: average the face normals that meet at a point unless they turn sharply.
+      const P = g.attributes.position, N = g.attributes.normal, seen = new Map(), key = i => [P.getX(i), P.getY(i), P.getZ(i)].map(v => Math.round(v * 1e4)).join();
+      for (let i = 0; i < P.count; i++) { const q = key(i); if (!seen.has(q)) seen.set(q, []); seen.get(q).push([N.getX(i), N.getY(i), N.getZ(i)]); }
+      const out = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const me = [N.getX(i), N.getY(i), N.getZ(i)], sum = [0, 0, 0]; for (const o of seen.get(key(i))) if (o[0] * me[0] + o[1] * me[1] + o[2] * me[2] > .72) for (let q = 0; q < 3; q++) sum[q] += o[q]; const l = Math.hypot(...sum) || 1; out.set(sum.map(v => v / l), i * 3); }
+      g.setAttribute('normal', new T.BufferAttribute(out, 3)); return g;
+    };
     const make = {
+      hull: () => hull(false),
+      strake: () => hull(true),
       box: () => new T.BoxGeometry(),
       round: () => new T.CylinderGeometry(.5, .5, 1, 28),
       pipe: () => new T.CylinderGeometry(.5, .5, 1, 10),
@@ -1167,6 +1191,8 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
       taper: () => new T.CylinderGeometry(.36, .5, 1, 28),
       ball: () => new T.SphereGeometry(.5, 20, 12),
       hemi: () => new T.SphereGeometry(.5, 28, 9, 0, PI * 2, 0, PI / 2).scale(1, 2, 1),
+      // A box with every edge rounded: car bodies, engine housings.
+      pillow: () => { const g = new T.SphereGeometry(1, 32, 20), v = g.attributes.position, f = a => Math.sign(a) * Math.abs(a) ** .38; for (let k = 0; k < v.count; k++) { const a = f(v.getX(k)), b = f(v.getY(k)), c = f(v.getZ(k)), r = .5 / Math.max(1, (a ** 8 + b ** 8 + c ** 8) ** .125); v.setXYZ(k, a * r, b * r, c * r); } g.computeVertexNormals(); return g; },
       rock: () => new T.IcosahedronGeometry(.5, 1),
       ring: () => new T.TorusGeometry(.5, .018, 6, 48).rotateX(PI / 2),
       gable: () => prism([[-.5, 0], [.5, 0], [0, 1]]),
@@ -1433,7 +1459,10 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
       uniforms.kNight.value = Number(night); uniforms.kWinter.value = Number(winter); uniforms.kTime.value = time;
       uniforms.kSky.value.copy(color[night ? 2 : 0]); uniforms.kHorizon.value.copy(color[night ? 3 : 1]);
       for (const p of sections) {
-        const dist = Math.hypot(x - p.cx, z - p.cz);
+        // A section may ride along with something: `glide` tells how far it has moved, or null when it is away.
+        const slip = p.glide ? p.glide() : 0; if (slip === null) { p.block.visible = false; continue; }
+        if (p.glide) p.block.position.x = p.x + slip;
+        const dist = Math.hypot(x - p.cx - (p.glide ? slip + group.position.x : 0), z - p.cz);
         p.block.visible = dist < p.far * (light ? .62 : 1);
         if (!p.block.visible) continue;
         if (p.fetch.length) p.fetch = p.fetch.filter(f => dist > f.early * (y > 30 ? 3 : 1) || (f.start(dist < 150 ? 1 : dist < 500 ? 2 : 3), false));
@@ -1446,7 +1475,7 @@ function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHo
       }
     };
   }
-  return {place, put, beam, hit, solid, post, floor, stair, railing, lamp, bench, custom, model, prop, sign, describe, finish, tick: f => T && ticks.push(f), materialFor,
+  return {place, put, beam, hit, solid, post, floor, stair, railing, lamp, bench, custom, model, prop, sign, describe, finish, tick: f => T && ticks.push(f), materialFor, materials, geometry: geometryFor,
     withParts: (file, f) => T && loadParts(file).then(f).catch(e => console.warn('Missing model ' + file, e)),
     addCol, addSlab, addSlabWithHole, addRamp, addBelt, T, group, at: () => [ox, oz]};
 }
@@ -3151,8 +3180,17 @@ const SIZE = {
 };
 const HALF = Math.PI / 2;
 
+/** Every bench set down so far, in world metres, for whoever wants to sit. */
+const BENCHES = new Map();
 /** Furniture placed with its real footprint as hit volume. */
-const place = (kit, name, x, y, z, turn = 0, options = {}) => kit.prop(name, x, y, z, turn, {size: SIZE[name], ...options});
+const place = (kit, name, x, y, z, turn = 0, options = {}) => {
+  // Back to back: two people on either side, looking away from each other.
+  if (name === 'bench') for (const u of [-.52, .52]) for (const v of [-.33, .33]) {
+    const c = Math.cos(turn), s = Math.sin(turn), bx = x + c * u + s * v, bz = z - s * u + c * v;
+    BENCHES.set([bx, y, bz].map(n => n.toFixed(1)).join(), {x: bx, y, z: bz, yaw: turn + (v > 0 ? Math.PI : 0), drop: .37, out: .8});
+  }
+  return kit.prop(name, x, y, z, turn, {size: SIZE[name], ...options});
+};
 
 const GOTHIC = '"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif', MINCHO = '"Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif';
 /** Shop lettering. `look`: 0 Japanese first, 1 Latin first, 2 one centred line. */
@@ -3323,7 +3361,7 @@ function shop(kit, {x, z, y = 0, turn = 0, w, d, h = 3.4, type, ja, en = '', bg 
     '間口' + w.toFixed(1) + 'm、奥行' + d.toFixed(1) + (type === 'sweets' ? 'mの対面カウンターの店。通路から買う。' : 'mの店。通路から中へ入り、什器の間を歩ける。'), '架空の店。買い物や店員との会話はできない。');
 }
 
-return {place, wordmark, poster, shop};
+return {BENCHES, place, wordmark, poster, shop};
 })();
 // akarenga.js
 const module14 = (() => {

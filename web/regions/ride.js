@@ -1,31 +1,213 @@
-// The country between the towns, seen from the train: it repeats every 480 m along the line.
-import {hills, smooth, h2} from '../away.js';
-import {house, gable, fence} from '../away-town.js';
-export const FLOOR = 4.2;
-const P = 480, wave = (x, k, p = 0) => Math.sin((x / P * k + p) * Math.PI * 2);
-const COAST = ['wakkanai', 'kushiro', 'nemuro', 'hakodate', 'muroran', 'otaru', 'tomakomai'];
-export function rideRegion(l) {
-  const coast = COAST.includes(l.id), flat = ['obihiro', 'tomakomai', 'kushiro', 'asahikawa'].includes(l.id), sea = coast ? 0 : -1.2;
-  const roll = (x, z) => (wave(x, 1, z * .0013) * .5 + wave(x, 2, .3 + z * .004) * .3 + wave(x, 5, z * .011) * .12);
-  const height = (x, z) => {
-    const d = Math.abs(z), bank = 2.9 * (1 - smooth(3.2, 8.5, d));
-    if (z < 0 && coast) return bank * 1 + (1 - smooth(3, 8, d)) * 0 + (1.6 + .6 * roll(x, z)) * (1 - smooth(26 + 12 * wave(x, 2), 70 + 16 * wave(x, 3), d)) - 3.5 * smooth(60, 120, d);
-    const near = smooth(18, 60, d), far = smooth(120, 520, d), top = flat ? 5 : 26; const y = 1 + near * (1 + roll(x, z)) * (flat ? 1 : 5) + far * top * (1.2 + roll(x, z * .7)) + smooth(500, 1800, d) * (flat ? 60 : 260) * (.7 + .5 * wave(x, 3, z * .0004) * wave(x, 2, .1));
-    const river = Math.abs(((x + 150 + 26 * Math.sin(z / 60) + P / 2) % P + P) % P - P / 2); return Math.max(bank, coast ? y : y * smooth(5, 16, river + (d < 9 ? 30 : 0)) - 3 * (1 - smooth(5, 14, river)) * smooth(9, 15, d));
+// The country between the towns, seen from the train. The ground repeats every 480 m; what stands
+// on it does not: every line has its own eight scenes, which take their turn as the train goes by.
+import {smooth, h2} from '../away.js';
+import {house, block, shop, barn, fence, boat, lighthouse, letters, win, ferry, mast} from '../away-town.js';
+import {cityLights, flock, fly, reeds, steam, suburb} from '../away-parts.js';
+export const FLOOR = 4.2, TILE = 480;
+const PI = Math.PI, P = TILE, wave = (x, k, p = 0) => Math.sin((x / P * k + p) * PI * 2);
+const COAST = ['wakkanai', 'nemuro', 'hakodate', 'muroran', 'otaru', 'tomakomai'], FLAT = ['obihiro', 'tomakomai', 'kushiro', 'asahikawa', 'nemuro'];
+// Scenes from Sapporo to the terminus, and the mountains on the horizon: [side, along, away, height, width, kind].
+export const ROUTE = {
+  kushiro: {way: ['city', 'tunnel', 'farm', ['stop', '白糠', 'Shiranuka'], 'marsh', 'truss', 'marsh2', 'home'], far: [[-1, 300, 3000, 760, 1300, 'dome'], [-1, 1500, 3300, 900, 1200, 'cone']]},
+  nemuro: {way: ['city', 'tunnel', 'cows', ['stop', '厚床', 'Attoko'], 'turbines', 'boats', 'lighthouse', 'home'], far: [[-1, 700, 3600, 760, 1700, 'range']]},
+  tomakomai: {way: ['city', 'farm', ['stop', '植苗', 'Uenae'], 'boats', 'factory', 'turbines', 'port', 'home'], far: [[1, 900, 3000, 820, 1700, 'dome']]},
+  otaru: {way: ['city', 'boats', ['stop', '銭函', 'Zenibako'], 'shed', 'lighthouse', ['stop', '朝里', 'Asari'], 'tunnel', 'home'], far: [[-1, 900, 3700, 620, 2100, 'range'], [1, 700, 2700, 820, 1700, 'range']]},
+  niseko: {way: ['city', 'fruit', ['stop', '倶知安', 'Kutchan'], 'tunnel', 'truss', 'farm', 'ski', 'home'], far: [[1, 950, 2900, 1500, 1900, 'cone'], [-1, 800, 3000, 950, 1900, 'range']]},
+  rusutsu: {way: ['city', 'truss', 'tunnel', 'flowers', ['stop', '喜茂別', 'Kimobetsu'], 'farm', 'ski', 'home'], far: [[1, 1000, 2900, 1500, 1900, 'cone'], [-1, 600, 2900, 800, 1700, 'range']]},
+  wakkanai: {way: ['city', 'farm', ['stop', '音威子府', 'Otoineppu'], 'tunnel', 'cows', 'boats', 'turbines', 'home'], far: [[-1, 1500, 3500, 1080, 1500, 'cone']]},
+  asahikawa: {way: ['city', 'fruit', 'truss', ['stop', '深川', 'Fukagawa'], 'tunnel', 'flowers', 'farm', 'home'], far: [[-1, 900, 3300, 1250, 2700, 'range'], [1, 1100, 3200, 900, 1900, 'range']]},
+  obihiro: {way: ['city', 'cows', 'tunnel', ['stop', '新得', 'Shintoku'], 'truss', 'flowers', 'farm', 'home'], far: [[1, 900, 3300, 1200, 3000, 'range'], [-1, 1000, 3300, 1000, 2100, 'range']]},
+  hakodate: {way: ['city', 'tunnel', ['stop', '長万部', 'Oshamambe'], 'shed', 'boats', 'cows', ['stop', '大沼公園', 'Onuma-koen'], 'home'], far: [[1, 900, 2800, 1000, 1700, 'broken']]},
+  muroran: {way: ['city', 'farm', ['stop', '白老', 'Shiraoi'], 'boats', 'shed', 'lighthouse', 'factory', 'home'], far: [[1, 800, 3000, 860, 1700, 'range']]},
+  toya: {way: ['city', 'tunnel', ['stop', '登別', 'Noboribetsu'], 'shed', 'truss', 'fruit', 'steam', 'home'], far: [[-1, 1000, 2600, 760, 1200, 'broken'], [1, 1200, 3300, 1400, 1900, 'cone']]}
+};
+
+/** A mountain on the horizon. Its foot lies in haze, its snow line follows the season. */
+function mountain(T, [, , , h, r, kind], seed) {
+  const nx = 220, nz = 34, pos = [], tone = [], idx = [], rnd = k => h2(k, seed);
+  const ridge = u => { let v = 0; for (let k = 0; k < 6; k++) v += Math.max(0, 1 - Math.abs(u - (-.78 + k * .31 + .1 * rnd(k))) / (.24 + .16 * rnd(k + 9))) ** 1.25 * (.5 + .5 * rnd(k + 20)) * (1 - .25 * Math.abs(k - 2.5) / 2.5) * .62; return Math.min(1, v); };
+  const tall = (u, w) => { // u along the horizon -1..1, w from the foot in front (0) to the crest (1).
+    const d = Math.min(1, Math.hypot(u, (1 - w) * .9)), a = Math.atan2(1 - w + .001, u), gully = (Math.sin(a * 17 + 3 * Math.sin(a * 6 + seed)) * .5 + Math.sin(a * 41 + seed) * .25) * .055 * Math.min(1, d * 5) * (1 - d);
+    if (kind === 'range') return Math.max(0, ridge(u) * (1 - (1 - w) ** 1.25) + (Math.sin(u * 47 + w * 5 + seed) * .4 + Math.sin(u * 91 - w * 9) * .3) * .07 * (1 - Math.abs(u)) * Math.sin(w * PI * .8));
+    const spur = Math.abs(Math.sin(a * 4.5 + seed + 2.2 * d)) ** .7 * .10 * Math.min(1, d * 4) * (1 - d) ** 1.4, crag = (Math.sin(u * 31 + w * 9 + seed) * .5 + Math.sin(u * 67 - w * 21) * .3 + Math.sin(u * 133 + w * 40) * .2) * .035 * (1 - d) * Math.min(1, d * 7);
+    let y = (1 - d) ** 1.62 * .96 + gully - spur + crag + .16 * Math.max(0, 1 - Math.hypot(u - .34, (1 - w) * .8) / .17) ** 1.2 + .10 * Math.max(0, 1 - Math.hypot(u + .42, (1 - w) * .8) / .20); if (kind === 'dome') y = Math.min(y, .62 + .02 * Math.sin(u * 60)) + .22 * smooth(.16, .02, Math.hypot(u, (1 - w) * .9)); if (kind === 'broken') y = u > -.05 ? y - .30 * smooth(.02, .16, u) * smooth(.62, .16, u) * smooth(.4, .7, y + .2) : y; return Math.max(0, y);
   };
-  return {
-    id: 'ride', name: `特急「${l.name}」`, label: `${l.town}へ`, height, sea, clear: .5, calm: .5, bounds: [-20, 20, -4, 4], way: 'この列車は、終点まで止まりませんよ。',
-    chart(c) { c.rect('stone', 0, 0, 960, 6); for (const o of [-P, 0]) { for (let k = 0; k < 7; k++) { const z = 40 + 24 * (k % 3), x = o + 40 + k * 64; c.rect('soil', x, z, 46, 20); if (!coast) c.rect('soil', x, -z - 8, 50, 22); } c.line('road', [[o, 24], [o + P, 24]], 5); } },
+  for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = i / nx * 2 - 1, w = j / nz, y = tall(u, w); pos.push(u * r, y * h, (1 - w) * r * .7); tone.push(y); }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('tall', new T.Float32BufferAttribute(tone, 1)); g.setIndex(idx); g.computeVertexNormals();
+  const u = {uHaze: {value: new T.Color()}, uSun: {value: new T.Vector3()}, uLine: {value: .5}, uNight: {value: 0}, uTint: {value: new T.Color()}};
+  const m = new T.ShaderMaterial({uniforms: u, side: T.DoubleSide, vertexShader: 'attribute float tall; varying float h; varying vec3 n, q; void main(){ h = tall; n = mat3(modelMatrix) * normal; q = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform vec3 uHaze, uSun, uTint; uniform float uLine, uNight; varying float h; varying vec3 n, q;
+      float r1(vec2 p){ return fract(sin(dot(p, vec2(12.98, 78.2))) * 43758.5); } float no(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f); return mix(mix(r1(i), r1(i + vec2(1., 0.)), f.x), mix(r1(i + vec2(0., 1.)), r1(i + 1.), f.x), f.y); }
+      void main(){ vec3 k = normalize(n); if (k.y < 0.) k = -k; float e = no(q.xy * .016) * .6 + no(q.xy * .05) * .3 + no(q.xy * .15) * .1, sun = clamp(dot(k, normalize(uSun)), 0., 1.);
+        vec3 wood = mix(vec3(.075, .125, .095), uTint, .5 + .4 * (e - .5)), rock = mix(vec3(.19, .18, .18), vec3(.30, .28, .27), e), c = mix(wood, rock, smoothstep(.34, .52, h + (e - .5) * .16));
+        float snow = smoothstep(uLine - .07, uLine + .07, h + (e - .5) * .30) * smoothstep(.10, .42, k.y + (e - .5) * .3); c = mix(c, vec3(.86, .90, .97), snow);
+        c *= mix(vec3(.46, .54, .70) + vec3(.80, .74, .64) * sun, vec3(.030, .044, .090) + (.05 + .10 * snow) * vec3(.55, .70, 1.) * pow(clamp(dot(k, normalize(vec3(.5, .5, .6))), 0., 1.), 1.5), uNight);
+        float haze = mix(.80, .30, smoothstep(0., .62, h)); gl_FragColor = vec4(mix(c, uHaze, haze), 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`});
+  const o = new T.Mesh(g, m); o.name = 'Mountain'; o.frustumCulled = false; o.userData.noShadow = true; o.renderOrder = -1; return {o, u};
+}
+
+export function rideRegion(l) {
+  const coast = COAST.includes(l.id), flat = FLAT.includes(l.id), wet = l.id === 'kushiro', sea = coast ? 0 : wet ? .1 : -1.2, route = ROUTE[l.id];
+  const roll = (x, z) => (wave(x, 1, z * .0013) * .5 + wave(x, 2, .3 + z * .004) * .3 + wave(x, 5, z * .011) * .12);
+  const pools = (x, z) => smooth(.34, .52, wave(x, 2, z * .0061) * .45 + wave(x, 5, .4 - z * .013) * .32 + wave(x, 9, z * .021) * .16) * smooth(28, 40, z) * smooth(300, 180, z);
+  const height = (x, z) => {
+    const d = Math.abs(z), bed = 1 - smooth(3.4, 9, d);
+    if (z < 0 && coast) return Math.max(bed > 0 ? 2.9 * bed : -99, (1.6 + .6 * roll(x, z)) * (1 - smooth(26 + 12 * wave(x, 2), 70 + 16 * wave(x, 3), d)) - 3.5 * smooth(60, 120, d));
+    const near = smooth(18, 60, d), far = smooth(120, 520, d), top = flat ? 5 : 26; let y = 1 + near * (1 + roll(x, z)) * (flat ? 1 : 5) + far * top * (1.2 + roll(x, z * .7)) + smooth(600, 1900, d) * (flat ? 34 : 96) * (.7 + .5 * wave(x, 3, z * .0004) * wave(x, 2, .1));
+    if (wet) y -= pools(x, d) * 2.3;
+    const river = Math.abs(((x + 150 + 26 * Math.sin(z / 60) + P / 2) % P + P) % P - P / 2); if (!coast && !wet) y = y * smooth(5, 16, river + (d < 9 ? 30 : 0)) - 3.2 * (1 - smooth(6, 15, river)) * smooth(9, 14, d); return bed > 0 ? Math.max(2.9 * bed, y) : y;
+  };
+  const region = {
+    id: 'ride', name: `特急「${l.name}」`, label: `${l.town}へ`, height, sea, clear: .5, calm: .5, gone: 0, loose: z => Math.abs(z) > 66, bounds: [-20, 20, -4, 4], way: 'この列車は、終点まで止まりませんよ。', woods: flat ? undefined : {y: 34, near: 260},
+    chart(c) { c.rect('stone', 0, 0, 960, 6); for (const o of [-P, 0]) { for (let k = 0; k < 7; k++) { const x = o + 40 + k * 64; if (!wet) c.rect('soil', x, 40 + 24 * (k % 3), 46, 20); if (!coast && !wet) c.rect('soil', x, -48 - 24 * (k % 3), 50, 22); } c.line('road', [[o, 24], [o + P, 24]], 5); } },
     trees() {
-      const out = []; for (let k = 0; k < 150; k++) { const x = h2(k, 3) * P, s = h2(k, 5) > .5 ? 1 : -1, d = 13 + h2(k, 9) ** 1.6 * 230; if (s < 0 && coast && d > 32) continue; if (Math.abs(((x + 150 + P / 2) % P) - P / 2) < 18) continue; const z = s * d, kind = l.id === 'obihiro' || h2(k, 2) > .5 ? {deciduous: true} : {species: 'spruce'}; if (d > 21 && d < 27) continue; for (const o of [-P * 2, -P, 0, P]) out.push({x: x + o, z, s: .8 + h2(k, 7) * .6, ...kind}); }
+      const out = [], open = wet ? .55 : flat ? .3 : 0; for (let k = 0; k < 330; k++) { const x = h2(k, 3) * P, s = h2(k, 5) > .5 ? 1 : -1, d = 13 + h2(k, 9) ** 1.4 * 300; if (h2(k, 12) < open || s < 0 && coast && d > 32 || d > 20 && d < 28 || d > 28 && d < 100 && h2(k, 14) > .4) continue; if (!coast && Math.abs(((x + 150 + P / 2) % P) - P / 2) < 18) continue; const z = s * d; if (height(x, z) < sea + .5) continue; const kind = l.id === 'obihiro' || h2(k, 2) > .5 ? {deciduous: true} : {species: 'spruce'}; for (const o of [-P * 2, -P, 0, P]) out.push({x: x + o, z, s: .8 + h2(k, 7) * .6, ...kind}); }
+      // Obihiro's fields are divided by rows of tall trees.
+      if (l.id === 'obihiro') for (let k = 0; k < 46; k++) for (const s of [-1, 1]) for (const o of [-P, 0, P]) out.push({x: 6 + k * 10.4 + o, z: s * 112, s: 1.25 + h2(k, s) * .3, species: 'spruce'});
       return out;
     },
     build(site) {
+      const {T, group} = site, still = o => ({glide: () => o});
       for (const o of [-P, 0]) {
-        for (const [x, z, k] of [[70, 34, 3], [96, 36, 5], [262, 35, 8], [388, 34, 12]]) { const p = site.at(o + x, z, 'Farm', {far: 700}); house(p, 0, 0, {seed: k, face: 0}); if (k % 2 === 0) { p.put(16, 3.4, 9, 11, 6.8, 18, 0x9c3f34, 'plank'); gable(p, 16, 6.8, 9, 11, 18, 4, 0x39424a, {across: true, wall: 0x9c3f34}); p.put(26, 5, 5, 5.2, 10, 5.2, 0xb8bcbe, 'metal', 'round'); p.put(26, 10, 5, 5.4, 2.6, 5.4, 0x9c3f34, 'sheet', 'hemi'); } }
-        const w = site.at(o + 0, 0, 'Line', {y: 0, far: 700}); for (let k = 0; k < 8; k++) { const x = k * 60 + 30; w.put(x, 6.4, -4.4, .26, 9, .26, 0x59636c, 'metal', 'pipe'); w.beam(x, 9.6, -4.4, x, 9.9, .4, .1, 0x59636c, 'metal'); } w.beam(0, 9.2, 0, P, 9.2, 0, .03, 0x2a2e33, 'metal'); fence(w, 0, 16, P, 16, {step: 6, col: 0x7c6a54, y0: 1.2, block: false});
-        for (let k = 0; k < 9; k++) { const x = k * 53 + 20; w.put(x, 4.6, 28, .24, 8, .24, 0x6a5a48, 'plank', 'pipe'); w.put(x, 8, 28, 1.9, .14, .14, 0x6a5a48, 'plank'); } for (const q of [-.7, .7]) w.beam(0, 8.05, 28 + q * .1, P, 8.05, 28 + q * .1, .025, 0x22262b, 'detail');
+        const w = site.at(0, 0, 'Line', {y: 0, far: 760, ...still(o)}); for (let k = 0; k < 8; k++) { const x = k * 60 + 30; w.put(x, 6.4, -4.4, .26, 9, .26, 0x59636c, 'metal', 'pipe'); w.beam(x, 10.3, -4.4, x, 10.3, .4, .1, 0x59636c, 'metal'); w.beam(x, 9.2, -4.4, x, 10.2, -.4, .06, 0x59636c, 'metal'); } w.beam(0, 9.7, 0, P, 9.7, 0, .03, 0x2a2e33, 'metal'); w.beam(0, 10.6, 0, P, 10.6, 0, .03, 0x2a2e33, 'metal');
+        if (!wet) { fence(w, 0, 16, P, 16, {step: 6, col: 0x7c6a54, y0: 1.2, block: false}); for (let k = 0; k < 9; k++) { const x = k * 53 + 20; w.put(x, 4.6, 28, .24, 8, .24, 0x6a5a48, 'plank', 'pipe'); w.put(x, 8, 28, 1.9, .14, .14, 0x6a5a48, 'plank'); } for (const q of [-.7, .7]) for (let k = 0; k < 9; k++) { const x = k * 53 + 20; w.beam(x, 8.05, 28 + q, x + 26.5, 7.45, 28 + q, .025, 0x22262b, 'detail'); w.beam(x + 26.5, 7.45, 28 + q, x + 53, 8.05, 28 + q, .025, 0x22262b, 'detail'); } }
       }
+      // Grass, reeds and bushes beside the ballast rush past; the snow fence stands where the sea wind comes from.
+      const tufts = []; for (let k = 0; k < 1500; k++) for (const o of [-P, 0]) { const m = k % 2 ? 1 : -1, d = 5.6 + h2(k, 31) ** 1.7 * (m < 0 && coast ? 22 : 13), x = h2(k, 33) * P, y = height(x, m * d); if (d > 15.4 && m > 0 || y < sea + .3 || (!coast && !wet && d > 9 && Math.abs(x - 330) < 26)) continue; tufts.push([x + o, m * d, .55 + h2(k, 35) * .8]); } reeds(site, tufts, {h: 1.15, wide: .7, blades: 8});
+      if (coast) { const spots = []; for (let k = 0; k < 9; k++) spots.push([-700 + k * 170 + h2(k, 3) * 90, 7, -760 - h2(k, 5) * 500, 9, 0xe4fff4]); cityLights(site, spots, {dim: 2}); for (const o of [-P, 0]) for (const [x0, n] of [[30, 9], [190, 7], [360, 8]]) { const f = site.at(0, -15, 'Snow fence', {y: 0, ...still(o)}); for (let k = 0; k <= n; k++) { const x = x0 + k * 5, y = height(x, -15); f.put(x, y + .95, 0, .12, 2.1, .12, 0x6a5a48, 'plank'); f.beam(x, y + 1.3, .05, x, y, .9, .08, 0x6a5a48, 'plank'); if (k < n) for (const h of [.6, .95, 1.3, 1.65]) f.put(x + 2.5, y + h, -.06, 5, .15, .03, [0x8a7a64, 0x7a6c5a, 0x96866e][k % 3], 'plank'); } } }
+      const keep = site.light; site.light = () => {}; // Pools of lamplight are painted on the ground, which repeats.
+      route.way.forEach((scene, j) => {
+        const slip = () => { const t = j - 1 - Math.floor(region.gone / P); return Math.abs(t) < 2 ? t * P : null; }, carry = new T.Group(); group.add(carry);
+        const s = Object.assign(Object.create(site), {at: (x, z, name, o = {}) => { // Buildings move aside until they stand on dry ground.
+          const wide = WIDE[name]; if (wide) { const dry = x => [-1, -.5, 0, .5, 1].every(a => [-8, 8].every(b => height(x + a * wide, z + b) > sea + .5)); x = [0, 14, -14, 26, -26, 38, -38, 50, -50, 64, -64, 80, -80].map(d => x + d).find(dry) ?? x; }
+          return site.at(x, z, name, {far: 900, near: 170, ...o, glide: slip}); }, move(o, f) { const m = site.move(o, (...a) => { if (carry.visible) f(...a); }); carry.add(m); return m; }});
+        site.move(carry, () => { const d = slip(); carry.visible = d !== null; if (carry.visible) carry.position.x = d; });
+        const [name, ...rest] = [scene].flat(); SCENES[name](s, {coast, flat, wet, l, sides: coast ? [1] : [1, -1], seed: j * 13 + l.km}, ...rest);
+      });
+      site.light = keep;
+      route.far.forEach((f, k) => { const {o, u} = mountain(T, f, l.km % 17 + k * 5 + 1), [side, along, away] = f; o.rotation.y = side < 0 ? 0 : PI; o.position.set(0, -14, side * away);
+        site.move(o, (t, dt, night, e) => { o.position.x = -(240 - region.gone % P) + along - region.gone * .42; u.uNight.value = Number(night); u.uSun.value.copy(e.sun); u.uHaze.value.copy(e.fog); u.uLine.value = [-.2, .42, 1.6, .74][e.season]; u.uTint.value.set([0x5a6468, 0x4e6b3c, 0x2f5a34, 0xa0602c][e.season]); }); });
     }
   };
+  return region;
 }
+
+/** Half the width a group of buildings needs, by name. */
+const WIDE = {Farm: 34, Dairy: 32, Barn: 14, Mill: 14, Village: 7, Street: 11, Tower: 14, 'Tall tower': 16, Spa: 13, Pension: 7, Lodge: 15, Greenhouse: 24, Bales: 10, Orchard: 24, Hut: 7, 'Fishing village': 7, Shed: 23};
+const SIGN = [0x0e2a3a, 0xf4f7f6];
+/** Rows of a crop that follow the ground. Under the snow only their ridges are left. */
+function rows(s, x0, x1, z0, z1, cols, {gap = 1.7, h = .5, w = .8} = {}) {
+  const p = s.at((x0 + x1) / 2, (z0 + z1) / 2, 'Rows', {y: 0}), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; let k = 0;
+  for (let z = z0; z < z1; z += gap) { const col = cols[Math.floor(k++ / 4) % cols.length]; for (let x = x0; x < x1; x += 12) { const a = s.land(x, z), b = s.land(x + 12, z); if (Math.min(a, b) < (s.sea ?? -9) + .4) continue; p.put(x + 6 - cx, (a + b) / 2 + h * .3, z - cz, 12.1, h, w, col, 'summer', 'box', 0, 0, Math.atan2(b - a, 12)); p.put(x + 6 - cx, (a + b) / 2 + .02, z - cz, 12.1, .22, w * .8, 0xe9eef4, 'snow', 'box', 0, 0, Math.atan2(b - a, 12)); } }
+}
+const bales = (s, list) => list.forEach(([x, z, k]) => { const p = s.at(x, z, 'Bales'); for (let i = 0; i < k; i++) { p.put(i * 1.75, .72, (i % 2) * .4, 1.5, 1.4, 1.5, i % 3 ? 0xf0f1ee : 0x2b3a34, 'enamel', 'round', 0, PI / 2); if (i % 2) p.put(i * 1.75 - .9, 2.02, .2, 1.5, 1.4, 1.5, 0xf0f1ee, 'enamel', 'round', 0, PI / 2); } });
+function greenhouse(s, x, z, n = 3) { const p = s.at(x, z, 'Greenhouse'); for (let k = 0; k < n; k++) { const u = k * 8; p.put(u, .2, 0, 6.6, .4, 26, 0x8a8d88, 'panel'); for (let i = 0; i <= 13; i++) for (let a = 0; a < 7; a++) { const q = a / 7 * PI, r = (a + 1) / 7 * PI; p.beam(u + Math.cos(q) * 3.2, .3 + Math.sin(q) * 3, -13 + i * 2, u + Math.cos(r) * 3.2, .3 + Math.sin(r) * 3, -13 + i * 2, .06, 0xdfe5e6, 'metal'); } p.custom(new s.T.CylinderGeometry(3.18, 3.18, 26, 28, 1, true, -PI / 2, PI).rotateX(-PI / 2).scale(1, .94, 1), 0xf0fbf6, 'pane', u, .3, 0); p.put(u, 2.6, 0, .1, .08, 24, 0xffd9a0, 'glow'); for (const m of [-1, 1]) p.put(u + m * 1.4, .7, 0, 1.3, .5, 24, 0x3f7a3a, 'tinted'); } }
+/** A small car, nose towards -z: a pressed body with a glass house on it. */
+function auto(p, col) {
+  const {T} = p, shape = pts => new T.Shape(pts.map(([z, y]) => new T.Vector2(z, y))), skin = (pts, w, c, kind) => p.custom(new T.ExtrudeGeometry(shape(pts), {depth: w - .24, bevelEnabled: true, bevelThickness: .12, bevelSize: .09, bevelSegments: 5, curveSegments: 8}).translate(0, 0, -(w - .24) / 2).rotateY(-PI / 2), c, kind);
+  skin([[-1.95, .34], [1.95, .34], [2.02, .62], [1.98, .90], [1.60, 1.0], [-.75, 1.0], [-1.80, .84], [-2.02, .66]], 1.72, col, 'enamel'); skin([[-.72, .98], [1.62, .98], [1.28, 1.44], [.10, 1.46]], 1.50, 0x151b20, 'glass'); p.put(0, 1.53, .68, 1.24, .05, 1.25, col, 'enamel');
+  for (const a of [-1, 1]) { for (const z of [-1.28, 1.26]) { p.put(a * .80, .33, z, .66, .22, .66, 0x17181a, 'body', 'round', 0, 0, PI / 2); p.put(a * .915, .33, z, .40, .02, .40, 0xb4b8bc, 'metal', 'round', 0, 0, PI / 2); } p.put(a * .60, .70, -2.09, .36, .13, .05, 0xfff0d0, 'neon'); p.put(a * .62, .76, 2.10, .34, .11, .04, 0xc8201a, 'neon'); p.put(a * .96, 1.02, -.62, .18, .12, .10, col, 'enamel', 'ball'); }
+}
+/** A country road crosses the line: barriers down, red lamps winking, a car that waits. */
+function gates(s, x) {
+  const p = s.at(x, 0, 'Crossing', {y: 0}); for (const m of [-1, 1]) { const z = m * 7.6, y = Math.max(1, s.land(x, z)); p.put(0, y + .06, m * 12, 6, .12, 13, 0x3c4146, 'granite'); const q = m * -3.8; for (let k = 0; k < 7; k++) p.put(q + m * 2.0, y + .3 + k * .56, z, .16, .56, .16, k % 2 ? 0x17191c : 0xf2c21c, 'enamel', 'pipe'); p.put(q + m * 2, y + 4, z, 1.2, .24, .1, 0xf2c21c, 'enamel', 'box', 0, 0, .7); p.put(q + m * 2, y + 4, z, 1.2, .24, .1, 0xf2c21c, 'enamel', 'box', 0, 0, -.7); p.put(q + m * 2, y + 2.7, z + m * .1, 1.2, .42, .1, 0x17191c, 'enamel'); for (const e of [-.36, .36]) p.put(q + m * 2 + e, y + 2.7, z + m * .17, .3, .3, .08, 0xff2a1c, 'neon', 'ball'); for (let k = 0; k < 7; k++) p.put(q + m * (2.3 + k * .72), y + 1.0, z, .72, .1, .07, k % 2 ? 0x17191c : 0xf2c21c, 'enamel'); }
+  const z = 13.4, y = s.land(x, z), c = s.at(x - 1.5, z, 'Waiting car'); auto(c, [0xb8452e, 0x3a6a8a, 0xe8e6de, 0x4a5a4a][Math.floor(x) % 4]);
+}
+export const SCENES = {
+  /** Out through the towers of Neo Sapporo. */
+  city(s, {sides, coast, seed}) {
+    const wall = [0xcfc8ba, 0x8f9aa2, 0xb0a08c, 0x6d7780, 0xd8d6d0, 0x9a6a58], neon = [0x3ef8ff, 0xff3f96, 0xffc04a, 0x8a7bff, 0x5affa0];
+    for (const m of [1, -1]) for (let k = 0; k < 9; k++) {
+      const x = 26 + k * 52, near = m > 0 || !coast; if (!coast && x > 296 && x < 356) continue; if (!near) continue; const r = h2(k * 3 + m, seed), z = m * (44 + (k % 3) * 9);
+      const p = s.at(x, z, 'Tower', {turn: m > 0 ? 0 : PI}), floors = 5 + Math.floor(r * 9), w = 18 + (k % 3) * 6; block(p, 0, 0, {w, d: 15, floors, wall: wall[(k + (m > 0 ? 0 : 3)) % 6], seed: k + 3, balcony: k % 3 === 1});
+      const h = 4 + (floors - 1) * 3.3, c = neon[(k + (m > 0 ? 0 : 2)) % 5]; p.put(-w / 2 - .14, h * .56, -7.7, .16, h * .8, .16, c, 'neon'); if (k % 2) p.put(0, h + 1.6, -7.5, w * .7, .2, .2, c, 'neon');
+      const q = s.at(x + 22, m * (112 + (k % 4) * 26), 'Tall tower', {turn: m > 0 ? 0 : PI}), H = 58 + h2(k, seed + 4) * 74, W = 24 + (k % 2) * 8; q.put(0, H / 2, 0, W, H, 22, wall[(k + 2) % 6], 'panel'); for (let f = 1; f < H / 4.2; f++) { q.put(0, f * 4.2, -11.06, W - 1.6, 2.1, .1, 0xffffff, 'window'); for (const e of [-1, 1]) q.put(e * (W / 2 + .05), f * 4.2, 0, .1, 2.1, 20.6, 0xffffff, 'window'); } q.put(0, H + 1.4, 0, W * .5, 2.8, 12, 0x59636c, 'metal'); q.put(0, H + .15, -11.1, W + .1, .3, .3, c, 'neon'); q.put(W / 2 - 1, H + 8, 0, .3, 14, .3, 0x59636c, 'metal', 'pipe'); q.put(W / 2 - 1, H + 15, 0, .5, .5, .5, 0xff3020, 'neon', 'ball');
+    }
+    gates(s, 100); for (let k = 0; k < 14; k++) { const x = 18 + k * 34, p = s.at(x, 21, 'Lamp'); mast(p, 0, 0, 6.4, 1.5, 0); }
+  },
+  farm(s, {sides, coast, flat, seed}) {
+    for (const m of sides) { const x = m > 0 ? 96 : 372, p = s.at(x, m * 52, 'Farm', {turn: m > 0 ? 0 : PI}); barn(p, 0, 0, {wall: m > 0 ? 0x9a3a2c : 0x4f6a5a, roof: m > 0 ? 0x4a5560 : 0x8a3a30}); house(p, 24, -6, {seed: seed + m}); p.put(14, 1.3, -14, 1.3, 1.5, 2.6, 0x2f7a3f, 'enamel', 'pillow'); p.put(14, 2.4, -13.4, 1.2, 1.3, 1.2, 0x20262a, 'glass', 'pillow'); for (const e of [-.9, .9]) { p.put(14 + e, .85, -12.9, 1.7, .4, 1.7, 0x17181a, 'body', 'round', 0, 0, PI / 2); p.put(14 + e * .8, .5, -15.2, 1, .3, 1, 0x17181a, 'body', 'round', 0, 0, PI / 2); } }
+    greenhouse(s, 168, 46); if (!coast) greenhouse(s, 60, -48, 2); bales(s, [[222, 38, 6], [252, 60, 5], [286, 44, 7], [420, 56, 6], [404, 36, 4]]); rows(s, 216, 300, 72, 100, [0x5f8f3a, 0x86a84a]); rows(s, 360, 468, 66, 98, [0xc8a848, 0xd8bc5c]); if (!coast) rows(s, 100, 280, -96, -60, [0x5f8f3a, 0xc8a848, 0x3f7a3a]); gates(s, 330 + (coast ? 0 : 60));
+  },
+  cows(s, {sides, coast}) {
+    for (const m of sides) { const spots = []; for (let k = 0; k < 17; k++) { const x = 30 + h2(k, m + 3) * 250, z = m * (34 + h2(k, m + 9) * 44); if (s.land(x, z) > (s.sea ?? -9) + .6) spots.push([x, s.land(x, z), z, h2(k, 5) * 6.3, .95 + h2(k, 8) * .15]); } flock(s, 'cow', spots); const f = s.at(160, m * 31, 'Pasture'); fence(f, -140, 0, 140, 0, {step: 4, col: 0xe4e0d4, block: false}); const p = s.at(384, m * 58, 'Dairy', {turn: m > 0 ? 0 : PI}); barn(p, 0, 0, {w: 13, d: 26, wall: 0xd8d2c4, roof: 0x9a3a2c}); house(p, -22, -8, {seed: 6 + m}); }
+    const h = []; for (let k = 0; k < 5; k++) { const x = 300 + k * 7, z = 40 + (k % 2) * 6; h.push([x, s.land(x, z), z, -PI / 2 + k, 1]); } flock(s, 'horse', h); bales(s, [[430, 40, 7], [446, 62, 5]]); gates(s, 20);
+  },
+  /** A small station at which the express does not stop. */
+  stop(s, {l, coast, seed}, ja, en) {
+    const p = s.at(240, 0, 'Stop', {y: 0}), y = FLOOR - .12; p.put(0, y / 2 + .5, 4.15, 92, y - 1, 3.6, 0x9a968c, 'stone'); p.put(0, y - .04, 4.15, 92.2, .12, 3.8, 0xb4b0a6, 'paver'); p.put(0, y + .03, 2.75, 92, .02, .32, 0xf0c528, 'enamel'); p.put(0, y + .04, 4.6, 91, .1, 1.9, 0xf2f5f8, 'snow');
+    for (let k = 0; k < 8; k++) { const x = -42 + k * 12; p.put(x, y + 2.2, 5.6, .12, 4.4, .12, 0x33404a, 'metal', 'pipe'); p.beam(x, y + 4.4, 5.6, x, y + 4.5, 4.2, .07, 0x33404a, 'metal'); p.put(x, y + 4.38, 4.3, .5, .1, .24, 0xffe6bc, 'glow'); } fence(p, -46, 5.8, 46, 5.8, {step: 2, col: 0xe8e4da, y0: y, block: false});
+    for (const x of [-24, 24]) { for (const e of [-1.3, 1.3]) p.put(x + e, y + 1.25, 5.2, .1, 2.5, .1, 0x33404a, 'metal'); p.put(x, y + 1.9, 5.2, 2.6, 1.1, .1, SIGN[1], 'enamel'); p.sign(x, y + 1.9, 5.13, 2.5, 1.0, PI, letters(ja, en, 0x14303f, SIGN[1]), {bright: 1.15, near: 260}); p.put(x, y + 1.33, 5.13, 2.5, .09, .03, l.look.accent, 'neon'); }
+    p.put(0, y + 1.3, 5.3, 9.4, 2.6, .14, 0x9a7a52, 'plank'); for (const e of [-4.7, 4.7]) p.put(e, y + 1.3, 4.5, .14, 2.6, 1.7, 0x9a7a52, 'plank'); p.put(0, y + 2.8, 4.4, 10.4, .16, 2.9, 0x8a3a30, 'sheet', 'box', 0, .09); p.put(0, y + .46, 4.9, 7.6, .08, .5, 0xb58a58, 'plank'); for (const e of [-3, 0, 3]) { p.put(e, y + 1.7, 5.21, 1.7, .9, .04, 0xffffff, 'window'); p.put(e, y + .23, 4.9, .08, .44, .4, 0x33404a, 'metal'); } p.put(0, y + 2.6, 4.4, 6, .05, .12, 0xffe6bc, 'glow'); p.put(6.4, y + .95, 5.0, 1, 1.85, .75, 0xd8413a, 'enamel'); p.put(6.4, y + 1.25, 4.61, .84, 1.0, .03, 0xf4fbff, 'glow');
+    for (let k = 0; k < 9; k++) { const x = 74 + k * 40 + (k % 2) * 8, z = 38 + (k % 3) * 13, q = s.at(x, z, 'Village'); if (k === 4) shop(q, 0, 0, {ja: ja + '商店', en: en.toUpperCase(), wall: 0xd0b890, awning: 0x2f5f6a}); else house(q, 0, 0, {seed: seed + k * 3}); } for (let k = 0; k < 6; k++) mast(s.at(90 + k * 56, 21, 'Lamp'), 0, 0, 6, 1.4, 0);
+    if (!coast) for (let k = 0; k < 7; k++) house(s.at(40 + k * 34, -40 - (k % 3) * 12, 'Village', {turn: PI}), 0, 0, {seed: seed + k * 5 + 1}); gates(s, 172);
+  },
+  /** 250 m under a hill. */
+  tunnel(s) {
+    const L = 250, p = s.at(150, 0, 'Tunnel', {y: 0}), T = s.T; for (const m of [-1, 1]) { p.put(0, 5.6, m * 3.35, L, 7.4, .5, 0x47494a, 'in-panel'); p.put(0, 3.5, m * 2.95, L, .9, .4, 0x5c5f60, 'in-panel'); for (const y of [4.3, 4.45, 4.6]) p.put(0, y, m * 3.07, L, .07, .07, 0x17181a, 'inside'); for (let k = 0; k < 21; k++) { p.put(-120 + k * 12, 6.7, m * 3.04, 1.3, .16, .08, 0xffd9a0, 'in-glow'); p.put(-120 + k * 12, 6.7, m * 3.085, 5, 1.7, .02, 0x8a7a60, 'in-panel'); p.put(-114 + k * 12, 5.6, m * 3.09, .16, 7.4, .04, 0x26282a, 'inside'); } } p.put(0, 9.5, 0, L, .5, 7.2, 0x2c2e30, 'in-panel'); p.put(0, 2.86, 0, L, .1, 6.4, 0x3a3c3e, 'in-panel');
+    for (const m of [-1, 1]) { const x = m * L / 2; p.put(x, 11.2, 0, 1.4, 3, 13, 0xa39d90, 'stone'); for (const e of [-1, 1]) { p.put(x, 5.6, e * 5, 1.4, 9, 3.1, 0xa39d90, 'stone'); p.put(x - m * 3, 4.4, e * 9.4, 7, 7, 6, 0x9a958a, 'stone', 'box', -m * e * .5); } p.put(x, 12.9, 0, 1.8, .4, 13.6, 0xb8b2a4, 'stone'); }
+    const g = new T.BufferGeometry(), pos = [], idx = [], n = 44, w = 26; for (let i = 0; i <= n; i++) for (let j = 0; j <= w; j++) { const u = i / n * 2 - 1, v = j / w * 2 - 1, e = Math.max(0, 1 - Math.abs(u) ** 6), y = e * Math.cos(v * PI / 2) ** .8 * (30 + 5 * Math.sin(u * 5 + v * 3) + 3 * Math.sin(u * 13 - v * 7)) + (Math.abs(u) > .98 ? 0 : 0); pos.push(u * (L / 2 - .4), Math.max(y, Math.abs(v) < .16 ? 10.5 : 0) - 1 + (Math.abs(v) > .95 ? -3 : 0), v * 92); } for (let i = 0; i < n; i++) for (let j = 0; j < w; j++) { const a = i * (w + 1) + j, b = a + w + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); } g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); p.custom(g, 0x5d7a40, 'summer'); p.custom(g.clone(), 0xe9eef4, 'snow');
+  },
+  /** An iron bridge: the girders fly past the window. */
+  truss(s, {coast}) {
+    const p = s.at(330, 0, 'Bridge', {y: 0}), L = 88, n = 11, red = 0xa8483a; for (const m of [-1, 1]) { const z = m * 3.5; p.put(0, 3.3, z, L, .7, .5, red, 'metal'); p.put(0, 11.2, z, L - 8, .55, .5, red, 'metal'); for (let k = 0; k <= n; k++) { const x = -L / 2 + k * L / n, up = k > 0 && k < n; if (up) p.put(x, 7.2, z, .34, 7.8, .34, red, 'metal'); if (k < n) { const x1 = x + L / n; if (k === 0) p.beam(x, 3.5, z, x1, 11.2, z, .4, red, 'metal'); else if (k === n - 1) p.beam(x, 11.2, z, x1, 3.5, z, .4, red, 'metal'); else p.beam(x, k % 2 ? 11.2 : 3.5, z, x1, k % 2 ? 3.5 : 11.2, z, .24, red, 'metal'); } } p.put(0, 5.0, z * .93, L, .07, .07, red, 'metal'); } for (let k = 1; k < n; k++) { p.put(-L / 2 + k * L / n, 11.2, 0, .3, .4, 7, red, 'metal'); if (k < n - 1) p.beam(-L / 2 + k * L / n, 11.3, -3.4, -L / 2 + (k + 1) * L / n, 11.3, 3.4, .16, red, 'metal'); }
+    for (const m of [1, -1]) if (m > 0 || !coast) { fly(s, 'swan', {x: 330, y: 13, z: m * 46, r: 60, n: 7, speed: .5, straight: true}); const q = s.at(330 - 60, m * 44, 'Hut'); house(q, 0, 0, {seed: 4 + m, floors: 1}); rows(s, 60, 220, m > 0 ? 60 : -98, m > 0 ? 98 : -60, [0x5f8f3a, 0xa8b84a]); }
+    bales(s, [[70, 40, 6], [130, 46, 5], [196, 38, 6]]);
+  },
+  /** A gallery against snow and falling rock: light and dark between its pillars. */
+  shed(s, {coast}) {
+    const p = s.at(230, 0, 'Gallery', {y: 0}), L = 210; p.put(0, 6, 3.7, L, 8, .7, 0x8a8880, 'panel'); p.put(0, 10.2, .4, L, .6, 8.6, 0x7d7b74, 'panel', 'box', 0, .06); p.put(0, 10.75, .4, L, .3, 8.4, 0xe9eef4, 'snow', 'box', 0, .06); p.put(0, 3.5, -3.7, L, 1.3, .5, 0x8a8880, 'panel'); for (let k = 0; k <= 42; k++) p.put(-L / 2 + k * 5, 6.8, -3.7, .7, 6.4, .7, 0x8f8d85, 'panel'); for (let k = 0; k < 18; k++) p.put(-L / 2 + 6 + k * 11.6, 9.4, 2.9, 1.1, .12, .24, 0xffe0b0, 'glow');
+    const T = s.T; for (let k = 0; k < 26; k++) { const x = 126 + k * 8.2, z = 12 + h2(k, 4) * 12, q = s.at(x, z, 'Cliff'); q.put(0, 5 + h2(k, 6) * 4, 4, 11, 16 + h2(k, 7) * 9, 12, [0x6d6a64, 0x5e5c58, 0x7a7468][k % 3], 'stone', 'ball', h2(k, 9) * 3, .2, .3 * h2(k, 3)); }
+    if (coast) SCENES.boats(s, {coast}, true);
+  },
+  boats(s, {coast}, few) {
+    const list = few ? [[120, -96, 12], [300, -128, 14]] : [[60, -84, 11], [150, -120, 13], [232, -92, 10], [330, -150, 14], [410, -100, 12], [282, -210, 16]]; list.forEach(([x, z, n], k) => boat(s.at(x, z, 'Boat', {y: 0}), 0, 0, {l: n, turn: k * .9, squid: k % 2 === 0, col: [0xf0ede4, 0xe4ecef][k % 2], stripe: [0x2f5f8a, 0xb03a30, 0x2f7a5a][k % 3]}));
+    if (few) return; const q = s.at(210, -56, 'Mole', {y: 0}); for (let k = 0; k < 24; k++) q.put(-84 + k * 7.2, .4, -8 - Math.sin(k * .16) * 10, 7.4, 2.4, 5, 0x9f9c94, 'panel', 'box', .04 * k); q.put(86, 5.4, -14, 1.5, 8, 1.5, 0xd8413a, 'enamel', 'taper'); q.put(86, 9.8, -14, .8, .9, .8, 0xff5a3a, 'neon', 'ball'); const n = s.at(420, -26, 'Nets'); for (let k = 0; k < 9; k++) n.put(k * 3 - 12, 1.1, (k % 2) * 1.4, 1.3, 1.3, 1.3, [0xe8702a, 0x2f7a9a, 0xe8c22a][k % 3], 'enamel', 'ball');
+    fly(s, 'gull', {x: 220, y: 12, z: -50, r: 40, n: 14, speed: .3}); for (let k = 0; k < 7; k++) house(s.at(50 + k * 60, 42 + (k % 2) * 14, 'Fishing village'), 0, 0, {seed: k * 7 + 2, wall: [0x8a7a64, 0x5f6f7a, 0x9a8a70][k % 3]}); gates(s, 380);
+  },
+  lighthouse(s) {
+    const p = s.at(250, -46, 'Cape', {y: 0}); for (let k = 0; k < 16; k++) { const a = k * 2.4, r = 3 + (k % 5) * 3.4; p.put(Math.cos(a) * r * 1.7, .6 - r * .10, Math.sin(a) * r, 9, 6.4 - r * .26, 8, [0x5e5c58, 0x6d6a64, 0x77736a][k % 3], 'stone', 'ball', a, .2, .1); } p.put(0, 3.1, 0, 15, 1.2, 12, 0xb8b4aa, 'stone', 'eight'); const q = s.at(250, -46, 'Lighthouse', {y: 3.4}); lighthouse(q, 0, 0, 25); house(q, -12, 1, {seed: 3, floors: 1, w: 7, d: 6, wall: 0xf2f0ea}); fly(s, 'gull', {x: 250, y: 20, z: -44, r: 26, n: 12, speed: .26}); boat(s.at(130, -130, 'Boat', {y: 0}), 0, 0, {l: 14, squid: true, turn: .4}); boat(s.at(380, -110, 'Boat', {y: 0}), 0, 0, {l: 11, turn: 2.4});
+    const h = []; for (let k = 0; k < 8; k++) { const x = 60 + k * 11, z = 40 + (k % 3) * 9; h.push([x, s.land(x, z), z, k, 1]); } flock(s, 'horse', h); bales(s, [[330, 44, 6], [390, 52, 5]]);
+  },
+  turbines(s, {coast}) {
+    const T = s.T, list = [[50, 84], [170, 128], [286, 90], [404, 140], ...(coast ? [[110, -190], [240, -230], [370, -190]] : [[110, -100], [240, -140]])], shape = []; for (let k = 0; k <= 14; k++) { const q = k / 14; shape.push(new T.Vector2(k === 0 ? .7 : k === 14 ? .02 : (1.9 - 1.5 * q) * Math.min(1, .5 + q * 4), 1 + q * 36)); }
+    const blade = new T.LatheGeometry(shape, 18).scale(1, 1, .16), white = new T.MeshStandardMaterial({color: 0xeef1f2, roughness: .5}); { const v = blade.attributes.position; for (let k = 0; k < v.count; k++) { const y = v.getY(k), a = .55 - y / 37 * .5, x = v.getX(k) + .5, z = v.getZ(k); v.setXYZ(k, x * Math.cos(a) - z * Math.sin(a), y, x * Math.sin(a) + z * Math.cos(a)); } blade.computeVertexNormals(); }
+    list.forEach(([x, z], k) => { const y = Math.max(0, s.land(x, z)), p = s.at(x, z, 'Turbine', {y}); p.put(0, 31, 0, 4.2, 66, 4.2, 0xeef1f2, 'enamel', 'taper'); p.put(0, 1, 0, 6.4, 2.4, 6.4, 0xb4b2aa, 'panel', 'round'); p.put(1.2, 64.6, 0, 9.6, 3.6, 3.6, 0xeef1f2, 'enamel', 'pillow'); p.put(4, 66.9, 0, .5, .5, .5, 0xff3020, 'neon', 'ball'); const r = new T.Group(); for (let b = 0; b < 3; b++) { const m = new T.Mesh(blade, white), h = new T.Group(); h.rotation.x = b * PI * 2 / 3; m.rotation.y = PI / 2; h.add(m); r.add(h); } r.add(new T.Mesh(new T.SphereGeometry(1.6, 24, 16), white)); r.position.set(x - 4.6, y + 64.6, z); s.move(r, t => { r.rotation.x = t * (.9 + .1 * (k % 3)) + k; }); });
+    bales(s, [[90, 40, 6], [230, 48, 5], [350, 38, 7]]); gates(s, 440);
+  },
+  flowers(s, {sides}) { for (const m of sides) for (const [x0, x1, cols] of [[8, 150, [0x6a55a0, 0x7c68b0]], [156, 296, [0xe4e2d4, 0xc85a72, 0xd8b244]], [370, 474, [0xd8bc3c, 0xc8a834]]]) rows(s, x0, x1, m > 0 ? 34 : -98, m > 0 ? 98 : -34, cols, {gap: 2.1, w: 1.1, h: .62}); for (const m of sides) { const p = s.at(330 + m * 24, m * 60, 'Mill', {turn: m > 0 ? 0 : PI}); barn(p, 0, 0, {wall: 0xe8e2d2, roof: 0x3f6a7a, silo: m < 0}); } greenhouse(s, 240, 112, 4); gates(s, 152); },
+  fruit(s, {sides, seed}) { for (const m of sides) { for (let i = 0; i < 9; i++) for (let j = 0; j < 4; j++) { const x = 24 + i * 15 + (j % 2) * 5, z = m * (36 + j * 13), p = s.at(x, z, 'Apple tree'); for (let k = 0; k < 7; k++) { const a = k * .9 + i + j, r = 1.4 + (k % 3) * .4; p.beam(0, 1.1, 0, Math.cos(a) * r, 2.6 + (k % 4) * .32, Math.sin(a) * r, .09, 0x4a3a30, 'plank', 'pipe'); p.put(Math.cos(a) * r, 2.7 + (k % 4) * .3, Math.sin(a) * r, 1.9, 1.35, 1.9, [0x4f7a34, 0x5f8a3a, 0x45702f][k % 3], 'summer', 'ball', a); if (k % 2) p.put(Math.cos(a) * (r + .5), 2.3 + (k % 3) * .3, Math.sin(a) * (r + .5), .2, .2, .2, 0xc8302a, 'summer', 'ball'); } p.put(0, .6, 0, .26, 1.3, .26, 0x4a3a30, 'plank', 'pipe'); } const f = s.at(226, m * 48, 'Orchard', {turn: m > 0 ? 0 : PI}); shop(f, 0, 0, {ja: '果樹園直売', en: 'FRUIT FARM', wall: 0xd8c49a, awning: 0xb8332a}); house(f, 18, 8, {seed: seed + m}); barn(s.at(420, m * 56, 'Barn', {turn: m > 0 ? 0 : PI}), 0, 0, {wall: 0x6a7f8a, roof: 0x8a3a30}); } bales(s, [[282, 40, 5], [372, 44, 6]]); gates(s, 256); },
+  marsh(s, o) { reedbed(s, 5); const c = [], pool = []; for (let k = 0; k < 400 && c.length < 13; k++) { const x = 120 + h2(k, 3) * 260, z = (k % 2 ? 1 : -1) * (30 + h2(k, 8) * 46), y = s.land(x, z); if (y > .15 && y < 1.5) c.push([x, y, z, h2(k, 2) * 6.3, 1.15]); } flock(s, 'crane', c); fly(s, 'crane', {x: 260, y: 15, z: 44, r: 90, n: 7, speed: .4, straight: true}); fly(s, 'crane', {x: 200, y: 18, z: -52, r: 90, n: 5, speed: .36, straight: true}); const p = s.at(400, 34, 'Lookout'); p.put(0, 5.8, 0, 5, .2, 5, 0x9a7a52, 'plank'); for (const a of [-2, 2]) for (const b of [-2, 2]) p.put(a, 4.4, b, .26, 9, .26, 0x8a6a48, 'plank'); p.put(0, 9, 0, 6.4, 1.5, 6.4, 0x5a4a3c, 'sheet', 'cone', PI / 4); fence(p, -2.4, -2.4, 2.4, -2.4, {y0: 5.8, block: false}); },
+  marsh2(s, o) { reedbed(s, 9); const d = []; for (let k = 0; k < 300 && d.length < 9; k++) { const x = 60 + h2(k, 13) * 300, z = (k % 2 ? 1 : -1) * (26 + h2(k, 18) * 50), y = s.land(x, z); if (y > .7) d.push([x, y, z, h2(k, 12) * 6.3, 1]); } flock(s, 'deer', d); const w = []; for (let k = 0; k < 500 && w.length < 14; k++) { const x = 40 + h2(k, 23) * 400, z = (k % 2 ? 1 : -1) * (30 + h2(k, 28) * 80); if (s.land(x, z) < -.5) w.push([x, .1, z, h2(k, 22) * 6.3, 1]); } if (w.length) flock(s, 'swan', w); },
+  /** Works that never sleep: chimneys, tanks, pipes and a hundred lamps. */
+  factory(s) {
+    const T = s.T, p = s.at(230, 76, 'Works', {y: 1}), iron = 0x8a9096, rust = 0x8a5a44; [[-150, 26, 74], [-20, 34, 92], [120, 24, 66]].forEach(([x, z, h]) => { p.put(x, h / 2, z, 6, h, 6, 0xe6e4de, 'panel', 'taper'); for (let k = 0; k < 3; k++) p.put(x, h * (.72 + k * .11), z, 5.1 - k * .24, h * .055, 5.1 - k * .24, 0xc8372e, 'enamel', 'round'); p.put(x, h + .6, z, .7, .7, .7, 0xff3020, 'neon', 'ball'); });
+    for (let k = 0; k < 7; k++) { const x = -196 + k * 19, z = -22 + (k % 2) * 6; p.put(x, 5.5, z, 14, 11, 14, [0xe4e4de, 0xc9d2d6, 0xb8a894][k % 3], 'enamel', 'round'); p.put(x, 11.1, z, 14.4, 1.4, 14.4, 0xb4b8ba, 'metal', 'cone'); p.put(x, 10.4, z, 15, .1, 15, iron, 'metal', 'ring'); for (let i = 0; i < 14; i++) { const a = -2.6 + i * .16; p.put(x + Math.cos(a) * 7.5, .7 + i * .7, z + Math.sin(a) * 7.5, .9, .08, 1.1, iron, 'metal', 'box', -a); } p.put(x, 8.4, z - 7.2, .5, .3, .2, 0xfff0d0, 'glow'); }
+    for (let k = 0; k < 12; k++) { const x = -40 + (k % 6) * 13, z = -8 + Math.floor(k / 6) * 16, h = 16 + h2(k, 3) * 22; for (const a of [-4, 4]) for (const b of [-4, 4]) p.put(x + a, h / 2, z + b, .4, h, .4, rust, 'metal'); for (let y = 4; y < h; y += 4.4) { p.put(x, y, z, 9, .2, 9, 0x5a5f64, 'metal'); p.put(x, y + 1, z - 4.4, 9, .08, .08, iron, 'metal'); for (const a of [-3.6, 0, 3.6]) p.put(x + a, y + 2.4, z - 4.5, .5, .24, .2, h2(k, y) > .3 ? 0xffe2b0 : 0xd8f4ff, 'glow'); } p.put(x, h * .55, z, 5, h * 1.06, 5, [0xb0b6ba, 0x8f9aa0, 0xa88a6a][k % 3], 'metal', 'round'); p.beam(x - 5, h * .4, z - 3, x + 9, h * .4, z - 3, .7, 0xb8bcbe, 'metal', 'pipe'); }
+    for (let k = 0; k < 5; k++) p.beam(-210, 4 + k * .9, -36 + (k % 2) * .9, 200, 4 + k * .9, -36 + (k % 2) * .9, .55, [0xb8bcbe, 0x9a5a44, 0xc8a84a][k % 3], 'metal', 'pipe'); for (let k = 0; k < 21; k++) { p.put(-206 + k * 20, 4, -35.6, .3, 8, .3, iron, 'metal'); p.put(-206 + k * 20, 8.6, -35.6, .5, .2, .3, 0xffe2b0, 'glow'); }
+    for (let k = 0; k < 3; k++) { const x = 60 + k * 44; p.put(x, 9, 8, 38, 18, 26, [0x6a7a84, 0x7f8a8a, 0x5a6a74][k], 'sheet'); p.put(x, 18.8, 8, 39, 1.4, 27, 0x4a545c, 'sheet'); for (let i = 0; i < 6; i++) p.put(x - 15 + i * 6, 13, -5.1, 4, 3, .1, 0xffffff, 'window'); p.put(x, 4, -5.1, 9, 8, .12, 0xff9a4a, 'glow'); }
+    p.put(176, 26, -14, 1.6, 52, 1.6, 0x9aa0a4, 'metal', 'pipe'); const fire = new T.Group(); for (let k = 0; k < 5; k++) { const m = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial({color: [0xff7a1c, 0xffa030, 0xffd060, 0xff8a24, 0xffe8a0][k], transparent: true, opacity: .75, depthWrite: false})); m.userData.noShadow = true; fire.add(m); } fire.position.set(230 + 176, 54, 76 - 14); s.move(fire, t => fire.children.forEach((m, k) => { const q = (t * 1.7 + k / 5) % 1; m.position.set(q * q * 5, q * 7, Math.sin(t * 7 + k * 2) * .5 * q); m.scale.setScalar(Math.sin(Math.min(1, q + .15) * PI) * (2 - q)); }));
+    steam(s, [[80, 78, 102, 5], [210, 96, 110, 6], [350, 70, 100, 5], [250, 40, 78, 3.4]], {n: 12, rise: 9, opacity: .2});
+  },
+  port(s) {
+    const p = s.at(230, -74, 'Quay', {y: 0}); p.put(0, 1, 0, 400, 3.4, 44, 0x9a978e, 'panel'); for (let k = 0; k < 3; k++) { const x = -130 + k * 118, c = [0xe8702a, 0x2f6fa8, 0xd8d4c8][k]; for (const a of [-8, 8]) for (const b of [-14, 6]) p.beam(x + a, 2.6, b, x + a * .8, 36, b, .9, c, 'metal'); p.put(x, 20, 6, 17, 1.2, 1, c, 'metal'); p.put(x, 20, -14, 17, 1.2, 1, c, 'metal'); p.put(x, 36, -14, 5, 2.2, 74, c, 'metal'); p.put(x, 37.6, 2, 8, 4, 10, 0xe8e6de, 'enamel', 'pillow'); p.beam(x, 37, -4, x, 50, -4, .8, c, 'metal'); p.beam(x, 50, -4, x, 37.4, -48, .3, c, 'metal'); p.beam(x, 50, -4, x, 37.4, 20, .3, c, 'metal'); p.put(x, 50.6, -4, .7, .7, .7, 0xff3020, 'neon', 'ball'); for (let i = 0; i < 6; i++) p.put(x, 34.7, -46 + i * 12, .8, .2, .8, 0xfff0d0, 'glow'); p.put(x, 25, -30, 12, 2.6, 2.5, [0x2f7a5a, 0xb03a30, 0xc8922a][k], 'sheet'); for (const e of [-4, 4]) p.beam(x + e, 26.3, -30, x + e, 35, -30, .08, 0x33383e, 'metal'); }
+    for (let k = 0; k < 90; k++) { const x = -190 + (k % 30) * 12.8, y = Math.floor(k / 30); if (h2(k, 4) < y * .33) continue; p.put(x, 4 + y * 2.62, 14, 12.2, 2.6, 2.44, [0xb03a30, 0x2f6fa8, 0x3a7a5a, 0xd8922a, 0xe4e2da, 0x5a6a74][Math.floor(h2(k, 9) * 6)], 'sheet'); }
+    ferry(s.at(300, -122, 'Ferry', {y: 0, turn: PI}), {l: 104, name: 'シルバー流氷', en: 'SILVER FLOE'}); boat(s.at(90, -130, 'Tug', {y: 0}), 0, 0, {l: 15, turn: .5, stripe: 0xb03a30}); fly(s, 'gull', {x: 230, y: 16, z: -46, r: 34, n: 12, speed: .3}); for (let k = 0; k < 6; k++) { const q = s.at(40 + k * 76, 58, 'Shed'); q.put(0, 5, 0, 46, 10, 26, [0x8a979e, 0xb8b0a0, 0x6d7f86][k % 3], 'sheet'); q.put(0, 10.6, 0, 47, 1.2, 27, 0x4a545c, 'sheet'); for (let i = 0; i < 4; i++) q.put(-16 + i * 11, 2.8, -13.1, 6, 5.6, .1, 0xd4d8d8, 'sheet'); q.put(0, 8, -13.2, 30, .3, .12, 0xffe2b0, 'glow'); }
+  },
+  /** Ski slopes in floodlight, and the hotels at their foot. */
+  ski(s, {coast}) {
+    for (let r = 0; r < 4; r++) { const x0 = 40 + r * 118; let last = null; for (let k = 0; k < 13; k++) { const z = 116 + k * 26, x = x0 + Math.sin(k * .5 + r) * 16, y = s.land(x, z), p = s.at(x, z, 'Slope light', {near: 900}); p.put(0, 6, 0, .34, 12, .34, 0x59636c, 'metal', 'pipe'); for (const e of [-1.4, 0, 1.4]) p.put(e, 12, -.2, 1.1, .7, .3, 0xf2fbff, 'glow'); if (r % 2) { const u = x0 + 34, v = s.land(u, z) + 9, q = s.at(u, z, 'Lift', {near: 900, y: 0}); q.put(0, v - 4.5, 0, .7, 10, .7, 0x4a5a64, 'metal', 'pipe'); q.put(0, v, 0, 5, .3, .4, 0x4a5a64, 'metal'); if (last !== null) for (const e of [-2.2, 2.2]) { q.beam(e, v, 0, e, last, -26, .07, 0x20242a, 'metal'); const m = (v + last) / 2; q.put(e, m - 2.4, -13, 1.9, 1.9, 1.9, [0xe8485a, 0xf2b63a, 0x3fa8d8][k % 3], 'enamel', 'pillow'); q.beam(e, m - 1.4, -13, e, m, -13, .08, 0x59636c, 'metal'); } last = v; } } }
+    for (let k = 0; k < 5; k++) { const x = 60 + k * 62 + (k > 3 ? 40 : 0), p = s.at(x, 70 + (k % 2) * 16, 'Lodge'); if (k % 2) block(p, 0, 0, {w: 30, d: 14, floors: 5 + k, wall: 0xd8ccb4, seed: k, balcony: true, ja: k === 1 ? 'スキーホテル' : undefined, en: 'SKI HOTEL'}); else house(p, 0, 0, {w: 13, d: 10, floors: 2, seed: k * 5, kind: 'plank'}); } for (let k = 0; k < 6; k++) house(s.at(50 + k * 40, -42 - (k % 2) * 13, 'Pension', {turn: PI}), 0, 0, {seed: k * 3 + 8}); gates(s, 210);
+  },
+  /** Hot ground: steam from the slopes of a young volcano, and an inn that uses it. */
+  steam(s) { steam(s, [[70, 4, -62, 3], [130, 5, -84, 4], [200, 4, -58, 3], [260, 6, -96, 4.6], [120, 4, 58, 3], [400, 5, 66, 3.6]], {n: 11, rise: 5, opacity: .22}); for (let k = 0; k < 8; k++) { const x = 40 + k * 34, m = k % 2 ? 1 : -1, p = s.at(x, m * (44 + (k % 3) * 9), 'Spa', {turn: m > 0 ? 0 : PI}); if (k % 3 === 1) block(p, 0, 0, {w: 26, d: 13, floors: 6, wall: 0xc9b89a, seed: k, balcony: true, ja: k === 1 ? '湯の宿' : undefined, en: 'HOT SPRING INN'}); else house(p, 0, 0, {seed: k * 4 + 1}); } for (let k = 0; k < 12; k++) { const p = s.at(180 + h2(k, 3) * 110, -(76 + h2(k, 5) * 44), 'Lava'); p.put(0, .2, 0, 4 + h2(k, 7) * 5, 3.6, 4 + h2(k, 8) * 5, 0x6a4a40, 'stone', 'ball', k, .3); } gates(s, 30); },
+  /** The first houses of the town. */
+  home(s, {l, coast, seed}) {
+    for (const m of [1, -1]) if (m > 0 || !coast) { for (let k = 0; k < 13; k++) { const x = 16 + k * 36; if (!coast && x > 300 && x < 356) continue; const p = s.at(x, m * (37 + (k % 3) * 5), 'Street', {turn: m > 0 ? 0 : PI}); if (k % 4 === 2) block(p, 0, 0, {w: 20, d: 13, floors: 4 + k % 3, seed: seed + k, balcony: k % 3 === 0, ja: k === 6 && m > 0 ? `${l.town}へようこそ` : undefined, en: 'WELCOME TO ' + l.en, bg: 0x14303f}); else house(p, 0, 0, {seed: seed + k * 3 + (m > 0 ? 0 : 50)}); } suburb(s, [0, 480, m > 0 ? 64 : -330, m > 0 ? 330 : -64], (x, z) => s.land(x, z) > .5 && (coast || Math.abs(x - 330 + 26 * Math.sin(z / 60)) > 20), {far: 1100}); } for (let k = 0; k < 12; k++) mast(s.at(20 + k * 40, 21, 'Lamp'), 0, 0, 6.2, 1.5, 0); gates(s, 128); gates(s, 300 - (coast ? 0 : 40)); if (coast) SCENES.boats(s, {coast}, true);
+  }
+};
+function reedbed(s, seed) { const spots = []; for (let k = 0; k < 2600; k++) { const x = h2(k, seed) * P, z = (k % 2 ? 1 : -1) * (12 + h2(k, seed + 2) ** 1.5 * 74), y = s.land(x, z); if (y > -.35 && y < 1.7) spots.push([x, z, .9 + h2(k, 4) * .5]); } reeds(s, spots, {h: 1.35, wide: .8}); }
