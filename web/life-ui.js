@@ -43,6 +43,8 @@ const css = `
 #life .caption{position:absolute;left:50%;top:max(86px,13vh);transform:translateX(-50%);background:#0a1626d9;border-left:3px solid #7ef6ff;border-radius:4px 10px 10px 4px;padding:8px 18px;font-size:14px;max-width:min(620px,92vw)}
 #life .caption small{display:block;color:#a7f5ff;font-size:11px;letter-spacing:.08em}
 body[data-scene] :is(nav,#pad,#run,#hint,#radarWrap,#enter,#lidCard){display:none!important}
+/* The page switches every touch gesture off for the stick and the view; these lists want it back. */
+#life .shop,#life .shop *,#life .book,#life .book *{touch-action:pan-y}#life .goods,#life .book section{overscroll-behavior:contain}
 #life .guide{position:absolute;display:flex;align-items:center;gap:10px;background:#0a1626e6;border:1px solid #ffd84a66;border-left:3px solid #ffd84a;border-radius:4px 10px 10px 4px;padding:6px 8px 6px 12px;font-size:13px;line-height:1.35;pointer-events:auto}
 #life .guide[hidden]{display:none}#life .guide small{display:block;color:#ffd99a;font-size:11.5px}#life .guide button{flex:none;font-size:12.5px;padding:6px 10px;min-height:36px;background:#17304cf2;border-color:#ffd84a88}
 #life.guided .caption{top:max(140px,20vh)}body[data-scene] #life .guide{display:none}

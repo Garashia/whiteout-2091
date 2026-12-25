@@ -103,7 +103,8 @@ export const PLACES = Object.freeze([
   {id:'tanuki', name:'狸小路・3丁目', label: '狸小路 3丁目', mark: '商', sub:'駅前通をまたぐ天蓋と7丁目の切妻', i:-1,j:2,x:-82,y:0,z:300,yaw:-1.57,pitch:.12,tag:'商店街'},
   {id:'susukino', name:'すすきの・南4条交差点', label: 'すすきの交差点', mark: '街', sub:'南西角の階段を上り、立体広場へ', i:-1,j:2,x:-13,y:0,z:346,yaw:2.57,pitch:.26,tag:'駅前通'},
   {name: '豊平大正公会堂', label: '大正公会堂', mark: '館', sub: '幅56m双塔ネオルネサンス殿堂', i: -3, j: 5, x: -300, y: 0, z: 608, yaw: 3.14, pitch: 0.12, tag: '大正建築'},
-  {name: '創成川サイバー運河', label: '創成川 水辺', mark: '水', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'}
+  {name: '創成川サイバー運河', label: '創成川 水辺', mark: '水', sub: '幅36mネオン護岸・4線高架橋', i: 2, j: -1, x: 256, y: 0, z: -60, yaw: 0.14, pitch: 0.09, tag: '運河・高架'},
+  {id:'marukita', name:'丸北百貨店 正面玄関', label:'丸北百貨店', mark:'百', sub:'コスメと服。1Fは化粧品、2Fは服と試着室', i:0, j:2, x:56, y:0, z:229, yaw:0, pitch:.16, tag:'百貨店'},
 ]);
 
 function hash2(i, j, salt = 0) {
