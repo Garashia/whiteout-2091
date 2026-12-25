@@ -1,4 +1,6 @@
 // Ground in metres. +Z is south. Plan sources and what was adapted: docs/south.md.
+import {createKit} from './kit.js';
+import {yatai} from './yatai.js';
 const arcade = [
   // Each list is a set of fictional frontage widths, not a list of actual tenants.
   // The different bay widths are used for mullions, awnings and fascia alike.
@@ -56,7 +58,28 @@ const terraceRails = [
   [-34,379,.09,2,5],[-34,385,.09,2,5],[-28,379,.09,2,5],[-28,385,.09,2,5]
 ];
 
-export function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
+/** 三上's ramen stall in Tanukikoji (cast.js stands him at -165, 305.4). Returns what keeps it drawn, or null without a picture. */
+function ramenStall(plan) {
+  const kit = createKit(plan), X = -165.2, Z = 305.3;
+  const site = {land: () => 0, at(x, z, name, {y = 0, near, far}) {
+    kit.place(x, z, name, {near, far});
+    // It stands under the arcade roof: 'in-' finishes gather no snow and stay lit after dark.
+    const under = kind => ['glow', 'neon', 'window', 'pane'].includes(kind) ? kind : 'in-' + (kind ?? 'body');
+    const put = (a, b, c, w, h, d, col, kind, ...more) => kit.put(a, b + y, c, w, h, d, col, under(kind), ...more);
+    return {put,
+      hit: (a, b, c, ...size) => kit.hit(a, b + y, c, ...size),
+      floor: (a, b, c, w, d, col, kind) => put(a, b - .09, c, w, .1, d, col, kind),
+      prop: (n, a, b, c, t, o) => kit.prop(n, a, b + y, c, t, {...o, inside: true}),
+      sign: (a, b, c, w, h, yaw, draw, o) => kit.sign(a, b + y, c, w, h, yaw, draw, o),
+      light() {}, post() {}};
+  }};
+  yatai(site, X, Z, {ja: '屋台 みかみ', en: 'MIKAMI RAMEN', id: 'mikami'});
+  kit.put(X, 2.3, Z - .9, 2.7, .04, .18, 0xffdca0, 'glow'); // The strip light over the counter.
+  return plan.T && kit.finish();
+}
+
+export function buildSouth(plan) {
+  const {T,group,addCol,addSlab,addRamp,note,label} = plan, stall = ramenStall(plan);
   if (!T || !group) {
     for (let n=1;n<=7;n++) {
       const cx=(2.5-n)*120;
@@ -564,7 +587,8 @@ export function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
     for(let k=0;k<3;k++)box(17.72,1.5,z-1.45+k*1.45,.12,2.58,.08,zinc);
   }
   flush('すすきの 東路地',58,412);
-  return ({x,z,night,winter})=>{
+  return frame=>{
+    const {x,z,night,winter}=frame; stall?.(frame);
     for(const c of clusters)c.detail.visible=(x-c.x)**2+(z-c.z)**2<190**2;
     lamp.color.setScalar(night?1.1:.77);
     roof.opacity=winter ? .58 : .35;

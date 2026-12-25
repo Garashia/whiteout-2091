@@ -87,9 +87,9 @@ export function createLife(host) {
   // -- Taking turns: one thing at a time, with the camera where it matters ---------
   const forward = yaw => [-Math.sin(yaw), -Math.cos(yaw)];
   /** Camera beside someone: `turn` from their front, `far` metres away. */
-  const frame = (x, y, z, yaw, {turn = .5, far = 1.9, high = 1.5, to = 1.35, fov = 38, slide = 0} = {}) => {
+  const frame = (x, y, z, yaw, {turn = .5, far = 1.9, high = 1.5, to = 1.35, fov = 38, slide = 0, over = 0} = {}) => { // `over`: what is lower than this may be looked across.
     let [fx, fz] = forward(yaw + turn), r = far;
-    while (r > .7 && !isClear3D(x + fx * r, y, z + fz * r, .2)) r -= .15;
+    while (r > .7 && !isClear3D(x + fx * r, y + over, z + fz * r, .2)) r -= .15;
     return {from: [x + fx * r, y + high, z + fz * r], to: [x + Math.cos(yaw) * slide, y + to, z - Math.sin(yaw) * slide], fov};
   };
   async function run(task) {
@@ -164,7 +164,7 @@ export function createLife(host) {
       const yaw = p.move.sit || q?.counter ? p.yaw : Math.atan2(-(state.x - p.x), -(state.z - p.z)), before = p.move.act;
       const head = HEAD(p), back = [p.x - Math.sin(yaw) * 1.12, p.z - Math.cos(yaw) * 1.12];
       if (!q?.counter && !p.move.sit && Math.hypot(p.x - state.x, p.z - state.z) < 1 && isClear3D(back[0], state.y, back[1], .3)) [state.x, state.z] = back;
-      const best = [.62, -.62].map(turn => frame(p.x, p.y, p.z, yaw, {turn, far: 1.42 + (q?.counter ? .5 : 0), high: head + .08, to: head - .07, fov: 33, slide: -Math.sign(turn) * .05})).sort((a, b) => Math.hypot(b.from[0] - p.x, b.from[2] - p.z) - Math.hypot(a.from[0] - p.x, a.from[2] - p.z));
+      const best = [.62, -.62].map(turn => frame(p.x, p.y, p.z, yaw, {turn, far: 1.42 + (q?.counter ? .5 : 0), high: head + .08, to: head - .07, fov: 33, slide: -Math.sign(turn) * .05, over: q?.counter ? .65 : 0})).sort((a, b) => Math.hypot(b.from[0] - p.x, b.from[2] - p.z) - Math.hypot(a.from[0] - p.x, a.from[2] - p.z));
       shot = best[0];
       if (!p.move.sit && !who?.greets) p.move.act = 'talk';
       if (who) {
