@@ -1716,7 +1716,7 @@ export function start() {
     camera.updateMatrixWorld();
     sunNow.set(...tm.sunDir).normalize();
     life?.draw(wait, light);
-    expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee, away: Boolean(afar)});
+    expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee, away: Boolean(afar), open: lifeAsked});
     if (afar) afar.draw({x: state.x, y: state.y, z: state.z, time: simTime, night: timeIdx === 0, winter: seasonIdx === 0, season: seasonIdx, light, fog: scene.fog.color, fogDensity: scene.fog.density, sun: sunNow,
       view: {x: camera.position.x, z: camera.position.z, yaw: Math.atan2(-camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]), half: Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)}}, Math.min(.1, frameMs / 1000));
     drawLandmarks(state,simTime,timeIdx,seasonIdx,light,camera);

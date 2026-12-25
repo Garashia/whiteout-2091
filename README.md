@@ -54,6 +54,10 @@ Residents walk, wait, chat and mind the counters. Press **E** (or tap the button
 
 ![Trying on a coat before the mirror](docs/screenshots/dress.jpg)
 
+- Buy a ticket in the station hall and the express waits for you on its platform. Walk about the train, buy a boxed lunch and get off in one of twelve towns: Wakkanai, Asahikawa, Obihiro, Kushiro, Nemuro, Otaru, Hakodate, Tomakomai, Rusutsu, Niseko, Muroran or Lake Toya. The towns are in a first, simple form and a board in front of each station says that they will be rebuilt. `?town=hakodate` starts there
+
+![The Hachiman slope in Hakodate at night](docs/screenshots/hakodate.jpg)
+
 What is finished and what comes next is listed in [docs/life.ja.md](docs/life.ja.md) (Japanese).
 
 ### Brick, stone and the lights of 2091

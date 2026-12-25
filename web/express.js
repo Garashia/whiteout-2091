@@ -56,7 +56,7 @@ export function createExpress(T, scene, fleet) {
     /** Before each picture. `e`: night, light, sky, horizon, time; `camera` decides what is worth drawing. */
     draw(camera, e) {
       const near = !e.away && Math.hypot(Math.max(0, Math.abs(camera.position.x) - 900), camera.position.z + 762) < 620;
-      if (near) load();
+      if (near && e.open) load(); // Not before the city itself is on screen.
       group.visible = Boolean(parts) && near; fleet.group.visible = !e.away;
       if (!parts) return;
       work.light(e.night, e.time, e.sky, e.horizon);
