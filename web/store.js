@@ -8,7 +8,7 @@ import {place as furnish, poster, shop, wordmark} from './shops.js';
 
 export const STORE = Object.freeze({x: 56, z: 190, w: 33, d: 28, floors: Object.freeze([.08, 5.08, 10.08]), roof: 15.1, height: 37.4,
   /** Where things happen, in metres of the city: the make-up stool, the mirror, the clerks. */
-  beauty: Object.freeze({x: 56, z: 207.35, y: .092, yaw: 0, clerk: [57.35, 204.5]}), mirror: Object.freeze({x: 56, z: 209.1, y: 5.092, yaw: 0, clerk: [59.6, 207.2]})});
+  beauty: Object.freeze({x: 56, z: 207.35, y: .092, yaw: 0, clerk: [57.35, 204.5]}), mirror: Object.freeze({x: 56, z: 209.1, y: 5.092, yaw: Math.PI, clerk: [59.6, 207.2]})});
 const {w: W, d: D, floors: F, roof: ROOF, height: TOP} = STORE, HALF = Math.PI / 2, H = 4.25;
 const CREAM = 0xe6ddc9, BRONZE = 0x6e563a, IVORY = 0xf3eee2, DARK = 0x2c2622, WINE = 0x5a2230, GOLD = 0xc9a25a, MARBLE = 0xeae5db;
 const RUN = escalatorRun(5), C = -1, WELL = {z0: C - RUN / 2, z1: C + RUN / 2}, LIFT = {x: 0, z: -21.6};
@@ -80,7 +80,7 @@ function outside(kit) {
 /** Floor plate with its two holes, ceiling, columns, light and the rails round the atrium. */
 function hall(kit, f) {
   const {put, hit, sign, prop} = kit, y = F[f], [ox, oz] = kit.at(), half = f === 0 ? 0 : f === 1 ? 9.9 : 11.9, P = (n, x, z, t = 0, o) => furnish(kit, n, x, y, z, t, o);
-  const tone = [MARBLE, 0xb58d62, 0xa9825c][f], kind = ['in-stone', 'in-plank', 'in-plank'][f];
+  const tone = [0xd9d2c4, 0xb58d62, 0xa9825c][f], kind = ['in-granite', 'in-plank', 'in-plank'][f];
   if (!f) { kit.floor(0, y, 0, 2 * W, 2 * D, tone, kind, .10); } else {
     kit.addSlabWithHole(ox - W, ox + W, oz - D, oz + D, y, [{minX: ox - half, maxX: ox + half, minZ: oz + WELL.z0, maxZ: oz + WELL.z1}, {minX: ox + LIFT.x - 1.42, maxX: ox + LIFT.x + 1.42, minZ: oz + LIFT.z - 1.32, maxZ: oz + LIFT.z + 1.58}]);
     const slab = (x0, x1, z0, z1) => { put((x0 + x1) / 2, y - .05, (z0 + z1) / 2, x1 - x0, .10, z1 - z0, tone, kind); put((x0 + x1) / 2, y - .33, (z0 + z1) / 2, x1 - x0, .44, z1 - z0, IVORY, 'in-board'); };
@@ -93,6 +93,15 @@ function hall(kit, f) {
   if (f === 2) put(0, y + H + .10, 0, 2 * W, .2, 2 * D, IVORY, 'in-board');
   const wall = (x, z, w, d, col = 0xefe8da, k = 'in-board') => { put(x, y + H / 2, z, w, H, d, col, k); };
   wall(0, -D + .3, 2 * W, .1); wall(W - .3, 0, .1, 2 * D); if (f) { wall(0, D - .3, 2 * W, .1); wall(-W + .3, 0, .1, 2 * D); }
+  // Upstairs: tall windows between curtains over a panelled dado, on the two street sides.
+  const S = D - .36, bay = f === 1 ? 0x2f4658 : 0x7a3a34;
+  if (f) for (const [along, half, at, sg] of [['x', W, S, 1], ['z', D, -W + .36, -1]]) {
+    const B = (a, yy, o, w, h, d, col, k) => along === 'x' ? put(a, yy, at - sg * o, w, h, d, col, k) : put(at - sg * o, yy, a, d, h, w, col, k), n = along === 'x' ? 10 : 8, step = 2 * half / n;
+    B(0, y + .46, .03, 2 * half, .92, .06, 0x6a4a34, 'in-plank'); B(0, y + .94, .05, 2 * half, .05, .11, GOLD, 'in-metal'); B(0, y + H - .16, .06, 2 * half, .22, .14, 0xf6f1e6, 'in-enamel');
+    for (let k = 0; k < n; k++) { const c = -half + (k + .5) * step, w = step - 2.6; if (along === 'x' && f === 1 && Math.abs(c) < 8 || along === 'z' && Math.abs(c + 2) < 13) continue;
+      B(c, y + 2.42, .02, w, 2.7, .04, 0xbfd2dc, 'glass'); for (const m of [-1, 0, 1]) B(c + m * w / 2, y + 2.42, .06, .07, 2.8, .07, BRONZE, 'in-metal'); B(c, y + 3.0, .06, w, .05, .06, BRONZE, 'in-metal'); B(c, y + 1.02, .12, w + .3, .06, .26, 0xf6f1e6, 'in-enamel');
+      B(c, y + 3.92, .16, step - .5, .05, .05, GOLD, 'in-metal'); for (const m of [-1, 1]) for (let q = 0; q < 6; q++) B(c + m * (w / 2 + .05 + q * .15), y + 2.42, .14 + (q % 2) * .04, .17, 2.96, .12, bay, 'in-cloth'); }
+  }
   // Marble columns with a bronze foot and a ring of light at the head.
   for (const x of [-22, 22]) for (const z of [-9.5, 8.6]) { put(x, y + H / 2, z, .9, H, .9, MARBLE, 'in-stone', 'round'); put(x, y + .12, z, 1.02, .24, 1.02, GOLD, 'in-metal', 'round'); put(x, y + H - .30, z, 1.5, .08, 1.5, GOLD, 'in-metal', 'round'); put(x, y + H - .36, z, 1.36, .03, 1.36, 0xffe2b4, 'in-glow', 'round'); hit(x, y + H / 2, z, .8, H, .8); }
   for (const x of [-27, -18, 18, 27]) for (const z of [-14, -5, 4, 13, 21]) prop('downlight', x, y + H, z); for (const x of [-10, -3.4, 3.4, 10]) for (const z of [-13, 7.4, 13, 21]) prop('downlight', x, y + H, z);
@@ -152,7 +161,7 @@ function fitting(kit) {
 function dining(kit) {
   const {put, sign, prop} = kit, y = F[2];
   sign(0, y + 3.45, 9.9, 5.6, .7, 0, wordmark('丸北 大食堂', 'THE DINING HALL', 0x5a2230, 0xf6e7c4, 0, true), {bright: 1.3}); put(0, y + 3.45, 9.82, 5.9, .9, .08, GOLD, 'in-metal'); for (const m of [-1, 1]) put(m * 2.6, y + 4.05, 9.82, .03, .5, .03, GOLD, 'in-metal');
-  for (let i = 0; i < 7; i++) for (let j = 0; j < 3; j++) { const x = -19.5 + i * 6.5, z = 13.6 + j * 4.7; if (i === 3 && j === 0) continue; furnish(kit, 'table_long', x, y, z, 0); put(x, y + .748, z, 1.72, .008, .66, 0xf8f5ee, 'in-cloth'); for (const m of [-1, 1]) for (const e of [-1, 1]) prop('chair_oak', x + m * .45, y, z + e * .66, e > 0 ? 0 : Math.PI); put(x, y + .82, z, .07, .13, .07, 0xc9a25a, 'in-metal', 'round'); put(x, y + .92, z, .10, .10, .10, [0xd8604a, 0xf0d070, 0xe9e4da][(i + j) % 3], 'in-cloth', 'ball'); if (j % 2 === 0) prop('pendant', x, y + H - .1, z); }
+  for (let i = 0; i < 11; i++) for (let j = 0; j < 3; j++) { const x = -26 + i * 5.2, z = 13.6 + j * 4.7; if (Math.abs(x) < 6 && j === 0) continue; furnish(kit, 'table_long', x, y, z, 0); put(x, y + .748, z, 1.72, .008, .66, 0xf8f5ee, 'in-cloth'); for (const m of [-1, 1]) for (const e of [-1, 1]) prop('chair_oak', x + m * .45, y, z + e * .66, e > 0 ? Math.PI : 0); put(x, y + .82, z, .07, .13, .07, 0xc9a25a, 'in-metal', 'round'); put(x, y + .92, z, .10, .10, .10, [0xd8604a, 0xf0d070, 0xe9e4da][(i + j) % 3], 'in-cloth', 'ball'); if ((i + j) % 2 === 0) prop('pendant', x, y + H - .1, z); }
   // The glass case of wax dishes everybody studies first.
   put(-3.4, y + 1.0, 9.0, 3.0, 2.0, .7, 0xffffff, 'in-pane'); put(-3.4, y + .15, 9.0, 3.1, .3, .8, 0x5a4030, 'in-plank'); put(-3.4, y + 2.05, 9.0, 3.1, .10, .8, GOLD, 'in-metal'); kit.hit(-3.4, y + 1, 9.0, 3.1, 2, .8);
   for (let r = 0; r < 3; r++) { put(-3.4, y + .5 + r * .52, 9.0, 2.9, .02, .56, 0xffffff, 'in-pane'); for (let k = 0; k < 7; k++) { const x = -4.6 + k * .4; put(x, y + .53 + r * .52, 9.0, .26, .03, .26, 0xf8f5ee, 'in-enamel', 'round'); put(x, y + .57 + r * .52, 9.0, .18, .07, .18, [0xc8783a, 0xe8d8a0, 0xb5453a, 0x7a9a4a, 0x6a4030][(k + r * 2) % 5], 'in-cloth', 'ball'); } }

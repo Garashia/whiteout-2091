@@ -10,7 +10,7 @@ function paint(material, snow, cover, look) {
     material.depthWrite = true;
   }
   const skin = /Body_00/.test(material.name), iris = /EyeIris/.test(material.name), hair = /HAIR/.test(material.name) || /FaceBrow/.test(material.name);
-  material.customProgramCacheKey = () => 'shibu-v2' + skin + iris + hair;
+  material.customProgramCacheKey = () => 'shibu-v3' + skin + iris + hair;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {powder:snow.coat, night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair});
     const varying = 'varying vec3 frost, cut;\n';
@@ -29,7 +29,8 @@ function paint(material, snow, cover, look) {
         if (over) discard;` : '') + `
         #include <map_fragment>` + (iris || hair ? `
         { vec4 dye = ${iris ? 'eyeTint' : 'hairTint'}; float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
-          diffuseColor.rgb = mix(diffuseColor.rgb, dye.rgb * (l * ${iris ? '1.5 + .06' : '2.2 + .10'}), dye.a); }` : ''))
+          float k = dye.a${iris ? '' : ' * (1. - smoothstep(.12, .30, diffuseColor.r - diffuseColor.b))'};
+          diffuseColor.rgb = mix(diffuseColor.rgb, dye.rgb * ${iris ? '(l * 1.5 + .06)' : 'min(1.1, l * mix(2., 4.6, dot(dye.rgb, vec3(.33))) + .10 + .34 * dot(dye.rgb, vec3(.33)))'}, k); }` : ''))
       .replace('#include <opaque_fragment>', `
         vec2 cell = floor(frost.xy * 135.);
         float grain = fract(52.982 * fract(dot(cell,vec2(.06711,.00584))));

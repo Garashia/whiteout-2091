@@ -64,7 +64,7 @@ export function createWardrobe(life, host) {
     if (file !== 'idle') return; file = 'loading';
     loadModel('wardrobe', 1).then(({scene}) => { scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isSkinnedMesh) { unfold(T, o); sewn.set(o.name, o); } }); file = 'ready'; dress(); }).catch(e => { file = 'failed'; console.warn('The wardrobe stays shut', e); });
   }
-  const boneName = n => { const m = /^J_Bip_([CLR])_(\w+)$/.exec(n); return m && ({C: '', L: 'left', R: 'right'}[m[1]] + m[2]).replace(/^./, c => c.toLowerCase()); };
+  const boneName = n => { const m = /^J_Bip_([CLR])_(\w+)$/.exec(n); return m && ({C: '', L: 'left', R: 'right'}[m[1]] + m[2].replace('ToeBase', 'Toes')).replace(/^./, c => c.toLowerCase()); };
   function piece(key) {
     if (worn.has(key)) return worn.get(key);
     const body = life.body, [id, colour] = key.split('.'), source = sewn.get(id), info = [...OUTFITS, ...EXTRAS].find(o => o.id === id);
@@ -158,7 +158,7 @@ export function createWardrobe(life, host) {
   async function meal() {
     const pickd = await ui.counter({title: '丸北 大食堂', sub: 'お好きな席へどうぞ', rows: true, leave: 'また今度', tabs: [{name: '', items: () => MENU.map(([id, name, price, about]) => ({id, name, sub: about, price, about, off: !purse.can(price)}))}], hint: '注文すると、窓ぎわの席へ案内されます。', act: () => '注文する', choose: async it => { purse.spend(it.price); foley.coin(); return false; }});
     const m = MENU.find(q => q[0] === pickd); if (!m) return;
-    await ui.fade(true); const x = STORE.x - 6.5 - .45, z = STORE.z + 18.3 - .72, y = STORE.floors[2], back = {x: state.x, z: state.z, yaw: host.facing};
+    await ui.fade(true); const x = STORE.x - 5.2 - .45, z = STORE.z + 23.0 - .70, y = STORE.floors[2], back = {x: state.x, z: state.z, yaw: host.facing};
     life.sit({x, y, z, yaw: Math.PI, drop: .41, out: .5}); dish = serve(m[4]); dish.position.set(x, y + .757, z + .50); host.scene.add(dish);
     life.shot = {from: [x - 1.05, y + 1.42, z + 1.25], to: [x - .06, y + .98, z + .1], fov: 38, cut: true}; await wait(.2); await ui.fade(false); await wait(.6);
     await ui.talk({name: '給仕さん', role: '丸北 大食堂', lines: [`お待たせしました、${m[1]}です。ごゆっくりどうぞ。`]});

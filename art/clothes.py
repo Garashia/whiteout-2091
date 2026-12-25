@@ -20,15 +20,15 @@ def knit(s, aran=False, loose=0.):
     high_neck(s, TOP, RIB, fold=aran)
 
 
-def shirt(s, tie=False, zone=INNER):
+def shirt(s, tie=False, zone=INNER, low=.92):
     room = lambda z: (.013, .011)
-    bodice(s, zone, TWILL, .92, room=room)
+    bodice(s, zone, TWILL, low, room=room)
     for side in SIDES:
         sleeve(s, side, zone, TWILL, room=lambda x: .009)
         cuff(s, side, zone, TWILL, .505, .545, .004, .003)
     shirt_collar(s, zone)
-    placket(s, zone, TWILL, room, 1.31, .92, wide=.022, out=.002)
-    buttons(s, TRIM, room, [1.27, 1.19, 1.11, 1.03, .96], r=.0055, out=.004)
+    placket(s, zone, TWILL, room, 1.31, low, wide=.022, out=.002)
+    buttons(s, TRIM, room, [z for z in (1.27, 1.19, 1.11, 1.03, .96) if z > low + .02], r=.0055, out=.004)
     if tie:
         necktie(s, room)
 

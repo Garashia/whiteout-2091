@@ -42,6 +42,20 @@ The crystal in the station plaza answers your steps with rings of light. The dia
 
 ![Circuit paving and a charging lane in the eastern district](docs/screenshots/circuit.jpg)
 
+### A day in the city
+
+Residents walk, wait, chat and mind the counters. Press **E** (or tap the button) near something to use it. **P** opens the notebook with your money, belongings, clothes and notes, kept in this browser only.
+
+- Buy a can from a vending machine, watch the steam and drink it on a bench
+- Ride the trams or three bus lines, walk about inside, sit down and get off at any stop
+- Enter the Marukita department store south of Odori Park: try on eight outfits before a mirror that reflects, sit down for make-up on 1F, order a meal in the 3F dining hall
+
+![Marukita department store at night](docs/screenshots/store.jpg)
+
+![Trying on a coat before the mirror](docs/screenshots/dress.jpg)
+
+What is finished and what comes next is listed in [docs/life.ja.md](docs/life.ja.md) (Japanese).
+
 ### Brick, stone and the lights of 2091
 
 Neo Sapporo keeps its old buildings and lights them after dark. Enter the [quantum beer hall](https://garashia.github.io/whiteout-2091/?spot=brewery_hall) through the west doors to find three copper kettles wrapped in superconducting coolers. The Toyohira symphony hall, south-west of Susukino, opens from the north porch to the seats and the stage. The bio conservatory in the botanic garden has doors at both ends. The university museum, the Odori archive and the brewery stores are exteriors only.
@@ -62,7 +76,7 @@ Follow the central walkway north. At the far end, the [stairs on the right](http
 
 Two 236 m island platforms serve the four tracks on 3F. Walk through an open platform gate and the matching carriage door. The camera switches to first person on board. Walk out through an open door or use **ホームへ戻る** to return immediately. The entrance gates allow free passage. Counters and machines are scenery.
 
-The station building next door has 79 shops on four floors, joined by escalators and lifts. An express lift climbs to the 38F observatory, and a link deck connects 3F with the station. Nothing is for sale.
+The station building next door has 79 shops on four floors, joined by escalators and lifts. An express lift climbs to the 38F observatory, and a link deck connects 3F with the station. Their clerks sell food, books and gifts.
 
 ![Inside the station building](docs/screenshots/mall.jpg)
 
@@ -92,6 +106,8 @@ The map and timetable are fictional. Design references include [JR Hokkaido’s 
 | Map and travel | M | 都市図 or radar |
 | Lift or return to platform | E | Context button |
 | Morning / night and seasons | T and G | Time and season buttons |
+| Use, talk, ride | E | Context button |
+| Notebook | P | 📔 手帳 |
 | Station and train editor | N | 駅・列車編集 |
 | Show issue comments in 3D | I | 課題 |
 | Inspect objects and add notes | B | デバッグ |

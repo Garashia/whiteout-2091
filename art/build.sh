@@ -30,9 +30,10 @@ rm "$work/s06.jpg"
 python3 "$work/art/paving.py" "$work/web/assets/surfaces"
 # Untextured sets: the game applies its own finishes by mesh name. The foliage
 # atlas comes first because the trees are cut from it.
-for set in foliage fittings ground flora cars mountains heritage akarenga viaduct; do
+for set in foliage fittings ground flora cars mountains heritage akarenga viaduct wardrobe; do
   run_blender -P "$work/art/$set.py"
 done
+for set in bus tram express; do run_blender -P "$work/art/vehicles.py" -- "$set"; done
 
 # Reopen the saved documents after removing all standalone generated textures.
 cat > "$work/verify.py" <<'PY'
