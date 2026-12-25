@@ -18,17 +18,17 @@ export const scatter = (n, x0, x1, z0, z1, f, seed = 1) => { const out = []; for
 
 /** Draws roads and squares. Red is asphalt, green paving or boards, blue sand, soil or a field. */
 function chart(region, size, pixels) {
-  const c = document.createElement('canvas'); c.width = c.height = pixels; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, pixels, pixels);
+  const roads = [], c = document.createElement('canvas'); c.width = c.height = pixels; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, pixels, pixels);
   g.setTransform(pixels / size, 0, 0, pixels / size, pixels / 2, pixels / 2); g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round'; g.lineCap = 'round';
   const ink = {road: '#f00', stone: '#0f0', soil: '#00f'};
   const pen = {
     line(kind, pts, w) { g.globalCompositeOperation = kind === 'road' || kind === 'stone' ? 'source-over' : 'lighter'; g.strokeStyle = ink[kind]; g.lineWidth = w; g.beginPath(); pts.forEach(([x, z], k) => k ? g.lineTo(x, z) : g.moveTo(x, z)); g.stroke(); },
     curve(kind, pts, w) { const p = []; for (let k = 0; k < pts.length - 1; k++) { const a = pts[Math.max(0, k - 1)], b = pts[k], d = pts[k + 1], e = pts[Math.min(pts.length - 1, k + 2)]; for (let t = 0; t < 1; t += .1) { const q = (i) => .5 * (2 * b[i] + (d[i] - a[i]) * t + (2 * a[i] - 5 * b[i] + 4 * d[i] - e[i]) * t * t + (3 * b[i] - a[i] - 3 * d[i] + e[i]) * t * t * t); p.push([q(0), q(1)]); } } p.push(pts.at(-1)); this.line(kind, p, w); return p; },
-    rect(kind, x, z, w, d) { g.globalCompositeOperation = 'source-over'; g.fillStyle = ink[kind]; g.fillRect(x - w / 2, z - d / 2, w, d); },
+    rect(kind, x, z, w, d) { if (kind === 'road') roads.push([x, z, w, d]); g.globalCompositeOperation = 'source-over'; g.fillStyle = ink[kind]; g.fillRect(x - w / 2, z - d / 2, w, d); },
     disc(kind, x, z, r) { g.globalCompositeOperation = 'source-over'; g.fillStyle = ink[kind]; g.beginPath(); g.arc(x, z, r, 0, 7); g.fill(); },
     shape(kind, pts) { g.globalCompositeOperation = 'source-over'; g.fillStyle = ink[kind]; g.beginPath(); pts.forEach(([x, z], k) => k ? g.lineTo(x, z) : g.moveTo(x, z)); g.fill(); }
   };
-  region.chart?.(pen); return {canvas: c, data: g.getImageData(0, 0, pixels, pixels).data, pixels, size};
+  region.chart?.(pen); return {canvas: c, data: g.getImageData(0, 0, pixels, pixels).data, pixels, size, roads};
 }
 
 export function createAway(T, host, region) {
@@ -66,7 +66,7 @@ export function createAway(T, host, region) {
   const u = {aShift: {value: 0}, aChart: {value: chartMap}, aGlow: {value: glowMap}, aNight: {value: 0}, aWinter: {value: 0}, aTime: {value: 0}, aSeason: {value: 0}, aFog: {value: new T.Color()}, aFogD: {value: 0}, aSky: {value: new T.Color()}, aSun: {value: new T.Vector3(0, 1, 0)}, aHeights: {value: heights}, aSea: {value: sea ?? -999},
     aGrass: {value: [new T.Color(0x9a9468), new T.Color(0x7f9a52), new T.Color(region.green ?? 0x4d7a34), new T.Color(region.ochre ?? 0xa8843e)]}, aRock: {value: new T.Color(region.rock ?? 0x6a655e)}, aField: {value: new T.Color(region.soil ?? 0xb09a72)}, aSnowLine: {value: region.snowLine ?? 900}};
   const tex = {tGrass: {value: finishTextures(T, 'turf').map}, tRoad: {value: finishTextures(T, 'asphalt').map}, tStone: {value: finishTextures(T, region.paving ?? 'sett').map}, tRock: {value: finishTextures(T, 'tuff').map}};
-  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-2';
+  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-3-' + (region.beach ?? 1) + (region.farm ? '-farm2' + (region.farm.z ?? 0) : '');
   ground.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, tex);
     s.vertexShader = 'varying vec3 aP, aN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n aP = position; aN = normal;');
@@ -80,7 +80,10 @@ export function createAway(T, host, region) {
         vec3 turf = texture2D(tGrass, g / 3.1).rgb; turf = mix(vec3(.5), turf, near) * 2.;
         vec3 k = aGrass[int(aSeason + .5)] * (.70 + .5 * big) * mix(vec3(1.), turf, .55);
         float field = m.b; k = mix(k, aField * (.86 + .22 * fine) * mix(vec3(1.), turf, .25), smoothstep(.35, .65, field));
-        float shore = smoothstep(aSea + 1.9 + big, aSea + .4 + big * .5, aP.y); k = mix(k, vec3(.56, .50, .40) * (.80 + .3 * fine) * mix(1., .62, smoothstep(aSea + .35, aSea - .1, aP.y)), shore);
+        ${region.farm ? `{ vec2 q = mat2(.985, .174, -.174, .985) * g / vec2(148., 86.), c = floor(q), e = abs(fract(q) - .5); float h = aH(c + 7.3), wild = smoothstep(170., 230., max(abs(g.x), abs(g.y - ${(region.farm.z ?? 0).toFixed(1)}))) * smoothstep(.10, .05, slope) * smoothstep(60., 34., aP.y), rows = .5 + .5 * sin((h > .5 ? q.x * 148. : q.y * 86.) * 1.9) ;
+          vec3 crop = h < .22 ? vec3(.62, .50, .20) : h < .42 ? vec3(.23, .34, .10) : h < .58 ? vec3(.34, .23, .15) : h < .78 ? vec3(.38, .46, .17) : vec3(.16, .28, .11); if (aSeason < 1.5) crop = mix(vec3(.30, .21, .14), vec3(.34, .44, .16), step(.55, h)); if (aSeason > 2.5) crop = h < .5 ? vec3(.36, .25, .16) : vec3(.58, .46, .20);
+          crop *= (.82 + .3 * big) * mix(1., .72 + .5 * rows, near * .8); float lane = smoothstep(.482, .488, e.x) + smoothstep(.470, .478, e.y); k = mix(k, mix(crop, vec3(.36, .31, .24), min(1., lane)), wild); }` : ''}
+        float shore = smoothstep(aSea + .4 + (1.5 + big) * ${(region.beach ?? 1).toFixed(2)}, aSea + .4 + big * .5 * ${(region.beach ?? 1).toFixed(2)}, aP.y); k = mix(k, vec3(.56, .50, .40) * (.80 + .3 * fine) * mix(1., .62, smoothstep(aSea + .35, aSea - .1, aP.y)), shore);
         vec3 stone = texture2D(tRock, vec2(g.x + g.y, aP.y * 1.4) / 5.).rgb; float cliff = smoothstep(.24, .42, slope + (big - .5) * .14); k = mix(k, aRock * mix(vec3(1.), stone * 1.9, .7) * (.7 + .6 * aNo(vec2((g.x - g.y) * .10, aP.y * .55))), cliff);
         float powder = aWinter * smoothstep(.50, .30, slope + (big - .5) * .2) * smoothstep(aSea - .1, aSea + 1.6 + big, aP.y), high = smoothstep(aSnowLine, aSnowLine + 260., aP.y + (big - .5) * 340.) * step(aSeason, 1.5) * smoothstep(.62, .42, slope); powder = max(powder, high);
         k = mix(k, vec3(.83, .88, .95) * (.93 + .07 * big), powder);
@@ -126,7 +129,7 @@ export function createAway(T, host, region) {
           float f = .03 + .97 * pow(1. - clamp(-dot(v, n), 0., 1.), 4.5);
           vec3 sky = mix(mix(aFog, aSky, .25), aSky, sqrt(clamp(r.y * 1.5, 0., 1.)));
           sky += mix(vec3(1., .82, .58), vec3(.5, .6, .8), aNight) * (pow(max(dot(r, aSun), 0.), 260.) * 2.4 + pow(max(dot(r, aSun), 0.), 18.) * .16);
-          bool in_ = abs(g.x) < 476. && abs(g.y) < 476.; float deep = in_ ? deepAt(g) : 9.;
+          bool in_ = abs(g.x) < 476. && abs(g.y) < 476.; float deep = max(-2., in_ ? deepAt(g) : 9.);
           vec3 body = mix(vec3(${(region.water ?? [.03, .16, .20]).join()}), vec3(.004, .014, .03), aNight); body = mix(body + mix(vec3(.10, .17, .15), vec3(.01, .02, .03), aNight) * exp(-deep * .7), body, smoothstep(0., 6., deep));
           vec3 c = mix(body, sky, f);
           // Lamps on the shore stand in the water as broken columns of light.
@@ -178,6 +181,12 @@ at(x, z, name, options = {}) {
   };
   const trees = (region.trees?.(land) ?? []).filter(t => t.y !== undefined || map.data[(Math.floor((t.z / S + .5) * map.pixels) * map.pixels + Math.floor((t.x / S + .5) * map.pixels)) * 4] + map.data[(Math.floor((t.z / S + .5) * map.pixels) * map.pixels + Math.floor((t.x / S + .5) * map.pixels)) * 4 + 1] < 40 || Math.abs(t.x) > 478 || Math.abs(t.z) > 478).map(t => ({...t, x: t.x + AWAY_X, y: t.y ?? (Math.max(Math.abs(t.x), Math.abs(t.z)) < half ? land(t.x, t.z) : H(t.x, t.z))})).filter(t => sea === null || t.y > sea + .3);
   region.build(site);
+  // Broken centre lines on every street wide enough for two cars, left out where streets cross.
+  if (!region.unmarked) for (const [x, z, w, d] of map.roads) {
+    const wide = Math.min(w, d), long = Math.max(w, d), east = w > d; if (wide < 8 || long < 40) continue;
+    const busy = (a, b) => map.roads.some(([X, Z, W, D]) => (X !== x || Z !== z) && (W > D) !== east && Math.min(W, D) > 5 && Math.abs(a - X) < W / 2 + 4 && Math.abs(b - Z) < D / 2 + 4) || site.marks?.some(([X, Z, r]) => Math.hypot(a - X, b - Z) < r) || !clear(AWAY_X + a, land(a, b) + .3, b, .3);
+    for (let part = -long / 2; part < long / 2; part += 120) { const mid = Math.min(long / 2, part + 120) / 2 + part / 2, p = site.at(x + (east ? mid : 0), z + (east ? 0 : mid), 'Lane', {y: 0, near: 130, far: 420}); for (let u = part + 5; u < Math.min(long / 2, part + 120) - 3; u += 10) { const a = x + (east ? u : 0), b = z + (east ? 0 : u); if (Math.abs(a) > 470 || Math.abs(b) > 470 || busy(a, b)) continue; const e = 2, h0 = land(a - (east ? e : 0), b - (east ? 0 : e)), h1 = land(a + (east ? e : 0), b + (east ? 0 : e)), pitch = Math.atan2(h1 - h0, 2 * e); p.put(east ? u - mid : 0, (h0 + h1) / 2 + .022, east ? 0 : u - mid, east ? 4.2 : .15, .012, east ? .15 : 4.2, 0xe8e8e4, 'detail', 'box', 0, east ? 0 : -pitch, east ? pitch : 0); } }
+  }
   const tick = kit.finish(region.sky ? {sky: region.sky} : {});
   // The lamps that light the ground also light the walls beside them.
   for (const [id, m] of Object.entries(kit.materials)) if (!id.startsWith('in') && m.isMeshStandardMaterial) {

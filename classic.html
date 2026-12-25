@@ -554,7 +554,8 @@ const traceGLSL = `
         }
         vec2 spread = vec2(.0012, .0045) * rough * (1. + hi * .05);
         vec3 seen = vec3(0.);
-        for (int k = -1; k <= 1; k++) seen += min(texture2D(uPrev, clamp(s.xy + spread * float(k), .002, .998)).rgb, vec3(6.));
+        // A pixel that is not a number would feed on itself from picture to picture; it fails the comparison and is left out.
+        for (int k = -1; k <= 1; k++) { vec3 c = texture2D(uPrev, clamp(s.xy + spread * float(k), .002, .998)).rgb; if (c.r + c.g + c.b < 1e5) seen += min(c, vec3(6.)); }
         vec2 rim = smoothstep(vec2(0.), vec2(.07), s.xy) * smoothstep(vec2(0.), vec2(.07), 1. - s.xy);
         return vec4(seen / 3., rim.x * rim.y);
       }

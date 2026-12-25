@@ -12,8 +12,8 @@
 | 特急12列車。のりばごとに3列車が交代で入る。車体・座席・扉は模型 | `web/lines.js` `web/express.js` `web/station.js` |
 | 券売機で乗車券を買うと、その特急がホームで待つ。車内を歩ける移動場面、車内販売、駅弁、駅スタンプ | `web/journey.js` `web/regions/ride.js` |
 | 遠出先の仕組み。地形、海、道、建物の部品、帰りの特急 | `web/away.js` `web/away-town.js` |
-| 作り直した街: 小樽 | `web/regions/otaru.js` |
-| 残りの**仮の街**。駅前に「のちほど作り直します」の看板がある | `web/regions/towns.js` `web/regions/hakodate.js` |
+| 作り直した街: 小樽、函館、旭川、帯広 | `web/regions/otaru.js` `hakodate.js` `asahikawa.js` `obihiro.js` |
+| 残りの**仮の街**。駅前に「のちほど作り直します」の看板がある | `web/regions/towns.js` |
 | 丸北百貨店: 3階建ての売場、服8種×3色、小物4種、化粧5項目、大食堂 | `web/store.js` `web/wardrobe.js` `web/mirror.js` `art/wardrobe.py` |
 
 着替えは、全身一式の服を同じ瞬間に制服と入れ替える方式です。脱いだ状態は存在しません。
@@ -22,12 +22,12 @@
 
 ### 1. 遠出先の街を作り直す（いまは仮の姿）
 
-残りは `web/regions/towns.js` の同じ型（駅、通り、目印ひとつ）でできています。函館だけは専用の地図 `web/regions/hakodate.js` を持ちますが、これも仮です。
+残りは `web/regions/towns.js` の同じ型（駅、通り、目印ひとつ）でできています。
 
 - [x] 小樽: 掘り込んだ運河とクルーズ、中に入れる倉庫3棟と店17軒、寿司屋通り、銀行街、蒸気時計（天狗山のロープウェイはまだ）
-- [ ] 函館: 倉庫の中、五稜郭、山頂からの夜景、ロープウェイに乗る
-- [ ] 旭川: 木の大駅舎、買物公園の店、ペンギンの姿
-- [ ] 帯広: 花の庭、豚丼屋の中、気球に乗る
+- [x] 函館: 中に入れる倉庫と店、朝市、星型の堀と桜の五稜郭とタワー、乗れるロープウェイ、山頂の夜景
+- [x] 旭川: 木の大駅舎、買物公園と店12軒、動物園のペンギンの散歩と水中トンネル、旭橋
+- [x] 帯広: 畑のパッチワークと防風林、花の庭、屋台通り、店9軒、乗れる気球、牛舎
 - [ ] 釧路: 夕日の色、霧、湿原の丹頂
 - [ ] 根室: 朝日、風蓮湖
 - [ ] 稚内: 防波堤ドームの屋根の形、宗谷の丘
@@ -41,6 +41,7 @@
 
 - `web/regions/<id>.js` を函館と同じ形で書き、`web/regions/index.js` の `OWN` に加える。`towns.js` の仮の街は消す（`notice()` の看板も一緒に消える）
 - 中に入れる店は `store()`、通り抜けられる倉庫は `hall()`（どちらも `web/away-town.js`）。船は部品 `hull` を使う
+- 乗り物は `createTrip()`、ゴンドラは `cabin()`、遠くの街の灯は `cityLights()`、家並みは `suburb()`、鳥は `flock()` `fly()` `parade()`、気球は `balloon()`（どれも `web/away-parts.js`）
 - `region` が持つもの: `height(x, z)` 地形、`sea` 海面、`chart(c)` 道と広場、`trees(land)`、`build(site)` 建物、`acts` できること、`arrive` と `station`
 - 確かめるときは `?town=otaru` のように開くと、その街から始まる
 
