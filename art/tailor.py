@@ -527,12 +527,26 @@ def flared(s, zone, fabric, waist, low, room, spread, rows=16, n=60, pleats=0, d
     return s.loft(rings, zone, fabric, w)
 
 
+def one_leg(w, side):
+    """Hands the other leg's share to this leg's bone of the same name. Side 1 is the figure's left."""
+    own, other = ('L_', 'R_') if side > 0 else ('R_', 'L_')
+    out = {}
+    for b, x in w.items():
+        k = BONES.index(own + BONES[b][2:]) if BONES[b].startswith(other) else b
+        out[k] = out.get(k, 0) + x
+    return out
+
+
 def trousers(s, zone, fabric, room=lambda z: .010, low=.075, belt=True, wrinkle=.003, crease=0., n=26):
     """Two legs that meet at the seat, and a waistband."""
     n, rows = round(n * s.q), round(30 * s.q)
 
-    def seat(p):
+    def seat(p, side):
         w, k = s.f.follow(p), ease(.80, .93, p.z)
+        # Below the crotch a leg answers to its own bones only: the ankles all but touch, and a
+        # vertex that also follows the other foot is pulled out into a long spike at every step.
+        if p.z < .70:
+            w = one_leg(w, side)
         total = sum(w.values())
         w = {b: x / total * (1 - k) for b, x in w.items()}
         w[0] = w.get(0, 0) + k
@@ -556,7 +570,7 @@ def trousers(s, zone, fabric, room=lambda z: .010, low=.075, belt=True, wrinkle=
                 ring.append(Vector((side * x if side > 0 else -x, cy + sin(a) * (ry + q), z)))
             rings.append(ring)
         rings.append([p.lerp(Vector((sum(q.x for q in rings[-1]) / n, sum(q.y for q in rings[-1]) / n, p.z)), .12) for p in rings[-1]])
-        s.loft(rings, zone, fabric, seat)
+        s.loft(rings, zone, fabric, lambda p: seat(p, side))
     if belt:
         hem(s, zone, fabric, .955, 1.005, lambda z: (.010, .008), .004)
         for x in (-.10, -.05, .05, .10):

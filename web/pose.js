@@ -100,7 +100,7 @@ export function createMoves(T) {
         thigh.rotation.set((swing * (.45 + .26 * run) + lift * .22 + air * (.37 + .24 * sign)) * (1 - seat) + seat * 1.50, 0, seat * -l.out * -.05);
         knee.rotation.set((-lift * (.65 + .55 * run) - air * .72) * (1 - seat) - seat * 1.42, 0, 0);
         foot.rotation.set(-.32 * thigh.rotation.x * (1 - seat) - .5 * knee.rotation.x * (1 - seat) - seat * .06, 0, 0);
-        arm.rotation.set(-swing * .44 - .12, 0, sign * (1.39 - .46 * air)); elbow.rotation.set(0, -sign * (.16 + .48 * move), 0); hand.rotation.set(0, 0, 0);
+        arm.rotation.set(-swing * .44 - .12, 0, sign * (1.39 - .46 * air - (p.wide ?? 0)));   // `wide`: room for a bulky coat. elbow.rotation.set(0, -sign * (.16 + .48 * move), 0); hand.rotation.set(0, 0, 0);
         curl(l, .22);
         if (seat > .01 && !['drink', 'eat', 'phone', 'face'].includes(p.doing)) reach(l, l.out * .085, .985 - (p.drop ?? .40), -.20, l.out, -.2, .5, seat, [-l.out * .2, -.1, -1], [0, -1, 0]);
       }

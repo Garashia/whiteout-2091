@@ -8,9 +8,11 @@ import {yen} from './purse.js';
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 /** id, name, price, about, shelf, colours: [name, palette]. */
 export const OUTFITS = [
+  ['nekopa', 'ねこみみパーカー', 9400, '袖は長め、ポケットに肉球。フードの耳がぴんと立つ。', 'コート', [['白と桃', {top: 0xf1ece4, trim: 0xe9a9b4, inner: 0xf2a7ae, low: 0x5a4a60, accent: 0xe9a9b4, shoe: 0xd8c8b8, metal: 0xd9c49a}], ['黒と桃', {top: 0x2a2730, trim: 0xd77f98, inner: 0xef9bae, low: 0x3b2c38, accent: 0xd77f98, shoe: 0x2a2226, metal: 0xc9ced6}], ['ミント', {top: 0xb4dccb, trim: 0xf4efe2, inner: 0xf5b2b0, low: 0x46586a, accent: 0xf4efe2, shoe: 0xe8e0d0, metal: 0xc9ced6}]]],
   ['duffle', '雪国のダッフルコート', 12800, '木のトグルと、たっぷりの衿。チェックのスカートと。', 'コート', [['キャメル', {top: 0xb98a52, low: 0x5a3038, accent: 0xd8c08a, trim: 0x4a2f20, shoe: 0x3a241c}], ['紺', {top: 0x26324c, low: 0x3f5a52, accent: 0xc9b06a, trim: 0x8a6a45, shoe: 0x2a1c18}], ['生成り', {top: 0xe4dbc6, low: 0x4a5670, accent: 0x9a4a3a, trim: 0x6a4a34, shoe: 0x5a3424}]]],
   ['down', '軽い羽のダウンとデニム', 9800, '驚くほど軽い。雪の日はこれと長靴で決まり。', 'コート', [['雪白', {top: 0xe9ecee, low: 0x35506e, accent: 0x9ab0bd, trim: 0x59646e, shoe: 0x6a5a4a}], ['からし', {top: 0xcf9a35, low: 0x2f3b50, accent: 0x5a4526, trim: 0x3a3430, shoe: 0x4a3a30}], ['夜色', {top: 0x23283a, low: 0x4a525e, accent: 0x55f0ff, trim: 0x8a94a4, shoe: 0x22242a}]]],
   ['trench', 'ベルトの長いコート', 14800, '背筋がすっと伸びる一着。広いズボンとブーツと。', 'コート', [['ベージュ', {top: 0xc9b089, low: 0x3a3634, accent: 0xe9dfca, trim: 0x6a5234, shoe: 0x2a211e}], ['ワイン', {top: 0x6a2433, low: 0x2c2a30, accent: 0xe3d6c4, trim: 0x2c1a1e, shoe: 0x1f1a1c}], ['墨', {top: 0x2e3036, low: 0x6a6a6e, accent: 0xb9463c, trim: 0x15161a, shoe: 0x1a1a1e}]]],
+  ['cyber', 'サイバー装甲「蒼雷」', 12800, '立体の装甲に青いラインが走る。背中のコアも光る。', 'ふだん着', [['紺青', {top: 0x1c2436, low: 0x151a26, trim: 0x39465f, accent: 0x50607e, glow: 0x1f9dff, shoe: 0x1c212d, metal: 0x9fb2c8}], ['白磁', {top: 0xe6ebf2, low: 0x2b3345, trim: 0x6f7d96, accent: 0xc2ccdc, glow: 0x1f9dff, shoe: 0xd9dee8, metal: 0x8796ac}]]],
   ['aran', '編みこみセーターと長いスカート', 8600, '縄の模様は、漁師町の家ごとにちがうそう。', 'ふだん着', [['生成り', {top: 0xeae1cd, low: 0x6a4a3a, accent: 0xb9824a, trim: 0x4a3428, shoe: 0x4a2f22}], ['ハスカップ', {top: 0x6a5a8c, low: 0x3a3a48, accent: 0xd8cfe6, trim: 0x2a2634, shoe: 0x2c2228}], ['若草', {top: 0x8aa06a, low: 0x5a5244, accent: 0xe9e2cc, trim: 0x3f3a2c, shoe: 0x4a3626}]]],
   ['cardi', 'やわらかカーディガン', 6900, 'ボタンをひとつ開けて。チェックのスカートつき。', 'ふだん着', [['桜', {top: 0xe0aeb0, low: 0x5a4a58, accent: 0xf3e6dc, trim: 0x8a4a54, shoe: 0x4a2a28}], ['空', {top: 0x9cbdd0, low: 0x3f4f6a, accent: 0xf3efe2, trim: 0x33455c, shoe: 0x3a2c28}], ['苔', {top: 0x5c6a4c, low: 0x7a5236, accent: 0xe7dcbc, trim: 0x37402c, shoe: 0x4a3020}]]],
   ['neon', 'ネオンのブルゾン', 11200, '縫い目が夜だけ光る、2091年の街の服。', 'ふだん着', [['黒と水色', {top: 0x1b1f2a, trim: 0x2c3344, low: 0x2a2d36, accent: 0x55f0ff, glow: 0x55f0ff, shoe: 0xe4e6ea}], ['銀と桃', {top: 0xc6ccd4, trim: 0x868e9a, low: 0x33363f, accent: 0xff5fa8, glow: 0xff5fa8, shoe: 0xf0eef0}], ['深緑と金', {top: 0x24443a, trim: 0x16281f, low: 0x3a3630, accent: 0xffc35a, glow: 0xffc35a, shoe: 0xd9d2c2}]]],
@@ -21,8 +23,16 @@ export const EXTRAS = [
   ['scarf', 'ふわふわのマフラー', 2800, '首もとに雪が入らない。', [['赤', {accent: 0xa9322f}], ['生成り', {accent: 0xe6dcc6}], ['紺', {accent: 0x2c3c5c}]]],
   ['beret', '手編みのベレー帽', 2400, '少しななめに。', [['ワイン', {accent: 0x6a2433}], ['灰', {accent: 0x8a8c90}], ['からし', {accent: 0xc8942f}]]],
   ['specs', '丸いめがね', 3600, '度は入っていません。', [['金', {metal: 0xc9a25a, trim: 0xc9a25a}], ['べっ甲', {metal: 0x5a3622, trim: 0x5a3622}]]],
-  ['tote', '帆布のトートバッグ', 1900, '本も、駅弁も、おみやげも入る。', [['生成り', {accent: 0xe2d6bc, trim: 0x6a4a34}], ['緑', {accent: 0x3f5f4c, trim: 0x2c2620}]]]
+  ['tote', '帆布のトートバッグ', 1900, '本も、駅弁も、おみやげも入る。', [['生成り', {accent: 0xe2d6bc, trim: 0x6a4a34}], ['緑', {accent: 0x3f5f4c, trim: 0x2c2620}]]],
+  ['phones', 'ネオンのヘッドホン', 5400, '耳まですっぽり。夜は輪が光る。', [['黒と水色', {accent: 0x262b36, trim: 0x15171c, metal: 0xb9c2cc, glow: 0x55f0ff}], ['白と桃', {accent: 0xeceef0, trim: 0x8c7f86, metal: 0xd8c7b8, glow: 0xff6fb5}], ['若葉', {accent: 0x8fb39a, trim: 0x39443c, metal: 0xc9c2a6, glow: 0xb8ff72}]]]
 ].map(([id, name, price, about, colours]) => ({id, name, price, about, colours}));
+
+/** Only one thing goes on a head: these take each other's place. */
+const HEAD = ['beret', 'phones'], slot = key => { const id = key.split('.')[0]; return HEAD.includes(id) ? 'head' : id; };
+/** The cat parka's hood is sewn apart from it, so that it can be up or down. It takes the parka's colours. */
+const HOODS = {nekohood: 'nekopa', nekodown: 'nekopa'};
+/** The hood lies on the back when it was put there, or when something else is on the head. */
+export const hoodDown = (data, list = data.extras) => Boolean(data.hoodDown) || list.some(k => slot(k) === 'head');
 
 /** What the beauty counter sells: [id, name, price, colour, about, strength]. */
 export const COSMETICS = {
@@ -67,7 +77,7 @@ export function createWardrobe(life, host) {
   const boneName = n => { const m = /^J_Bip_([CLR])_(\w+)$/.exec(n); return m && ({C: '', L: 'left', R: 'right'}[m[1]] + m[2].replace('ToeBase', 'Toes')).replace(/^./, c => c.toLowerCase()); };
   function piece(key) {
     if (worn.has(key)) return worn.get(key);
-    const body = life.body, [id, colour] = key.split('.'), source = sewn.get(id), info = [...OUTFITS, ...EXTRAS].find(o => o.id === id);
+    const body = life.body, [id, colour] = key.split('.'), source = sewn.get(id), info = [...OUTFITS, ...EXTRAS].find(o => o.id === (HOODS[id] ?? id));
     if (!body || !source || !info) return null;
     const bones = source.skeleton.bones.map(b => body.joints[boneName(b.name)]); if (bones.some(b => !b)) { console.warn('No place to pin', key); return null; }
     const mesh = new T.SkinnedMesh(source.geometry, clothMaterial(T, info.colours[colour]?.[1] ?? {}, {subject: true}));
@@ -79,12 +89,18 @@ export function createWardrobe(life, host) {
     const body = life.body; if (!body) return false;
     if (outfit !== 'uniform' || list.length) open();
     const suit = outfit === 'uniform' ? null : piece(outfit), whole = Boolean(suit);
+    const [kind, colour] = outfit.split('.'), up = !hoodDown(purse.data, list);
+    const hood = whole && kind === 'nekopa' ? piece(`${up ? 'nekohood' : 'nekodown'}.${colour}`) : null;
     for (const [key, mesh] of worn) mesh.visible = key === outfit || list.includes(key);
     for (const key of list) { const m = piece(key); if (m) m.visible = true; }
+    if (hood) hood.visible = true;
+    act.wide = whole && kind === 'nekopa' ? .12 : 0;
     for (const part of ['Tops', 'AccessoryNeck', 'Bottoms', 'Shoes']) for (const m of body.parts[part] ?? []) m.visible = !whole;
-    body.cover.value = whole ? 7 : 0; shown = whole ? outfit : 'uniform';
+    body.cover.value = whole ? 7 + (hood && up ? body.COVER.hair : 0) : 0; shown = whole ? outfit : 'uniform';
     return whole || outfit === 'uniform';
   }
+  /** Puts the hood up (clearing the head for it) or lets it down. */
+  function hood(up) { const {data} = purse; data.hoodDown = !up; if (up) data.extras = data.extras.filter(k => slot(k) !== 'head'); }
   const named = key => { const [id, k] = key.split('.'), o = [...OUTFITS, ...EXTRAS].find(o => o.id === id); return o ? `${o.name}（${o.colours[k][0]}）` : '学校の制服'; };
   const chip = p => `linear-gradient(135deg, ${hex(p.top ?? p.accent ?? p.metal)} 0 52%, ${hex(p.low ?? p.trim ?? p.accent ?? p.metal)} 52% 82%, ${hex(p.accent ?? p.trim ?? 0xffffff)} 82%)`;
 
@@ -116,11 +132,13 @@ export function createWardrobe(life, host) {
     const uniform = {id: 'uniform', name: '学校の制服', sub: 'いつもの', about: 'ここへ来たときの服。落ち着く。', art: 'linear-gradient(135deg,#f4f4f2 0 40%,#262b40 40%)', get owned() { return data.wearing === 'uniform' ? '着用中' : '持っている'; }};
     await ui.counter({title, sub, cols: 3, leave: '終わる', hint: '選ぶと、その場で着てみられます。',
       tabs: [...new Set(OUTFITS.map(o => o.shelf))].map(name => ({name, items: () => items(OUTFITS.filter(o => o.shelf === name))})).concat({name: '小物', items: () => items(EXTRAS, true)}, {name: 'いつもの', items: () => [uniform, ...items(OUTFITS.filter(o => o.colours.some((c, k) => data.clothes.includes(`${o.id}.${k}`)))).filter(i => i.owned)]}),
-      preview(it) { if (it.extra) list = list.includes(it.id) ? list.filter(i => i !== it.id) : [...list.filter(i => i.split('.')[0] !== it.id.split('.')[0]), it.id]; else trying = it.id; dress(trying, list); spin(); },
-      act: it => data.clothes.includes(it.id) ? it.extra ? (data.extras.includes(it.id) ? 'はずす' : '身につける') : it.id === data.wearing ? '' : 'これを着て帰る' : purse.can(it.price) ? `買う ${yen(it.price)}` : '',
+      preview(it) { if (it.extra) list = list.includes(it.id) ? list.filter(i => i !== it.id) : [...list.filter(i => slot(i) !== slot(it.id)), it.id]; else trying = it.id; dress(trying, list); spin(); },
+      act: it => data.clothes.includes(it.id) ? it.extra ? (data.extras.includes(it.id) ? 'はずす' : '身につける') : it.id === data.wearing ? (it.id.startsWith('nekopa.') ? (hoodDown(data) ? 'フードをかぶる' : 'フードをおろす') : '') : 'これを着て帰る' : purse.can(it.price) ? `買う ${yen(it.price)}` : '',
       async choose(it) {
         if (!data.clothes.includes(it.id)) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '歩くと少しずつたまる'); return true; } data.clothes.push(it.id); foley.coin(); life.env().note(`${title}で「${named(it.id)}」を買った。`, '服'); ui.flash('買いもの', named(it.id)); }
-        if (it.extra) { const on = data.extras.includes(it.id) && list.includes(it.id) === false; data.extras = data.extras.filter(i => i.split('.')[0] !== it.id.split('.')[0]); if (!on && !(data.extras.includes(it.id))) data.extras.push(it.id); list = [...data.extras]; } else data.wearing = trying = it.id;
+        if (it.extra) { const on = data.extras.includes(it.id) && list.includes(it.id) === false; data.extras = data.extras.filter(i => slot(i) !== slot(it.id)); if (!on && !(data.extras.includes(it.id))) data.extras.push(it.id); list = [...data.extras]; }
+        else if (it.id === data.wearing && it.id.startsWith('nekopa.')) { hood(hoodDown(data)); list = [...data.extras]; }
+        else data.wearing = trying = it.id;
         purse.save(); dress(); foley.good(); return true;
       }});
     dress(); life.shot = null;
@@ -196,7 +214,8 @@ export function createWardrobe(life, host) {
     const {data} = purse, style = 'color:#3a342a;background:#e2d7bd;border-color:#0003;padding:2px 14px;line-height:1.6;margin:3px 6px 3px 0', chosen = ';background:#8a3b2c;color:#fff';
     const redraw = () => { s.replaceChildren(); this.draw(s); }, b = (name, on, f) => el('button', {textContent: name, style: style + (on ? chosen : ''), onclick: () => { f(); purse.save(); dress(); makeUp(); foley.cloth(); redraw(); }});
     s.append(el('h3', {textContent: '服'}), el('p', {}, ...data.clothes.filter(c => !EXTRAS.some(x => x.id === c.split('.')[0])).map(c => b(named(c), c === data.wearing, () => { data.wearing = c; }))));
-    const small = data.clothes.filter(c => EXTRAS.some(x => x.id === c.split('.')[0])); if (small.length) s.append(el('h3', {textContent: '小物'}), el('p', {}, ...small.map(c => b(named(c), data.extras.includes(c), () => { const on = data.extras.includes(c); data.extras = data.extras.filter(i => i.split('.')[0] !== c.split('.')[0]); if (!on) data.extras.push(c); }))));
+    if (data.wearing.startsWith('nekopa.')) s.append(el('p', {}, b(hoodDown(data) ? 'フードをかぶる' : 'フードをおろす', false, () => hood(hoodDown(data)))));
+    const small = data.clothes.filter(c => EXTRAS.some(x => x.id === c.split('.')[0])); if (small.length) s.append(el('h3', {textContent: '小物'}), el('p', {}, ...small.map(c => b(named(c), data.extras.includes(c), () => { const on = data.extras.includes(c); data.extras = data.extras.filter(i => slot(i) !== slot(c)); if (!on) data.extras.push(c); }))));
     for (const [part, {name, items}] of Object.entries(COSMETICS)) { const own = items.filter(i => data.beauty.includes(`${part}:${i[0]}`)); if (own.length) s.append(el('h3', {textContent: name}), el('p', {}, ...own.map(i => b(i[1], data.make[part] === i[0], () => { if (data.make[part] === i[0]) delete data.make[part]; else data.make[part] = i[0]; })))); }
     if (data.clothes.length < 2 && !data.beauty.length) s.append(el('p', {textContent: '丸北百貨店（駅前通を南へ、大通公園の先の左手）で、服や化粧品を選べる。'}));
   }});
