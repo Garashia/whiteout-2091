@@ -66,7 +66,7 @@ export function createAway(T, host, region) {
   const u = {aShift: {value: 0}, aChart: {value: chartMap}, aGlow: {value: glowMap}, aNight: {value: 0}, aWinter: {value: 0}, aTime: {value: 0}, aSeason: {value: 0}, aFog: {value: new T.Color()}, aFogD: {value: 0}, aSky: {value: new T.Color()}, aSun: {value: new T.Vector3(0, 1, 0)}, aSunCol: {value: new T.Color(1, .82, .58)}, aHeights: {value: heights}, aSea: {value: sea ?? -999},
     aGrass: {value: [new T.Color(0x9a9468), new T.Color(0x7f9a52), new T.Color(region.green ?? 0x4d7a34), new T.Color(region.ochre ?? 0xa8843e)]}, aRock: {value: new T.Color(region.rock ?? 0x6a655e)}, aField: {value: new T.Color(region.soil ?? 0xb09a72)}, aSnowLine: {value: region.snowLine ?? 900}};
   const tex = {tGrass: {value: finishTextures(T, 'turf').map}, tRoad: {value: finishTextures(T, 'asphalt').map}, tStone: {value: finishTextures(T, region.paving ?? 'sett').map}, tRock: {value: finishTextures(T, 'tuff').map}};
-  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-3-' + (region.beach ?? 1) + (region.farm ? '-farm2' + (region.farm.z ?? 0) : '');
+  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-3-' + (region.beach ?? 1) + (region.woods ? '-woods' + region.id : '') + (region.farm ? '-farm2' + (region.farm.z ?? 0) : '');
   ground.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, tex);
     s.vertexShader = 'varying vec3 aP, aN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n aP = position; aN = normal;');
@@ -87,6 +87,9 @@ export function createAway(T, host, region) {
         vec3 stone = texture2D(tRock, vec2(g.x + g.y, aP.y * 1.4) / 5.).rgb; float cliff = smoothstep(.24, .42, slope + (big - .5) * .14); k = mix(k, aRock * mix(vec3(1.), stone * 1.9, .7) * (.7 + .6 * aNo(vec2((g.x - g.y) * .10, aP.y * .55))), cliff);
         float powder = aWinter * smoothstep(.50, .30, slope + (big - .5) * .2) * smoothstep(aSea - .1, aSea + (1.6 + big) * ${Math.min(1, region.beach ?? 1).toFixed(2)}, aP.y), high = smoothstep(aSnowLine, aSnowLine + 260., aP.y + (big - .5) * 340.) * step(aSeason, 1.5) * smoothstep(.62, .42, slope); powder = max(powder, high);
         k = mix(k, vec3(.83, .88, .95) * (.93 + .07 * big), powder);
+        ${region.woods ? `{ float open_ = clamp(${region.woods.open ?? '0.'}, 0., 1.), w = smoothstep(${region.woods.y.toFixed(1)}, ${(region.woods.y + 12).toFixed(1)}, aP.y + big * 8.) * smoothstep(${(region.woods.top ?? 700).toFixed(1)}, ${((region.woods.top ?? 700) - 160).toFixed(1)}, aP.y + big * 120.) * (1. - open_) * (1. - max(m.r, m.g)) * smoothstep(${(region.woods.near ?? 0).toFixed(1)}, ${((region.woods.near ?? 0) + 40).toFixed(1)}, far), crown = aNo(g * .19) * .6 + aNo(g * .47) * .4, kindOf = aNo(g * .012) * .6 + aNo(g * .05) * .4;
+          vec3 fir = mix(vec3(.035, .075, .045), vec3(.09, .15, .08), crown), broad = aSeason < 1.5 ? mix(vec3(.17, .20, .08), vec3(.34, .40, .17), crown) : aSeason < 2.5 ? mix(vec3(.07, .14, .04), vec3(.18, .29, .09), crown) : mix(vec3(.38, .13, .04), vec3(.70, .42, .10), aNo(g * .09) * .6 + crown * .4);
+          vec3 tree = mix(broad, fir, smoothstep(.44, .60, kindOf)); if (aSeason < .5) tree = mix(mix(vec3(.26, .27, .31), vec3(.58, .62, .70), crown), mix(vec3(.10, .15, .17), vec3(.60, .66, .74), smoothstep(.35, .8, crown)), smoothstep(.44, .60, kindOf)); k = mix(k, tree, w * .92); }` : ''}
         float road = smoothstep(.40, .60, m.r), paved = smoothstep(.40, .60, m.g);
         vec3 tar = texture2D(tRoad, g / 4.).rgb * mix(1.1, .8, big), sett = texture2D(tStone, g / 3.).rgb * 1.05;
         // Snow lies in the joints first and thins out over the high spots, so its edge is as fine as the stone.
