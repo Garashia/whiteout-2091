@@ -1,5 +1,6 @@
 // What rises out of the paving: kerbs, bollards of light, benches, tree grates
 // and ploughed snow (art/ground.py). Positions only; district.js draws them.
+import {busStops} from './bus-line.js';
 import {CELL, ZONE, getCell} from './map.js';
 import {CROSSING, WALKS} from './paving-plan.js';
 import {finishMaterial} from './surfaces.js';
@@ -7,6 +8,10 @@ import {finishMaterial} from './surfaces.js';
 const KERB = 9, TURN = Math.PI / 2, FROM = KERB + CROSSING.corner, LOW = 16.5, HIGH = LOW + 1;
 // The station hall stands across two streets.
 const indoors = (x, z) => z < -604 && z > -812 && x > -122 && x < 228;
+
+/** Room for the shelters where the buses call. */
+let shelters;
+const atStop = (x, z, r) => (shelters ??= busStops()).some(q => Math.hypot(q.x + q.nx * 3 - x, q.z + q.nz * 3 - z) < r);
 
 /** Kerb stones round block (i, j): [part, x, z, angle, length]. */
 export function kerbsOf(i, j) {
@@ -81,7 +86,7 @@ export function banksOf(i, j) {
     const h = Math.abs(Math.sin((i * 37.1 + j * 91.7 + u * 13.3 + v * 7.9 + k * 3.31) * 12.9898) * 43758.5453) % 1;
     if (h < .16) continue;
     const t = [-36, -19, 0, 18, 35][k] + (h - .5) * 5, x = i * CELL + 60 + (u ? u * 51.3 : t), z = j * CELL + 60 + (v ? v * 51.3 : t);
-    if (indoors(x, z) || u && WALKS.some(([at, west, east, half]) => x > west && x < east && Math.abs(z - at) < half + 5)) continue;
+    if (indoors(x, z) || u && WALKS.some(([at, west, east, half]) => x > west && x < east && Math.abs(z - at) < half + 5) || atStop(x, z, 13)) continue;
     out.push(['bank' + Math.floor(h * 997 % 3), x, z, (u ? TURN : 0) + (h > .58 ? Math.PI : 0) + (h - .5) * .10]);
   }
   return out;

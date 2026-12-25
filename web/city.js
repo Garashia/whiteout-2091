@@ -669,7 +669,7 @@ export function start() {
   const legs = [-1, 1].map(s => part(0.18, 0.68, 0.22, s * 0.12, 0.34, 0, 0x1d2347));
 
   const district = installDistrict(T, scene, player, trams, snow);
-  const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r);
+  const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r)||(life?.rides?.blocks(x,y,z,r)??false);
 
   // Two HDR pictures alternate, so wet streets can mirror the previous one.
   const pictures = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: Math.min(4, renderer.capabilities.maxSamples)}));
@@ -927,14 +927,17 @@ export function start() {
   function bringLife() {
     lifeAsked = true;
     import('./life.js').then(({createLife}) => {
-      life = createLife({
+      const host = {
         T, scene, camera, renderer, state, sound, district, snow, veil, tramLoop, trainFleet, trams, player, fixtures: stationFixtures, sun: sunNow,
         teleport: teleportTo, get facing() { return facing; }, set facing(a) { facing = a; }, get yaw() { return yaw; },
         aim(a, b) { yaw = a; pitch = b; }, turn(a) { yaw += a; facing += a; },
         env: () => ({night: timeIdx === 0, season: seasonIdx, light}),
         stop() { resetInput(); setPortrait(false); },
         cut() { jumps++; steadyPicture.reset(); }
-      });
+      };
+      host.riding = () => Boolean(life?.rides?.aboard);
+      life = createLife(host);
+      import('./rides.js').then(({createRides}) => createRides(life, host)).catch(e => console.warn('No buses today', e));
       window.dispatchEvent(new Event('life'));
       district.animate.life = life;
     }).catch(e => console.warn('A quiet city today', e));
@@ -1443,7 +1446,7 @@ export function start() {
   function outdoors(zone) {
     if (underSouthRoof(state.x,state.y,state.z)) return false;
     if (Math.abs(state.x-180)<13 && Math.abs(state.z-60)<13 && state.y<29) return false;
-    if (state.ridingTrain || zone?.isIndoors) return false;
+    if (state.ridingTrain || zone?.isIndoors || life?.rides?.aboard) return false;
     // The riverside walk is open to the sky except beneath the bridges.
     if (state.y < -.5 && inCanal(state.x, state.z)) return groundCut(state.x, state.z);
     if (state.y < -1.5) return false;
@@ -1461,7 +1464,8 @@ export function start() {
     signBoards.update(stationCfg, trainFleet.status, false);
 
     if (!$('atlas').hidden) {
-      tramLoop.update(dt,state);
+      const aboard = life?.rides?.aboard;
+      tramLoop.update(dt, aboard ? null : state); life?.rides?.advance(dt, null); if (aboard) life.rides.carry(0, 0, dt);
       radar?.update(dt, state.x, state.y, state.z, timeIdx === 1, seasonIdx);
       return;
     }
@@ -1485,21 +1489,27 @@ export function start() {
 
     const mx = velX * dt;
     const mz = velZ * dt;
-    const oldX = state.x, oldZ = state.z;
-    const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
-    const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
-    stepLifts(dt, [state]);
-    stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
-    tramLoop.update(dt,state);
-    trainFleet.resolveBoarding(state);
-    const speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;
-    if (speed > .02) {
-      const turn = Math.atan2(oldX-state.x,oldZ-state.z) - facing;
-      facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-15*dt));
+    const oldX = state.x, oldZ = state.z, aboard = life?.rides?.aboard ?? null;
+    let speed;
+    if (aboard) {
+      // On a bus or a tram the vehicle moves first; the visitor walks inside it.
+      stepLifts(dt, []); tramLoop.update(dt, null); life.rides.advance(dt, null);
+      speed = life.rides.carry(mx, mz, dt);
+    } else {
+      const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
+      const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
+      stepLifts(dt, [state]);
+      stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
+      tramLoop.update(dt,state); life?.rides?.advance(dt, state);
+      trainFleet.resolveBoarding(state);
+      speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;
+      if (speed > .02) {
+        const turn = Math.atan2(oldX-state.x,oldZ-state.z) - facing;
+        facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-15*dt));
+      }
     }
     district.animate(dt,speed,Math.abs(state.vy)<.05);
-    footlights.step(dt, state);
-    lidWalk.step(state);
+    if (!aboard) { footlights.step(dt, state); lidWalk.step(state); }
     if (snow.depth.value) snow.update(dt,outdoors(queryLocationZone(state.x,state.y,state.z)),state,oldX,oldZ);
     jumpQueued = false;
 
@@ -1595,13 +1605,14 @@ export function start() {
 
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
     // Use the rider's eyes inside a carriage so the camera stays behind the glass.
-    const baseBoom = locZone ? (1.65 + 1.65 * thirdZoom) : (1.85 + 2.35 * thirdZoom);
+    const aboard = life?.rides?.aboard ?? null;
+    const baseBoom = aboard ? .95 + .75 * thirdZoom : locZone ? (1.65 + 1.65 * thirdZoom) : (1.85 + 2.35 * thirdZoom);
     let dist = third && !state.ridingTrain ? baseBoom : 0;
     const orbitPitch = clamp(pitch - 0.20, -0.78, 0.64);
     const cosPitch = dist > 0 ? Math.cos(orbitPitch) : 1;
     // Sweep along the horizontal boom projection so the camera never clips through walls or storefronts.
     const horizTarget = dist * cosPitch;
-    const open = d => { const u = state.x + sn * d, w = state.z + cs * d; return isClearHorizontal(u, state.y, w, .22) && !blocked(u, state.y, w, .22); };
+    const open = d => { const u = state.x + sn * d, w = state.z + cs * d; return aboard ? life.rides.inside(u, w) : isClearHorizontal(u, state.y, w, .22) && !blocked(u, state.y, w, .22); };
     let safeHoriz = horizTarget;
     for (let d = .18; d <= horizTarget + .001; d += .18) if (!open(d)) {
       // Find the wall itself: whole steps of the sweep would make the camera hop.
@@ -1710,6 +1721,7 @@ export function start() {
     const crossing = !locZone && Math.abs(state.x)<120 && Math.abs(state.z-360)<=18;
     let zoneLabel = locZone ? locZone.name : crossing ? 'すすきの交差点' : districtName(here[0], here[1]);
     if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
+    else if (aboard) zoneLabel = life.rides.label;
     else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
     else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
     else if (locZone?.id === 'station_mezzanine') zoneLabel = `${stationCfg.stationTitleJa} • 2F乗換コンコース`;
@@ -1719,7 +1731,7 @@ export function start() {
     const altText = state.ridingTrain
       ? `${state.ridingTrain.speedKmh}km/h → ${state.ridingTrain.dest}`
       : (Math.abs(state.y) > 0.6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : (locZone ? locZone.floorTag : '地上'));
-    const posLabel = `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
+    const posLabel = aboard ? life.rides.detail : `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
     if (!portraitBuffer) {

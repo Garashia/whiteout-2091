@@ -5,7 +5,7 @@ import {CELL} from './map.js';
 const west=0, east=3*CELL, north=-4*CELL, south=3*CELL;
 const BEND=18, OFFSET=3, GAUGE=1.68;
 const VMAX=11, TURN_SPEED=4.5, ACCEL=1.1, DWELL=6;
-const HALF_LENGTH=7.1, HALF_WIDTH=1.35, HEIGHT=3.35, PEDESTRIAN=.43;
+const TRAM_LENGTH=7.1, TRAM_WIDTH=1.35, HEIGHT=3.35, PEDESTRIAN=.43;
 export const TRAM_CIRCUIT = Object.freeze({west,east,north,south,radius:BEND});
 const corners = [
   [west+BEND,north+BEND], [west+BEND,south-BEND],
@@ -82,6 +82,8 @@ function timetable(radius) {
 
 function advance(car, dt) {
   const {line,dir,mesh} = car;
+  // Somebody is getting on or off: the doors stay open a little longer.
+  if (car.held>0 && car.stop) { car.held-=dt; car.speed=0; return; }
   const {intervals,duration,radius} = line;
   car.time = (car.time+dir*dt)%duration;
   if (car.time<0) car.time+=duration;
@@ -112,7 +114,7 @@ function advance(car, dt) {
 function contact(car,x,z,r,state,dt) {
   const dx=x-car.x, dz=z-car.z;
   if (Math.abs(dx)>8+r || Math.abs(dz)>8+r) return false;
-  const {tx,tz} = car;
+  const {tx,tz,halfLength:HALF_LENGTH=TRAM_LENGTH,halfWidth:HALF_WIDTH=TRAM_WIDTH} = car;
   let along=dx*tx+dz*tz, side=dz*tx-dx*tz;
   const a=Math.abs(along)-HALF_LENGTH, b=Math.abs(side)-HALF_WIDTH;
   if (a>=r || b>=r || (a>0 && b>0 && a*a+b*b>=r*r)) return false;
@@ -161,5 +163,8 @@ export function createTramLoop(trams) {
       if (active) contact(car,state.x,state.z,PEDESTRIAN,state,dt/steps);
     }
   }
-  return {cars,update,blocks};
+  const hold=(car,seconds)=>{ car.held=Math.max(car.held??0,seconds); };
+  /** Seconds until a standing car leaves. */
+  const remaining=car=>{ const {intervals}=car.line, {start}=intervals[car.interval], t=car.time-start; return Math.max(0,car.held??0)+(car.dir>0 ? DWELL-t : t); };
+  return {cars,update,blocks,contact,hold,remaining};
 }
