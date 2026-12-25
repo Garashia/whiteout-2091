@@ -1,0 +1,123 @@
+// What towns out of the city are put together from: houses, shops, stations, harbours, lights.
+// Everything is laid out in the local metres of a place opened with site.at(); z- is the street side.
+import {wordmark, poster} from './shops.js';
+const PI = Math.PI, H = PI / 2;
+export const pick = (list, k) => list[Math.floor(Math.abs(Math.sin(k * 91.7 + 3.1) * 4375.5) % 1 * list.length)];
+export const letters = (ja, en, ink = 0xf4efe2, bg = 0x26323c, look = 0, serif = false) => wordmark(ja, en, bg, ink, look, serif);
+
+/** A window with frame, sill and bars, set on a wall that faces -z (side 0) or any quarter turn from it. */
+export function win(p, a, b, c, w, h, side = 0, {frame = 0xe9e6dc, bars = 1, sill = true, kind = 'window', tint = 0xffffff, depth = .07} = {}) {
+  const s = Math.sin(side * H), k = Math.cos(side * H), at = (u, v) => [a + u * k - v * s, c - u * s - v * k];
+  const box = (u, y, v, ww, hh, dd, col, m) => { const [x, z] = at(u, v); p.put(x, y, z, side % 2 ? dd : ww, hh, side % 2 ? ww : dd, col, m); };
+  box(0, b, .015, w, h, .03, tint, kind);
+  for (const m of [-1, 1]) { box(m * (w / 2 + .035), b, depth / 2, .07, h + .14, depth, frame, 'detail'); box(0, b + m * (h / 2 + .035), depth / 2, w, .07, depth, frame, 'detail'); }
+  for (let n = 1; n <= bars; n++) box(-w / 2 + w * n / (bars + 1), b, .035, .045, h, .05, frame, 'detail');
+  if (sill) box(0, b - h / 2 - .1, .09, w + .22, .06, .2, frame, 'detail');
+}
+/** Pitched roof of standing-seam steel with eaves, ridge, gutter and seams. Ridge along x, or along z when `across`. */
+export function gable(p, x, y, z, w, d, rise, col, {across = false, over = .55, kind = 'sheet', wall = 0xd8d0c0, wallKind = 'plank', seams = true} = {}) {
+  const [L, S] = across ? [d, w] : [w, d], t = across ? 0 : H, run = S / 2 + over, len = Math.hypot(run, rise * run / (S / 2)), tilt = Math.atan2(rise, S / 2), top = y + rise;
+  p.put(x, y, z, S, rise, L - .02, wall, wallKind, 'gable', t);
+  for (const m of [-1, 1]) {
+    const off = m * run / 2, h = top - rise * run / S + .09, a = across ? off : 0, b = across ? 0 : off;
+    if (across) p.put(x + a, h, z, len, .13, L + 2 * over, col, kind, 'box', 0, 0, -m * tilt); else p.put(x, h, z + b, L + 2 * over, .13, len, col, kind, 'box', 0, m * tilt, 0);
+    if (seams) for (let k = 0, n = Math.round((L + 2 * over) / .62); k <= n; k++) { const u = -(L / 2 + over) + (L + 2 * over) * k / n; if (across) p.put(x + a, h + .085, z + u, len, .045, .035, col, 'detail', 'box', 0, 0, -m * tilt); else p.put(x + u, h + .085, z + b, .035, .045, len, col, 'detail', 'box', 0, m * tilt, 0); }
+    const e = y - rise * over / (S / 2) + .02; if (across) p.put(x + m * (run + .05), e, z, .12, .12, L + 2 * over, 0x4a4f55, 'detail'); else p.put(x, e, z + m * (run + .05), L + 2 * over, .12, .12, 0x4a4f55, 'detail');
+  }
+  p.put(x, top + .16, z, across ? .3 : L + 2 * over, .09, across ? L + 2 * over : .3, col, 'detail');
+}
+/** Flat roof with parapet, plant and a rail. */
+export function flat(p, x, y, z, w, d, col = 0xc4c0b6, seed = 1) {
+  for (const m of [-1, 1]) { p.put(x + m * (w / 2 - .12), y + .4, z, .24, .8, d, col, 'panel'); p.put(x, y + .4, z + m * (d / 2 - .12), w - .48, .8, .24, col, 'panel'); }
+  p.put(x, y + .05, z, w - .4, .1, d - .4, 0x6c6e70, 'panel'); p.put(x + w * .18, y + 1.2, z + d * .12, Math.min(4, w * .3), 2.2, Math.min(3.4, d * .3), 0xa9acae, 'panel');
+  for (let k = 0; k < 2; k++) { p.put(x - w * .24 + k * 1.7, y + .75, z - d * .1, 1.2, 1.1, .8, 0xd4d6d4, 'enamel'); p.put(x - w * .24 + k * 1.7, y + .78, z - d * .1 - .41, .8, .8, .02, 0x3b4046, 'detail', 'box'); }
+}
+const SIDING = [0xe6dfcf, 0xcfd8d8, 0x9fb4b8, 0xd8c3a0, 0xb98f78, 0x8fa38c, 0xdcd3c8, 0x7d8d9c, 0xc9b7a6, 0xe9e4da], ROOF = [0x6b3a34, 0x33475a, 0x3f4a44, 0x4a4f57, 0x7a4534, 0x2f3a46, 0x5b6470];
+/** A Hokkaido house: clapboard, steep steel roof, glazed snow porch, stove pipe and oil tank. */
+export function house(p, x, z, {w = 8.4, d = 7.6, floors = 2, seed = 1, wall = pick(SIDING, seed), roof = pick(ROOF, seed + 7), kind = 'plank', face = 0, porch = true} = {}) {
+  const h = .35 + floors * 2.75, q = face ? 1 : -1, f = z + q * d / 2, trim = 0xefebe0, side = face ? 2 : 0;
+  p.put(x, -.6, z, w + .12, 1.9, d + .12, 0x8d8b85, 'panel'); p.put(x, .35 + (h - .35) / 2, z, w, h - .35, d, wall, kind); p.hit(x, h / 2, z, w, h, d);
+  for (const a of [-1, 1]) for (const b of [-1, 1]) p.put(x + a * (w / 2), .35 + (h - .35) / 2, z + b * (d / 2), .16, h - .35, .16, trim, 'detail');
+  if (floors > 1) for (const b of [-1, 1]) { p.put(x, 3.15, z + b * d / 2, w + .1, .14, .08, trim, 'detail'); p.put(x + b * w / 2, 3.15, z, .08, .14, d + .1, trim, 'detail'); }
+  const across = seed % 2 < 1; gable(p, x, h, z, w, d, (across ? w : d) * (.32 + .1 * (seed % 3)), roof, {across, wall, wallKind: kind});
+  for (let k = 0; k < floors; k++) { const y = 1.75 + k * 2.75; for (const m of [-1, 1]) { if (!(k === 0 && m > 0 && porch)) win(p, x + m * w * .25, y, f, 1.7, 1.25, side); win(p, x + m * w * .24, y, z - q * d / 2, 1.5, 1.1, 2 - side); win(p, x + m * w / 2, y, z + d * .18, 1.3, 1.1, m > 0 ? 3 : 1); } }
+  if (porch) { const u = x + w * .25, v = f + q * .75; p.put(u, .12, v, 2.2, .24, 1.5, 0x9a968c, 'panel'); for (const m of [-1, 1]) p.put(u + m * 1.02, 1.35, v, .1, 2.2, 1.4, trim, 'detail'); p.put(u, 1.32, f + q * 1.42, 1.9, 2.1, .04, 0xffffff, 'pane'); p.put(u, 1.25, f + q * .02, .95, 2, .06, pick([0x6a3a2c, 0x2f4a5a, 0x37503c], seed), 'plank'); p.put(u, 2.52, v, 2.4, .1, 1.8, roof, 'sheet', 'box', 0, q * .12); p.put(u + .8, 2.1, f + q * .12, .16, .22, .16, 0xffdca0, 'glow'); p.light(u, f + q * 2, 5); p.hit(u, 1.2, v, 2.2, 2.4, 1.5); }
+  p.put(x - w * .22, h + 1.9, z + .8, .24, 3.2, .24, 0x8a8d90, 'metal', 'pipe'); p.put(x - w * .22, h + 3.6, z + .8, .4, .16, .4, 0x6a6d70, 'metal', 'pipe');
+  p.put(x - w / 2 - .45, 1.05, z - d * .2, .6, 1, 1.3, 0xd0ccc0, 'enamel'); for (const m of [-1, 1]) p.put(x - w / 2 - .45, .3, z - d * .2 + m * .5, .5, .6, .06, 0x55595e, 'detail'); p.hit(x - w / 2 - .45, .8, z - d * .2, .6, 1.6, 1.3);
+}
+/** A shop with a real front: glass, awning, board, goods inside, and somebody to serve. */
+export function shop(p, x, z, {w = 8, d = 9, h = 7.4, ja, en, trade, wall = 0xcab79a, kind = 'plank', ink = 0xf6efe0, bg = 0x3a2c22, awning = 0xa4392e, roof = 0x3f4750, form = 'gable', seed = 1, serif = false, lines, name} = {}) {
+  const f = z - d / 2; p.put(x, -.5, z, w + .1, 1.5, d + .1, 0x8d8b85, 'panel'); p.hit(x, 2, z + .7, w, 4, d - 1.4); for (const m of [-1, 1]) p.hit(x + m * (w / 2 - .15), 2, f + .7, .3, 4, 1.4);
+  p.put(x, 3.4 + (h - 3.4) / 2, z, w, h - 3.4, d, wall, kind); p.put(x, 1.75, z + .72, w, 3.3, d - 1.44, wall, kind); for (const m of [-1, 1]) p.put(x + m * (w / 2 - .18), 1.75, f + .72, .36, 3.3, 1.44, wall, kind);
+  p.put(x, .13, f + .7, w - .7, .1, 1.5, 0xb9a58a, 'plank'); p.put(x, 3.36, f + .7, w - .7, .08, 1.5, 0xf4e6c8, 'glow'); p.put(x, 1.75, f + 1.43, w - .8, 3.1, .02, 0xffffff, 'window');
+  p.put(x, 1.0, f + .95, w - 1.6, .92, .6, 0x7c5636, 'plank'); p.put(x, 1.49, f + .95, w - 1.5, .06, .72, 0xe8dcc4, 'plank'); p.hit(x, .8, f + .95, w - 1.6, 1.6, .6);
+  for (let k = 0, n = Math.floor((w - 2) / .55); k < n; k++) { const u = x - (n - 1) * .275 + k * .55; if (Math.abs(u - x) > .7) p.put(u, 1.62, f + .85, .4, .2, .3, pick([0xe2b46a, 0xb8573a, 0x5f8a4a, 0xf0e6d0, 0x3f6f8c, 0xd98a9a], k + seed), 'enamel'); }
+  for (let k = 0, n = Math.round(w / .5); k < n; k++) p.put(x - w / 2 + (k + .5) * w / n, 3.02, f - .62, w / n, .05, 1.4, k % 2 ? 0xf2ece0 : awning, 'sheet', 'box', 0, -.38);
+  p.sign(x, 4.05, f - .09, w * .82, .92, PI, letters(ja, en, ink, bg, 0, serif), {bright: 1.05}); p.put(x, 4.05, f - .035, w * .86, 1.04, .07, 0x2b2622, 'detail'); for (const m of [-1, 1]) { p.beam(x + m * w * .3, 4.75, f, x + m * w * .3, 4.9, f - .5, .04, 0x2c2c2c); p.put(x + m * w * .3, 4.82, f - .5, .2, .14, .2, 0xffe0a8, 'glow'); }
+  for (const m of [-1, 1]) win(p, x + m * w * .24, Math.min(h - .9, 5.7), f, w * .22, 1.2, 0, {frame: 0x3a2f28});
+  for (const m of [-1, 1]) for (const q of [-.12, .28]) { win(p, x + m * w / 2, Math.min(h - .9, 5.5), z + q * d, 1.5, 1.2, m > 0 ? 3 : 1, {frame: 0x3a2f28}); win(p, x + m * w / 2, 1.9, z + q * d, 1.5, 1.3, m > 0 ? 3 : 1, {frame: 0x3a2f28}); }
+  if (form === 'gable') gable(p, x, h, z, w, d, w * .3, roof, {across: true, wall, wallKind: kind}); else flat(p, x, h, z, w, d, wall, seed);
+  p.light(x, f - 1.5, 8, '#ffd49a', 1.1); p.post(x, .19, f + 1.32 - .02, 0, {id: 'away.' + ja, trade, shop: ja, name, counter: .9, ...(lines ? {line: lines} : {})});
+}
+/** Offices, flats and hotels: bands of windows, entrance, sign on the parapet. */
+export function block(p, x, z, {w = 18, d = 14, floors = 6, wall = 0xcfc8ba, kind = 'panel', seed = 1, ja, en, bg = 0x243240, ink = 0xf4efe4, balcony = false, base = 0x7a736a} = {}) {
+  const h = 4 + (floors - 1) * 3.3; p.put(x, h / 2 - .5, z, w, h + 1, d, wall, kind); p.hit(x, h / 2, z, w, h, d); p.put(x, 1.6, z, w + .12, 4.6, d + .12, base, 'stone');
+  for (let k = 0; k < floors; k++) for (const [span, side, at] of [[w, 0, -d / 2], [w, 2, d / 2], [d, 1, -w / 2], [d, 3, w / 2]]) {
+    const y = k ? 4 + (k - 1) * 3.3 + 1.75 : 2.1, n = Math.max(2, Math.floor(span / 3.1)), e = k ? 0 : .06;
+    for (let i = 0; i < n; i++) { const u = (i + .5 - n / 2) * span / n; if (!k && side === 0 && Math.abs(u) < 2) continue; if (side % 2) win(p, x + at + Math.sign(at) * e, y, z + u, 1.9, k ? 1.6 : 2.3, side, {bars: 1, sill: false}); else win(p, x + u, y, z + at + Math.sign(at) * e, 1.9, k ? 1.6 : 2.3, side, {bars: 1, sill: false}); }
+    if (balcony && k && side % 2 === 0) { const v = z + at + Math.sign(at) * .62; p.put(x, y - 1.55, v, w - 1, .14, 1.2, 0xd8d4ca, 'panel'); p.put(x, y - 1, v + Math.sign(at) * .56, w - 1, .95, .05, 0xffffff, 'pane'); p.put(x, y - .5, v + Math.sign(at) * .56, w - 1, .06, .08, 0x5a6068, 'metal'); }
+    if (k) for (const m of [-1, 1]) p.put(x, y - 1.32, z + m * (d / 2 + .03), w + .1, .1, .1, 0xe9e4d8, 'detail');
+  }
+  const f = z - d / 2; p.put(x, 1.45, f - .1, 3, 2.7, .06, 0xffffff, 'window'); p.put(x, 3.15, f - 1.1, 4.6, .16, 2.2, 0x3b444d, 'metal'); for (const m of [-1, 1]) p.put(x + m * 2.1, 1.55, f - 2, .12, 3.1, .12, 0x3b444d, 'metal'); p.put(x, 3.04, f - 1.1, 3.8, .04, 1.6, 0xfff0d0, 'glow'); p.light(x, f - 2, 9);
+  flat(p, x, h, z, w, d, wall, seed); if (ja) { p.sign(x, h + 1.05, f - .2, Math.min(w * .8, 13), 1.6, PI, letters(ja, en, ink, bg), {bright: 1.3, near: 420}); p.put(x, h + 1.05, f - .08, Math.min(w * .8, 13) + .3, 1.9, .16, 0x20262c, 'detail'); }
+}
+/** Modern street light, neon-tipped as in the city. */
+export function mast(p, x, z, h = 6.4, arm = 1.5, turn = 0, glow = 0xffe2b0) {
+  const [s, c] = [Math.sin(turn), Math.cos(turn)]; p.put(x, h / 2, z, .13, h, .13, 0x39424c, 'metal', 'pipe'); p.put(x, .25, z, .3, .5, .3, 0x39424c, 'metal', 'pipe'); p.beam(x, h - .1, z, x - s * arm, h + .12, z - c * arm, .09, 0x39424c, 'metal'); p.put(x - s * arm, h + .08, z - c * arm, .3, .08, .72, 0x39424c, 'metal', 'box', turn); p.put(x - s * arm * .98, h + .03, z - c * arm * .98, .22, .03, .6, glow, 'glow', 'box', turn); p.hit(x, 1.2, z, .22, 2.4, .22); p.light(x - s * arm, z - c * arm, 13);
+}
+export function fence(p, x0, z0, x1, z1, {h = 1.05, col = 0xe8e4da, step = 1.8, y0 = 0, y1 = y0, kind = 'plank', rails = 2, block = true} = {}) {
+  const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / step)); for (let k = 0; k <= n; k++) { const t = k / n; p.put(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + h / 2, z0 + (z1 - z0) * t, .11, h, .11, col, kind); }
+  for (let r = 0; r < rails; r++) p.beam(x0, y0 + h * (.92 - r * .42), z0, x1, y1 + h * (.92 - r * .42), z1, .07, col, kind, 'box', .1);
+  if (block) for (let k = 0, m = Math.max(1, Math.round(l / 2)); k < m; k++) { const t = (k + .5) / m; p.hit(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + .6, z0 + (z1 - z0) * t, Math.abs(x1 - x0) / m + .12, 1.3, Math.abs(z1 - z0) / m + .12); }
+}
+/** Board about a place: what it is, and why one comes here. */
+export function board(p, x, z, title, en, text, yaw = PI, bg = 0x2b4a4a) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), key = 'board.' + title; for (const m of [-1, 1]) p.put(x + m * 1.05 * c, .9, z - m * 1.05 * s, .1, 1.8, .1, 0x5b4632, 'plank'); p.put(x, 1.5, z, 2.3, 1.36, .07, 0x3a2f26, 'plank', 'box', yaw); p.put(x, 2.26, z, 2.6, .08, .4, 0x3a2f26, 'plank', 'box', yaw);
+  const draw = (g, w, h) => { g.fillStyle = '#' + bg.toString(16).padStart(6, '0'); g.fillRect(0, 0, w, h); g.fillStyle = '#f5efdf'; g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `700 ${h * .17}px sans-serif`; g.fillText(title, w * .06, h * .1, w * .88); g.font = `500 ${h * .075}px sans-serif`; g.fillText(en, w * .06, h * .31, w * .88); g.fillRect(w * .06, h * .42, w * .88, 2); g.font = `500 ${h * .084}px sans-serif`; let y = h * .49, line = ''; for (const ch of text) { if (g.measureText(line + ch).width > w * .87) { g.fillText(line, w * .06, y); y += h * .125; line = ''; } line += ch; } g.fillText(line, w * .06, y); }; draw.key = key;
+  p.sign(x + s * .045, 1.5, z + c * .045, 2.14, 1.22, yaw, draw, {near: 60}); p.hit(x, 1, z, Math.abs(c) * 2.2 + .2, 2, Math.abs(s) * 2.2 + .2);
+}
+export function lighthouse(p, x, z, h = 24, {col = 0xf2f2ee, band = 0xc8372e, bands = 3, r = 4.2} = {}) {
+  p.put(x, .5, z, r * 2.2, 1.4, r * 2.2, 0xb8b4aa, 'stone', 'eight'); p.put(x, h * .42 + .6, z, r * 1.5, h * .84, r * 1.5, col, 'plaster', 'taper'); p.hit(x, 4, z, r * 1.5, 8, r * 1.5);
+  for (let k = 0; k < bands; k++) { const t = (k * 2 + 1.5) / (bands * 2 + 1), rr = r * 1.5 * (1 - .28 * t); p.put(x, .6 + h * .84 * t, z, rr + .06, h * .84 / (bands * 2 + 1), rr + .06, band, 'plaster', 'taper'); }
+  p.put(x, h * .85 + .7, z, r * 1.35, .3, r * 1.35, 0x4a4f55, 'metal', 'round'); for (let k = 0; k < 14; k++) { const a = k / 14 * 2 * PI; p.put(x + Math.cos(a) * r * .64, h * .85 + 1.35, z + Math.sin(a) * r * .64, .05, 1.1, .05, 0x4a4f55, 'metal'); } p.put(x, h * .85 + 1.9, z, r * 1.3, .5, r * 1.3, 0x4a4f55, 'metal', 'ring');
+  p.put(x, h * .85 + 2.2, z, r * .72, 2.6, r * .72, 0xffffff, 'pane', 'eight'); p.put(x, h * .85 + 2.1, z, .9, 1.6, .9, 0xfff0c0, 'glow', 'eight'); p.put(x, h * .85 + 3.5, z, r * .86, 1.3, r * .86, band, 'sheet', 'cone'); p.put(x, h * .85 + 4.4, z, .1, 1.4, .1, 0x33383e, 'metal', 'pipe'); win(p, x, 1.9, z - r * .77, .9, 2, 0, {bars: 0});
+}
+/** The turning light of a lighthouse. */
+export function beamOf(site, x, y, z, speed = .7) {
+  const {T} = site, g = new T.Group(), geo = new T.CylinderGeometry(.35, 7, 170, 20, 1, true).translate(0, -85, 0).rotateX(PI / 2 - .015), m = new T.ShaderMaterial({transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: {}, vertexShader: 'varying float d; varying vec3 n,v; void main(){ d=length(position); vec4 p=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; v=-p.xyz; gl_Position=projectionMatrix*p; }', fragmentShader: 'varying float d; varying vec3 n,v; void main(){ float e=pow(abs(dot(normalize(n),normalize(v))),1.6); gl_FragColor=vec4(vec3(1.,.93,.75)*.34*e*exp(-d*.022),1.); }'});
+  for (const a of [0, PI]) { const b = new T.Mesh(geo, m); b.rotation.y = a; b.userData.noShadow = true; g.add(b); } g.position.set(x, y, z); site.move(g, (t, dt, night) => { g.visible = night; g.rotation.y = t * speed; });
+}
+export function boat(p, x, z, {l = 11, col = 0xf0ede4, stripe = 0x2f5f8a, turn = 0, y = 0, squid = false} = {}) {
+  const c = Math.cos(turn), s = Math.sin(turn), at = (a, b) => [x + a * c + b * s, z - a * s + b * c], put = (a, h, b, w, hh, d, cc, k = 'enamel', g, rx = 0, rz = 0, an = 0) => { const [u, v] = at(a, b); p.put(u, y + h, v, w, hh, d, cc, k, g, turn + an, rx, rz); };
+  put(0, .35, 0, l * .72, 1.3, 2.9, col); put(0, .72, 0, l * .73, .24, 2.96, stripe); for (const m of [-1, 1]) { put(l * .45, .5, m * .62, l * .27, 1.24, 1.55, col, 'enamel', 'box', 0, .1, m * .40); put(l * .45, .8, m * .64, l * .27, .22, 1.6, stripe, 'enamel', 'box', 0, .1, m * .40); }
+  put(0, 1.04, 0, l * .7, .08, 2.6, 0xa58a66, 'plank'); put(-l * .16, 1.95, 0, l * .24, 1.9, 1.9, 0xf7f5ee); put(-l * .16 + l * .122, 2.3, 0, .03, .7, 1.6, 0xffffff, 'window'); for (const m of [-1, 1]) put(-l * .16, 2.3, m * .96, l * .18, .6, .03, 0xffffff, 'window'); put(-l * .16, 2.96, 0, l * .27, .12, 2.2, stripe); put(-l * .18, 4.1, 0, .1, 2.3, .1, 0xd8d8d4, 'metal', 'pipe');
+  for (const m of [-1, 1]) for (let k = 0; k < 5; k++) put(-l * .32 + k * l * .17, 1.4, m * 1.4, .05, .7, .05, 0xc9ccd0, 'metal'); if (squid) for (const m of [-1, 1]) { put(l * .06, 3.1, m * 1.1, l * .7, .05, .05, 0x8c9096, 'metal'); for (let k = 0; k < 9; k++) put(-l * .26 + k * l * .08, 2.95, m * 1.1, .22, .3, .22, 0xeafff8, 'glow', 'ball'); }
+}
+/** The railway station of a town: platform, waiting express, hall with a clock and a name board. Tracks lie behind it (+z). */
+export function station(p, {ja, en, w = 34, d = 13, h = 7, wall = 0xc9b48e, kind = 'plank', roof = 0x3c4650, trim = 0xefe8d8, clock = true, form = 'hall', next = ''} = {}) {
+  const f = -d / 2; p.put(0, -.5, 0, w + .4, 1.3, d + .4, 0x8f8b82, 'stone'); p.floor(0, .17, f - 2.2, w + 6, 4.6, 0xa39c8f, 'stone', .3);
+  for (const m of [-1, 1]) { const s = (w - 6) / 2; p.put(m * (3 + s / 2), h / 2, 0, s, h, d, wall, kind); p.hit(m * (3 + s / 2), h / 2, 0, s, h, d); for (let k = 0, n = Math.floor(s / 3.4); k < n; k++) { const u = m * (3 + (k + .5) * s / n); win(p, u, 2.5, f, 1.8, 3, 0, {frame: trim, bars: 1}); win(p, u, 2.5, d / 2, 1.8, 3, 2, {frame: trim}); win(p, u, h - 1.1, f, 1.8, .9, 0, {frame: trim, sill: false}); } }
+  p.put(0, h - 1.2, 0, 6, 2.4, d, wall, kind); p.put(0, h - 2.45, 0, 6, .1, d, 0xfff2d6, 'glow'); p.floor(0, .18, 0, 6, d, 0xb9ab94, 'in-granite'); for (const m of [-1, 1]) { p.put(m * 2.94, 2.3, 0, .1, 4.6, d, 0x7b5a3c, 'plank'); for (const q of [-1, 0, 1]) { const k = (q + 1) + (m > 0 ? 3 : 0), [a, b, u, v] = [['雪まつり', 'SNOW FESTIVAL', 0x1d4f86, 0xe9f3fa], ['春の' + ja, 'SPRING IN ' + en, 0xc8567a, 0xfbe9ee], ['特急でめぐる十二の街', 'TWELVE TOWNS', 0x1f3a4a, 0xf0c878], ['灯りの夜', 'NIGHT OF LIGHTS', 0x2a2148, 0xffc46a], ['北のごちそう', 'NORTHERN TABLE', 0x8a3a24, 0xf6e6c8], ['秋、' + ja, 'AUTUMN', 0x8a5a1c, 0xf7ecd2]][k]; p.put(m * 2.88, 1.75, q * d * .29, .05, 2.3, 1.72, 0x2b2622, 'detail'); p.sign(m * 2.84, 1.75, q * d * .29, 1.6, 2.18, -m * H, poster(a, b, u, v, k % 3), {near: 40}); } }
+  if (form === 'hall') { gable(p, 0, h, 0, w, d, d * .28, roof, {wall, wallKind: kind, over: .9}); gable(p, 0, h - .2, f - .6, 9, 5, 3.4, roof, {across: true, wall, wallKind: kind, over: .5}); p.put(0, h + .2, f - .6, 9, 1.2, 5, wall, kind); if (clock) { p.put(0, h + 1.6, f - 3.16, 1.9, .1, 1.9, 0xf6f2e6, 'glow', 'round', 0, H); p.put(0, h + 1.6, f - 3.14, 2.15, .1, 2.15, 0x3a3f46, 'metal', 'round', 0, H); p.put(0, h + 1.95, f - 3.23, .09, .7, .03, 0x22262b, 'detail'); p.put(.26, h + 1.6, f - 3.23, .52, .08, .03, 0x22262b, 'detail'); } for (const m of [-1, 1]) p.put(m * 4.1, h / 2 - .1, f - 2.7, .5, h - .2, .5, trim, 'plank'); }
+  else { p.put(0, h + .35, 0, w + 1.6, .7, d + 2.4, roof, 'metal'); p.put(0, h + .72, 0, w + 1.8, .1, d + 2.6, 0xdfe5e8, 'metal'); p.put(0, h - .02, f - .9, w + 1, .05, .4, 0x8fe8ff, 'neon'); p.put(0, h - 2.3, f - .02, 6.4, 4.4, .05, 0xffffff, 'pane'); }
+  p.sign(0, h - .85, f - (form === 'hall' ? 3.2 : .4), 6.6, 1.3, PI, letters(ja + '駅', en + ' STATION', 0xf7f2e4, 0x22384a, 0, true), {bright: 1.25, near: 320}); p.put(0, h - .85, f - (form === 'hall' ? 3.12 : .32), 7, 1.55, .1, 0x2b3a46, 'detail');
+  // Platform, awning and the train that brought the visitor here.
+  const z = d / 2 + 4; p.floor(0, 1.05, z, w + 90, 7, 0xb4afa4, 'stone', 1.6); for (let k = 0; k < 5; k++) p.floor(0, .18 + .175 * (k + 1), d / 2 + .2 + k * .3, 6, .34, 0xa8a294, 'stone', .3); p.put(0, 1.065, z + 2.7, w + 88, .02, .32, 0xe2b93c, 'detail'); for (let k = -4; k <= 4; k++) { const u = k * 9; p.put(u, 3.1, z - 1.6, .24, 4.1, .24, 0x46525c, 'metal'); p.hit(u, 2.4, z - 1.6, .3, 3, .3); p.beam(u, 4.4, z - 1.6, u, 5.1, z + 2.4, .14, 0x46525c, 'metal'); p.put(u + 4.5, 4.92, z + .3, .16, .05, 2.4, 0xfff2d6, 'glow'); } p.put(0, 5.2, z + .3, 82, .16, 6, roof, 'sheet', 'box', 0, -.06); p.light(0, z, 26, '#ffdcae', .8);
+  for (const m of [-1, 1]) { p.put(m * 11, 2.35, z - 1.2, 3.4, 1.1, .12, 0xf4f4f0, 'enamel'); p.sign(m * 11, 2.35, z - 1.13, 3.3, 1.02, 0, letters(ja, `${en}　←  ${next}`, 0x1b2a36, 0xf6f6f2, 0), {bright: 1.1}); p.sign(m * 11, 2.35, z - 1.27, 3.3, 1.02, PI, letters(ja, en, 0x1b2a36, 0xf6f6f2, 0), {bright: 1.1}); for (const q of [-1, 1]) p.put(m * 11 + q * 1.5, 1.6, z - 1.2, .1, 1.1, .1, 0x46525c, 'metal'); p.bench(m * 17, 1.05, z - 1.4, 0); }
+  for (const r of [0, 1]) for (const g of [-.53, .53]) p.put(0, .2, z + 5.4 + r * 4.6 + g, 420, .16, .08, 0x9aa0a4, 'steel'); p.put(0, -.15, z + 7.6, 430, .5, 10, 0x77726a, 'panel'); for (let k = -120; k < 120; k++) for (const r of [0, 1]) p.put(k * 1.75, .12, z + 5.4 + r * 4.6, .24, .1, 2.1, 0x5d5348, 'plank');
+  p.hit(0, 1, z + 3.75, w + 90, 5, .3); fence(p, -210, z + 13.4, 210, z + 13.4, {h: 1.3, col: 0x6a7076, kind: 'metal', step: 3, block: false}); p.hit(0, 1, z + 13.4, 430, 3, .4); for (const m of [-1, 1]) { fence(p, m * (w / 2 + .2), d / 2 + .3, m * 62, d / 2 + .3, {h: 1.3, col: 0x6a7076, kind: 'metal'}); }
+  p.post(-1.9, .19, 1.5, 0, {id: 'gate.' + en, role: 'staff', name: '駅員', lines: [`${ja}へようこそ。`, `札幌へ戻るときは、この改札からどうぞ。特急は、お客さまを待ってから出ますよ。`]});
+  p.platform = [0, z + 5.4];
+}
+/** Trees along a road. */
+export const avenue = (x0, z0, x1, z1, step, species, s = 1) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / step); return Array.from({length: n + 1}, (_, k) => ({x: x0 + (x1 - x0) * k / n, z: z0 + (z1 - z0) * k / n, s, deciduous: species !== 'spruce', ...(species ? {species} : {})})); };

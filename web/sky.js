@@ -128,9 +128,9 @@ export function createSky(T, scene) {
       uniforms.uNight.value = Number(night); uniforms.uSeason.value = seasonIndex;
       uniforms.uFog.value.setHex(fog); uniforms.uSun.value.fromArray(tm.sunDir).normalize(); uniforms.uSunCol.value.setHex(tm.sunColor);
     },
-    update(camera, state, time, underground) {
+    update(camera, state, time, underground, afar = false) {
       uniforms.uTime.value = time; dome.position.copy(camera.position); dome.visible = !underground; dome.scale.setScalar(10);
-      range.visible = !underground; range.position.set(state.x * .25, state.y * .08, state.z * .25);
+      range.visible = !underground && !afar; range.position.set(state.x * .25, state.y * .08, state.z * .25);
     }
   };
 }

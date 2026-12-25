@@ -85,7 +85,7 @@ for (const [ti,tr] of fleet.trains.entries()) {
   }
   move(0,-side*.1,36);
   assert.equal(p.ridingTrain?.track,ti+1);
-  assert.equal(p.ridingTrain.dest,cfg.trains[ti].dest);
+  assert.equal(p.ridingTrain.dest,tr.cfg.dest);
   close(p.y,TRAIN_FLOOR_Y);
   close(p.z,z);
   move(0,side*.1,36);
@@ -117,3 +117,13 @@ fleet.update(1/60,1800/cfg.trains[0].speed,p);
 close(fleet.trains[0].x,0);
 assert(!p.ridingTrain);
 console.log('All four platform edges, 22 aligned doors, boarding, exit, closed doors and pass-through service passed.');
+// The expresses take turns, and one that has been called comes next and waits.
+{
+  const fleet = new NeoTrainFleet(T,new Object3D(),structuredClone(DEFAULT_STATION_CONFIG)), seen = [new Set(),new Set(),new Set(),new Set()];
+  let time = 0; const run = s => { for (let k=0;k<s*10;k++) { time += .1; fleet.update(.1,time,null); fleet.trains.forEach((t,i)=>{ if (t.x===0) seen[i].add(t.line.id); }); } };
+  run(320); seen.forEach((s,i)=>assert.equal(s.size,3,`track ${i+1} shows three expresses`));
+  const tr = fleet.call('hakodate'); assert.equal(tr.ti,3); run(110);
+  assert(tr.line.id==='hakodate' && tr.x===0 && tr.doorOpen===1,'the called train waits with its doors open');
+  fleet.uncall(); run(14); assert(tr.x!==0,'and leaves once nobody is waiting');
+}
+console.log('Twelve expresses share four tracks and wait for whoever holds a ticket.');

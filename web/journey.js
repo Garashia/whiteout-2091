@@ -1,0 +1,116 @@
+// Excursions. A ticket, an express, an hour of landscape in about a minute, and a town at the
+// other end with its own map (web/regions). The same train waits there to bring one home.
+import {LINES, lineOf} from './lines.js';
+import {GOODS} from './cast.js';
+import {createAway, AWAY_X} from './away.js';
+import {seatPlaces} from './express.js';
+
+const region = id => id === 'hakodate' ? import('./regions/hakodate.js').then(m => m.region) : import('./regions/towns.js').then(m => m.TOWNS[id]);
+const PI = Math.PI, yen = n => '¥' + n.toLocaleString('ja-JP'), HOME = {x: 0, z: -743, yaw: 0, y: 16.52};
+export const BENTO = {
+  wakkanai: ['かにめし', 1480, 'ふたを開けると、いちめんのかに。'], asahikawa: ['旭岳しょうゆ飯', 1180, '焦がし醤油の香りがする。'], obihiro: ['炭火の豚丼弁当', 1280, 'ひもを引くと温まる。'], kushiro: ['さばの棒ずし', 1320, '脂がのって、口の中でほどける。'],
+  nemuro: ['花咲がに寿司', 1580, '甘くて、すこし海の味。'], otaru: ['うにいくら弁当', 1680, 'ちいさな宝石箱。'], hakodate: ['いかめし', 880, 'もち米がぎゅっと詰まっている。'], tomakomai: ['ほっきめし', 980, 'ほんのり桜色のほっき貝。'],
+  rusutsu: ['高原野菜のサンド', 760, 'しゃきしゃきの音がする。'], niseko: ['じゃがバター弁当', 860, 'ほくほくを、ひと口ずつ。'], muroran: ['やきとり弁当', 940, '豚なのに、やきとり。洋からしで。'], toya: ['わかさぎ天むす', 820, '湖の小さな魚が、ぴょこん。']
+};
+
+export function createJourney(life, host) {
+  const {T, state} = host, {purse, ui, foley, run, providers, extras, pages} = life;
+  let world = null, coach = null, line = null, travelled = 0, speed = 0, clock = 0, ride = null, asked = '', nearTown = null;
+  purse.data.stamps ??= {};
+
+  function setWorld(place) {
+    coach?.dispose?.(); coach = null; world = place ? createAway(T, {scene: host.scene, snow: host.snow, light: host.env().light}, place) : null; host.setAfar(world); return world;
+  }
+  async function standTrain(l, x, y, z, cars, dir = 1) {
+    await host.expresses.load(); if (!host.expresses.ready) return null;
+    const set = host.expresses.build({cars, nose: l.nose, look: l.look, dir}); set.group.position.set(x, y, z); host.scene.add(set.group);
+    const drop = set.dispose; set.dispose = () => { host.scene.remove(set.group); drop(); }; return set;
+  }
+  const arrive = async (r, place) => { host.teleport(AWAY_X + place.x, place.z, place.yaw ?? 0, place.pitch ?? .02, place.y ?? world.land(place.x, place.z) + .02); state.y = world.floor(state.x, state.z, (place.y ?? world.land(place.x, place.z)) + 1); };
+
+  /** Straight to a town: the end of a ride, or a link. */
+  async function visit(id) {
+    const place = await region(id); ride = null; line = lineOf(id);
+    setWorld(place); await arrive(place, place.arrive); const s = place.station;
+    coach = await standTrain(line, AWAY_X + s.x, s.y, s.z, 3, s.dir ?? -1); coach?.doors(-1, 1);
+    host.cut(); life.crowd.clear();
+  }
+  async function stamp(id) {
+    const l = lineOf(id), first = !purse.data.stamps[id]; if (!first) return;
+    purse.data.stamps[id] = Date.now(); purse.save(); foley.good?.(); const n = Object.keys(purse.data.stamps).length;
+    ui.flash('駅スタンプ', `${l.town}（${n} / ${LINES.length}）`); life.env().note(`特急「${l.name}」で${l.town}へ行った。${l.words}。`, '遠出');
+    if (n === LINES.length) { purse.earn(20000); ui.flash('十二の街、ぜんぶ', '記念の旅費 +¥20,000'); }
+  }
+  async function goHome() {
+    await ui.fade(true); const l = line; setWorld(null); line = null; ride = null;
+    host.teleport(HOME.x, HOME.z, HOME.yaw, .04, HOME.y); host.cut(); await life.wait(.5); await ui.fade(false); if (l) ui.voice(`${l.town}からの特急「${l.name}」は、ネオ札幌に到着しました。`, '駅の放送');
+  }
+
+  // -- Aboard ---------------------------------------------------------------------------
+  async function depart(l) {
+    await ui.fade(true); line = l; purse.data.ticket = null; purse.save(); host.trainFleet.uncall?.();
+    const {rideRegion, FLOOR} = await import('./regions/ride.js'); setWorld(rideRegion(l)); travelled = 0; speed = 12; clock = 0;
+    const X = AWAY_X, seats = seatPlaces.map(([x, z]) => ({x: X + x, z, yaw: -PI / 2})), taken = new Set();
+    world.floor = () => FLOOR; world.want = 0;
+    world.clear = (x, y, z, r = .3) => { const u = Math.abs(x - X), v = Math.abs(z); return u < 11.4 && (u > 1.55 && u < 11 ? v < .36 : v < 1.18); };
+    world.zone = () => ({id: 'express', name: `特急「${l.name}」車内`, isIndoors: true, floorTag: '指定席'});
+    const riders = seats.map((s, k) => ({...s, k})).filter(s => Math.abs(Math.sin(s.k * 77.7 + l.km)) > .72);
+    riders.forEach(s => taken.add(s.k)); const list = riders.map(s => ({id: 'seat.' + s.k, figure: undefined, x: s.x, y: FLOOR, z: s.z + (s.z > 0 ? .24 : -.24), yaw: s.yaw, sit: true, act: ['', 'phone', ''][s.k % 3] || undefined, line: 'wait'}));
+    list.push({id: 'wagon', figure: 'clerk', role: 'staff', trade: 'ekiben', shop: '車内販売', name: '車内販売', x: X + .9, y: FLOOR, z: .78, yaw: PI, counter: .4});
+    world.posts = () => list; world.benches = seats.filter((_, k) => !taken.has(k)).map(s => ({x: s.x, y: FLOOR, z: s.z + (s.z > 0 ? .24 : -.24), yaw: s.yaw, drop: .4, out: 0, back: 0, view: s.yaw + (s.z > 0 ? -1 : 1) * 1.05}));
+    GOODS.ekiben = [['eki.' + l.id, BENTO[l.id][0], BENTO[l.id][1], BENTO[l.id][2], 1], ['eki.tea', '急須のお茶', 180, 'ふたが湯のみになる。', 1], ['eki.ice', 'かたいアイス', 360, 'スプーンが刺さるまで、三駅。', 1], ['eki.pie', '栗のパイ', 240, 'ぽろぽろ落ちるのも旅のうち。', 1]];
+    coach = await standTrain(l, X, FLOOR, 0, 3); coach?.doors(1, 0); host.teleport(X, 0, -PI / 2, -.02, FLOOR); ride = {l, end: 62, said: 0}; host.cut(); life.crowd.clear();
+    region(l.id).catch(e => console.warn('No such town', e)); // Fetched while the snow goes by.
+    await life.wait(.5); await ui.fade(false);
+  }
+  async function reach(id) { await ui.fade(true); await visit(id); await life.wait(.8); await ui.fade(false); await stamp(id); ui.voice(world.region.hello ?? `${lineOf(id).town}です。`, '駅の放送'); }
+
+  async function conductor(l) {
+    const ok = purse.data.ticket === l.id;
+    if (ok) { ui.flash('改札済み', `${l.town}ゆき 特急「${l.name}」`); return depart(l); }
+    const k = await ui.talk({name: '車掌', role: `特急「${l.name}」`, lines: [`ご乗車ありがとうございます。この列車は、${l.town}ゆきです。`, `${l.words}…片道${l.minutes}分の旅ですよ。乗車券は、お持ちですか？`], choices: [`${l.town}まで買う（${yen(l.fare)}）`, 'まちがえました、降ります']});
+    if (k === 0 && purse.can(l.fare)) { purse.spend(l.fare); foley.coin(); return depart(l); }
+    if (k === 0) await ui.talk({name: '車掌', lines: ['おや、すこし足りないようですね。歩くとポイントがたまりますよ。']});
+    await ui.fade(true); host.teleport(HOME.x, HOME.z, HOME.yaw, .04, HOME.y); await ui.fade(false);
+  }
+
+  /** The ticket machine: twelve towns, and the train that is coming for you. */
+  const tickets = () => run(async () => {
+    foley.press(); const have = purse.data.ticket;
+    const id = await ui.counter({title: '指定席券売機', sub: '特急 十二の街', rows: true, tabs: [{name: 'のりば順', items: () => [...LINES].sort((a, b) => a.track - b.track).map(l => ({id: l.id, name: `${l.town}　「${l.name}」`, sub: `${l.track + 1}番のりば・${l.km} km・${l.minutes}分　${purse.data.stamps[l.id] ? '★ ' : ''}${l.words}`, price: l.fare, about: l.words, off: !purse.can(l.fare)}))}], hint: have ? `いまの乗車券：${lineOf(have).town}ゆき` : '行き先を選んでください', act: l => `${lineOf(l.id).town}ゆきを買う`, choose: () => false});
+    if (!id) return; const l = lineOf(id); purse.spend(l.fare); foley.coin(); await life.wait(.5); foley.paper?.(); purse.data.ticket = id; purse.save(); host.trainFleet.call(id);
+    await ui.talk({name: '指定席券売機', lines: [`${l.town}ゆき 特急「${l.name}」。${l.track + 1}番のりばから発車します。`, '列車は、お客さまが乗るまでホームで待っています。いってらっしゃいませ。']}); life.env().note(`${l.town}ゆきの乗車券を買った（${l.track + 1}番のりば）。`, '遠出');
+  });
+  const MACHINES = [...Array.from({length: 12}, (_, k) => [-55 + k * 2, -673.2, 0]), ...Array.from({length: 9}, (_, k) => [-95.6, -656 + k * 2, 0])]; // Both ticket walls of the station hall.
+  life.tickets = {open: tickets, machines: MACHINES, visit, goHome};
+
+  providers.push(
+    s => { if (ride && !life.seated && clock > 6) return {label: '着くまで目を閉じる', near: 3.4, run: () => run(async () => { ride.end = 0; })}; return null; },
+    s => { const r = world?.region; if (!r?.station || ride) return null; const g = r.station.gate, d = Math.hypot(s.x - AWAY_X - g[0], s.z - g[1]); return d < 3.2 ? {label: '特急で札幌へ帰る', near: d * .5 + .2, run: () => run(goHome)} : null; },
+    s => { const r = world?.region; if (!r?.acts || ride) return null; let best = null; for (const a of r.acts) { const d = Math.hypot(s.x - AWAY_X - a.x, s.z - a.z); if (d < (a.r ?? 2.4) && Math.abs(s.y - (a.y ?? s.y)) < 2.5 && (!a.when || a.when(host.env())) && (!best || d < best.near)) best = {label: a.label, near: d * .8 + .1, run: () => run(() => a.run({life, host, world, ui, purse, foley, x: AWAY_X}))}; } return best; },
+    s => { if (world || s.y > 14 || Math.abs(s.x) > 160 || s.z > -640) return null; let best = null; for (const m of MACHINES) { const d = Math.hypot(s.x - m[0], s.z - m[1]); if (Math.abs(s.y - m[2]) < 1.5 && d < 1.9 && (!best || d < best.near)) best = {label: '乗車券を買う', near: d + .1, run: tickets}; } return best; }
+  );
+  extras.push({
+    update(dt) {
+      const l = state.ridingTrain?.line;
+      if (l && !world) {
+        const tr = host.trainFleet.trains.find(t => t.line?.id === l); const away = tr && Math.abs(tr.x) > 90;
+        if (away && asked !== l && !life.busy) { asked = l; run(() => conductor(lineOf(l))); }
+      } else if (!l) asked = '';
+      if (purse.data.ticket && !world && !host.trainFleet.trains.some(t => t.called)) host.trainFleet.call(purse.data.ticket);
+      if (!ride) return;
+      clock += dt; const {l: q} = ride, left = ride.end - clock; speed += ((left < 7 ? 14 : 52) - speed) * Math.min(1, dt * .35); travelled += speed * dt; host.slide(-(travelled % 480) + 240);
+      if (coach) { const s = Math.sin(clock * 3.1) * .004 + Math.sin(clock * 7.3) * .002; coach.group.position.y = coach.group.userData.y ??= coach.group.position.y; coach.group.rotation.x = s * .3; }
+      const say = [[2, `本日も、特急「${q.name}」をご利用いただき、ありがとうございます。終点、${q.town}まで参ります。`, '車内放送'], [17, `車内販売が参りました。${BENTO[q.id][0]}に、温かいお茶はいかがですか。`, '車内販売'], [33, `窓の外をごらんください。${q.words}。${q.town}は、もうすぐです。`, '車内放送'], [ride.end - 9, `まもなく、終点、${q.town}、${q.town}です。お忘れ物のないようご注意ください。`, '車内放送']];
+      if (ride.said < say.length && clock > say[ride.said][0]) { const [, t, who] = say[ride.said++]; ui.voice(t, who); }
+      if (left <= 0 && !life.busy) { ride = null; if (life.seated) life.rise(); run(() => reach(q.id)); }
+    },
+    draw() { if (!coach) return; const p = coach.group.position, e = host.env(), c = host.camera.position; coach.show(c.x - p.x, Math.hypot(c.y - p.y - 1.4, c.z - p.z), e.light, e.night); }
+  });
+  pages.push({name: '遠出', draw(s) {
+    const {el} = ui, have = purse.data.stamps; s.append(el('h3', {textContent: `駅スタンプ　${Object.keys(have).length} / ${LINES.length}`}), el('p', {textContent: purse.data.ticket ? `手元の乗車券：${lineOf(purse.data.ticket).town}ゆき（${lineOf(purse.data.ticket).track + 1}番のりば）` : '札幌駅の指定席券売機で乗車券を買って、特急に乗ろう。'}));
+    for (const l of LINES) s.append(el('p', {textContent: `${have[l.id] ? '◉' : '○'} ${l.town}　特急「${l.name}」　${have[l.id] ? l.words : `${l.track + 1}番のりば・${yen(l.fare)}`}`}));
+  }});
+  const town = new URLSearchParams(location.search).get('town'); if (LINES.some(l => l.id === town)) visit(town).then(() => stamp(town));
+  return {visit, goHome, depart: id => depart(lineOf(id)), get world() { return world; }, get ride() { return ride; }};
+}

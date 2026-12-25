@@ -1,5 +1,6 @@
 // Close-up layer only. station.js owns the deck, stair openings, colliders,
 // overhead departure boards, sliding glass, bridge plates and train movement.
+import {sharing} from './lines.js';
 import {PLATFORM_Y as Y, TRACK_Z, CAR_GAP, CAR_LENGTH} from './station.js';
 
 const center = -762, sides = [-1, 1];
@@ -33,12 +34,13 @@ function label(key, paint) {
 }
 
 function route(t, track) {
-  return label(JSON.stringify([track,t.dest,t.name,t.glowColor,t.dwell === 0]), (rect,text) => {
+  const all = sharing(track-1, t.name), towns = all ? all.map(l => l.town).join('・') : t.dest, sub = all ? all.map(l => l.name).join('  /  ') : t.name;
+  return label(JSON.stringify([track,towns,t.name,t.glowColor,t.dwell === 0]), (rect,text) => {
     rect(0,0,104,128,t.glowColor);
     text(track,52,61,93,86,'#112637','center');
-    text(t.dwell ? t.dest + ' 方面' : '通過列車',122,40,45,374);
+    text(t.dwell ? towns + ' 方面' : '通過列車',122,40,45,374);
     rect(123,74,369,3,t.glowColor);
-    text(t.dwell ? t.name : 'NO BOARDING',123,101,25,366,'#ccdae6');
+    text(t.dwell ? sub : 'NO BOARDING',123,101,25,366,'#ccdae6');
   });
 }
 

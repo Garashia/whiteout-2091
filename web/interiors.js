@@ -321,7 +321,12 @@ export function findNearbyLift(x, y, z) {
   return at && {...at, lift: at.car.lift, inside: false};
 }
 
+// A town beyond the city brings its own ground, walls and named areas (away.js).
+let elsewhere = null;
+export const setAway = world => { elsewhere = world; };
+
 export function queryLocationZone(x, y, z) {
+  if (elsewhere) return elsewhere.zone(x, y, z);
   if(y < -1.8 && Math.abs(x)<=47.5 && z>=-290 && z<=-150)
     return {id:'arcade',name:'北一条地下街',floorTag:'B1F',isUnderground:true,isIndoors:true,minX:-47.5,maxX:47.5,minZ:-290,maxZ:-150};
   if (y < -1.8 && x >= CHIKAHO_MIN_X && x <= CHIKAHO_MAX_X && z >= CHIKAHO_MIN_Z && z <= CHIKAHO_MAX_Z) {
@@ -338,6 +343,7 @@ export function queryLocationZone(x, y, z) {
 }
 
 export function supportY(x, z, currentY) {
+  if (elsewhere) return elsewhere.floor(x, z, currentY);
   const ow = getOpenWorld();
   const maxStep = currentY + 0.95;
   let best = -999;
@@ -384,6 +390,7 @@ export function supportY(x, z, currentY) {
 }
 
 export function isClear3D(x, y, z, radius = 0.65) {
+  if (elsewhere) return elsewhere.clear(x, y, z, Math.min(radius, .4));
   const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
   // A lift car and its doorway are narrower than any corridor.
@@ -468,7 +475,7 @@ export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false
   }
 
   // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
-  if (state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
+  if (!elsewhere && state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
     let inHole = false;
     for (const h of ALL_PASSAGES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {

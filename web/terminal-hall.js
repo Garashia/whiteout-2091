@@ -1,4 +1,5 @@
 import {gatePositions} from './terminal-concourse.js';
+import {sharing} from './lines.js';
 // 1F, looking north (-Z) from the south entrance. The original gate bodies,
 // west wall cabinets and their colliders belong to generateNeoStation.
 const ink = 0x2b2f32, rubber = 0x1b1d1f, steel = 0xb2b7b9, white = 0xe9e8e4;
@@ -41,7 +42,7 @@ function board(jp, en, mark, bg = navy, stripe = '#30e4c1') {
 }
 
 function routeBoard(cfg) {
-  const lines = cfg.trains.map(train => [train.dest, train.glowColor]);
+  const lines = cfg.trains.map((train, k) => [sharing(k, train.name)?.map(l => l.town).join('・') ?? train.dest, train.glowColor]);
   return art('routes:' + JSON.stringify(lines), 576, '#edf3ef', (r, t) => {
     r(0, 0, 576, 29, navy);
     t('行先案内    /    DESTINATIONS', 288, 16, 19);

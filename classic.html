@@ -5660,14 +5660,45 @@ function buildConcourse(b){
 
 return {passage, gatePositions, buildConcourse};
 })();
-// station.js
+// lines.js
 const module25 = (() => {
+// The twelve expresses out of Neo Sapporo: where they go, what they are called and how they
+// are painted and furnished. Three share each track and take turns.
+const L = (id, town, en, track, name, reading, km, minutes, fare, nose, look, words) => Object.freeze({id, town, en, track, name, reading, km, minutes, fare, nose, look, words, dest: town, bodyColor: '#' + look.base.toString(16).padStart(6, '0'), glowColor: '#' + look.glow.toString(16).padStart(6, '0')});
+/** What stays the same for a track: carriages, speed in m/s and seconds at the platform. */
+const TRACKS = Object.freeze([{cars: 6, speed: 95, dwell: 11}, {cars: 5, speed: 86, dwell: 10}, {cars: 7, speed: 110, dwell: 12}, {cars: 4, speed: 74, dwell: 9}].map(Object.freeze));
+const LINES = Object.freeze([
+  L('kushiro', '釧路', 'KUSHIRO', 0, '霧の幣舞', 'きりのぬさまい', 349, 96, 4900, 'stream', {base: 0xe9ecec, band: 0x3f6470, accent: 0xe58a4a, glow: 0xffa45a, style: 5, seat: [0x35525e, 0xe3a878], weave: 1, wood: 0x9a7a5c, dado: 0x6e5a48, runner: 0x2f4650}, '夕日と霧、湿原の丹頂'),
+  L('nemuro', '根室', 'NEMURO', 0, '朝いちばん', 'あさいちばん', 484, 128, 6200, 'wedge', {base: 0xf5f0e4, band: 0x24406a, accent: 0xe8402f, glow: 0xff6a4a, style: 3, seat: [0x27406a, 0xf0c070], weave: 4, wood: 0xb08a5e, dado: 0x7d5a3c, runner: 0x2a3a5c}, '日本でいちばん早い朝日'),
+  L('tomakomai', '苫小牧', 'TOMAKOMAI', 0, '樽前シーガル', 'たるまえ シーガル', 71, 24, 1500, 'cyber', {base: 0xf2f4f5, band: 0x1f5f8a, accent: 0xe9b43c, glow: 0x5ad0ff, style: 7, seat: [0x2a5a7c, 0xe9e2cc], weave: 2, wood: 0xc0a47e, dado: 0x8d7a62, runner: 0x24506e}, '港のクレーンと、湖の白鳥'),
+  L('otaru', '小樽', 'OTARU', 1, '硝子の運河', 'がらすのうんが', 34, 18, 900, 'stream', {base: 0x24364a, band: 0x8a4a34, accent: 0xe6c98a, glow: 0xffd28a, style: 1, seat: [0x5c2f2a, 0xe0c08a], weave: 0, wood: 0x7a4a30, dado: 0x5a3422, runner: 0x4a2622}, '石造りの倉庫とガス灯'),
+  L('niseko', 'ニセコ', 'NISEKO', 1, 'パウダーノヴァ', 'パウダー ノヴァ', 93, 42, 2200, 'wedge', {base: 0xf6f8fa, band: 0x6ab4d8, accent: 0xff5f8a, glow: 0x7ae8ff, style: 3, seat: [0x3f7fa4, 0xf4f6f8], weave: 0, wood: 0xcbb28e, dado: 0xa88a66, runner: 0x35607c}, '羊蹄山と、世界一軽い雪'),
+  L('rusutsu', '留寿都', 'RUSUTSU', 1, 'メリーゴーラウンド', 'メリーゴーラウンド', 78, 38, 2000, 'cyber', {base: 0xf7efe2, band: 0xc83f5a, accent: 0xf0b83a, glow: 0xff7ab0, style: 6, seat: [0xa63a50, 0xf5dfa8], weave: 2, wood: 0xc89a62, dado: 0x9a5a48, runner: 0x7a2f40}, '観覧車とジェットコースター'),
+  L('wakkanai', '稚内', 'WAKKANAI', 2, '最北の灯', 'さいほくのともしび', 396, 108, 5400, 'wedge', {base: 0x1b2c48, band: 0xe8ecef, accent: 0x5ac8e8, glow: 0x62f0ff, style: 0, seat: [0x23405f, 0xb8d4e0], weave: 4, wood: 0x8a6f55, dado: 0x5a4a3e, runner: 0x1f3550}, '宗谷岬と、利尻富士の影'),
+  L('asahikawa', '旭川', 'ASAHIKAWA', 2, 'ペンギンステップ', 'ペンギン ステップ', 137, 46, 2600, 'stream', {base: 0xf4f5f3, band: 0x23262c, accent: 0xf0a02c, glow: 0xffc04a, style: 2, seat: [0x2c3038, 0xf0c46a], weave: 5, wood: 0xb58a58, dado: 0x7c5a3a, runner: 0x33363e}, '木の大駅舎と、ペンギンの散歩'),
+  L('obihiro', '帯広', 'OBIHIRO', 2, '十勝スケッチ', 'とかち スケッチ', 220, 68, 3600, 'cyber', {base: 0xefe9d6, band: 0x4f7a45, accent: 0xe4b53c, glow: 0xb8f07a, style: 2, seat: [0x4d6f40, 0xeadfae], weave: 3, wood: 0xc49c66, dado: 0x8c6a42, runner: 0x3f5a36}, '防風林と、花の庭'),
+  L('hakodate', '函館', 'HAKODATE', 3, '坂の灯り', 'さかのあかり', 318, 92, 4800, 'stream', {base: 0x3a2230, band: 0xefe3cc, accent: 0xe8b04a, glow: 0xffc46a, style: 1, seat: [0x5a2438, 0xe9c98a], weave: 6, wood: 0x6f4630, dado: 0x4e2f22, runner: 0x451d2c}, '八幡坂と、宝石箱の夜景'),
+  L('muroran', '室蘭', 'MURORAN', 3, '工場夜想曲', 'こうじょう やそうきょく', 136, 52, 2500, 'cyber', {base: 0x2b3038, band: 0x59626e, accent: 0xff8a3a, glow: 0xffa13a, style: 4, seat: [0x3a424e, 0xe8904a], weave: 4, wood: 0x6a5a4c, dado: 0x3f3a36, runner: 0x2c323a}, '白鳥の橋と、眠らない工場'),
+  L('toya', '洞爺湖', 'TOYA', 3, '湖上の花火', 'こじょうのはなび', 152, 58, 2900, 'wedge', {base: 0xe6eef2, band: 0x2f5f96, accent: 0xe85a8a, glow: 0xff8ad0, style: 5, seat: [0x2f5a88, 0xf0c8d8], weave: 0, wood: 0xa98a68, dado: 0x7a6450, runner: 0x284a70}, '火山のふところの、まるい湖')
+]);
+const lineOf = id => LINES.find(l => l.id === id);
+const linesOn = track => LINES.filter(l => l.track === track).sort((a, b) => Number(b.id === 'wakkanai') - Number(a.id === 'wakkanai'));
+/** The timetable entry a line puts on its track. */
+const serviceOf = line => ({name: line.name, dest: line.dest, ...TRACKS[line.track], nose: line.nose, bodyColor: line.bodyColor, glowColor: line.glowColor});
+/** Lines sharing the track of a train called `name`, or null for a train somebody has edited. */
+const sharing = (track, name) => { const all = linesOn(track); return all.some(l => l.name === name) ? all : null; };
+
+return {TRACKS, LINES, lineOf, linesOn, serviceOf, sharing};
+})();
+// station.js
+const module26 = (() => {
 const {passage,gatePositions} = module24;
 // 1:1 Human Life-Size Editable Neo Sapporo Station & 24.5m Rideable Futuristic Trains
 // Concourse width = 236m, Platform length = 236m, Train car = 24.5m x 3.38m x 3.75m,
 // JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
 const {clamp} = module0;
 const {STYLE} = module11;
+const {linesOn, serviceOf, sharing} = module25;
 
 const STATION_STORAGE_KEY = 'whiteout2091.station.v1';
 
@@ -5693,48 +5724,7 @@ const DEFAULT_STATION_CONFIG = Object.freeze({
   shopCount: 4,
   archRibs: 8,
   customProps: [],
-  trains: [
-    {
-      name: '超電導はやぶさ 2091',
-      dest: '新函館・東京',
-      cars: 6,
-      speed: 95,
-      dwell: 11,
-      nose: 'wedge',
-      bodyColor: '#eef7ff',
-      glowColor: '#36f8ff'
-    },
-    {
-      name: 'エアポート快特 ZERO',
-      dest: '新千歳エアポート',
-      cars: 5,
-      speed: 82,
-      dwell: 10,
-      nose: 'stream',
-      bodyColor: '#dceeff',
-      glowColor: '#4dffb8'
-    },
-    {
-      name: '極光オーロラ超特急',
-      dest: '稚内',
-      cars: 7,
-      speed: 110,
-      dwell: 12,
-      nose: 'wedge',
-      bodyColor: '#192848',
-      glowColor: '#ff3f96'
-    },
-    {
-      name: 'ニセコ量子ライナー',
-      dest: '小樽・倶知安',
-      cars: 4,
-      speed: 74,
-      dwell: 9,
-      nose: 'cyber',
-      bodyColor: '#232044',
-      glowColor: '#ffb83d'
-    }
-  ]
+  trains: [0, 1, 2, 3].map(track => serviceOf(linesOn(track)[0]))
 });
 
 const STATION_PRESETS = Object.freeze([
@@ -6173,7 +6163,7 @@ class StationSignBoards {
   }
 
   update(cfg, statuses, force = false) {
-    const stamp = cfg.stationName + cfg.notice + cfg.accent + statuses.map(s => s.label).join('|');
+    const stamp = cfg.stationName + cfg.notice + cfg.accent + (cfg.turn ?? '') + statuses.map(s => s.label).join('|');
     if (!force && stamp === this.lastStamp) return;
     this.lastStamp = stamp;
     this.drawCrown(cfg);
@@ -6194,6 +6184,7 @@ const SCREEN_OFFSET = 2.76; // 2.6 m to the platform + 0.16 m to the header
 const RIDER_RADIUS = 0.29;
 const AISLE_HALF = 0.475;
 const CAR_PITCH = CAR_LENGTH + CAR_GAP;
+const noseLength = nose => nose === 'wedge' ? 9.2 : nose === 'stream' ? 7.2 : 3.8;
 
 class NeoTrainFleet {
   constructor(T, scene, cfg) {
@@ -6233,13 +6224,13 @@ class NeoTrainFleet {
     cfg.trains.forEach((tr, ti) => {
       const dir = TRACK_DIR[ti];
       const trackZ = TRACK_Z[ti];
-      const noseLen = tr.nose === 'wedge' ? 9.2 : tr.nose === 'stream' ? 7.2 : 3.8;
+      const noseLen = noseLength(tr.nose);
       const totalLen = tr.cars * CAR_PITCH - CAR_GAP + 2 * (noseLen - 0.1);
       const tGroup = new T.Group();
       const bodyMat = new T.MeshLambertMaterial({color: tr.bodyColor});
       const glowMat = new T.MeshBasicMaterial({color: tr.glowColor});
       const darkMat = new T.MeshLambertMaterial({color: 0x0f1a30});
-      const glassMat = new T.MeshBasicMaterial({color: 0x8beeff, transparent: true, opacity: 0.24});
+      const glassMat = new T.MeshBasicMaterial({color: 0xd6e8ec, transparent: true, opacity: 0.11, depthWrite: false});
       const seatMat = new T.MeshLambertMaterial({color: 0x263f6b});
       const doorPanels = [];
 
@@ -6381,16 +6372,34 @@ class NeoTrainFleet {
         psd: trackPsd,
         x: 0,
         doorOpen: 0,
-        speed: 0
+        speed: 0,
+        // Expresses take turns; an edited train keeps the track to itself.
+        lines: sharing(ti, tr.name), line: sharing(ti, tr.name)?.find(l => l.name === tr.name) ?? null, shift: 0, called: null, held: 0
       });
     });
     this.status = cfg.trains.map(() => ({label: '運行中', color: '#8efaff'}));
+    this.board = {...cfg, trains: [...cfg.trains]};
+  }
+
+  /** The next train on its track will be this express, and it waits for its passenger. */
+  call(id) {
+    for (const tr of this.trains) { const line = tr.lines?.find(l => l.id === id); if (line) { tr.called = line; tr.held = 0; return tr; } }
+    return null;
+  }
+  uncall() { for (const tr of this.trains) tr.called = null; }
+  /** Out of sight at the far end of the line: another express takes over. */
+  relieve(tr, line, i) {
+    if (tr.line === line) return;
+    tr.line = line; tr.cfg = {...tr.cfg, ...serviceOf(line), cars: tr.cfg.cars, speed: tr.cfg.speed, dwell: tr.cfg.dwell};
+    tr.totalLen = tr.cfg.cars*CAR_PITCH - CAR_GAP + 2*(noseLength(tr.cfg.nose) - .1);
+    this.board.trains[i] = tr.cfg; this.board.turn = (this.board.turn ?? 0) + 1;
   }
 
   update(dt, simTime, playerState) {
     for (let i = 0; i < this.trains.length; i++) {
       const tr = this.trains[i];
       const c = tr.cfg;
+      const stood = tr.doorOpen === 1;
       tr.doorOpen = 0;
       tr.speed = c.speed;
       if (c.dwell <= 0) {
@@ -6401,19 +6410,28 @@ class NeoTrainFleet {
         // passenger speed agree. Only the outer loop at ±1710 m wraps.
         const ramp = 6, end = 1710, rampDistance = c.speed*ramp/2;
         const period = c.dwell + 2*ramp + 2*(end-rampDistance)/c.speed;
-        const u = (simTime+i*8.6)%period;
+        const riding = playerState?.ridingTrain?.track === i+1;
+        if (tr.called && !riding) {
+          // The passenger with a ticket is not kept waiting long, nor left behind.
+          if (tr.line === tr.called ? tr.wide > 420 : tr.wide > 200) tr.shift += dt*2;
+          else if (tr.line === tr.called && stood && tr.held < 240) { tr.held += dt; tr.shift -= dt; }
+        }
+        const clock = simTime+i*8.6+tr.shift, u = clock >= 0 ? clock%period : clock%period+period;
         const t = u-ramp;
         if (t < 0 || t >= c.dwell) {
           const arrival = t < 0;
           const seconds = arrival ? -t : t-c.dwell;
           tr.speed = c.speed * Math.min(1, seconds/ramp);
           let distance = seconds < ramp ? seconds*tr.speed/2 : rampDistance+(seconds-ramp)*c.speed;
-          if (distance >= end) distance -= 2*end;
+          tr.wide = Math.min(distance, 2*end-distance);
+          const over = distance >= end;
+          if (over) distance -= 2*end;
+          if (tr.lines && !riding) { const leg = Math.floor(clock/period)+Number(over && !arrival); if (tr.leg !== undefined && leg !== tr.leg) this.relieve(tr, tr.called ?? tr.lines[((leg%3)+3)%3], i); tr.leg = leg; }
           tr.x = tr.dir * (arrival ? -distance : distance);
           this.status[i] = arrival ? {label: 'まもなく到着', color: '#ffb84d'} :
             seconds < ramp ? {label: '発車', color: '#ff70a6'} : {label: '走行中', color: '#8efaff'};
         } else {
-          tr.x = tr.speed = 0;
+          tr.x = tr.speed = tr.wide = 0;
           tr.doorOpen = Math.min(1, t/1.2, (c.dwell-t)/1.2);
           this.status[i] = tr.doorOpen === 1 ? {label: '停車中・ドア開', color: '#4dffbe'} :
             {label: t < c.dwell/2 ? 'ドア開放中' : 'ドア閉鎖中', color: '#ffb84d'};
@@ -6483,16 +6501,16 @@ class NeoTrainFleet {
       p.vy = 0;
       p.ridingTrain = {track, carX:center, trainX:tr.x,
                        carIndex:tr.psd.findIndex(d => d.baseX===center), name:tr.cfg.name, dest:tr.cfg.dest,
-                       speedKmh:Math.round(tr.speed*3.6)};
+                       speedKmh:Math.round(tr.speed*3.6), line:tr.line?.id ?? null};
       return;
     }
   }
 }
 
-return {STATION_STORAGE_KEY, TRACK_Z, TRACK_DIR, PLATFORM_Y, MEZZANINE_Y, TRAIN_FLOOR_Y, CAR_LENGTH, CAR_GAP, CAR_WIDTH, CAR_HEIGHT, DEFAULT_STATION_CONFIG, STATION_PRESETS, sanitizeStationConfig, loadStationConfig, saveStationConfig, resetStationConfig, generateNeoStation, StationSignBoards, NeoTrainFleet};
+return {STATION_STORAGE_KEY, TRACK_Z, TRACK_DIR, PLATFORM_Y, MEZZANINE_Y, TRAIN_FLOOR_Y, CAR_LENGTH, CAR_GAP, CAR_WIDTH, CAR_HEIGHT, DEFAULT_STATION_CONFIG, STATION_PRESETS, sanitizeStationConfig, loadStationConfig, saveStationConfig, resetStationConfig, generateNeoStation, StationSignBoards, noseLength, NeoTrainFleet};
 })();
 // mall.js
-const module26 = (() => {
+const module27 = (() => {
 // The station building: four floors of shops around an atrium, a lift core that
 // carries the tower, and the observation floor at 152 m. Metres throughout,
 // drawn from the kit origin at the centre of the tower (180, -660).
@@ -6500,7 +6518,7 @@ const {createKit} = module7;
 const {escalator, escalatorRun, FLAT} = module23;
 const {createLifts, liftLandings} = module18;
 const {place: furnish, poster, shop, wordmark} = module13;
-const {loadStationConfig} = module25;
+const {loadStationConfig} = module26;
 
 const FLOORS = Object.freeze([.08, 4.5, 9, 13.5]);
 const OX = 180, OZ = -660, ROOF = 18, SKY = 152, H = 3.42, HALF = Math.PI / 2;
@@ -6825,7 +6843,7 @@ function buildMall(plan) {
 return {FLOORS, glassRail, way, windowWall, slidingEntrance, buildMall};
 })();
 // station-hall.js
-const module27 = (() => {
+const module28 = (() => {
 // The working parts of Sapporo station that people touch: shops, gates between
 // the paid and the free side, escalators, lifts, waiting rooms, and the outer
 // walls on the north, east and west. World metres; z grows to the south.
@@ -6834,8 +6852,8 @@ const {escalator, FLAT, PITCH} = module23;
 const {createLifts, liftLandings} = module18;
 const {LIFTS} = module17;
 const {place: furnish, poster, shop, wordmark} = module13;
-const {way, windowWall, slidingEntrance} = module26;
-const {loadStationConfig, MEZZANINE_Y: M, PLATFORM_Y: P3} = module25;
+const {way, windowWall, slidingEntrance} = module27;
+const {loadStationConfig, MEZZANINE_Y: M, PLATFORM_Y: P3} = module26;
 
 const F = .08, HALF = Math.PI / 2, WHITE = 0xf0eee8, STONE = 0xdcd5c8, STEEL = 0xffffff, IRON = 0x33373a, OAK = 0xb58a5c;
 const AREA = 'ネオ札幌超電導駅';
@@ -7091,7 +7109,7 @@ function buildStationHall(plan) {
 return {buildStationHall};
 })();
 // heritage.js
-const module28 = (() => {
+const module29 = (() => {
 // The city's brick and stone landmarks. Walls and roofs come from Blender
 // (art/heritage.py); floors, hit volumes, furniture and light are laid out here.
 const {createKit} = module7;
@@ -7312,7 +7330,7 @@ function buildGlasshouse(plan) {
 return {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse};
 })();
 // gardens.js
-const module29 = (() => {
+const module30 = (() => {
 // Corner gardens: raised beds of granite, seats and a stand of light reeds over
 // a round of mosaic that the street shader lays (yard 4 and 5 in street.js).
 const {getCell} = module11;
@@ -7375,13 +7393,13 @@ function buildGardens(plan) {
 return {GARDEN_CELLS, buildGardens};
 })();
 // store.js
-const module30 = (() => {
+const module31 = (() => {
 // 丸北百貨店: cosmetics at street level, clothes with fitting rooms above them and the big
 // dining hall on the third floor, round an atrium with a chandelier. Metres from (56, 190).
 const {createKit} = module7;
 const {escalator, escalatorRun} = module23;
 const {createLifts, liftLandings} = module18;
-const {glassRail, slidingEntrance} = module26;
+const {glassRail, slidingEntrance} = module27;
 const {place: furnish, poster, shop, wordmark} = module13;
 
 const STORE = Object.freeze({x: 56, z: 190, w: 33, d: 28, floors: Object.freeze([.08, 5.08, 10.08]), roof: 15.1, height: 37.4,
@@ -7566,7 +7584,7 @@ function buildStore(plan) {
 return {STORE, crest, buildStore};
 })();
 // landmarks.js
-const module31 = (() => {
+const module32 = (() => {
 const {buildParkRed} = module12;
 const {buildAkarenga} = module14;
 const {buildClockHall} = module15;
@@ -7574,12 +7592,12 @@ const {buildSouth} = module16;
 const {buildTvTower} = module19;
 const {buildCanal} = module21;
 const {buildPit} = module22;
-const {buildMall} = module26;
-const {buildStationHall} = module27;
-const {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} = module28;
+const {buildMall} = module27;
+const {buildStationHall} = module28;
+const {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} = module29;
 const {buildViaduct} = module8;
-const {buildGardens} = module29;
-const {buildStore} = module30;
+const {buildGardens} = module30;
+const {buildStore} = module31;
 
 // Min/max east and south in game metres, then the distance to retain the
 // silhouette. The observation tower remains visible down the length of Odori.
@@ -7656,7 +7674,7 @@ function createLandmarks(T,scene,snow) {
 return {registerLandmarks, createLandmarks};
 })();
 // tram-loop.js
-const module32 = (() => {
+const module33 = (() => {
 // S06. A single pair of closed tracks shared by the road shader and timetable.
 // Metres, seconds and +X leading end, matching the A17 mesh and fallback.
 const {CELL} = module11;
@@ -7831,10 +7849,10 @@ function createTramLoop(trams) {
 return {TRAM_CIRCUIT, TRAM_STOPS, tramRailsGLSL, createTramLoop};
 })();
 // tram-stops.js
-const module33 = (() => {
+const module34 = (() => {
 // S06 passenger islands. All placements follow the timetable's road normals.
 // Local +X points along the passing car. Local +Z faces the track.
-const {TRAM_STOPS} = module32;
+const {TRAM_STOPS} = module33;
 
 const names = {
   '駅前通北':'Ekimae-dori Kita', '時計台通':'Tokeidai-dori', '大通公園':'Odori Park',
@@ -7977,7 +7995,7 @@ function buildTramStops(b) {
 return {buildTramStops};
 })();
 // underground.js
-const module34 = (() => {
+const module35 = (() => {
 // B1 plan in metres. Negative Z leads to the station, positive Z to Odori.
 // The existing north–south tunnel and its stairwells stay at x = ±16.5.
 // Two additional streets at x = ±32 link back at three 12 m wide crossings.
@@ -8616,7 +8634,7 @@ function buildArcade(b) {
 return {buildArcade};
 })();
 // terminal-front.js
-const module35 = (() => {
+const module36 = (() => {
 // The south face is at z = -618. The star clock, hand animation, main portal
 // steelwork and the 7.9 m curtain-wall grid come from architecture.glb.
 const steel = 0x536676, alloy = 0xb0bfc8, pearl = 0xdce3e4, navy = 0x182d43;
@@ -9009,8 +9027,9 @@ function buildFront(b) {
 return {buildFront};
 })();
 // terminal-hall.js
-const module36 = (() => {
+const module37 = (() => {
 const {gatePositions} = module24;
+const {sharing} = module25;
 // 1F, looking north (-Z) from the south entrance. The original gate bodies,
 // west wall cabinets and their colliders belong to generateNeoStation.
 const ink = 0x2b2f32, rubber = 0x1b1d1f, steel = 0xb2b7b9, white = 0xe9e8e4;
@@ -9053,7 +9072,7 @@ function board(jp, en, mark, bg = navy, stripe = '#30e4c1') {
 }
 
 function routeBoard(cfg) {
-  const lines = cfg.trains.map(train => [train.dest, train.glowColor]);
+  const lines = cfg.trains.map((train, k) => [sharing(k, train.name)?.map(l => l.town).join('・') ?? train.dest, train.glowColor]);
   return art('routes:' + JSON.stringify(lines), 576, '#edf3ef', (r, t) => {
     r(0, 0, 576, 29, navy);
     t('行先案内    /    DESTINATIONS', 288, 16, 19);
@@ -9374,10 +9393,11 @@ function buildGates(b) {
 return {buildGates};
 })();
 // terminal-platform.js
-const module37 = (() => {
+const module38 = (() => {
 // Close-up layer only. station.js owns the deck, stair openings, colliders,
 // overhead departure boards, sliding glass, bridge plates and train movement.
-const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module25;
+const {sharing} = module25;
+const {PLATFORM_Y: Y, TRACK_Z, CAR_GAP, CAR_LENGTH} = module26;
 
 const center = -762, sides = [-1, 1];
 const frost = 0xe0e8ea, steel = 0xa9afb1, iron = 0x565b5d, graphite = 0x2a2d2f;
@@ -9410,12 +9430,13 @@ function label(key, paint) {
 }
 
 function route(t, track) {
-  return label(JSON.stringify([track,t.dest,t.name,t.glowColor,t.dwell === 0]), (rect,text) => {
+  const all = sharing(track-1, t.name), towns = all ? all.map(l => l.town).join('・') : t.dest, sub = all ? all.map(l => l.name).join('  /  ') : t.name;
+  return label(JSON.stringify([track,towns,t.name,t.glowColor,t.dwell === 0]), (rect,text) => {
     rect(0,0,104,128,t.glowColor);
     text(track,52,61,93,86,'#112637','center');
-    text(t.dwell ? t.dest + ' 方面' : '通過列車',122,40,45,374);
+    text(t.dwell ? towns + ' 方面' : '通過列車',122,40,45,374);
     rect(123,74,369,3,t.glowColor);
-    text(t.dwell ? t.name : 'NO BOARDING',123,101,25,366,'#ccdae6');
+    text(t.dwell ? sub : 'NO BOARDING',123,101,25,366,'#ccdae6');
   });
 }
 
@@ -9766,14 +9787,14 @@ function buildPlatforms(b) {
 return {buildPlatforms};
 })();
 // terminal.js
-const module38 = (() => {
-const {buildTramStops} = module33;
-const {buildArcade} = module34;
+const module39 = (() => {
+const {buildTramStops} = module34;
+const {buildArcade} = module35;
 // The same plan is used for collision tests, the editor and both quality modes.
 // Positive Z faces the station square. All dimensions and sign offsets are metres.
-const {buildFront} = module35;
-const {buildGates} = module36;
-const {buildPlatforms} = module37;
+const {buildFront} = module36;
+const {buildGates} = module37;
+const {buildPlatforms} = module38;
 const {buildConcourse} = module24;
 const {snowSurface} = module1;
 const {finishMaterial} = module4;
@@ -9949,9 +9970,9 @@ function createTerminal(T,scene,snow) {
 return {terminalPlan, createTerminal};
 })();
 // interiors.js
-const module39 = (() => {
-const {registerLandmarks} = module31;
-const {terminalPlan} = module38;
+const module40 = (() => {
+const {registerLandmarks} = module32;
+const {terminalPlan} = module39;
 const {passage} = module24;
 // Sapporo 2091 1:1 Human Life-Size Open-World Landmarks, Sidewalk Chikaho Entrances,
 // Lifts, escalators and stairs, Debug Object Notes, and Unified 3D Physics Solver.
@@ -9959,7 +9980,7 @@ const {clamp, overlaps} = module0;
 const {CELL, HALF_GRID, STYLE, getCell} = module11;
 const {groundCut, inCanal} = module20;
 const {LIFTS: LIFT_LIST, cabAt, landingAt, liftClear, liftFloor} = module17;
-const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module25;
+const {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} = module26;
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
 // completely clear of the 18m asphalt carriageway (x ∈ [-9.0m, +9.0m])!
@@ -10273,7 +10294,12 @@ function findNearbyLift(x, y, z) {
   return at && {...at, lift: at.car.lift, inside: false};
 }
 
+// A town beyond the city brings its own ground, walls and named areas (away.js).
+let elsewhere = null;
+const setAway = world => { elsewhere = world; };
+
 function queryLocationZone(x, y, z) {
+  if (elsewhere) return elsewhere.zone(x, y, z);
   if(y < -1.8 && Math.abs(x)<=47.5 && z>=-290 && z<=-150)
     return {id:'arcade',name:'北一条地下街',floorTag:'B1F',isUnderground:true,isIndoors:true,minX:-47.5,maxX:47.5,minZ:-290,maxZ:-150};
   if (y < -1.8 && x >= CHIKAHO_MIN_X && x <= CHIKAHO_MAX_X && z >= CHIKAHO_MIN_Z && z <= CHIKAHO_MAX_Z) {
@@ -10290,6 +10316,7 @@ function queryLocationZone(x, y, z) {
 }
 
 function supportY(x, z, currentY) {
+  if (elsewhere) return elsewhere.floor(x, z, currentY);
   const ow = getOpenWorld();
   const maxStep = currentY + 0.95;
   let best = -999;
@@ -10336,6 +10363,7 @@ function supportY(x, z, currentY) {
 }
 
 function isClear3D(x, y, z, radius = 0.65) {
+  if (elsewhere) return elsewhere.clear(x, y, z, Math.min(radius, .4));
   const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
   // A lift car and its doorway are narrower than any corridor.
@@ -10420,7 +10448,7 @@ function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
   }
 
   // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
-  if (state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
+  if (!elsewhere && state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
     let inHole = false;
     for (const h of ALL_PASSAGES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {
@@ -10435,17 +10463,17 @@ function isClearHorizontal(x, y, z, r = 0.4) {
   return isClear3D(x, y, z, r);
 }
 
-return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, supportY, isClear3D, stepOpenWorldPlayer, isClearHorizontal};
+return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, setAway, queryLocationZone, supportY, isClear3D, stepOpenWorldPlayer, isClearHorizontal};
 })();
 // game.js
-const module40 = (() => {
+const module41 = (() => {
 // Carol 2D Seamless Open-World Classic Mode — automatic roof-cutaway interiors,
 // Chikaho B1F underground tunnel cutaway, and shared live Neo Sapporo Station config!
 const {clamp, GameLoop, Sound} = module0;
 const {CELL, STYLE, ZONE, SEASONS, TIMES, PLACES, districtName, getCell} = module11;
-const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module39;
-const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module25;
-const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module32;
+const {OPEN_INTERIOR_SPOTS, queryLocationZone, getOpenWorld, rebuildOpenWorld, supportY, isClearHorizontal} = module40;
+const {TRACK_Z, TRACK_DIR, CAR_LENGTH, CAR_GAP, loadStationConfig, STATION_STORAGE_KEY} = module26;
+const {createTramLoop, TRAM_STOPS, TRAM_CIRCUIT} = module33;
 
 function start() {
   const $ = id => document.getElementById(id), cv = $('city'), screen = cv.getContext('2d', {alpha: false});
@@ -10900,5 +10928,5 @@ function start() {
 
 return {start};
 })();
-module40.start();
+module41.start();
 </script></body></html>

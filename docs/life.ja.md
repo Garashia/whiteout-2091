@@ -9,26 +9,56 @@
 | 住民11人との会話、店員、通行人。時間と季節で居場所と服が変わる | `web/cast.js` `web/crowd.js` `web/people.js` `web/life.js` `art/people.py` |
 | 自販機、ベンチ、所持金、手帳（ブラウザに保存） | `web/drinks.js` `web/purse.js` `web/life-ui.js` |
 | 市電とバス3路線の乗車、車内の移動、着席、案内放送 | `web/rides.js` `web/bus-line.js` `web/vehicles.js` `art/vehicles.py` |
+| 特急12列車。のりばごとに3列車が交代で入る。車体・座席・扉は模型 | `web/lines.js` `web/express.js` `web/station.js` |
+| 券売機で乗車券を買うと、その特急がホームで待つ。車内を歩ける移動場面、車内販売、駅弁、駅スタンプ | `web/journey.js` `web/regions/ride.js` |
+| 遠出先の仕組み。地形、海、道、建物の部品、帰りの特急 | `web/away.js` `web/away-town.js` |
+| 遠出先12か所の**仮の街**。駅前に「のちほど作り直します」の看板がある | `web/regions/towns.js` `web/regions/hakodate.js` |
 | 丸北百貨店: 3階建ての売場、服8種×3色、小物4種、化粧5項目、大食堂 | `web/store.js` `web/wardrobe.js` `web/mirror.js` `art/wardrobe.py` |
 
 着替えは、全身一式の服を同じ瞬間に制服と入れ替える方式です。脱いだ状態は存在しません。
 
-## これから
+## これから（上から順に）
 
-1. **駅と列車**: `web/assets/vehicles/express.glb`（車体、座席、先頭3種）は作成済み。`web/station.js` の `NeoTrainFleet` の箱型車両を `createCoachwork` に置き換える。券売機とロッカーも加える。
-2. **遠出12か所**: 稚内、旭川、帯広、釧路、根室、小樽、函館、苫小牧、留寿都、ニセコ、室蘭、洞爺湖。
-   - 券売機で行き先を買うと、次にその特急が入線する。行き先ごとに名前、塗色、内装を変える
-   - 車内を歩ける移動場面（車内販売、駅弁、流れる景色）をはさみ、その間に行き先の地図を読む
-   - 行き先は街から離れた座標に1か所だけ置き、帰るときに片づける。`web/interiors.js` に `setAway(world)` を加え、床と当たり判定を任せる
-   - `web/life.js` は `host.away()` が返す `{id, road, posts, benches, way}` をすでに読む
-   - 駅のスタンプを `purse.data.stamps` に集める
+### 1. 遠出先の街を作り直す（いまは仮の姿）
+
+11か所は `web/regions/towns.js` の同じ型（駅、通り、目印ひとつ）でできています。函館だけは専用の地図 `web/regions/hakodate.js` を持ちますが、これも仮です。
+
+- [ ] 小樽: 運河の水深、石造倉庫の中、寿司屋通り、天狗山
+- [ ] 函館: 倉庫の中、五稜郭、山頂からの夜景、ロープウェイに乗る
+- [ ] 旭川: 木の大駅舎、買物公園の店、ペンギンの姿
+- [ ] 帯広: 花の庭、豚丼屋の中、気球に乗る
+- [ ] 釧路: 夕日の色、霧、湿原の丹頂
+- [ ] 根室: 朝日、風蓮湖
+- [ ] 稚内: 防波堤ドームの屋根の形、宗谷の丘
+- [ ] 苫小牧: 港と市場、ウトナイ湖
+- [ ] 留寿都: 観覧車とコースターに乗る、ゴンドラの形
+- [ ] ニセコ: スキー、リフト、足湯に入る
+- [ ] 室蘭: 工場夜景の密度、地球岬
+- [ ] 洞爺湖: 遊覧船に乗る、温泉宿、昭和新山
+
+作り方:
+
+- `web/regions/<id>.js` を函館と同じ形で書き、`web/journey.js` の `region(id)` から読む。完成した街では `notice()`（準備中の看板）を外す
+- `region` が持つもの: `height(x, z)` 地形、`sea` 海面、`chart(c)` 道と広場、`trees(land)`、`build(site)` 建物、`acts` できること、`arrive` と `station`
+- 確かめるときは `?town=otaru` のように開くと、その街から始まる
+
+### 2. 札幌駅の作り込み
+
+- [ ] コインロッカー、待合室、駅弁売り場
+- [ ] 特急の先頭部と夜の見え方を、ホームで確認する
+
+### 3. 車窓
+
+- [ ] 行き先ごとの違いは、海が見えるかどうかと地形の高さだけ。町ごとの景色を足す
+- [ ] 線路わきの建物と木を増やす
 
 ## 直したい細部
 
 - 白髪の人物が帽子をかぶると、髪が少し突き抜ける
 - 夜、遠くの人の顔が明るく見えることがある
 - すすきのの屋台は人だけで、屋台そのものがまだない
+- 遠出先の道の雪が、近くで見るとぼやけた模様に見える
 
 ## 確かめ方
 
-`tests/*.mjs` を Node で実行します。暮らしに関わるのは `tests/life.mjs` です。画面の検証は `tests/scene.mjs` と `tests/steady.mjs`（点滅の検出）で行います。`tests/test_face_spec.py` は、以前の人物モデルとともに削除された `face_spec` を読むため動きません。
+`tests/*.mjs` を Node で実行します。暮らしに関わるのは `tests/life.mjs`、遠出は `tests/journey.mjs` です。画面の検証は `tests/scene.mjs` と `tests/steady.mjs`（点滅の検出）で行います。`tests/test_face_spec.py` は、以前の人物モデルとともに削除された `face_spec` を読むため動きません。

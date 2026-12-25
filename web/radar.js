@@ -161,6 +161,18 @@ export class CityRadar {
     g.beginPath(); g.moveTo(W - 11 * dpr, 5 * dpr); g.lineTo(W - 7.4 * dpr, 13 * dpr); g.lineTo(W - 14.6 * dpr, 13 * dpr); g.closePath(); g.stroke(); g.fill();
   }
 
+  /** Out of town: the picture its roads are painted from. */
+  drawAway(world, px, pz, yaw) {
+    const el = this.mini, dpr = Math.min(3, devicePixelRatio || 1), size = el.clientWidth || 134, W = Math.round(size * dpr), g = this.miniCtx;
+    if (el.width !== W) { el.width = el.height = W; this.tileKey = ''; }
+    const s = .42 * dpr, c = themeOf(this.morning), k = world.plan();
+    g.fillStyle = this.morning ? '#cfe0e4' : '#0d1a2b'; g.fillRect(0, 0, W, W);
+    const X = u => (u - (px - world.x)) * s + W / 2, Z = v => (v - pz) * s + W / 2;
+    g.globalAlpha = this.morning ? 1 : .55; g.drawImage(k, X(-480), Z(-480), 960 * s, 960 * s); g.globalAlpha = 1;
+    this.drawPlayer(g, W / 2, W / 2, yaw, dpr * .95, 34 * dpr);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = c.halo; g.lineWidth = 3 * dpr; g.fillStyle = c.ink ?? c.text ?? '#123'; g.font = `700 ${9.5 * dpr}px ${FONT}`; g.strokeText('N', W - 11 * dpr, 12 * dpr); g.fillText('N', W - 11 * dpr, 12 * dpr);
+  }
+
   drawAtlas(px, py, pz, yaw) {
     const el = this.atlas;
     if (!el || !el.clientWidth) return;
