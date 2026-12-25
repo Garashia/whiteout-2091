@@ -5,7 +5,9 @@ import {createPurse, yen} from './purse.js';
 import {createLifeUI} from './life-ui.js';
 import {createPeople, FIGURES} from './people.js';
 import {createCrowd, hash} from './crowd.js';
-import {CAST, GOODS, STALL, clerkLine, smallTalk} from './cast.js';
+import {BENCHES} from './shops.js';
+import {CAST, GOODS, SPECIAL, STALL, clerkLine, smallTalk} from './cast.js';
+import {createMeal} from './meal.js';
 import {DRINKS, byId, createCan, createSteam, isHot, thumb} from './drinks.js';
 import {CELL, PLACES, ZONE, getCell} from './map.js';
 import {furnitureOf} from './kerbs.js';
@@ -23,8 +25,8 @@ export function createLife(host) {
   const foley = createFoley(sound), ui = createLifeUI({foley, purse}), people = createPeople(T, scene, {places: 34});
   const steam = createSteam(T, scene), can = createCan(T), act = district.animate.act;
   const providers = [], extras = [], pages = [];
-  let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0;
-  district.animate.ready.then(b => { body = b; can.position.set(.074, -.034, .058); can.rotation.set(-HALF, 0, 0); can.visible = false; b.joints.rightHand.add(can); can.traverse(o => { if (o.isMesh) o.layers.enable(1); }); });
+  let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0, meal = null;
+  district.animate.ready.then(b => { body = b; can.position.set(.074, -.034, .058); can.rotation.set(-HALF, 0, 0); can.visible = false; b.joints.rightHand.add(can); meal = createMeal(T, b.joints.leftHand, b.joints.rightHand); can.traverse(o => { if (o.isMesh) o.layers.enable(1); }); });
 
   // -- Where people may walk -----------------------------------------------------
   const away = () => host.away?.() ?? null;
@@ -173,7 +175,7 @@ export function createLife(host) {
         if (t?.buy || c.met > 1 && who.shop) await trade(who.shop === 'stall' ? STALL : GOODS[who.trade], who.name, who.role, p);
         for (const f of extras) await f.spoken?.(who, p, c);
       } else if (q?.trade) {
-        const goods = GOODS[q.trade], line = q.line ?? clerkLine(q.trade, p.seed);
+        const goods = GOODS[SPECIAL[q.shop] ?? q.trade], line = q.line ?? clerkLine(q.trade, p.seed);
         await ui.talk({name: q.name ?? '店員', role: q.shop ?? '', lines: ['いらっしゃいませ。' + (line.startsWith('いらっしゃい') || line.startsWith('らっしゃい') ? '' : line)]});
         const other = extras.find(f => f.trade?.(q)); if (other) await other.trade(q)(p); else if (goods) await trade(goods, q.shop, '', p);
       } else {
@@ -195,12 +197,18 @@ export function createLife(host) {
     const id = await ui.counter({title, sub: sub || 'お買いもの', rows: true, tabs: [{name: '', items: () => goods.map(([id, name, price, about]) => ({id, name, sub: about, price, about, off: !purse.can(price)}))}], hint: 'ほしいものを選んでください。', leave: 'また今度', act: () => '買う', choose: async it => { if (!purse.spend(it.price)) return true; foley.till(); return false; }});
     const got = goods.find(g => g[0] === id); if (!got) return;
     if (p) p.move.act = 'bow';
-    if (got[4]) {
-      shot = frame(state.x, state.y, state.z, host.facing, {turn: -.7, far: 1.5, high: 1.5, to: 1.36, fov: 36});
-      act.act = 'eat'; for (let k = 0; k < 2; k++) { for (let n = 0; n < 3; n++) { puff(.04, .4); await wait(.7); } }
-      act.act = undefined; await ui.talk({name: 'わたし', lines: [`${got[1]}…おいしい。`, got[3]]});
-      env().note(`${title}で${got[1]}を食べた。`, '食べもの');
-    } else { purse.add(id); ui.flash('買いもの', got[1] + ' を買った'); env().note(`${title}で${got[1]}を買った。`, '買いもの'); await wait(.6); }
+    const wrapped = got[4] === 2 && !seat ? await ui.talk({name: title, lines: [`${got[1]}、まだ温かいですよ。`], choices: ['ここで食べる', '包んでもらう（旅のおともに）']}) : 0;
+    if (wrapped === 1) { purse.add(id); foley.paper?.(); ui.flash('旅のおとも', got[1] + '（手帳の「持ち物」から食べられる）'); env().note(`${title}で${got[1]}を買った。`, '買いもの'); return; }
+    if (got[4]) await eat(got, title);
+    else { purse.add(id); ui.flash('買いもの', got[1] + ' を買った'); env().note(`${title}で${got[1]}を買った。`, '買いもの'); await wait(.6); }
+  }
+  /** A bite and a word. On a bench or in a train seat the camera comes down as well. */
+  async function eat(food, place) {
+    const low = seat ? .36 : 0; if (seat) shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.36, high: 1.72 - low, to: 1.33 - low, fov: 40});
+    else shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.42, high: 1.72, to: 1.32, fov: 40});
+    act.act = meal?.take(food[0]) === 'cup' ? 'drink' : 'eat'; for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { puff(.04, .4); await wait(.7); }
+    act.act = undefined; await wait(.2); meal?.away(); await ui.talk({name: 'わたし', lines: [`${food[1]}…おいしい。`, food[3]]});
+    env().note(place ? `${place}で${food[1]}を食べた。` : `旅の途中で${food[1]}を食べた。`, '食べもの');
   }
 
   // -- Sitting -----------------------------------------------------------------------
@@ -215,6 +223,7 @@ export function createLife(host) {
       if (!w) for (const s of [-1, 1]) for (let i = 0; i < 2; i++) for (const dx of [-2.65, .75]) benches.push({x: s * (39 + 17.2 * i) + dx, y: 0, z: -587.42, yaw: 0, drop: .37, out: .62});
     }
     let best = null, r = 1.7;
+    if (!w) for (const b of BENCHES.values()) { const d = Math.hypot(b.x - x, b.z - z) - .5; if (d < r && Math.abs(b.y - y) < .8) { r = d; best = b; } }
     for (const b of benches) { const d = Math.hypot(b.x - x, b.z - z); if (d < r && Math.abs(b.y - y) < .8) { r = d; best = b; } }
     return best;
   }
@@ -235,6 +244,7 @@ export function createLife(host) {
   const NAMES = {parcel: 'ナギの荷物（白石さん宛て）', mitten: '赤い手ぶくろ（片方）', badge: '金のシマエナガバッジ', postcard: '旅の絵はがき'};
   for (const list of Object.values(GOODS)) for (const g of list) NAMES[g[0]] = g[1];
   for (const d of DRINKS) NAMES['can.' + d.id] = d.name;
+  const nameOf = id => NAMES[id] ??= Object.values(GOODS).flat().find(g => g[0] === id)?.[1] ?? id; // Some shops open later.
   pages.push(
     {name: '持ち物', draw(s) {
       const {data} = purse, {el} = ui;
@@ -242,8 +252,10 @@ export function createLife(host) {
       const things = Object.entries(data.things);
       if (!things.length) s.append(el('p', {textContent: 'ポケットは空っぽ。'}));
       for (const [id, n] of things) {
-        const row = el('p', {}, `・${NAMES[id] ?? id}${n > 1 ? ` ×${n}` : ''}　`), d = id.startsWith('can.') && byId(id.slice(4));
+        const row = el('p', {}, `・${nameOf(id)}${n > 1 ? ` ×${n}` : ''}　`), d = id.startsWith('can.') && byId(id.slice(4));
         if (d) row.append(el('button', {textContent: '飲む', style: 'color:#3a342a;background:#e2d7bd;border-color:#0003;padding:2px 14px;line-height:1.6', onclick: () => { ui.shut(); purse.add(id, -1); run(() => drink(d, isHot(d, host.env().season))); }}));
+        const box = GOODS.ekiben12?.find(g => g[0] === id && g[4] === 2);
+        if (box) row.append(el('button', {textContent: '食べる', style: 'color:#3a342a;background:#e2d7bd;border-color:#0003;padding:2px 14px;line-height:1.6', onclick: () => { ui.shut(); purse.add(id, -1); run(() => eat(box)); }}));
         s.append(row);
       }
     }},
@@ -271,7 +283,7 @@ export function createLife(host) {
   }
 
   const life = {
-    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, env, face, sit, rise, trade, speak, openBook, world,
+    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, env, face, sit, rise, trade, eat, nameOf, speak, openBook, world,
     get busy() { return busy > 0 || ui.busy; }, get seated() { return Boolean(seat); }, get target() { return target; }, get body() { return body; },
     set shot(s) { shot = s; }, get shot() { return shot; },
     /** Off the bench, off the bus: the visitor is somewhere else now. */

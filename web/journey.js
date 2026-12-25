@@ -13,6 +13,9 @@ export const BENTO = {
   rusutsu: ['高原野菜のサンド', 760, 'しゃきしゃきの音がする。'], niseko: ['じゃがバター弁当', 860, 'ほくほくを、ひと口ずつ。'], muroran: ['やきとり弁当', 940, '豚なのに、やきとり。洋からしで。'], toya: ['わかさぎ天むす', 820, '湖の小さな魚が、ぴょこん。']
 };
 
+/** One boxed lunch for every town. Bought at the station they can be wrapped and eaten later. */
+GOODS.ekiben12 = [...Object.entries(BENTO).map(([id, [name, price, about]]) => ['eki.' + id, name, price, about, 2]), ['eki.tea', '急須のお茶', 180, 'ふたが湯のみになる。', 1]];
+
 export function createJourney(life, host) {
   const {T, state} = host, {purse, ui, foley, run, providers, extras, pages} = life;
   let world = null, coach = null, line = null, travelled = 0, speed = 0, clock = 0, ride = null, asked = '', nearTown = null;
@@ -81,10 +84,22 @@ export function createJourney(life, host) {
     if (!id) return; const l = lineOf(id); purse.spend(l.fare); foley.coin(); await life.wait(.5); foley.paper?.(); purse.data.ticket = id; purse.save(); host.trainFleet.call(id);
     await ui.talk({name: '指定席券売機', lines: [`${l.town}ゆき 特急「${l.name}」。${l.track + 1}番のりばから発車します。`, '列車は、お客さまが乗るまでホームで待っています。いってらっしゃいませ。']}); life.env().note(`${l.town}ゆきの乗車券を買った（${l.track + 1}番のりば）。`, '遠出');
   });
+  // -- Coin lockers: what is put away here leaves the pocket until it is fetched ---------------------------
+  const nearLocker = s => { if (world || Math.abs(s.y - .08) > 1.2 || s.x > -93) return null; const d = s.z > -686 && s.z < -670 ? s.x + 96.6 : s.z < -788 && s.z > -795 ? s.x + 97.2 : 9; return d < 1.7 ? d : null; };
+  const lockers = () => run(async () => {
+    purse.data.locker ??= {}; const box = purse.data.locker, list = (from, word) => Object.entries(from).map(([id, n]) => ({id: word + id, name: life.nameOf(id), sub: n > 1 ? `${n} 個` : '1 個', about: word === 'in:' ? 'ロッカーに預けます。' : 'ロッカーから取り出します。'}));
+    host.facing = PI / 2; foley.press(); let open = false;
+    if (!Object.keys(purse.data.things).length && !Object.keys(box).length) { await ui.talk({name: 'コインロッカー', lines: ['預ける荷物がありません。', 'お買いものの帰りに、またどうぞ。']}); return; }
+    await ui.counter({title: 'コインロッカー', sub: Object.keys(box).length ? 'L2-07 使用中' : '1回 ¥300・何度でも出し入れできます', rows: true, tabs: [{name: '預ける', items: () => list(purse.data.things, 'in:')}, {name: '取り出す', items: () => list(box, 'out')}], hint: 'お荷物を選んでください。', leave: '扉を閉める', act: it => it.id.startsWith('in:') ? Object.keys(box).length || open ? '預ける' : '預ける（¥300）' : '取り出す', choose(it) {
+      const put = it.id.startsWith('in:'), id = it.id.slice(3); if (put) { if (!open && !Object.keys(box).length) { if (!purse.spend(300)) { ui.flash('お金が足りない', '歩くと、すこしずつたまります。'); return true; } foley.coin(); open = true; } if (!purse.has(id)) return true; purse.add(id, -1); box[id] = (box[id] ?? 0) + 1; foley.drop(); }
+      else { if (!box[id]) return true; if (--box[id] <= 0) delete box[id]; purse.add(id); foley.cloth(); } purse.save(); return true; }});
+    const n = Object.values(box).reduce((a, b) => a + b, 0); if (n) { ui.flash('カチャン', `L2-07 に ${n} 個。鍵はポケットへ。`); life.env().note('札幌駅のコインロッカーに荷物を預けた。', '街'); }
+  });
   const MACHINES = [...Array.from({length: 12}, (_, k) => [-55 + k * 2, -673.2, 0]), ...Array.from({length: 9}, (_, k) => [-95.6, -656 + k * 2, 0])]; // Both ticket walls of the station hall.
   life.tickets = {open: tickets, machines: MACHINES, visit, goHome};
 
   providers.push(
+    s => { const d = nearLocker(s); return d === null ? null : {label: 'コインロッカーを使う', near: Math.max(.3, d * .6), run: lockers}; },
     s => { if (ride && !life.seated && clock > 6) return {label: '着くまで目を閉じる', near: 3.4, run: () => run(async () => { ride.end = 0; })}; return null; },
     s => { const r = world?.region; if (!r?.station || ride) return null; const g = r.station.gate, d = Math.hypot(s.x - AWAY_X - g[0], s.z - g[1]); return d < 3.2 ? {label: '特急で札幌へ帰る', near: d * .5 + .2, run: () => run(goHome)} : null; },
     s => { const r = world?.region; if (!r?.acts || ride) return null; let best = null; for (const a of r.acts) { const d = Math.hypot(s.x - AWAY_X - a.x, s.z - a.z); if (d < (a.r ?? 2.4) && Math.abs(s.y - (a.y ?? s.y)) < 2.5 && (!a.when || a.when(host.env())) && (!best || d < best.near)) best = {label: a.label, near: d * .8 + .1, run: () => run(() => a.run({life, host, world, ui, purse, foley, x: AWAY_X}))}; } return best; },

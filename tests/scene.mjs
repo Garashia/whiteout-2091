@@ -46,6 +46,8 @@ try {
     await page.waitForFunction(()=>!document.body.dataset.models.includes('loading'),null,{timeout:90000});
     // The opening screen lifts once everything nearby has arrived, or failed, and been drawn.
     await page.waitForFunction(()=>{window.inspectCity.render();return document.getElementById('veil').dataset.state==='gone'},null,{polling:200,timeout:90000});
+    // Trains and people are fetched one after the other behind the opening screen; wait until nothing new is asked for.
+    await page.waitForFunction(()=>{const t=window.inspectCity;t.update(1/60);t.render();window.calm=document.body.dataset.models.includes('loading')?0:(window.calm??0)+1;return window.calm>8},null,{polling:250,timeout:120000});
     const result=await page.evaluate(missing=>{
       const t=window.inspectCity;
       const check=(test,msg)=>{if(!test)throw Error(msg)};

@@ -10,8 +10,17 @@ const SIZE = {
 };
 const HALF = Math.PI / 2;
 
+/** Every bench set down so far, in world metres, for whoever wants to sit. */
+export const BENCHES = new Map();
 /** Furniture placed with its real footprint as hit volume. */
-export const place = (kit, name, x, y, z, turn = 0, options = {}) => kit.prop(name, x, y, z, turn, {size: SIZE[name], ...options});
+export const place = (kit, name, x, y, z, turn = 0, options = {}) => {
+  // Back to back: two people on either side, looking away from each other.
+  if (name === 'bench') for (const u of [-.52, .52]) for (const v of [-.33, .33]) {
+    const c = Math.cos(turn), s = Math.sin(turn), bx = x + c * u + s * v, bz = z - s * u + c * v;
+    BENCHES.set([bx, y, bz].map(n => n.toFixed(1)).join(), {x: bx, y, z: bz, yaw: turn + (v > 0 ? Math.PI : 0), drop: .37, out: .8});
+  }
+  return kit.prop(name, x, y, z, turn, {size: SIZE[name], ...options});
+};
 
 const GOTHIC = '"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif', MINCHO = '"Hiragino Mincho ProN","Noto Serif JP","Yu Mincho",serif';
 /** Shop lettering. `look`: 0 Japanese first, 1 Latin first, 2 one centred line. */

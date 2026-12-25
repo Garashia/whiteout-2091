@@ -158,5 +158,7 @@ export const GOODS = {
   goods: [['gd.candle', '小樽の硝子キャンドル', 1600, '火をともすと、壁に波が映る。'], ['gd.pen', '木軸のペン', 980, '手帳によく合う。'], ['gd.cup', 'ホーローのマグ', 1400, '欠けても味になる。']],
   flowers: [['fl.lila', 'ライラックの小枝', 480, '部屋がすこし明るくなる。'], ['fl.lav', 'ラベンダーの束', 620, 'よく眠れるらしい。']]
 };
+/** Shops that sell something else than the rest of their trade. */
+export const SPECIAL = {'超電導駅弁 十二駅': 'ekiben12', 'お弁当と飲みもの': 'ekiben12', '駅弁とおむすび 米蔵': 'ekiben12'};
 export const STALL = GOODS.noodles.slice(0, 2).concat([['men.shoyu', '醤油ラーメン', 940, '縮れ麺に、焦がし醤油の香り。', 1]]);
 export {N, W, S, E};

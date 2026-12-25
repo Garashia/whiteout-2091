@@ -27,6 +27,7 @@ export function createMoves(T) {
     for (const l of limbs) { l.a = Math.abs(l.elbow.position.x); l.b = Math.abs(l.hand.position.x); }
     const above = [];
     // Hand to a place in front of the body: metres in the skeleton's own size.
+    let low = 0; // How far a seat has taken the body down; hands go with it.
     function reach(l, x, y, z, px, py, pz, k, fingers, palm) {
       if (k < .002) return;
       above.length = 0;
@@ -34,7 +35,7 @@ export function createMoves(T) {
       P.identity(); S.set(0, 0, 0);
       for (let i = above.length - 1; i >= 0; i--) { S.add(t.copy(above[i].position).applyQuaternion(P)); P.multiply(above[i].quaternion); }
       S.add(t.copy(l.arm.position).applyQuaternion(P));
-      D.set(x, y, z).sub(S);
+      D.set(x, y - low, z + low * .25).sub(S);
       const far = clamp(D.length(), Math.abs(l.a - l.b) + .02, (l.a + l.b) * .999), bend = Math.PI - Math.acos(clamp((l.a * l.a + l.b * l.b - far * far) / (2 * l.a * l.b), -1, 1));
       U1.copy(D).normalize(); E1.set(px, py, pz);
       E.set(l.out * l.a, 0, 0); W.set(l.out * (l.a + l.b * Math.cos(bend)), 0, -l.b * Math.sin(bend));
@@ -72,7 +73,7 @@ export function createMoves(T) {
       sweep(p, k, s) { const w = Math.sin(s * 2.6); spine.rotation.x -= .20 * k; spine.rotation.y += .22 * w * k; reach(limbs[1], .13 + .06 * w, 1.10, -.25, .8, -.4, .3, k, [-.6, -.2, -.6], [0, -.3, .9]); reach(limbs[0], -.02 + .13 * w, .82, -.33, -.8, -.4, .3, k, [.6, -.3, -.6], [0, 0, 1]); for (const l of limbs) curl(l, .9 * k); },
       face(p, k, s) { const dab = Math.sin(s * 7) * .012; reach(limbs[1], .062 + dab, 1.405 + dab, -.165, .8, -.6, .1, k, [-.5, .7, .3], [-.2, .1, 1]); curl(limbs[1], .5 * k); reach(limbs[0], -.12, 1.22, -.27, -.8, -.6, .2, k, [.4, .8, -.2], [.2, 0, 1]); head.rotation.y -= .10 * k * Math.sin(s * .8); },
       show(p, k, s) { const w = smooth(s / .6) * k; for (const l of limbs) reach(l, l.out * .30, 1.02, -.13, l.out, -.4, .5, w * (1 - smooth((s - 2.3) / .6)), [l.out * .6, -.2, -.5], [0, .8, -.4]); spine.rotation.y += Math.sin(s * 1.5) * .18 * w; },
-      eat(p, k, s) { const b = smooth((s % 2.2) / .6) * (1 - smooth(((s % 2.2) - 1.0) / .6)); reach(limbs[1], .10 - .05 * b, 1.10 + .275 * b, -.27 + .125 * b, .7, -.6, .2, k, [-.5, .4, -.4], [-.3, 0, 1]); reach(limbs[0], -.07, 1.055, -.27, -.8, -.6, .2, k, [.5, .1, -.8], [0, 1, 0]); curl(limbs[1], .7 * k); }
+      eat(p, k, s) { const b = smooth((s % 2.2) / .6) * (1 - smooth(((s % 2.2) - 1.0) / .6)); reach(limbs[1], .10 - .05 * b, 1.13 + .245 * b, -.27 + .125 * b, .7, -.6, .2, k, [-.62 + .12 * b, -.1 + .5 * b, -.6 + .2 * b], [-.55 + .25 * b, -.75 + .75 * b, .1 + .9 * b]); reach(limbs[0], -.07, 1.055, -.27, -.8, -.6, .2, k, [.5, .1, -.8], [0, 1, 0]); curl(limbs[1], .7 * k); }
     };
     const memory = p => { p.time ??= 0; p.phase ??= 0; p.move ??= 0; p.air ??= 0; p.seat ??= 0; p.k ??= 0; p.turn ??= 0; return p; };
 
@@ -103,7 +104,9 @@ export function createMoves(T) {
         curl(l, .22);
         if (seat > .01 && !['drink', 'eat', 'phone', 'face'].includes(p.doing)) reach(l, l.out * .085, .985 - (p.drop ?? .40), -.20, l.out, -.2, .5, seat, [-l.out * .2, -.1, -1], [0, -1, 0]);
       }
+      low = seat * (p.drop ?? .40);
       if (p.doing && acts[p.doing]) acts[p.doing](p, smooth(p.k) * (p.doing === 'carry' ? 1 - run * .4 : 1), p.since);
+      low = 0;
       return p;
     };
   };
