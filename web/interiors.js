@@ -104,6 +104,8 @@ export const CUTAWAY_ZONES = Object.freeze([
   {id: 'station_concourse', name: 'ネオ札幌超電導駅・1Fコンコース', minX: -119, maxX: 120, minZ: -805, maxZ: -617, minY: -0.5, maxY: 6.8,  floorY: 0.08, accent: 0x45f8ff},
   ...[['1F 北の食卓・おみやげ', .08], ['2F ファッション', 4.5], ['3F 本と雑貨・駅連絡口', 9], ['4F レストラン街', 13.5]].map(([name, y], k) => ({
     id: `mall_${k + 1}f`, name: '駅ビル ' + name, tag: k + 1 + 'F', glazed: true, minX: 118.4, maxX: 222.6, minZ: -702.6, maxZ: -617.4, minY: y - .58, maxY: y + 3.84, floorY: y, accent: 0xd9a05a})),
+  ...[['1F 化粧品', .08], ['2F 服と試着室', 5.08], ['3F 大食堂', 10.08]].map(([name, y], k) => ({
+    id: `store_${k + 1}f`, name: '丸北百貨店 ' + name, tag: k + 1 + 'F', glazed: true, minX: 23.4, maxX: 88.6, minZ: 162.4, maxZ: 217.6, minY: y - .58, maxY: y + 4.3, floorY: y, accent: 0xc9a25a})),
   {id: 'jr_skylobby_38f',   name: '駅ビル 38F 展望室 T38', tag: '38F', glazed: true, minX: 153.5,  maxX: 206.5, minZ: -683.5, maxZ: -636.5, minY: 150.0, maxY: 158.0, floorY: 152.0, accent: 0xd9a05a},
   {id: 'akarenga_hall',     name: '旧道庁・赤れんが庁舎 明治大広間', minX: -559, maxX: -521, minZ: -331, maxZ: -269, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffc675},
   {id: 'clock_tower',       name: '札幌市時計台・旧演武場', minX: 149, maxX: 174, minZ: -190, maxZ: -170, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
@@ -131,6 +133,8 @@ function buildOpenWorld(stationCfg) {
   const addSlabWithHole = (minX, maxX, minZ, maxZ, y, holes = []) => slabs.push({minX, maxX, minZ, maxZ, y, holes});
   const addRamp = (minX, maxX, minZ, maxZ, yStart, yEnd, axis = 'z') => ramps.push({minX, maxX, minZ, maxZ, yStart, yEnd, axis});
   // Moving steps: whoever stands on them is carried at `pace` metres a second.
+  const posts = []; // Clerks and guides, placed by the shops themselves.
+  const addPost = p => posts.push(p);
   const addBelt = (minX, maxX, minZ, maxZ, yMin, yMax, vx, vz) => belts.push({minX, maxX, minZ, maxZ, yMin, yMax, vx, vz});
   const box = (x, y, z, w, h, d, col, solid = false, rx = 0, ry = 0, rz = 0) => {
     trims.push({x, y, z, w, h, d, col, rx, ry, rz});
@@ -271,7 +275,7 @@ function buildOpenWorld(stationCfg) {
   });
 
   // -------------------------------------------------------------------------
-  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,note,label});
+  registerLandmarks({addCol,addSlab,addSlabWithHole,addRamp,addBelt,addPost,note,label});
 
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
   // Put each obstacle in every sector touched by its footprint. Rebuilt
@@ -295,7 +299,7 @@ function buildOpenWorld(stationCfg) {
         surfaces.get(key)[kind].push(s);
       }
   }
-  return {sectors, surfaces, terminal, belts, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
+  return {sectors, surfaces, terminal, belts, posts, blocks, trims, roofs, domes, rings, trees, colliders, slabs, ramps, labels, debugNotes};
 }
 
 let worldCache = null;

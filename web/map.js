@@ -150,6 +150,14 @@ export function getCell(i, j) {
   if (cellCache.has(key)) return cellCache.get(key);
   const cell = buildCell(i, j);
   delete cell.addBuilding;
+  // The department store stands on the south half of its block (store.js).
+  if (i === 0 && j === 1) {
+    const taken = (x, z, w, d) => Math.abs(x - 56) < 36 + w / 2 && Math.abs(z - 190) < 32 + d / 2;
+    cell.buildings = cell.buildings.filter(b => !taken(b.x, b.z, b.w, b.d));
+    cell.colliders = cell.colliders.filter(c => !taken(c.x + c.w / 2, c.y + c.h / 2, c.w, c.h));
+    cell.trees = cell.trees.filter(t => !taken(t.x, t.z, 2, 2)); cell.lots = (cell.lots ?? []).filter(l => !taken(l.x, l.z, l.w, l.d));
+    cell.landmark = 'department_store'; cell.name = '丸北百貨店';
+  }
   exposeFronts(cell);
   cellCache.set(key, cell);
   return cell;

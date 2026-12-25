@@ -10,7 +10,7 @@ import {pieces, LONGEST} from './split.js';
 const noop = () => {};
 const PI = Math.PI;
 
-export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHole = noop, addRamp = noop, addBelt = noop, note = noop}) {
+export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSlabWithHole = noop, addRamp = noop, addBelt = noop, addPost = noop, note = noop}) {
   const sections = [], geometries = {}, materials = {};
   const uniforms = {kNight: {value: 0}, kWinter: {value: 0}, kTime: {value: 0},
     kSky: {value: T && new T.Color()}, kHorizon: {value: T && new T.Color()}};
@@ -55,6 +55,8 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
     addCol(ox + x, oz + z, w, d, y - h / 2, y + h / 2);
     if (T) section?.hits.push([x, y, z, w, h, d]);
   }
+  /** Somebody belongs here: a clerk, a guide. `yaw` is the way they face. */
+  const post = (x, y, z, yaw, info) => addPost({x: ox + x, y, z: oz + z, yaw, ...info});
   function solid(x, y, z, w, h, d, col, kind, geo) { put(x, y, z, w, h, d, col, kind, geo); hit(x, y, z, w, h, d); }
   function floor(x, y, z, w, d, col, kind = 'inside', thick = .12) {
     put(x, y - thick / 2, z, w, thick, d, col, kind);
@@ -455,7 +457,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       }
     };
   }
-  return {place, put, beam, hit, solid, floor, stair, railing, lamp, bench, custom, model, prop, sign, describe, finish, tick: f => T && ticks.push(f), materialFor,
+  return {place, put, beam, hit, solid, post, floor, stair, railing, lamp, bench, custom, model, prop, sign, describe, finish, tick: f => T && ticks.push(f), materialFor,
     withParts: (file, f) => T && loadParts(file).then(f).catch(e => console.warn('Missing model ' + file, e)),
     addCol, addSlab, addSlabWithHole, addRamp, addBelt, T, group, at: () => [ox, oz]};
 }

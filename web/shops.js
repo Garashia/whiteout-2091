@@ -71,7 +71,9 @@ export function shop(kit, {x, z, y = 0, turn = 0, w, d, h = 3.4, type, ja, en = 
   const at = (u, v) => [x + u * c + v * s, z - u * s + v * c];
   const B = (u, yy, v, ww, hh, dd, col, kind = 'in-body', geo = 'box') => { const [a, b] = at(u, v); put(a, y + yy, b, ww, hh, dd, col, kind, geo, turn); };
   const H = (u, yy, v, ww, hh, dd) => { const [a, b] = at(u, v); hit(a, y + yy, b, side ? dd : ww, hh, side ? ww : dd); };
-  const P = (name, u, v, t = 0, o) => { const [a, b] = at(u, v); place(kit, name, a, y + .012, b, turn + t, o); };
+  let tills = 0;
+  const serve = (u, v, t = 0, back = .74) => { const [a, b] = at(u - Math.sin(t) * back, v - Math.cos(t) * back); kit.post?.(a, y + .012, b, turn + t + Math.PI, {id: `shop.${id ?? ja}.${tills++}`, trade: type, shop: ja, counter: .9, greets: true}); };
+  const P = (name, u, v, t = 0, o) => { const [a, b] = at(u, v); place(kit, name, a, y + .012, b, turn + t, o); if (name === 'till') serve(u, v, t); };
   const light = (name, u, yy, v) => { const [a, b] = at(u, v); kit.prop(name, a, y + yy, b, turn); };
   const S = (u, yy, v, ww, hh, draw, t = 0, o) => { const [a, b] = at(u, v); sign(a, y + yy, b, ww, hh, turn + t, draw, o); };
   const W = w / 2, seed = (Math.abs(Math.round(x * 7 + z * 13)) + ja.length) % 97, mark = wordmark(ja, en, bg, fg, look, serif), roof = Math.min(3.05, h - .3);
@@ -167,7 +169,7 @@ export function shop(kit, {x, z, y = 0, turn = 0, w, d, h = 3.4, type, ja, en = 
     const [a, b] = at(W - .7, .55); kit.prop('cone_sign', a, y, b, turn, {size: SIZE.cone_sign}); S(W - .7, .62, .73, .46, .78, wordmark('本日の珈琲', 'TODAY', 0x232a27, 0xefe8d8, 0), 0);
   } else if (type === 'noodles') {
     const n = Math.floor((w - 1.4) / 3);
-    for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * 3; P('ramen_counter', u, -d + 2.7); P('kitchen', u, -d + .60); for (let q = 0; q < 4; q++) { const [a, b] = at(u - 1.12 + q * .75, -d + 3.35); kit.prop('stool', a, y + .012, b); } light('pendant', u, roof + .1, -d + 2.75); }
+    for (let k = 0; k < n; k++) { const u = (k - (n - 1) / 2) * 3; P('ramen_counter', u, -d + 2.7); P('kitchen', u, -d + .60); if (k === 0) serve(u, -d + 2.7, 0, .82); for (let q = 0; q < 4; q++) { const [a, b] = at(u - 1.12 + q * .75, -d + 3.35); kit.prop('stool', a, y + .012, b); } light('pendant', u, roof + .1, -d + 2.75); }
     grid('booth', W - .7, -2.4, -d + 4.7, {gap: 1.4, each: (u, v) => { P('booth', u, v); light('pendant', u, roof, v); }});
     const [a, b] = at(0, .10); kit.prop('noren', a, y + .34, b, turn, {tint: bg});
   } else if (type === 'dining') {

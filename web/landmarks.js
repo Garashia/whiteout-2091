@@ -10,6 +10,7 @@ import {buildStationHall} from './station-hall.js';
 import {buildMuseum, buildArchive, buildBrewery, buildWarehouse, buildCivic, buildGlasshouse} from './heritage.js';
 import {buildViaduct} from './viaduct.js';
 import {buildGardens} from './gardens.js';
+import {buildStore} from './store.js';
 
 // Min/max east and south in game metres, then the distance to retain the
 // silhouette. The observation tower remains visible down the length of Odori.
@@ -27,6 +28,7 @@ const places = [
   ['Viaduct',buildViaduct,-1920,1920,-794,-730,1300],
   ['Corner gardens',buildGardens,-1800,1920,-1680,1200,300],
   ['Station building',buildMall,118,224,-704,-616,2600],
+  ['Marukita',buildStore,20,92,158,222,1200],
   ['Station hall',buildStationHall,-120,120,-806,-616,620],
   ['University museum',buildMuseum,-690,-630,-1056,-984,780],
   ['Odori archive',buildArchive,-1280,-1240,28,92,860],
@@ -50,7 +52,7 @@ function look({position,matrixWorld:{elements:m},fov,aspect}) {
 
 export function createLandmarks(T,scene,snow) {
   const noop=()=>{};
-  const drawOnly={T,snow,addCol:noop,addSlab:noop,addSlabWithHole:noop,addRamp:noop,addBelt:noop,note:noop,label:noop};
+  const drawOnly={T,snow,addCol:noop,addSlab:noop,addSlabWithHole:noop,addRamp:noop,addBelt:noop,addPost:noop,note:noop,label:noop};
   const layers=places.map(([name,build,x0,x1,z0,z1,range])=>{
     const group = new T.Group();
     group.name = name;

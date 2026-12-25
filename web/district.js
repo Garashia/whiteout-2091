@@ -48,7 +48,7 @@ function warn(name,error) {
 export function installDistrict(T,scene,player,trams,snow) {
   // A missing optional loader or an individual failed transfer keeps the game playable.
   const load=loadModel, status=modelStatus;
-  const animate=createAvatar(player,load,snow,status);
+  const animate=createAvatar(T,player,load,snow,status);
   load('tram').then(({scene:car})=>{
     installTramInterior(T,car);
     trams.forEach((group,i)=>{

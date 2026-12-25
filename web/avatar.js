@@ -1,22 +1,37 @@
 // Sendagaya Shibu, VRoid Studio beta. The baked T-pose faces local -Z.
-function paint(material, snow) {
+import {createMoves} from './pose.js';
+
+const COVER = {body: 1, legs: 2, feet: 4, neck: 8};
+function paint(material, snow, cover, look) {
   // Cut out lashes and hair before writing inverse coverage for portrait MSAA.
   if (material.transparent) {
     material.transparent = false;
     material.alphaTest = .35;
     material.depthWrite = true;
   }
-  material.customProgramCacheKey = () => 'shibu-winter-v1';
+  const skin = /Body_00/.test(material.name), iris = /EyeIris/.test(material.name), hair = /HAIR/.test(material.name) || /FaceBrow/.test(material.name);
+  material.customProgramCacheKey = () => 'shibu-v3' + skin + iris + hair;
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, {powder:snow.coat, night:snow.night});
-    const varying = 'varying vec3 frost;\n';
+    Object.assign(shader.uniforms, {powder:snow.coat, night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair});
+    const varying = 'varying vec3 frost, cut;\n';
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       float exposed = smoothstep(1.23,1.32,position.y) * smoothstep(.45,.92,normal.y);
-      frost = vec3(position.xz,exposed);
+      frost = vec3(position.xz,exposed); cut = position;
     `);
-    shader.fragmentShader = varying + 'uniform float powder, night;\n' +
-      shader.fragmentShader.replace('#include <opaque_fragment>', `
+    shader.fragmentShader = varying + 'uniform float powder, night; uniform float cover; uniform vec4 eyeTint, hairTint;\n' +
+      // Under other clothes there is nothing to draw: sleeves, legs and shoes stand on their own.
+      shader.fragmentShader.replace('#include <map_fragment>', (skin ? `
+        float side = abs(cut.x);
+        bool over = mod(cover, 2.) > .5 && (side > .09 && side < .528 && cut.y > 1.1 || side < .2 && cut.y > .9 && cut.y < 1.322)
+          || mod(floor(cover / 2.), 2.) > .5 && side < .25 && cut.y < 1. && cut.y > .1
+          || mod(floor(cover / 4.), 2.) > .5 && cut.y < .12;
+        if (over) discard;` : '') + `
+        #include <map_fragment>` + (iris || hair ? `
+        { vec4 dye = ${iris ? 'eyeTint' : 'hairTint'}; float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          float k = dye.a${iris ? '' : ' * (1. - smoothstep(.12, .30, diffuseColor.r - diffuseColor.b))'};
+          diffuseColor.rgb = mix(diffuseColor.rgb, dye.rgb * ${iris ? '(l * 1.5 + .06)' : 'min(1.1, l * mix(2., 4.6, dot(dye.rgb, vec3(.33))) + .10 + .34 * dot(dye.rgb, vec3(.33)))'}, k); }` : ''))
+      .replace('#include <opaque_fragment>', `
         vec2 cell = floor(frost.xy * 135.);
         float grain = fract(52.982 * fract(dot(cell,vec2(.06711,.00584))));
         float flake = mix(step(.89,grain),.11,smoothstep(.003,.009,length(fwidth(frost.xy))));
@@ -28,57 +43,39 @@ function paint(material, snow) {
   };
 }
 
-export function createAvatar(player, load, snow, status) {
-  let animate = () => {};
+/** The visitor. `animate(dt, speed, grounded)` moves the figure; `figure.ready` hands over the skeleton. */
+export function createAvatar(T, player, load, snow, status) {
+  let animate = () => {}, arrived;
+  const cover = {value: 0}, look = {eyes: {value: new T.Vector4(0, 0, 0, 0)}, hair: {value: new T.Vector4(0, 0, 0, 0)}};
+  const act = {};
+  const ready = new Promise(resolve => { arrived = resolve; });
   load('shibu').then(({scene}) => {
-    const joints = {}, eyes = [], materials = new Set();
+    const joints = {}, eyes = [], materials = new Set(), parts = {};
     scene.traverse(node => {
       if (node.userData.humanBone) joints[node.userData.humanBone] = node;
       if (!node.isMesh) return;
       node.frustumCulled = false;
       materials.add(node.material);
+      const part = /Tops|AccessoryNeck|Bottoms|Shoes|Face_00_SKIN|HairBack|_Hair_/.exec(node.material.name)?.[0];
+      if (part) (parts[part] ??= []).push(node);
       const blink = node.morphTargetDictionary?.Blink;
       if (blink !== undefined) eyes.push([node.morphTargetInfluences, blink]);
     });
-    for (const material of materials) paint(material, snow);
-    const {hips, spine, head} = joints;
-    const rest = hips.position.y;
-    const limbs = ['left','right'].map((side,i) => ({
-      sign:i ? -1 : 1, arm:joints[side+'UpperArm'], elbow:joints[side+'LowerArm'],
-      thigh:joints[side+'UpperLeg'], knee:joints[side+'LowerLeg'], foot:joints[side+'Foot']
-    }));
-    let time=0, phase=0, move=0, air=0;
-    function pose(dt, speed, grounded) {
-      time += dt;
-      const ease = 1-Math.exp(-15*dt);
-      move += (Math.min(1,speed/3)-move)*ease;
-      air += (Number(!grounded)-air)*ease;
-      const run = Math.min(1,Math.max(0,(speed-4)/5));
-      phase += dt * (7+run*4) * move;
-      const step = Math.sin(phase)*move*(1-air);
-      hips.position.y = rest + .04*step*step - .025*air;
-      spine.rotation.set(-.13*run-.05*air,.11*step,.025*step);
-      head.rotation.set(.08*run+.025*Math.sin(time*2),-.06*step,0);
-      for (const {sign, arm, elbow, thigh, knee, foot} of limbs) {
-        const swing = sign*step;
-        const lift = Math.max(0,sign*Math.cos(phase))*move*(1-air);
-        thigh.rotation.x = swing*(.45+.26*run)+lift*.22+air*(.37+.24*sign);
-        knee.rotation.x = -lift*(.65+.55*run)-air*.72;
-        foot.rotation.x = -.32*thigh.rotation.x-.5*knee.rotation.x;
-        arm.rotation.set(-swing*.44-.12,0,sign*(1.39-.46*air));
-        elbow.rotation.y = -sign*(.16+.48*move);
-      }
-      const blink = Math.max(0,1-Math.abs(time%3.7-2)/.105);
-      for (const [weights,index] of eyes) weights[index] = blink;
-    }
+    for (const material of materials) paint(material, snow, cover, look);
+    const pose = createMoves(T)(joints);
     scene.scale.setScalar(1.105);
-    pose(0,0,true);
+    animate = (dt, speed, grounded) => {
+      pose(act, dt, speed, grounded);
+      const blink = act.eyes ?? Math.max(0,1-Math.abs(act.time%3.7-2)/.105);
+      for (const [weights,index] of eyes) weights[index] = blink;
+    };
+    animate(0,0,true);
     player.clear().add(scene);
     player.userData.avatarReady = true;
-    animate = pose;
+    arrived({scene, joints, parts, materials, cover, look, COVER});
   }).catch(error => {
     status('shibu','fallback');
     console.warn('Using the basic player',error);
   });
-  return (dt,speed,grounded) => animate(dt,speed,grounded);
+  return Object.assign((dt,speed,grounded) => animate(dt,speed,grounded), {ready, act});
 }

@@ -33,8 +33,9 @@ import {createSky} from './sky.js';
 import {onModel} from './models.js';
 import {createVeil} from './veil.js';
 import {sharpSamplers, saneLight, createSteadyPicture, FrameLoop} from './steady.js';
-import {installDistrict} from './district.js';
+import {installDistrict, stationFixtures} from './district.js';
 import {DebugInspector} from './debug.js';
+import {createMirrors} from './mirror.js';
 import {pieces, sheet, steady} from './split.js';
 
 export function start() {
@@ -669,7 +670,7 @@ export function start() {
   const legs = [-1, 1].map(s => part(0.18, 0.68, 0.22, s * 0.12, 0.34, 0, 0x1d2347));
 
   const district = installDistrict(T, scene, player, trams, snow);
-  const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r);
+  const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r)||(life?.rides?.blocks(x,y,z,r)??false);
 
   // Two HDR pictures alternate, so wet streets can mirror the previous one.
   const pictures = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: Math.min(4, renderer.capabilities.maxSamples)}));
@@ -921,6 +922,34 @@ export function start() {
   }, (() => { try { return localStorage; } catch { return null; } })());
   const keys = new Set();
 
+  // People, shops and everything one can do arrive once the street stands.
+  const mirrors = createMirrors(T, scene, renderer, player);
+  let life = null, lifeAsked = false;
+  const sunNow = new T.Vector3(0, 1, 0), scenes = {k: 0, last: null, from: new T.Vector3(), quat: new T.Quaternion(), gaze: new T.Matrix4(), a: new T.Vector3(), b: new T.Vector3()};
+  function bringLife() {
+    lifeAsked = true;
+    import('./life.js').then(({createLife}) => {
+      const host = {
+        T, scene, camera, renderer, state, sound, district, snow, veil, tramLoop, trainFleet, trams, player, fixtures: stationFixtures, sun: sunNow,
+        teleport: teleportTo, get facing() { return facing; }, set facing(a) { facing = a; }, get yaw() { return yaw; },
+        aim(a, b) { yaw = a; pitch = b; }, turn(a) { yaw += a; facing += a; },
+        env: () => ({night: timeIdx === 0, season: seasonIdx, light}),
+        stop() { resetInput(); setPortrait(false); },
+        cut() { jumps++; steadyPicture.reset(); }
+      };
+      host.riding = () => Boolean(life?.rides?.aboard);
+      life = createLife(host);
+      import('./rides.js').then(({createRides}) => createRides(life, host)).catch(e => console.warn('No buses today', e));
+      import('./wardrobe.js').then(({createWardrobe}) => createWardrobe(life, host)).catch(e => console.warn('Shops shut today', e));
+      window.dispatchEvent(new Event('life'));
+      district.animate.life = life;
+    }).catch(e => console.warn('A quiet city today', e));
+  }
+  function interact() {
+    if (state.ridingTrain || activeLift) triggerLift();
+    else life?.action();
+  }
+
   const boom = {key: '', length: 0, outside: false, share: 0};
   let jumps = 0;
   function teleportTo(tx, tz, tyaw, tpitch, ty = 0) {
@@ -937,6 +966,7 @@ export function start() {
     velZ = 0;
     state.liftTargetY = null;
     state.ridingTrain = null;
+    life?.leave();
     if (tyaw !== null && tyaw !== undefined) yaw = tyaw;
     facing = yaw;
     setPortrait(false);
@@ -1177,7 +1207,7 @@ export function start() {
   }
 
   if ($('radarWrap')) $('radarWrap').onclick = () => menu(true);
-  if ($('enter')) $('enter').onclick = triggerLift;
+  if ($('enter')) $('enter').onclick = interact;
 
   function resize() {
     const budget = light ? 300000 : quality === 2 ? 1650000 : thrift ? 560000 : 860000;
@@ -1285,6 +1315,7 @@ export function start() {
     if (open && debugInspector.enabled) debugInspector.setEnabled(false);
   }
 
+  if ($('book')) $('book').onclick = () => { sound.unlock(); life?.openBook(); };
   $('map').onclick = () => { sound.unlock(); sound.tone(490, 0.08, 'sine', 660); menu(true); };
   $('back').onclick = () => menu(false);
   $('pause').onclick = () => {
@@ -1311,6 +1342,7 @@ export function start() {
 
   addEventListener('keydown', e => {
     sound.unlock();
+    if (life?.key(e)) return;
     if (e.code === 'KeyM' && !e.repeat) menu($('atlas').hidden);
     if (e.code === 'KeyI' && !e.repeat) $('issuesBtn').click();
     if (e.code === 'KeyB' && !e.repeat) {
@@ -1336,7 +1368,7 @@ export function start() {
     if (e.code === 'KeyT' && !e.repeat && $('time')) $('time').click();
     if (e.code === 'KeyG' && !e.repeat && $('season')) $('season').click();
     if (e.code === 'Space' && !e.repeat && $('atlas').hidden) { e.preventDefault(); jumpQueued = true; }
-    if (e.code === 'KeyE' && !e.repeat && $('atlas').hidden) triggerLift();
+    if (e.code === 'KeyE' && !e.repeat && $('atlas').hidden) interact();
     if (/^(Digit|Numpad)[1-9]$/.test(e.code) && !e.repeat && activeLift?.inside) chooseFloor(Number(e.code.at(-1)) - 1);
     if (e.code === 'Escape') {
       setPortrait(false);
@@ -1417,7 +1449,7 @@ export function start() {
   function outdoors(zone) {
     if (underSouthRoof(state.x,state.y,state.z)) return false;
     if (Math.abs(state.x-180)<13 && Math.abs(state.z-60)<13 && state.y<29) return false;
-    if (state.ridingTrain || zone?.isIndoors) return false;
+    if (state.ridingTrain || zone?.isIndoors || life?.rides?.aboard) return false;
     // The riverside walk is open to the sky except beneath the bridges.
     if (state.y < -.5 && inCanal(state.x, state.z)) return groundCut(state.x, state.z);
     if (state.y < -1.5) return false;
@@ -1435,14 +1467,17 @@ export function start() {
     signBoards.update(stationCfg, trainFleet.status, false);
 
     if (!$('atlas').hidden) {
-      tramLoop.update(dt,state);
+      const aboard = life?.rides?.aboard;
+      tramLoop.update(dt, aboard ? null : state); life?.rides?.advance(dt, null); if (aboard) life.rides.carry(0, 0, dt);
       radar?.update(dt, state.x, state.y, state.z, timeIdx === 1, seasonIdx);
       return;
     }
 
     const held = (a, b) => Number(keys.has(a) || keys.has(b));
-    const u = dx + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
-    const v = dy + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
+    let u = dx + held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    let v = dy + held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp');
+    const wish = Math.hypot(u, v);
+    if (life?.busy || life?.seated) { u = v = 0; jumpQueued = false; }
     if (portrait && (u || v || state.ridingTrain || jumpQueued)) setPortrait(false);
     const maxSpd = (run || held('ShiftLeft', 'ShiftRight')) ? 19.5 : 6.4;
     const mag = Math.hypot(u, v);
@@ -1457,21 +1492,27 @@ export function start() {
 
     const mx = velX * dt;
     const mz = velZ * dt;
-    const oldX = state.x, oldZ = state.z;
-    const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
-    const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
-    stepLifts(dt, [state]);
-    stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
-    tramLoop.update(dt,state);
-    trainFleet.resolveBoarding(state);
-    const speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;
-    if (speed > .02) {
-      const turn = Math.atan2(oldX-state.x,oldZ-state.z) - facing;
-      facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-15*dt));
+    const oldX = state.x, oldZ = state.z, aboard = life?.rides?.aboard ?? null;
+    let speed;
+    if (aboard) {
+      // On a bus or a tram the vehicle moves first; the visitor walks inside it.
+      stepLifts(dt, []); tramLoop.update(dt, null); life.rides.advance(dt, null);
+      speed = life.rides.carry(mx, mz, dt);
+    } else {
+      const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
+      const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
+      stepLifts(dt, [state]);
+      stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
+      tramLoop.update(dt,state); life?.rides?.advance(dt, state);
+      trainFleet.resolveBoarding(state);
+      speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;
+      if (speed > .02) {
+        const turn = Math.atan2(oldX-state.x,oldZ-state.z) - facing;
+        facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-15*dt));
+      }
     }
     district.animate(dt,speed,Math.abs(state.vy)<.05);
-    footlights.step(dt, state);
-    lidWalk.step(state);
+    if (!aboard) { footlights.step(dt, state); lidWalk.step(state); }
     if (snow.depth.value) snow.update(dt,outdoors(queryLocationZone(state.x,state.y,state.z)),state,oldX,oldZ);
     jumpQueued = false;
 
@@ -1494,6 +1535,9 @@ export function start() {
       if (lastChime !== null) { sound.tone(784, 0.35, 'sine', 784); setTimeout(() => sound.tone(622, 0.5, 'sine', 622), 260); }
       lastChime = activeLift.car.chime;
     } else if (!activeLift?.inside) lastChime = null;
+
+    life?.update(dt, life.seated ? wish : speed);
+    if (life?.target && !activeLift && !state.ridingTrain && $('enter')) { $('enter').hidden = false; if ($('enter').textContent !== life.target.label + ' [E]') $('enter').textContent = life.target.label + ' [E]'; }
 
     phase += dt * speed * 2.0;
     legs[0].rotation.x = Math.sin(phase) * 0.55;
@@ -1564,13 +1608,14 @@ export function start() {
 
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
     // Use the rider's eyes inside a carriage so the camera stays behind the glass.
-    const baseBoom = locZone ? (1.65 + 1.65 * thirdZoom) : (1.85 + 2.35 * thirdZoom);
+    const aboard = life?.rides?.aboard ?? null;
+    const baseBoom = aboard ? .95 + .75 * thirdZoom : locZone ? (1.65 + 1.65 * thirdZoom) : (1.85 + 2.35 * thirdZoom);
     let dist = third && !state.ridingTrain ? baseBoom : 0;
     const orbitPitch = clamp(pitch - 0.20, -0.78, 0.64);
     const cosPitch = dist > 0 ? Math.cos(orbitPitch) : 1;
     // Sweep along the horizontal boom projection so the camera never clips through walls or storefronts.
     const horizTarget = dist * cosPitch;
-    const open = d => { const u = state.x + sn * d, w = state.z + cs * d; return isClearHorizontal(u, state.y, w, .22) && !blocked(u, state.y, w, .22); };
+    const open = d => { const u = state.x + sn * d, w = state.z + cs * d; return aboard ? life.rides.inside(u, w) : isClearHorizontal(u, state.y, w, .22) && !blocked(u, state.y, w, .22); };
     let safeHoriz = horizTarget;
     for (let d = .18; d <= horizTarget + .001; d += .18) if (!open(d)) {
       // Find the wall itself: whole steps of the sweep would make the camera hop.
@@ -1595,7 +1640,7 @@ export function start() {
     let fov = portrait ? 30 : 70 - 14 * share;
 
     // True 1:1 human eye height = 1.72m above floor in first-person!
-    camera.position.set(state.x, state.y + 1.72, state.z);
+    camera.position.set(state.x, state.y + (life?.eye ?? 1.72), state.z);
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     if (share > 0) {
       const eyes = camera.position.clone(), gaze = camera.quaternion.clone();
@@ -1636,8 +1681,22 @@ export function start() {
       camera.position.set(state.x+tx*safe,state.y+eyeHeight,state.z+tz*safe);
       camera.lookAt(state.x,state.y+h,state.z);
     }
+    // A chosen view, as in a film: beside the vending machine, across a counter.
+    const shot = portrait ? null : life?.shot ?? null;
+    if (shot) scenes.last = shot;
+    scenes.k = clamp(scenes.k + (shot ? wait : -wait) / .42, 0, 1);
+    if (scenes.k > 0 && scenes.last) {
+      const k = scenes.k * scenes.k * (3 - 2 * scenes.k), v = scenes.last;
+      scenes.a.set(...v.from); scenes.b.set(...v.to);
+      if (!shot || v.cut !== true) { scenes.from.lerpVectors(camera.position, scenes.a, k); } else { scenes.k = 1; scenes.from.copy(scenes.a); }
+      scenes.quat.setFromRotationMatrix(scenes.gaze.lookAt(scenes.a, scenes.b, camera.up));
+      camera.quaternion.slerp(scenes.quat, scenes.k === 1 ? 1 : k); camera.position.copy(scenes.from);
+      fov += (v.fov * Math.max(1, .8 / camera.aspect) - fov) * (scenes.k === 1 ? 1 : k); player.visible = !v.own;
+    }
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld();
+    sunNow.set(...tm.sunDir).normalize();
+    life?.draw(wait, light);
     drawLandmarks(state,simTime,timeIdx,seasonIdx,light,camera);
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
@@ -1665,6 +1724,7 @@ export function start() {
     const crossing = !locZone && Math.abs(state.x)<120 && Math.abs(state.z-360)<=18;
     let zoneLabel = locZone ? locZone.name : crossing ? 'すすきの交差点' : districtName(here[0], here[1]);
     if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
+    else if (aboard) zoneLabel = life.rides.label;
     else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
     else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
     else if (locZone?.id === 'station_mezzanine') zoneLabel = `${stationCfg.stationTitleJa} • 2F乗換コンコース`;
@@ -1674,7 +1734,7 @@ export function start() {
     const altText = state.ridingTrain
       ? `${state.ridingTrain.speedKmh}km/h → ${state.ridingTrain.dest}`
       : (Math.abs(state.y) > 0.6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : (locZone ? locZone.floorTag : '地上'));
-    const posLabel = `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
+    const posLabel = aboard ? life.rides.detail : `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
     if (!portraitBuffer) {
@@ -1691,6 +1751,7 @@ export function start() {
       fx.img.value = target.texture; steadyPicture.reset(); mirrored.multiplyScalar(0);
       drawPortrait();
     } else {
+      mirrors.draw(camera, {light});
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       steadyPicture.render(renderer, target, back, light); fx.img.value = steadyPicture.texture;
@@ -1701,6 +1762,7 @@ export function start() {
 
     radar?.drawMini(state.x, state.y, state.z, yaw);
     veil.drawn(now, frameMs);
+    if (!lifeAsked && !veil.covering) bringLife();
   }
 
   const spotsById=new Map([...OPEN_INTERIOR_SPOTS,...PLACES.filter(p=>p.id)].map(s=>[s.id,s]));
