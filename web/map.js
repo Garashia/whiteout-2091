@@ -6,6 +6,7 @@
 import {lineCell} from './viaduct.js';
 import {clamp, overlaps} from './engine.js';
 import {fillBlock, exposeFronts} from './infill.js';
+import {groundCode} from './paving-plan.js';
 
 export const CELL = 120;
 export const ROAD_HALF = 9.0;       // 18.0m 4-lane asphalt carriageway
@@ -170,9 +171,6 @@ function buildCell(i, j) {
     buildings: [],
     colliders: [],
     trees: [],
-    reflectH: 0,
-    reflectStyle: 0,
-    reflectW: 28,
     debugZoneNote: null
   };
 
@@ -198,17 +196,12 @@ function buildCell(i, j) {
       intent: opts.intent || `${area}（${addr}）の87m街区内に非対称配置した等身大${STYLE_NAMES[style]}（幅${Math.round(bw)}m×奥行${Math.round(bd)}m×高さ${Math.round(bh)}m・約${floors}階建）。歩道幅7.5mを確保しつつスカイラインに高低差を生む設計。`,
       issue: opts.issue || (y0 > 3
         ? `問題点: 地上${Math.round(y0)}mに浮く上層ボリューム／空中構造のため、外周窓はGPUインテリアルマッピングによる擬似室内描画となり直接内部へは入れない。`
-        : `問題点: 1:1実寸のボリュームとGPU 3Dインテリアルマッピング客室を持つが、一般オフィス棟のためドア開による屋内進入は主要ランドマークに限定。また路面反射シェーダーは街区代表1棟AABB近似のため複数棟の境界反射が簡略化される。`)
+        : `問題点: 1:1実寸のボリュームとGPU 3Dインテリアルマッピング客室を持つが、一般オフィス棟のためドア開による屋内進入は主要ランドマークに限定。路面の映り込みは直前の画面から求めるため、画面の外にある建物は映らない。`)
     };
     out.buildings.push(b);
     if (opts.solid !== false && y0 < 2.8) {
       // Custom buildings bring their own hit volumes in 3D (heritage.js).
       out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd, ...(opts.custom && {planOnly: true})});
-    }
-    if (bh + y0 > out.reflectH) {
-      out.reflectH = Math.min(250, bh + y0);
-      out.reflectStyle = style;
-      out.reflectW = Math.max(bw, bd) * 0.5;
     }
   };
 
@@ -280,19 +273,10 @@ function buildCell(i, j) {
       out.openWorld = true;
       if (i === 1 && j === -6) {
         out.landmark = 'jr_monolith';
-        out.reflectH = 190;
-        out.reflectStyle = STYLE.JR_MONOLITH;
-        out.reflectW = 42;
       } else if (j === -7) {
         out.landmark = 'maglev_platform';
-        out.reflectH = 30;
-        out.reflectStyle = STYLE.STATION_TECH;
-        out.reflectW = 55;
       } else {
         out.landmark = 'station_concourse';
-        out.reflectH = 32;
-        out.reflectStyle = STYLE.STATION_TECH;
-        out.reflectW = 55;
       }
       return out;
     }
@@ -439,8 +423,6 @@ function buildCell(i, j) {
     out.kind = 'pit';
     out.landmark = 'quantum_pit';
     out.colliders.push({x: cx - 40, y: cz - 40, w: 80, h: 80, planOnly: true});
-    out.reflectH = 52;
-    out.reflectStyle = STYLE.NEO_ARCOLOGY;
     return out;
   }
 
@@ -451,9 +433,9 @@ function buildCell(i, j) {
     out.landmark = 'akapla_avenue';
     out.debugZoneNote = {
       id: `plaza.akapla.${i}`,
-      title: `札幌市北3条広場「アカプラ」鏡面並木プロムナード（${addr}）`,
-      intent: `参考画像1の構図を1:1等身大で再現。中央幅26mの鏡面ウェット石畳プロムナードの両脇に青・紫LEDイルミネーション並木と冬期雪堤を配し、西正面に旧道庁赤れんが庁舎を望むビスタ軸を形成。`,
-      issue: `問題点: 鏡面反射は高速なGPU 2DグリッドDDAレイトレースで計算しているため、赤れんが庁舎本体とLED並木柱は美しく反射するが、屋根上の八角ドーム細部形状までは箱型近似となる。`
+      title: `札幌市北3条広場「アカプラ」煉瓦と木煉瓦の並木広場（${addr}）`,
+      intent: `参考画像1の構図を1:1等身大で再現。幅26mの煉瓦敷きの中央に、この通りの最初の舗装だった木煉瓦の帯を通した。両脇に青・紫LEDの並木とベンチを置き、西正面に旧道庁赤れんが庁舎を望むビスタ軸を形成。`,
+      issue: `問題点: 煉瓦の割付と光の線は架空。濡れた路面の映り込みは直前の画面から求めるため、画面の外にある建物は映らない。`
     };
     // Life-size flanking glass atrium office towers (like Mitsui JP Bldg / Akarenga Terrace: 84m wide x 24m deep, leaving 38m open central plaza!)
     addBox(cx, cz - 31, 84, 24, i === -2 ? 88 : 62, STYLE.GLASS_CURTAIN, {
@@ -485,9 +467,6 @@ function buildCell(i, j) {
     }
     out.landmark = 'akarenga_hall';
     out.openWorld = true;
-    out.reflectH = 34;
-    out.reflectStyle = STYLE.MEIJI_BRICK;
-    out.reflectW = 31;
     addTree(cx + 32, cz - 34, 1.4, false, true);
     addTree(cx + 32, cz + 34, 1.4, false, true);
     for (const m of [-1, 1]) for (const [a, b, s] of [[-31, 13, 1.2], [-34, 27, 1.35], [-12, 41, 1.1], [8, 41.5, 1.25]]) addTree(cx + a, cz + m * b, s, true, false);
@@ -542,9 +521,6 @@ function buildCell(i, j) {
     out.kind = 'landmark';
     out.landmark = 'clock_tower';
     out.openWorld = true;
-    out.reflectH = 22;
-    out.reflectStyle = STYLE.TAISHO_STONE;
-    out.reflectW = 16;
     // Surrounding tall office buildings in the same block (just like real Sapporo Clock Tower tucked next to big office buildings on the East/North!)
     addBox(cx + 24, cz, 28, 72, 68, STYLE.GLASS_CURTAIN, {
       id: 'clock_block.east_office',
@@ -564,9 +540,6 @@ function buildCell(i, j) {
     out.landmark = i === 5 ? 'brewery_west' : 'brewery_east';
     if (i === 5) {
       out.openWorld = true;
-      out.reflectH = 54;
-      out.reflectStyle = STYLE.MEIJI_BRICK;
-      out.reflectW = 30;
     } else {
       addBox(cx - 6, cz, 62, 70, 15, STYLE.MEIJI_BRICK, {
         custom: true, id: 'landmark.brewery_east_warehouse',
@@ -646,9 +619,6 @@ function buildCell(i, j) {
       out.kind = 'landmark';
       out.landmark = 'tv_tower';
       out.openWorld = true;
-      out.reflectH = 144;
-      out.reflectStyle = STYLE.CYBER_MAGENTA;
-      out.reflectW = 17.5;
       return out;
     }
     if (i === -11) {
@@ -680,9 +650,6 @@ function buildCell(i, j) {
     out.kind = 'landmark';
     out.landmark = 'taisho_civic_hall';
     out.openWorld = true;
-    out.reflectH = 36;
-    out.reflectStyle = STYLE.TAISHO_STONE;
-    out.reflectW = 30;
     addTree(cx - 36, cz + 32, 1.35, true, true);
     addTree(cx + 36, cz + 32, 1.35, true, true);
     return out;
@@ -997,7 +964,7 @@ export function isWalkable(x, z, radius = 0.82) {
   return true;
 }
 
-// 64x64 RGBA8 lookup table for GPU wet-ground raytracing (reflectW encoded at *2.5 for up to 102m half-width!)
+// 64x64 RGBA8 lookup table for the ground shaders: paving, streets, seed, zone (paving-plan.js).
 export function buildCityDataTextureBuffer() {
   const data = new Uint8Array(MAP_SIZE * MAP_SIZE * 4);
   for (let gy = 0; gy < MAP_SIZE; gy++) {
@@ -1005,9 +972,7 @@ export function buildCityDataTextureBuffer() {
       const i = gx - 32, j = gy - 32;
       const cell = getCell(i, j);
       const idx = (gy * MAP_SIZE + gx) * 4;
-      data[idx] = clamp(Math.round(cell.reflectH), 0, 255);
-      data[idx + 1] = clamp(cell.reflectStyle, 0, 7);
-      data[idx + 2] = clamp(Math.round(cell.reflectW * 2.5), 0, 255);
+      data.set(groundCode(i, j, cell), idx);
       data[idx + 3] = clamp(cell.zone, 0, 15);
     }
   }

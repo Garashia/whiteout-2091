@@ -34,11 +34,14 @@ export const TRAM_STOPS = legs.flatMap(leg => leg.stops);
 // A signed distance to a rounded rectangle, offset twice for the two
 // directions and once more for each pair of wheel treads, including bends.
 export const tramRailsGLSL = `
-  float tramRailDistance(vec2 p) {
+  // Metres inside (-) or outside (+) the line between the two tracks.
+  float tramLane(vec2 p) {
     vec2 q = abs(p - vec2(${(west+east)/2}.0,${(north+south)/2}.0))
                       - vec2(${(east-west)/2-BEND}.0,${(south-north)/2-BEND}.0);
-    float lane = length(max(q,vec2(0.))) + min(0.,max(q.x,q.y)) - ${BEND}.0;
-    return abs(abs(abs(lane)-${OFFSET}.0)-${GAUGE/2});
+    return length(max(q,vec2(0.))) + min(0.,max(q.x,q.y)) - ${BEND}.0;
+  }
+  float tramRailDistance(vec2 p) {
+    return abs(abs(abs(tramLane(p))-${OFFSET}.0)-${GAUGE/2});
   }`;
 
 // Acceleration, coasting and braking are integrated analytically, so every

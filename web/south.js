@@ -253,8 +253,7 @@ export function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
       sign(x+s*.13,h,300,6,1.3,s*Math.PI/2,'狸小路  '+n+'丁目',old?'#823c2b':'#155568');
       for (const z of [298,302]) box(x,h+1.05,z,.09,.8,.09,iron);
     }
-    // Shop floors, base flashing, reveal shadows, slot drains and tile joints.
-    box(cx,.027,300,84,.047,16,old?0xb9a68f:0xbbbdc0);
+    // The terrazzo floor belongs to the street shader; here base flashing, reveals and slot drains.
     for (const side of [-1,1]) {
       const z=300+side*8, h=side<0?north:south;
       const row=bays(n,side);
@@ -263,7 +262,6 @@ export function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
       box(cx,h/2,300+side*25,84,h,34,old?0x867362:0x858894);
       box(cx,h,300+side*25,84.25,.32,34.25,zinc);
       box(cx,.057,300+side*6.42,84,.014,.13,iron);
-      box(cx,.057,300+side*2.2,84,.018,.25,0x90644b);
       // Rear windows on the streets running parallel to the arcade.
       for(let floor=1;floor<h/3.7;floor++){
         box(cx,3.6*floor-1.3,300+side*42.04,83,1.9,.12,glass);
@@ -354,8 +352,6 @@ export function buildSouth({T,group,addCol,addSlab,addRamp,note,label}) {
       }
     }
     nearby=true;
-    for(let x=cx-42;x<=cx+42;x+=1.5)box(x,.055,300,.025,.012,12.8,0x717078);
-    for(let z=295;z<=305;z+=2)box(cx,.055,z,84,.013,.026,0x717078);
     flush('狸小路 '+n+'丁目',cx,300);
   }
   begin();

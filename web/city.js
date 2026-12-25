@@ -26,6 +26,8 @@ import {
 import {CityRadar} from './radar.js';
 import {patchSunlight, createSunlight, createOcclusion, createBloom} from './light.js';
 import {streetFragment, streetUniforms} from './street.js';
+import {createFootlights} from './paving.js';
+import {createLidCard, createLidWalk} from './lids.js';
 import {finishMaterial} from './surfaces.js';
 import {createSky} from './sky.js';
 import {onModel} from './models.js';
@@ -503,13 +505,6 @@ export function start() {
       }
       if (lod < 2) dressCell(cell, kit);
 
-      if (cell.landmark === 'akapla_avenue' && isWinter) {
-        for (let s = -40; s <= 40; s += 10) {
-          const hBank = 1.25 + rnd(i * 17 + s) * 0.75;
-          put(domes, cell.cx + s, hBank * 0.45, cell.cz - 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
-          put(domes, cell.cx + s, hBank * 0.45, cell.cz + 14.2, 5.8, hBank, 3.4, 0xeaf6ff);
-        }
-      }
       for (const tr of cell.trees) {
         const distance = Math.hypot(tr.x - pwx, tr.z - pwz);
         // The Blender tree carries its own bulbs; use it closest to the player.
@@ -622,6 +617,7 @@ export function start() {
     uParkCol: {value: new T.Color(0.76, 0.85, 0.96)}
   };
 
+  const footlights = createFootlights(groundUniforms);
   const ground = new T.Mesh(sheet(T, 1000), new T.ShaderMaterial({
     uniforms: groundUniforms,
     // Paving, ponds and platforms laid on the street always win the depth test.
@@ -918,6 +914,11 @@ export function start() {
   $('portrait').onclick = () => setPortrait(!portrait);
   let simTime = 0, phase = 0, slow = 0, quietFrom = 0, thrift = false, jumpQueued = false, velX = 0, velZ = 0;
   let activeLift = null, lastChime = null;
+  const showLid = createLidCard($('lidCard')), lidWalk = createLidWalk((picture, count) => {
+    showLid(picture, count);
+    footlights.ring(state.x, state.z, 2);
+    [784, 988, 1319].forEach((hz, k) => setTimeout(() => sound.tone(hz, .4, 'sine', hz), k * 110));
+  }, (() => { try { return localStorage; } catch { return null; } })());
   const keys = new Set();
 
   const boom = {key: '', length: 0, outside: false, share: 0};
@@ -1469,6 +1470,8 @@ export function start() {
       facing += Math.atan2(Math.sin(turn),Math.cos(turn)) * (1-Math.exp(-15*dt));
     }
     district.animate(dt,speed,Math.abs(state.vy)<.05);
+    footlights.step(dt, state);
+    lidWalk.step(state);
     if (snow.depth.value) snow.update(dt,outdoors(queryLocationZone(state.x,state.y,state.z)),state,oldX,oldZ);
     jumpQueued = false;
 
@@ -1557,6 +1560,7 @@ export function start() {
     player.position.set(state.x, state.y, state.z);
     player.rotation.y = facing;
     groundUniforms.uWalker.value.copy(player.position);
+    footlights.draw(simTime, state, trams);
 
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
     // Use the rider's eyes inside a carriage so the camera stays behind the glass.

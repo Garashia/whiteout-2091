@@ -86,18 +86,11 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
   // water feature. A continuous edge
   // light follows each north and south promenade.
   const titles=['壁泉','噴水池と円形広場','花弁の水盤','聖恩碑の池','野外ステージ','湧水の広場','催事芝生','遊びの水路','歴史の広場','換気塔とマイバウム','バラ園とカナール'];
+  // The bed alone; what grows in it is planted by gardens.js.
   function flowers(x,z,w,d) {
     plate(x,.16,z,w,d,0x514437);
     for(const s of sides)put(x,.14,z+s*d/2,w,.24,.18,stone);
     for(const s of sides)put(x+s*w/2,.14,z,.18,.24,d,stone);
-    const petals=[0xe189ac,0xefbe44,0xe1e8f2,0x9e77db];
-    for(let i=0;i<Math.floor(w/.48);i++){
-      for(const s of sides) {
-        const a=x-w*.5+.3+.48*i,b=z+s*d*.25;
-        put(a,.32,b,.57,.37,d*.48,0x578143,'plant','buds');
-        put(a,.53+.048*sin(i),b,.38,.27,.38,petals[(i+(s+1))%4],'plant','buds');
-      }
-    }
     plate(x,.38,z,w,d,ice,'snow');
     addCol(x0+x,z0+z,w,d,0,.57);
   }
@@ -141,7 +134,6 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
     const narrate=(intent,issue,x=0,z=0,w=26,h=4,d=26)=>
       note('odori.park.'+(2-n),'西'+n+'丁目・'+titles[n-2],'大通公園',cx+x,h/2,60+z,w,h,d,intent,issue);
     for(const s of sides) {
-      plate(0,.055,s*26,86,4,0xb2a397);
       for(const t of sides) {
         put(0,.063,s*26+t*1.88,86,.025,.1,0x9c6048);
         seat(t*17,s*28.9,s);
@@ -151,7 +143,6 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
         if(n!==12)flowers(t*27,s*21.7,13.2,1.75);
         for(let i=0;i<10;i++)put(t*(4.2*i+2),.073,s*26,.048,.018,3.69,0x716967,'detail');
       }
-      plate(s*38,.042,0,3.8,48,0xb2a397);
       // A low strip flush with the stone guides hands-free winter navigation.
       put(0,.075,s*24.35,86,.023,.056,windows,'light');
     }
@@ -375,7 +366,6 @@ export function buildParkRed({T,group,addCol,addSlab,addRamp,note}) {
           case 'detail':m.visible=dist<158;break;
           case 'jet':case 'flow':m.visible=!isWinter;break;
           case 'snow':m.visible=isWinter;break;
-          case 'plant':m.visible=!isWinter && dist<210;break;
         }
       }
     }

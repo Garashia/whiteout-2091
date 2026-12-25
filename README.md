@@ -32,6 +32,16 @@ Explore the fountains and rose garden in [Odori Park](https://garashia.github.io
 
 Use **課題** to show object comments while walking. Tap a bubble to expand it or tap again to collapse. Save changes in **デバッグ** and choose **地図で読む** to read the selected comment in the world. [Try the Clock Tower with comments](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [References, adaptations and route tests in Japanese](docs/neo-sapporo.md)
 
+### What lies underfoot
+
+The ground changes from district to district: 16 pavings, 8 kinds of street and 7 kinds of yard. Every crossing has a snow crystal of its own, and Susukino can be crossed on the diagonal. Six lines of light lead from the station to the Red Brick Office, Tanukikoji, Susukino, the Clock Tower, the TV Tower and the Sosei canal.
+
+![The snow crystal in the station plaza](docs/screenshots/ground.jpg)
+
+The crystal in the station plaza answers your steps with rings of light. The dial in front of the Clock Tower keeps Japan time. Step on the picture manhole covers to collect all 12 designs; your browser remembers the ones you have found. In winter, heated paving keeps the avenue, crossings and covers clear of snow.
+
+![Circuit paving and a charging lane in the eastern district](docs/screenshots/circuit.jpg)
+
 ### Brick, stone and the lights of 2091
 
 Neo Sapporo keeps its old buildings and lights them after dark. Enter the [quantum beer hall](https://garashia.github.io/whiteout-2091/?spot=brewery_hall) through the west doors to find three copper kettles wrapped in superconducting coolers. The Toyohira symphony hall, south-west of Susukino, opens from the north porch to the seats and the stage. The bio conservatory in the botanic garden has doors at both ends. The university museum, the Odori archive and the brewery stores are exteriors only.

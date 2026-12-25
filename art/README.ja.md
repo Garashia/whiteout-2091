@@ -16,9 +16,14 @@
 | [viaduct/](editable/viaduct/) | 4線高架の標準区間、創成川のアーチ橋、車両基地 | [viaduct.py](viaduct.py) |
 | [flora.blend](editable/flora.blend) | ハルニレ、イチョウ、エゾマツ。遠近3段階、2種ずつ | [flora.py](flora.py)、[foliage.py](foliage.py) |
 | [fittings.blend](editable/fittings.blend) | 駅ビルと駅の什器、商品、家具、植栽 | [fittings.py](fittings.py)、[relief.py](relief.py) |
+| [ground.blend](editable/ground.blend) | 縁石（直線、切り下げ、すり付け、曲がり角）、光る車止め、ベンチ、樹木の根元枠、除雪の雪山 | [ground.py](ground.py) |
 | [cars.blend](editable/cars.blend)・[mountains.blend](editable/mountains.blend) | 駐車車両、藻岩山から手稲山までの山並み | [cars.py](cars.py)、[mountains.py](mountains.py) |
 
-表の後半の6組はテクスチャを持ちません。heritage、viaduct、fittings はメッシュ名を `接頭辞.群.材質` とし、[kit.js](../web/kit.js) が材質名に合わせて [surfaces.py](surfaces.py) の壁材を割り当てます。群は `shell`（遠くまで描く外形）、`detail`（近くだけ）、`inside`（館内だけ）です。fittings では `shell1` と `shell2` が中距離と遠距離用の軽い形、`summer` と `winter` が季節ものです。`neon` は昼に消え、夜に光ります。`window` は奥の部屋をシェーダーで描くので、窓の向こうに部屋を作る必要はありません。形を作る道具は [forge.py](forge.py)、書き出したGLBの圧縮は [pack.py](pack.py) にあります。1組だけ作り直すときは `blender -b --factory-startup -P art/heritage.py` のように実行すると、`web/assets/` と `art/editable/` を直接更新します。
+表の後半の7組はテクスチャを持ちません。heritage、viaduct、ground、fittings はメッシュ名を `接頭辞.群.材質` とし、[kit.js](../web/kit.js) が材質名に合わせて [surfaces.py](surfaces.py) の壁材を割り当てます。群は `shell`（遠くまで描く外形）、`detail`（近くだけ）、`inside`（館内だけ）です。fittings では `shell1` と `shell2` が中距離と遠距離用の軽い形、`summer` と `winter` が季節ものです。`neon` は昼に消え、夜に光ります。`window` は奥の部屋をシェーダーで描くので、窓の向こうに部屋を作る必要はありません。形を作る道具は [forge.py](forge.py)、書き出したGLBの圧縮は [pack.py](pack.py) にあります。1組だけ作り直すときは `blender -b --factory-startup -P art/heritage.py` のように実行すると、`web/assets/` と `art/editable/` を直接更新します。
+
+### 地面
+
+[paving.py](paving.py) が、舗装11種、絵柄マンホール12種、路面の文字と記号を、メートル単位の高さの図として描きます。出力は `web/assets/surfaces` の5枚で、[paving.js](../web/paving.js) がこれを1つの配列テクスチャに重ねます。スマートフォンでは同時に使えるテクスチャが16枚に限られるためです。どの街区にどの舗装、道路、マンホールを割り当てるかは [paving-plan.js](../web/paving-plan.js) で決め、[street.js](../web/street.js) が描きます。縁石やベンチの配置は [kerbs.js](../web/kerbs.js) にあります。`node tests/ground.mjs` で、図の並び、割り当て、シェーダーの食い違いがないかを確かめます。
 
 ### 棚の商品
 
@@ -67,4 +72,4 @@ python3 -m http.server 8080
 
 ## 検証
 
-Node.js 24 で `node tests/assets.mjs`、`node tests/chikaho.mjs`、`node tests/boarding.mjs`、`node tests/snow.mjs`、`node tests/terminal.mjs`、`node tests/station.mjs`、`node tests/mall.mjs`、`node tests/heritage.mjs`、`node tests/landmarks.mjs`、`node tests/tram-loop.mjs` を実行します。別途 Playwright、Chromium、Three.js 0.160.0 がある場合は `node tests/scene.mjs` でスマホ幅のブラウザと、GLB を読み込めない状況を確認できます。Chromium の場所は必要に応じて `CHROMIUM_PATH` で指定します。
+Node.js 24 で `node tests/assets.mjs`、`node tests/ground.mjs`、`node tests/chikaho.mjs`、`node tests/boarding.mjs`、`node tests/snow.mjs`、`node tests/terminal.mjs`、`node tests/station.mjs`、`node tests/mall.mjs`、`node tests/heritage.mjs`、`node tests/landmarks.mjs`、`node tests/tram-loop.mjs` を実行します。別途 Playwright、Chromium、Three.js 0.160.0 がある場合は `node tests/scene.mjs` でスマホ幅のブラウザと、GLB を読み込めない状況を確認できます。Chromium の場所は必要に応じて `CHROMIUM_PATH` で指定します。
