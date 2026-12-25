@@ -36,6 +36,7 @@ import {sharpSamplers, saneLight, createSteadyPicture, FrameLoop} from './steady
 import {installDistrict, stationFixtures} from './district.js';
 import {DebugInspector} from './debug.js';
 import {createMirrors} from './mirror.js';
+import {createExpress} from './express.js';
 import {pieces, sheet, steady} from './split.js';
 
 export function start() {
@@ -923,6 +924,7 @@ export function start() {
   const keys = new Set();
 
   // People, shops and everything one can do arrive once the street stands.
+  const expresses = createExpress(T, scene, trainFleet);
   const mirrors = createMirrors(T, scene, renderer, player);
   let life = null, lifeAsked = false;
   const sunNow = new T.Vector3(0, 1, 0), scenes = {k: 0, last: null, from: new T.Vector3(), quat: new T.Quaternion(), gaze: new T.Matrix4(), a: new T.Vector3(), b: new T.Vector3()};
@@ -1464,7 +1466,7 @@ export function start() {
 
     // Keep all 4 futuristic trains & live LED departure boards animating even while atlas/editor is open!
     trainFleet.update(dt, simTime, state);
-    signBoards.update(stationCfg, trainFleet.status, false);
+    signBoards.update(trainFleet.board, trainFleet.status, false);
 
     if (!$('atlas').hidden) {
       const aboard = life?.rides?.aboard;
@@ -1697,6 +1699,7 @@ export function start() {
     camera.updateMatrixWorld();
     sunNow.set(...tm.sunDir).normalize();
     life?.draw(wait, light);
+    expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee});
     drawLandmarks(state,simTime,timeIdx,seasonIdx,light,camera);
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);

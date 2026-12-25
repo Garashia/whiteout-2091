@@ -4,6 +4,7 @@ import {passage,gatePositions} from './terminal-concourse.js';
 // JR Monolith height = 173m (spire 196m, 38F Sky-Lobby at y = 152.0m).
 import {clamp} from './engine.js';
 import {STYLE} from './map.js';
+import {linesOn, serviceOf, sharing} from './lines.js';
 
 export const STATION_STORAGE_KEY = 'whiteout2091.station.v1';
 
@@ -29,48 +30,7 @@ export const DEFAULT_STATION_CONFIG = Object.freeze({
   shopCount: 4,
   archRibs: 8,
   customProps: [],
-  trains: [
-    {
-      name: '超電導はやぶさ 2091',
-      dest: '新函館・東京',
-      cars: 6,
-      speed: 95,
-      dwell: 11,
-      nose: 'wedge',
-      bodyColor: '#eef7ff',
-      glowColor: '#36f8ff'
-    },
-    {
-      name: 'エアポート快特 ZERO',
-      dest: '新千歳エアポート',
-      cars: 5,
-      speed: 82,
-      dwell: 10,
-      nose: 'stream',
-      bodyColor: '#dceeff',
-      glowColor: '#4dffb8'
-    },
-    {
-      name: '極光オーロラ超特急',
-      dest: '稚内',
-      cars: 7,
-      speed: 110,
-      dwell: 12,
-      nose: 'wedge',
-      bodyColor: '#192848',
-      glowColor: '#ff3f96'
-    },
-    {
-      name: 'ニセコ量子ライナー',
-      dest: '小樽・倶知安',
-      cars: 4,
-      speed: 74,
-      dwell: 9,
-      nose: 'cyber',
-      bodyColor: '#232044',
-      glowColor: '#ffb83d'
-    }
-  ]
+  trains: [0, 1, 2, 3].map(track => serviceOf(linesOn(track)[0]))
 });
 
 export const STATION_PRESETS = Object.freeze([
@@ -509,7 +469,7 @@ export class StationSignBoards {
   }
 
   update(cfg, statuses, force = false) {
-    const stamp = cfg.stationName + cfg.notice + cfg.accent + statuses.map(s => s.label).join('|');
+    const stamp = cfg.stationName + cfg.notice + cfg.accent + (cfg.turn ?? '') + statuses.map(s => s.label).join('|');
     if (!force && stamp === this.lastStamp) return;
     this.lastStamp = stamp;
     this.drawCrown(cfg);
@@ -530,6 +490,7 @@ const SCREEN_OFFSET = 2.76; // 2.6 m to the platform + 0.16 m to the header
 const RIDER_RADIUS = 0.29;
 const AISLE_HALF = 0.475;
 const CAR_PITCH = CAR_LENGTH + CAR_GAP;
+export const noseLength = nose => nose === 'wedge' ? 9.2 : nose === 'stream' ? 7.2 : 3.8;
 
 export class NeoTrainFleet {
   constructor(T, scene, cfg) {
@@ -569,13 +530,13 @@ export class NeoTrainFleet {
     cfg.trains.forEach((tr, ti) => {
       const dir = TRACK_DIR[ti];
       const trackZ = TRACK_Z[ti];
-      const noseLen = tr.nose === 'wedge' ? 9.2 : tr.nose === 'stream' ? 7.2 : 3.8;
+      const noseLen = noseLength(tr.nose);
       const totalLen = tr.cars * CAR_PITCH - CAR_GAP + 2 * (noseLen - 0.1);
       const tGroup = new T.Group();
       const bodyMat = new T.MeshLambertMaterial({color: tr.bodyColor});
       const glowMat = new T.MeshBasicMaterial({color: tr.glowColor});
       const darkMat = new T.MeshLambertMaterial({color: 0x0f1a30});
-      const glassMat = new T.MeshBasicMaterial({color: 0x8beeff, transparent: true, opacity: 0.24});
+      const glassMat = new T.MeshBasicMaterial({color: 0xd6e8ec, transparent: true, opacity: 0.11, depthWrite: false});
       const seatMat = new T.MeshLambertMaterial({color: 0x263f6b});
       const doorPanels = [];
 
@@ -717,10 +678,27 @@ export class NeoTrainFleet {
         psd: trackPsd,
         x: 0,
         doorOpen: 0,
-        speed: 0
+        speed: 0,
+        // Expresses take turns; an edited train keeps the track to itself.
+        lines: sharing(ti, tr.name), line: sharing(ti, tr.name)?.find(l => l.name === tr.name) ?? null, shift: 0, called: null, held: 0
       });
     });
     this.status = cfg.trains.map(() => ({label: '運行中', color: '#8efaff'}));
+    this.board = {...cfg, trains: [...cfg.trains]};
+  }
+
+  /** The next train on its track will be this express, and it waits for its passenger. */
+  call(id) {
+    for (const tr of this.trains) { const line = tr.lines?.find(l => l.id === id); if (line) { tr.called = line; tr.held = 0; return tr; } }
+    return null;
+  }
+  uncall() { for (const tr of this.trains) tr.called = null; }
+  /** Out of sight at the far end of the line: another express takes over. */
+  relieve(tr, line, i) {
+    if (tr.line === line) return;
+    tr.line = line; tr.cfg = {...tr.cfg, ...serviceOf(line), cars: tr.cfg.cars, speed: tr.cfg.speed, dwell: tr.cfg.dwell};
+    tr.totalLen = tr.cfg.cars*CAR_PITCH - CAR_GAP + 2*(noseLength(tr.cfg.nose) - .1);
+    this.board.trains[i] = tr.cfg; this.board.turn = (this.board.turn ?? 0) + 1;
   }
 
   update(dt, simTime, playerState) {
@@ -737,19 +715,28 @@ export class NeoTrainFleet {
         // passenger speed agree. Only the outer loop at ±1710 m wraps.
         const ramp = 6, end = 1710, rampDistance = c.speed*ramp/2;
         const period = c.dwell + 2*ramp + 2*(end-rampDistance)/c.speed;
-        const u = (simTime+i*8.6)%period;
+        const riding = playerState?.ridingTrain?.track === i+1;
+        if (tr.called && !riding) {
+          // The passenger with a ticket is not kept waiting long, nor left behind.
+          if (tr.line === tr.called ? tr.wide > 420 : tr.wide > 200) tr.shift += dt*2;
+          else if (tr.line === tr.called && tr.doorOpen === 1 && tr.held < 240) { tr.held += dt; tr.shift -= dt; }
+        }
+        const clock = simTime+i*8.6+tr.shift, u = ((clock%period)+period)%period;
         const t = u-ramp;
         if (t < 0 || t >= c.dwell) {
           const arrival = t < 0;
           const seconds = arrival ? -t : t-c.dwell;
           tr.speed = c.speed * Math.min(1, seconds/ramp);
           let distance = seconds < ramp ? seconds*tr.speed/2 : rampDistance+(seconds-ramp)*c.speed;
-          if (distance >= end) distance -= 2*end;
+          tr.wide = Math.min(distance, 2*end-distance);
+          const over = distance >= end;
+          if (over) distance -= 2*end;
+          if (tr.lines && !riding) { const leg = Math.floor(clock/period)+Number(over && !arrival); if (tr.leg !== undefined && leg !== tr.leg) this.relieve(tr, tr.called ?? tr.lines[((leg%3)+3)%3], i); tr.leg = leg; }
           tr.x = tr.dir * (arrival ? -distance : distance);
           this.status[i] = arrival ? {label: 'まもなく到着', color: '#ffb84d'} :
             seconds < ramp ? {label: '発車', color: '#ff70a6'} : {label: '走行中', color: '#8efaff'};
         } else {
-          tr.x = tr.speed = 0;
+          tr.x = tr.speed = tr.wide = 0;
           tr.doorOpen = Math.min(1, t/1.2, (c.dwell-t)/1.2);
           this.status[i] = tr.doorOpen === 1 ? {label: '停車中・ドア開', color: '#4dffbe'} :
             {label: t < c.dwell/2 ? 'ドア開放中' : 'ドア閉鎖中', color: '#ffb84d'};
@@ -819,7 +806,7 @@ export class NeoTrainFleet {
       p.vy = 0;
       p.ridingTrain = {track, carX:center, trainX:tr.x,
                        carIndex:tr.psd.findIndex(d => d.baseX===center), name:tr.cfg.name, dest:tr.cfg.dest,
-                       speedKmh:Math.round(tr.speed*3.6)};
+                       speedKmh:Math.round(tr.speed*3.6), line:tr.line?.id ?? null};
       return;
     }
   }
