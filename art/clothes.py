@@ -475,3 +475,260 @@ def beard(s, full_=False):
             a = lerp(-1.45, 1.45, k / 18)
             p = Vector((sin(a) * .075, .012 + cos(a) * .076, 1.392 + .036 * abs(sin(a)) ** 2.))
             lock(s, [p + Vector((0, 0, .010)), p + Vector((sin(a) * .004, .005, -.012)), p + Vector((sin(a) * -.002, .002, -.036))], .019, .009, tip=.3, steps=4)
+
+
+def headphones(s):
+    """Over the ears, the band clear of the hair, with a ring of light on each cup."""
+    mid = Vector((0, -.012, 1.462))
+    arc = lambda t, r: mid + Vector((sin(t) * lerp(.140, r, cos(t) ** 2), 0, cos(t) * r))
+    band = [arc(lerp(-1.36, 1.36, i / 34), .166) for i in range(35)]
+    for dy in (-.008, .008):
+        s.tube([p + Vector((0, dy, 0)) for p in band], .0050, ACCENT, LEATHER, stay, 8)
+    s.tube(band[9:26], .0118, TRIM, LEATHER, stay, 10, squash=.62)
+    for side in SIDES:
+        c = Vector((side * .126, -.012, 1.446))
+
+        def disk(out, ry, rz, n=30):
+            return [c + Vector((side * out, cos(a) * ry, sin(a) * rz)) for a in (2 * pi * i / n for i in range(n))]
+
+        s.loft([disk(-.010, .036, .045), disk(-.004, .047, .057), disk(.008, .048, .058), disk(.012, .041, .050)], TRIM, LEATHER, stay, caps=(True, False))
+        s.loft([disk(.010, .042, .051), disk(.018, .046, .056), disk(.031, .043, .053), disk(.037, .030, .038)], ACCENT, PLAIN, stay, caps=(False, True))
+        s.tube(disk(.0375, .023, .029) + disk(.0375, .023, .029)[:1], .0035, GLOW, PLAIN, stay, 6, (False, False))
+        s.loft([disk(.036, .012, .015), disk(.041, .010, .013)], METAL, PLAIN, stay, caps=(False, True))
+        top = arc(side * 1.36, .166)
+        s.tube([top, top + Vector((side * .010, 0, -.020)), c + Vector((side * .030, 0, .044))], .0042, METAL, PLAIN, stay, 8)
+
+
+def ball(s, at, r, zone, fabric, w, seed=0, n=16):
+    """A pompom: a fleecy sphere."""
+    rings = []
+    for k in range(1, 8):
+        a = pi * k / 8
+        rings.append([at + Vector((cos(b) * sin(a), sin(b) * sin(a), cos(a))) * (r * (1 + .12 * noise.noise(Vector((b * 5, a * 5, seed))))) for b in (2 * pi * i / n for i in range(n))])
+    s.loft(rings, zone, fabric, w, caps=(True, True))
+
+
+def paw(s, x, z, room, size=1., w=None):
+    """A paw print on the front: one broad pad and four beans, a little raised."""
+    def pad(dx, dz, rx, rz, deep):
+        p, right, up, n = on_torso(x + dx * size, z + dz * size, room(z + dz * size), .007)
+        rings = [[p + n * out + right * (cos(a) * rx * size * k) + up * (sin(a) * rz * size * k) for a in (2 * pi * i / 16 for i in range(16))] for k, out in ((1., 0.), (.86, deep * .7), (.5, deep))]
+        s.loft(rings, INNER, KNIT, w, caps=(False, True))
+
+    pad(0, -.006, .020, .016, .006)
+    for dx, dz, r in ((-.024, .012, .0082), (-.0085, .025, .0090), (.0085, .025, .0090), (.024, .012, .0082)):
+        pad(dx, dz, r, r * 1.15, .005)
+
+
+def cat_jacket(s):
+    """A big fleece parka: sleeves past the wrists, paws on the pockets, pompoms on the strings."""
+    room = lambda z: (.022 + .009 * ease(1.0, .86, z), .030 + .012 * ease(1.05, .80, z))
+    # Below the waist it moves exactly as the skirt under it does, so that neither cuts the other.
+    loose = lambda p: hang(p) if p.z < 1.0 else None
+    bodice(s, TOP, WOOL, .800, room=room, wrinkle=.0055, rows=24, w=loose)
+    hem(s, TRIM, RIB, .772, .826, lambda z: (.034, .040), .007, w=hang)
+    for side in SIDES:
+        sleeve(s, side, TOP, WOOL, reach=.585, room=lambda x: .016 + .014 * ease(.20, .50, x) + .006 * ease(.50, .58, x), rows=26)
+        cuff(s, side, TOP, RIB, .555, .602, .022, .006)
+        x = .575
+        cy, cz, ry, rz = along(ARM, x)
+        s.tube([(-side * x, cy + cos(a) * (ry + .030), cz + sin(a) * (rz + .030)) for a in (2 * pi * i / 20 for i in range(21))], .0042, TRIM, RIB, sides=6, caps=(False, False))
+    high_neck(s, TOP, KNIT, z0=1.296, z1=1.338, rx=.070, ry=.068, fold=False)
+    placket(s, TRIM, RIB, room, 1.318, .815, wide=.018, out=.006, w=loose)
+    s.box(on_torso(0, 1.255, room(1.255), .016)[0], (.008, .026, .006), METAL, PLAIN, None, (1, 0, 0), (0, 0, 1), .4)
+    for side in SIDES:
+        x, z = side * .083, .918
+        rows = [[on_torso(x + side * dx, zz, room(zz), o)[0] for dx, o in ((-.046, .001), (-.040, .006), (0, .0075), (.040, .006), (.046, .001))] for zz in (lerp(.862, .985, k / 6) for k in range(7))]
+        s.loft(rows, TOP, WOOL, hang, closed=False)
+        s.tube([on_torso(x + side * dx, .985, room(.985), .0085)[0] for dx in (-.046, -.02, .0, .02, .046)], .0042, TRIM, RIB, hang, 6)
+        paw(s, x, .917, room, 1.05, hang)
+        # Strings and pompoms, lying on the zip's two sides.
+        front = lambda xx, zz: on_torso(xx, zz, room(zz), .013)[0]
+        string = [front(side * lerp(.036, .048, k / 5), lerp(1.300, 1.170, k / 5)) for k in range(6)]
+        s.tube(string, .0032, TRIM, WOOL, None, 6)
+        ball(s, string[-1] + Vector((0, .006, -.015)), .018, INNER, WOOL, None, side)
+
+
+def ears(s, base, up, forward, size=1.):
+    """One cat ear: a soft triangle with a pink middle."""
+    up, forward = up.normalized(), forward.normalized()
+    wide = up.cross(forward).normalized()
+    front = wide.cross(up).normalized()
+    if front.dot(forward) < 0:
+        front = -front
+
+    def slice_(t, w, d, out=0.):
+        c = base + up * (.072 * size * t) + front * out
+        return [c + wide * (cos(a) * w * size) + front * (sin(a) * d * size) for a in (2 * pi * i / 20 for i in range(20))]
+
+    s.loft([slice_(t, w, d) for t, w, d in ((-.10, .044, .022), (.18, .038, .019), (.46, .028, .015), (.72, .017, .010), (.92, .008, .006), (1.0, .002, .002))], TOP, WOOL, stay, caps=(False, True))
+    s.loft([slice_(t, w, .0022, d * size) for t, w, d in ((.12, .026, .0195), (.34, .021, .0170), (.58, .013, .0132), (.80, .002, .0092))], INNER, KNIT, stay, caps=(True, True))
+
+
+def cat_hood_up(s):
+    """The parka's hood, up. The hair underneath is tucked away by web/avatar.js."""
+    n = 48
+    # z, radius to the front, side and back; `gap` is half the opening for the face, in radians.
+    rows = [(1.296, .086, .104, .106, 0), (1.322, .086, .098, .106, 0), (1.348, .098, .106, .116, .30),
+            (1.370, .110, .114, .128, .56), (1.394, .123, .126, .140, .80), (1.425, .130, .134, .151, .90),
+            (1.460, .134, .139, .158, .97), (1.495, .135, .140, .160, .97), (1.530, .133, .138, .158, .90),
+            (1.560, .127, .130, .150, .74), (1.585, .115, .116, .135, .50), (1.605, .096, .096, .113, .22),
+            (1.623, .070, .070, .084, 0), (1.636, .042, .042, .050, 0), (1.643, .006, .006, .006, 0)]
+    weight = lambda p: {BONES.index('Head'): ease(1.30, 1.40, p.z), BONES.index('UpperChest'): 1 - ease(1.30, 1.40, p.z)}
+
+    def point(row, a, less=0.):
+        z, front, side, back, _ = row
+        f = cos(a)
+        r = lerp(side, front if f > 0 else back, abs(f) ** 1.6) - less
+        r *= 1 + .014 * noise.noise(Vector((a * 2.3, z * 40, abs(sin(a)))))
+        r *= 1 + .022 * sin(a * 9) * ease(1.37, 1.30, z)
+        return Vector((sin(a) * r, -.012 + cos(a) * r, z))
+
+    def shell(less):
+        return [[point(row, lerp(row[4], 2 * pi - row[4], i / n), less) for i in range(n + 1)] for row in rows]
+
+    s.loft(shell(0.), TOP, WOOL, weight, closed=False)
+    s.loft(shell(.006), INNER, KNIT, weight, closed=False, flip=True)
+    opening = [r for r in rows if r[4]]
+    under = [point(rows[2], lerp(-.30, .30, i / 6), .003) for i in range(7)]
+    crown = [point(rows[11], lerp(.22, -.22, i / 4), .003) for i in range(5)]
+    edge = under[3:] + [point(r, r[4], .003) for r in opening] + crown + [point(r, -r[4], .003) for r in opening][::-1] + under[:4]
+    s.tube(edge, .0105, TRIM, WOOL, weight, 10, (False, False))
+    for side in SIDES:
+        ears(s, Vector((side * .074, -.008, 1.600)), Vector((side * .42, .04, .90)), Vector((0, 1, 0)), 1.08)
+
+
+def cat_hood_down(s):
+    """The same hood lying on the back, ears and all."""
+    back = lambda x, z: on_torso(x, z, (.024, .024 + .012 * ease(1.33, 1.20, z)), 0., back=True)[0]
+    w = lambda p: {BONES.index('UpperChest'): .8, BONES.index('Neck'): .2}
+    shape = ((1.340, .072, .006), (1.318, .102, .026), (1.286, .118, .040), (1.248, .114, .044), (1.210, .094, .036), (1.175, .060, .022), (1.150, .020, .006))
+    n = 24
+    rows = []
+    for z, half, deep in shape:
+        outer = [back(half * u, z) + Vector((0, -deep * sqrt(max(0., 1 - u * u)) - .004, 0)) for u in (lerp(-1, 1, i / n) for i in range(n + 1))]
+        inner = [back(half * u, z) + Vector((0, -.001, 0)) for u in (lerp(1, -1, i / n) for i in range(n + 1))]
+        rows.append(outer + inner)
+    s.loft(rows, TOP, WOOL, w, caps=(True, True))
+    s.tube([back(.078 * u, 1.338) + Vector((0, -.006, .002 * (1 - u * u))) for u in (lerp(-1, 1, i / 16) for i in range(17))], .0075, TRIM, WOOL, w, 10)
+    for side in SIDES:
+        base = back(side * .062, 1.232) + Vector((0, -.042, 0))
+        ears_at = len(s.meta)
+        ears(s, base, Vector((side * .55, -.02, -.83)), Vector((0, -1, -.05)), .86)
+        for m in s.meta[ears_at:]:
+            m[2] = w(None)
+
+
+# -- Neo Sapporo armour --------------------------------------------------------------
+def outward(s, first, away):
+    """Turns the faces made since `first` so that they look along `away(centre)`."""
+    s.bm.faces.ensure_lookup_table()
+    new = [s.bm.faces[k] for k in range(first, len(s.bm.faces))]
+    for f in new:
+        f.normal_update()
+    if sum(f.normal.dot(away(f.calc_center_median())) * f.calc_area() for f in new) < 0:
+        bmesh.ops.reverse_faces(s.bm, faces=new)
+
+
+def panel(s, outline, room, high, zone, fabric=LEATHER, back=False, lit=True):
+    """A raised plate on the body: `outline` is a ring of (x, z), with a line of light round it."""
+    cx, cz = (sum(q[k] for q in outline) / len(outline) for k in (0, 1))
+    fine = [(lerp(a[0], b[0], k / 4), lerp(a[1], b[1], k / 4)) for a, b in zip(outline, outline[1:] + outline[:1]) for k in range(4)]
+    ring = lambda k, out: [on_torso(cx + (x - cx) * k, cz + (z - cz) * k, room, out, back=back)[0] for x, z in fine]
+    first = len(s.bm.faces)
+    s.loft([ring(1., .001), ring(.96, high * .8), ring(.88, high), ring(.5, high * 1.12), ring(.06, high * 1.15)], zone, fabric, caps=(False, True))
+    face = on_torso(cx, cz, room, 0, back=back)[3]
+    outward(s, first, lambda c: face)
+    if lit:
+        edge = ring(.84, high * 1.12 + .0012)
+        s.tube(edge + edge[:1], .0026, GLOW, PLAIN, None, 6, (False, False))
+
+
+def round_arm(s, side, x0, x1, room, zone, a0, a1, rows=5, n=18, fabric=LEATHER, lit=()):
+    """A curved plate on the arm between two places along it; angles run round from the front."""
+    def at(x, a, more=0.):
+        cy, cz, ry, rz = along(ARM, x)
+        return Vector((-side * x, cy + cos(a) * (ry + room + more), cz + sin(a) * (rz + room + more)))
+    first = len(s.bm.faces)
+    s.loft([[at(lerp(x0, x1, k / rows), lerp(a0, a1, i / n), .004 * sin(pi * k / rows)) for i in range(n + 1)] for k in range(rows + 1)], zone, fabric, closed=False)
+    outward(s, first, lambda c: Vector((0, c.y - along(ARM, abs(c.x))[0], c.z - along(ARM, abs(c.x))[1])))
+    for x in (x0, x1):
+        s.tube([at(x, lerp(a0, a1, i / n), .0015) for i in range(n + 1)], .0038, TRIM, fabric, sides=6)
+    for x in lit:
+        s.tube([at(x, lerp(a0, a1, i / n), .007) for i in range(n + 1)], .0026, GLOW, PLAIN, sides=6)
+
+
+def cyber_suit(s):
+    """A short armoured jacket, slim cargo trousers and tall boots, all run through with blue light."""
+    room = (.018, .018)
+    slim = lambda z: room
+    bodice(s, TOP, LEATHER, .878, room=slim, wrinkle=.004, rows=24)
+    high_neck(s, TRIM, LEATHER, z0=1.298, z1=1.384, rx=.070, ry=.068, fold=False)
+    s.tube(neck_ring(1.377, .0725, .0705, dip=.006) + neck_ring(1.377, .0725, .0705, dip=.006)[:1], .0026, GLOW, PLAIN, sides=6, caps=(False, False))
+    placket(s, TRIM, LEATHER, slim, 1.315, .985, wide=.016, out=.006)
+    s.tube([on_torso(0, lerp(1.31, .99, k / 16), room, .0095)[0] for k in range(17)], .0022, GLOW, PLAIN, sides=6)
+    # Chest plates and the core between them.
+    for side in SIDES:
+        panel(s, [(side * .014, 1.236), (side * .082, 1.248), (side * .104, 1.196), (side * .066, 1.140), (side * .016, 1.166)], room, .016, ACCENT)
+        panel(s, [(side * .030, 1.118), (side * .094, 1.108), (side * .082, 1.038), (side * .034, 1.048)], room, .010, TRIM)
+        s.tube([on_torso(side * x, z, room, .004)[0] for x, z in ((.112, .90), (.104, .99), (.080, 1.035), (.092, 1.13), (.118, 1.20), (.096, 1.27))], .0024, GLOW, PLAIN, sides=6)
+    p, right, up, nn = on_torso(0, 1.196, room, .020)
+    ring = lambda r, out: [p + nn * out + right * (cos(a) * r) + up * (sin(a) * r) for a in (2 * pi * i / 24 for i in range(25))]
+    s.tube(ring(.017, 0), .0042, METAL, PLAIN, sides=8, caps=(False, False))
+    s.tube(ring(.009, .002), .0046, GLOW, PLAIN, sides=8, caps=(False, False))
+    # On the back, a pack with its ring and a lit spine.
+    panel(s, [(-.070, 1.262), (.070, 1.262), (.056, 1.100), (.016, 1.052), (-.016, 1.052), (-.056, 1.100)], room, .030, ACCENT, back=True)
+    p, right, up, nn = on_torso(0, 1.185, room, .040, back=True)
+    s.tube(ring(.032, 0), .0050, METAL, PLAIN, sides=8, caps=(False, False))
+    s.tube(ring(.021, .003), .0044, GLOW, PLAIN, sides=8, caps=(False, False))
+    for z in (1.028, 1.000, .972):
+        s.box(on_torso(0, z, room, .010, back=True)[0], (.052, .016, .012), METAL, PLAIN, None, (1, 0, 0), (0, 0, 1), .4)
+        s.box(on_torso(0, z, room, .017, back=True)[0], (.028, .006, .004), GLOW, PLAIN, None, (1, 0, 0), (0, 0, 1), .4)
+    # Belt with a lit buckle and a pouch on each hip.
+    hem(s, TRIM, LEATHER, .926, .970, lambda z: (.026, .026), .007)
+    s.box(on_torso(0, .948, (.026, .026), .012)[0], (.052, .034, .012), METAL, PLAIN, None, (1, 0, 0), (0, 0, 1), .3)
+    s.box(on_torso(0, .948, (.026, .026), .019)[0], (.030, .010, .004), GLOW, PLAIN, None, (1, 0, 0), (0, 0, 1), .4)
+    for side in SIDES:
+        p, right, up, nn = on_torso(side * .100, .912, (.026, .026), .016)
+        s.box(p, (.050, .062, .026), ACCENT, LEATHER, hang, right, up, .45)
+        s.box(p + up * .022 + nn * .012, (.052, .016, .008), TRIM, LEATHER, hang, right, up, .45)
+    # Arms: layered shoulders, a gauntlet and a line down the outside.
+    for side in SIDES:
+        sleeve(s, side, TOP, LEATHER, reach=.515, room=lambda x: .013, wrinkle=.0038)
+        round_arm(s, side, .092, .158, .030, ACCENT, -.10 * pi, 1.10 * pi, lit=(.146,))
+        round_arm(s, side, .146, .212, .024, TRIM, .02 * pi, .98 * pi, lit=(.200,))
+        round_arm(s, side, .372, .522, .019, ACCENT, -.5 * pi, 1.5 * pi, rows=10, n=28, lit=(.398, .500))
+        cuff(s, side, TOP, RIB, .505, .540, .008, .004)
+
+        def top(x, more):
+            cy, cz, ry, rz = along(ARM, x)
+            return Vector((-side * x, cy, cz + rz + more))
+
+        s.tube([top(lerp(.215, .366, k / 8), .017) for k in range(9)], .0026, GLOW, PLAIN, sides=6)
+        s.box(top(.455, .032), (.070, .030, .012), METAL, PLAIN, None, (1, 0, 0), (0, 1, 0), .35)
+        s.box(top(.455, .040), (.048, .009, .004), GLOW, PLAIN, None, (1, 0, 0), (0, 1, 0), .4)
+    # Legs.
+    fit = lambda z: .012 + .006 * ease(.8, .5, z)
+    trousers(s, LOW, TWILL, room=fit, low=.075, belt=False, wrinkle=.0026)
+    for side in SIDES:
+        def leg(z, a, more):
+            cx, cy, rx, ry = along(LEG, z)
+            return Vector((side * (abs(cx) + cos(a) * (rx + more)), cy + sin(a) * (ry + more), z))
+
+        # What sits on this leg follows this leg alone (side 1 here is +X, the figure's right).
+        own = lambda p: one_leg(s.f.follow(p), -side)
+        s.tube([leg(lerp(.90, .34, k / 22), 0, fit(lerp(.90, .34, k / 22)) + .004) for k in range(23)], .0026, GLOW, PLAIN, own, 6)
+        # A thigh pocket and a knee guard.
+        first = len(s.bm.faces)
+        s.loft([[leg(z, a, fit(z) + out) for a in (lerp(-.55, .55, i / 8) for i in range(9))] for z, out in ((.700, .002), (.694, .013), (.640, .016), (.600, .012), (.594, .002))], ACCENT, LEATHER, own, closed=False)
+        outward(s, first, lambda c: Vector((c.x, 0, 0)))
+        first = len(s.bm.faces)
+        s.loft([[leg(z, a, fit(z) + out) for a in (lerp(pi / 2 - .9 * wide, pi / 2 + .9 * wide, i / 10) for i in range(11))] for z, wide, out in ((.548, .5, .002), (.530, .85, .018), (.492, 1., .024), (.454, .85, .018), (.434, .5, .002))], ACCENT, LEATHER, own, closed=False)
+        outward(s, first, lambda c: Vector((0, 1, 0)))
+        s.tube([leg(.492, a, fit(.492) + .027) for a in (lerp(pi / 2 - .62, pi / 2 + .62, i / 10) for i in range(11))], .0028, GLOW, PLAIN, own, 6)
+        shoe(s, side, top=.092, sole=.036, shaft=.30, toe=.006, wide=.012)
+        foot = lambda p: {BONES.index('LR'[side < 0] + '_Foot'): 1 - ease(.055, .10, p.y), BONES.index('LR'[side < 0] + '_ToeBase'): ease(.055, .10, p.y)}
+        rim = [Vector((-.047 * side + k * (w + .0145), y, .020)) for k, run in ((1, SOLE), (-1, SOLE[::-1])) for y, w in run]
+        s.tube(rim + rim[:1], .0030, GLOW, PLAIN, foot, 6, (False, False))
+        cx, cy, rx, ry = along(LEG, .29)
+        s.tube([Vector((side * (abs(cx) + cos(a) * (rx + .022)), cy + sin(a) * (ry + .022), .290)) for a in (2 * pi * i / 22 for i in range(23))], .0030, GLOW, PLAIN, own, 6, (False, False))

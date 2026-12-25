@@ -1,7 +1,7 @@
 // Sendagaya Shibu, VRoid Studio beta. The baked T-pose faces local -Z.
 import {createMoves} from './pose.js';
 
-const COVER = {body: 1, legs: 2, feet: 4, neck: 8};
+const COVER = {body: 1, legs: 2, feet: 4, neck: 8, hair: 16};
 function paint(material, snow, cover, look) {
   // Cut out lashes and hair before writing inverse coverage for portrait MSAA.
   if (material.transparent) {
@@ -10,7 +10,7 @@ function paint(material, snow, cover, look) {
     material.depthWrite = true;
   }
   const skin = /Body_00/.test(material.name), iris = /EyeIris/.test(material.name), hair = /HAIR/.test(material.name) || /FaceBrow/.test(material.name);
-  material.customProgramCacheKey = () => 'shibu-v3' + skin + iris + hair;
+  material.customProgramCacheKey = () => 'shibu-v4' + skin + iris + hair;
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {powder:snow.coat, night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair});
     const varying = 'varying vec3 frost, cut;\n';
@@ -26,7 +26,9 @@ function paint(material, snow, cover, look) {
         bool over = mod(cover, 2.) > .5 && (side > .09 && side < .528 && cut.y > 1.1 || side < .2 && cut.y > .9 && cut.y < 1.322)
           || mod(floor(cover / 2.), 2.) > .5 && side < .25 && cut.y < 1. && cut.y > .1
           || mod(floor(cover / 4.), 2.) > .5 && cut.y < .12;
-        if (over) discard;` : '') + `
+        if (over) discard;` : '') + (hair ? `
+        // Hair that a hood has swallowed is tucked away, so that the hood can close in at the neck.
+        if (mod(floor(cover / 16.), 2.) > .5 && cut.y < 1.385) discard;` : '') + `
         #include <map_fragment>` + (iris || hair ? `
         { vec4 dye = ${iris ? 'eyeTint' : 'hairTint'}; float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
           float k = dye.a${iris ? '' : ' * (1. - smoothstep(.12, .30, diffuseColor.r - diffuseColor.b))'};
