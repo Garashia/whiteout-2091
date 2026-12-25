@@ -35,6 +35,7 @@ import {createVeil} from './veil.js';
 import {sharpSamplers, saneLight, createSteadyPicture, FrameLoop} from './steady.js';
 import {installDistrict, stationFixtures} from './district.js';
 import {DebugInspector} from './debug.js';
+import {createMirrors} from './mirror.js';
 import {pieces, sheet, steady} from './split.js';
 
 export function start() {
@@ -922,6 +923,7 @@ export function start() {
   const keys = new Set();
 
   // People, shops and everything one can do arrive once the street stands.
+  const mirrors = createMirrors(T, scene, renderer, player);
   let life = null, lifeAsked = false;
   const sunNow = new T.Vector3(0, 1, 0), scenes = {k: 0, last: null, from: new T.Vector3(), quat: new T.Quaternion(), gaze: new T.Matrix4(), a: new T.Vector3(), b: new T.Vector3()};
   function bringLife() {
@@ -938,6 +940,7 @@ export function start() {
       host.riding = () => Boolean(life?.rides?.aboard);
       life = createLife(host);
       import('./rides.js').then(({createRides}) => createRides(life, host)).catch(e => console.warn('No buses today', e));
+      import('./wardrobe.js').then(({createWardrobe}) => createWardrobe(life, host)).catch(e => console.warn('Shops shut today', e));
       window.dispatchEvent(new Event('life'));
       district.animate.life = life;
     }).catch(e => console.warn('A quiet city today', e));
@@ -1748,6 +1751,7 @@ export function start() {
       fx.img.value = target.texture; steadyPicture.reset(); mirrored.multiplyScalar(0);
       drawPortrait();
     } else {
+      mirrors.draw(camera, {light});
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       steadyPicture.render(renderer, target, back, light); fx.img.value = steadyPicture.texture;

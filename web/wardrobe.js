@@ -1,0 +1,205 @@
+// Clothes and make-up. An outfit is one whole piece of sewing (art/wardrobe.py) that takes the
+// place of the uniform in a single step; make-up is painted over the picture of the face.
+import {loadModel} from './models.js';
+import {clothMaterial, unfold} from './cloth.js';
+import {STORE} from './store.js';
+import {yen} from './purse.js';
+
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+/** id, name, price, about, shelf, colours: [name, palette]. */
+export const OUTFITS = [
+  ['duffle', '雪国のダッフルコート', 12800, '木のトグルと、たっぷりの衿。チェックのスカートと。', 'コート', [['キャメル', {top: 0xb98a52, low: 0x5a3038, accent: 0xd8c08a, trim: 0x4a2f20, shoe: 0x3a241c}], ['紺', {top: 0x26324c, low: 0x3f5a52, accent: 0xc9b06a, trim: 0x8a6a45, shoe: 0x2a1c18}], ['生成り', {top: 0xe4dbc6, low: 0x4a5670, accent: 0x9a4a3a, trim: 0x6a4a34, shoe: 0x5a3424}]]],
+  ['down', '軽い羽のダウンとデニム', 9800, '驚くほど軽い。雪の日はこれと長靴で決まり。', 'コート', [['雪白', {top: 0xe9ecee, low: 0x35506e, accent: 0x9ab0bd, trim: 0x59646e, shoe: 0x6a5a4a}], ['からし', {top: 0xcf9a35, low: 0x2f3b50, accent: 0x5a4526, trim: 0x3a3430, shoe: 0x4a3a30}], ['夜色', {top: 0x23283a, low: 0x4a525e, accent: 0x55f0ff, trim: 0x8a94a4, shoe: 0x22242a}]]],
+  ['trench', 'ベルトの長いコート', 14800, '背筋がすっと伸びる一着。広いズボンとブーツと。', 'コート', [['ベージュ', {top: 0xc9b089, low: 0x3a3634, accent: 0xe9dfca, trim: 0x6a5234, shoe: 0x2a211e}], ['ワイン', {top: 0x6a2433, low: 0x2c2a30, accent: 0xe3d6c4, trim: 0x2c1a1e, shoe: 0x1f1a1c}], ['墨', {top: 0x2e3036, low: 0x6a6a6e, accent: 0xb9463c, trim: 0x15161a, shoe: 0x1a1a1e}]]],
+  ['aran', '編みこみセーターと長いスカート', 8600, '縄の模様は、漁師町の家ごとにちがうそう。', 'ふだん着', [['生成り', {top: 0xeae1cd, low: 0x6a4a3a, accent: 0xb9824a, trim: 0x4a3428, shoe: 0x4a2f22}], ['ハスカップ', {top: 0x6a5a8c, low: 0x3a3a48, accent: 0xd8cfe6, trim: 0x2a2634, shoe: 0x2c2228}], ['若草', {top: 0x8aa06a, low: 0x5a5244, accent: 0xe9e2cc, trim: 0x3f3a2c, shoe: 0x4a3626}]]],
+  ['cardi', 'やわらかカーディガン', 6900, 'ボタンをひとつ開けて。チェックのスカートつき。', 'ふだん着', [['桜', {top: 0xe0aeb0, low: 0x5a4a58, accent: 0xf3e6dc, trim: 0x8a4a54, shoe: 0x4a2a28}], ['空', {top: 0x9cbdd0, low: 0x3f4f6a, accent: 0xf3efe2, trim: 0x33455c, shoe: 0x3a2c28}], ['苔', {top: 0x5c6a4c, low: 0x7a5236, accent: 0xe7dcbc, trim: 0x37402c, shoe: 0x4a3020}]]],
+  ['neon', 'ネオンのブルゾン', 11200, '縫い目が夜だけ光る、2091年の街の服。', 'ふだん着', [['黒と水色', {top: 0x1b1f2a, trim: 0x2c3344, low: 0x2a2d36, accent: 0x55f0ff, glow: 0x55f0ff, shoe: 0xe4e6ea}], ['銀と桃', {top: 0xc6ccd4, trim: 0x868e9a, low: 0x33363f, accent: 0xff5fa8, glow: 0xff5fa8, shoe: 0xf0eef0}], ['深緑と金', {top: 0x24443a, trim: 0x16281f, low: 0x3a3630, accent: 0xffc35a, glow: 0xffc35a, shoe: 0xd9d2c2}]]],
+  ['blazer', '仕立てのジャケット', 13600, '仕立て青葉の定番。リボンで少しやわらかく。', 'きれいめ', [['灰', {top: 0x6b7078, low: 0x3a3d44, inner: 0xf4f1ea, accent: 0x8a2f3c, trim: 0x2c2e34, shoe: 0x2a1e1a}], ['白', {top: 0xe9e5da, low: 0xc9c0ae, inner: 0xf7f4ee, accent: 0x33455c, trim: 0x8a7f6c, shoe: 0x5a3a28}], ['藍', {top: 0x27395a, low: 0x27395a, inner: 0xf4f1ea, accent: 0xd8a33c, trim: 0x18233a, shoe: 0x2a1c16}]]],
+  ['breeze', 'そよ風のブラウス', 7400, '麻の混じった軽い生地。春と夏の丘に似合う。', 'きれいめ', [['白と青', {top: 0xf5f3ec, low: 0x5b86a8, accent: 0xe3b45a, trim: 0xd8d2c2, shoe: 0xeceae2}], ['檸檬', {top: 0xf0dc8e, low: 0x5a7a68, accent: 0xf7f3e6, trim: 0xcdb45e, shoe: 0xe9e2d0}], ['ラベンダー', {top: 0xf1eef4, low: 0x8f7fb4, accent: 0xb9a4d4, trim: 0xcfc6dc, shoe: 0xe4e0ea}]]]
+].map(([id, name, price, about, shelf, colours]) => ({id, name, price, about, shelf, colours}));
+export const EXTRAS = [
+  ['scarf', 'ふわふわのマフラー', 2800, '首もとに雪が入らない。', [['赤', {accent: 0xa9322f}], ['生成り', {accent: 0xe6dcc6}], ['紺', {accent: 0x2c3c5c}]]],
+  ['beret', '手編みのベレー帽', 2400, '少しななめに。', [['ワイン', {accent: 0x6a2433}], ['灰', {accent: 0x8a8c90}], ['からし', {accent: 0xc8942f}]]],
+  ['specs', '丸いめがね', 3600, '度は入っていません。', [['金', {metal: 0xc9a25a, trim: 0xc9a25a}], ['べっ甲', {metal: 0x5a3622, trim: 0x5a3622}]]],
+  ['tote', '帆布のトートバッグ', 1900, '本も、駅弁も、おみやげも入る。', [['生成り', {accent: 0xe2d6bc, trim: 0x6a4a34}], ['緑', {accent: 0x3f5f4c, trim: 0x2c2620}]]]
+].map(([id, name, price, about, colours]) => ({id, name, price, about, colours}));
+
+/** What the beauty counter sells: [id, name, price, colour, about, strength]. */
+export const COSMETICS = {
+  lips: {name: 'くちびる', items: [['asayake', '口紅「朝焼け」', 3200, 0xc9432f, '1931年から続く色。空気の澄んだ朝の赤。', .78], ['ringo', '口紅「雪りんご」', 2800, 0xb01f34, '雪の上に落ちた、まっかなりんご。', .82], ['haskap', '口紅「ハスカップ」', 2800, 0x7c2f58, '甘酸っぱい紫。夜のネオンに映える。', .74], ['suzuran', 'リップ「すずらん」', 1800, 0xd98a7c, 'もとの色を少しだけ元気に。', .62], ['lilac', 'リップ「ライラック」', 1800, 0xd2739a, '五月の大通公園の色。', .66]]},
+  cheeks: {name: 'ほお', items: [['yuki', 'チーク「雪あそび」', 2200, 0xe8685f, '外で遊んで帰ってきたような血色。', .42], ['momo', 'チーク「桃いろ」', 2200, 0xee8fa0, 'やわらかい桃色。', .44], ['anzu', 'チーク「あんず」', 2200, 0xe79a66, '日だまりの色。', .42]]},
+  lids: {name: '目もと', items: [['cocoa', 'シャドウ「ココア」', 2600, 0x8a5440, '影をひとつ、そっと足す。', .52], ['sakura', 'シャドウ「円山の桜」', 2600, 0xd9738a, 'うすい桜色。', .50], ['aurora', 'シャドウ「オーロラ」', 3400, 0x3fb0a8, '見る角度で緑から紫へ。', .48], ['neon', 'シャドウ「ネオン札幌」', 3400, 0x7a5cf0, '夜の街にだけ、少しだけ強気。', .52]]},
+  eyes: {name: 'ひとみ', items: [['sea', 'カラーレンズ「積丹ブルー」', 2400, 0x3f93c8, '夏の積丹の海の色。', .82], ['forest', 'カラーレンズ「防風林」', 2400, 0x5a9a62, '木もれ日の緑。', .80], ['honey', 'カラーレンズ「はちみつ」', 2400, 0xd09a3c, 'とろりと明るい琥珀。', .82], ['violet', 'カラーレンズ「富良野」', 2400, 0x9a7ad0, 'ラベンダーの丘。', .80]]},
+  hair: {name: '髪', items: [['cocoa', 'ヘアカラー「珈琲」', 4200, 0x6a4632, '光に透ける、深い茶。', .88], ['wheat', 'ヘアカラー「小麦畑」', 4200, 0xc49a5c, '十勝の秋の色。', .90], ['snow', 'ヘアカラー「粉雪」', 4800, 0xdfe2ea, '白銀。思いきりがいちばん似合う。', .92], ['rose', 'ヘアカラー「はまなす」', 4800, 0xc45a7c, '海辺に咲く花の色。', .88], ['night', 'ヘアカラー「夜更けの青」', 4200, 0x3a58a0, 'ネオンの下で青く光る。', .86]]}
+};
+const find = (part, id) => COSMETICS[part].items.find(i => i[0] === id), rgb = c => `${c >> 16},${c >> 8 & 255},${c & 255}`;
+
+/** Paints lips, cheeks and lids over the bare face; `s` is the side of the picture in pixels. */
+export function paintFace(g, base, make, s) {
+  g.clearRect(0, 0, s, s); g.drawImage(base, 0, 0, s, s); g.save(); g.scale(s / 900, s / 900);
+  const lids = find('lids', make.lids), cheeks = find('cheeks', make.cheeks), lips = find('lips', make.lips);
+  const glow = (x, y, rx, ry, c, a) => { g.save(); g.translate(x, y); g.scale(rx, ry); const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, `rgba(${rgb(c)},${a})`); r.addColorStop(.45, `rgba(${rgb(c)},${a * .62})`); r.addColorStop(1, `rgba(${rgb(c)},0)`); g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
+  if (cheeks) { g.globalCompositeOperation = 'multiply'; for (const m of [-1, 1]) glow(450 + m * 176, 588, 92, 54, cheeks[3], cheeks[5] * 1.25); g.globalCompositeOperation = 'source-over'; }
+  if (lids) {
+    const second = {aurora: 0x8a6ad8, neon: 0xf05ab0}[lids[0]] ?? lids[3]; g.globalCompositeOperation = 'multiply'; g.lineCap = 'round';
+    for (const m of [-1, 1]) { const X = v => 450 + m * v; for (const [w, a, c, up] of [[34, .30, second, 10], [22, .55, lids[3], 5], [9, .75, lids[3], 1]]) { g.save(); g.filter = `blur(${w * .28 * s / 900}px)`; g.strokeStyle = `rgba(${rgb(c)},${a * lids[5] * 1.5})`; g.lineWidth = w; g.beginPath(); g.moveTo(X(206), 494 - up * .4); g.quadraticCurveTo(X(176), 462 - up, X(132), 460 - up); g.quadraticCurveTo(X(98), 460 - up, X(84), 474 - up * .5); g.stroke(); g.restore(); } glow(X(196), 520, 34, 16, lids[3], lids[5] * .45); }
+    g.globalCompositeOperation = 'source-over';
+  }
+  if (lips) {
+    const [, , , c, , a] = lips, shape = (grow) => { g.beginPath(); g.moveTo(404 - grow, 680); g.quadraticCurveTo(426, 668 - grow, 440, 667 - grow); g.quadraticCurveTo(450, 671 - grow, 460, 667 - grow); g.quadraticCurveTo(474, 668 - grow, 496 + grow, 680); g.quadraticCurveTo(476, 700 + grow, 450, 701 + grow); g.quadraticCurveTo(424, 700 + grow, 404 - grow, 680); g.closePath(); };
+    g.save(); g.filter = `blur(${2.4 * s / 900}px)`; g.fillStyle = `rgba(${rgb(c)},${a})`; shape(0); g.fill(); g.restore();
+    g.globalCompositeOperation = 'multiply'; g.save(); g.filter = `blur(${1.2 * s / 900}px)`; g.strokeStyle = `rgba(${rgb(c)},.9)`; g.lineWidth = 4; g.beginPath(); g.moveTo(408, 680); g.quadraticCurveTo(450, 684, 492, 680); g.stroke(); g.restore(); g.globalCompositeOperation = 'source-over';
+    glow(446, 691, 20, 4.5, 0xffffff, .62); glow(466, 692, 8, 3, 0xffffff, .5);
+  }
+  g.restore();
+}
+
+export function createWardrobe(life, host) {
+  const {T, player, state} = host, {purse, ui, foley, act, extras, pages, providers} = life, {el} = ui;
+  purse.data.extras ??= []; purse.data.beauty ??= [];
+  const sewn = new Map(), worn = new Map(); let file = 'idle', shown = 'uniform', faces = null, turning = 0;
+
+  // -- Clothes -------------------------------------------------------------------------
+  function open() {
+    if (file !== 'idle') return; file = 'loading';
+    loadModel('wardrobe', 1).then(({scene}) => { scene.updateMatrixWorld(true); scene.traverse(o => { if (o.isSkinnedMesh) { unfold(T, o); sewn.set(o.name, o); } }); file = 'ready'; dress(); }).catch(e => { file = 'failed'; console.warn('The wardrobe stays shut', e); });
+  }
+  const boneName = n => { const m = /^J_Bip_([CLR])_(\w+)$/.exec(n); return m && ({C: '', L: 'left', R: 'right'}[m[1]] + m[2]).replace(/^./, c => c.toLowerCase()); };
+  function piece(key) {
+    if (worn.has(key)) return worn.get(key);
+    const body = life.body, [id, colour] = key.split('.'), source = sewn.get(id), info = [...OUTFITS, ...EXTRAS].find(o => o.id === id);
+    if (!body || !source || !info) return null;
+    const bones = source.skeleton.bones.map(b => body.joints[boneName(b.name)]); if (bones.some(b => !b)) { console.warn('No place to pin', key); return null; }
+    const mesh = new T.SkinnedMesh(source.geometry, clothMaterial(T, info.colours[colour]?.[1] ?? {}, {subject: true}));
+    mesh.frustumCulled = false; mesh.layers.enable(1); mesh.visible = false; mesh.name = 'Worn ' + key; body.scene.add(mesh); mesh.bind(new T.Skeleton(bones, source.skeleton.boneInverses), new T.Matrix4());
+    worn.set(key, mesh); return mesh;
+  }
+  /** Puts on a whole outfit at once. Without its sewing at hand the uniform simply stays on. */
+  function dress(outfit = purse.data.wearing, list = purse.data.extras) {
+    const body = life.body; if (!body) return false;
+    if (outfit !== 'uniform' || list.length) open();
+    const suit = outfit === 'uniform' ? null : piece(outfit), whole = Boolean(suit);
+    for (const [key, mesh] of worn) mesh.visible = key === outfit || list.includes(key);
+    for (const key of list) { const m = piece(key); if (m) m.visible = true; }
+    for (const part of ['Tops', 'AccessoryNeck', 'Bottoms', 'Shoes']) for (const m of body.parts[part] ?? []) m.visible = !whole;
+    body.cover.value = whole ? 7 : 0; shown = whole ? outfit : 'uniform';
+    return whole || outfit === 'uniform';
+  }
+  const named = key => { const [id, k] = key.split('.'), o = [...OUTFITS, ...EXTRAS].find(o => o.id === id); return o ? `${o.name}（${o.colours[k][0]}）` : '学校の制服'; };
+  const chip = p => `linear-gradient(135deg, ${hex(p.top ?? p.accent ?? p.metal)} 0 52%, ${hex(p.low ?? p.trim ?? p.accent ?? p.metal)} 52% 82%, ${hex(p.accent ?? p.trim ?? 0xffffff)} 82%)`;
+
+  // -- Make-up -------------------------------------------------------------------------
+  function face() {
+    if (faces || !life.body) return faces;
+    const mesh = life.body.parts.Face_00_SKIN?.[0], map = mesh?.material.map; if (!map?.image) return null;
+    const s = Math.min(1024, map.image.width), canvas = document.createElement('canvas'); canvas.width = canvas.height = s;
+    const t = new T.CanvasTexture(canvas); Object.assign(t, {flipY: map.flipY, colorSpace: map.colorSpace, wrapS: map.wrapS, wrapT: map.wrapT, magFilter: map.magFilter, minFilter: map.minFilter, generateMipmaps: map.generateMipmaps, anisotropy: map.anisotropy, channel: map.channel});
+    return faces = {s, base: map.image, map, texture: t, g: canvas.getContext('2d'), material: mesh.material};
+  }
+  function makeUp(make = purse.data.make) {
+    const f = face(); if (!f) return;
+    if (make.lips || make.cheeks || make.lids) { paintFace(f.g, f.base, make, f.s); f.texture.needsUpdate = true; f.material.map = f.texture; } else f.material.map = f.map;
+    for (const part of ['eyes', 'hair']) { const it = make[part] && find(part, make[part]), u = life.body.look[part].value; if (it) { const c = new T.Color(it[3]); u.set(c.r, c.g, c.b, it[5]); } else u.w = 0; }
+  }
+
+  // -- Scenes --------------------------------------------------------------------------
+  const phone = () => innerWidth < 700, wait = life.wait;
+  const spin = async () => { foley.cloth(); turning = Math.PI * 2; await wait(.05); };
+  /** The camera for looking somebody up and down, clear of the sheet on the right (or below). */
+  const whole = yaw => { const s = life.frame(state.x, state.y, state.z, yaw, {turn: -.42, far: phone() ? 4.4 : 3.1, high: 1.28, to: phone() ? .42 : .86, fov: 40}); const dx = s.from[0] - state.x, dz = s.from[2] - state.z, r = Math.hypot(dx, dz) || 1, o = phone() ? 0 : .72; s.to[0] += dz / r * o; s.to[2] -= dx / r * o; return s; };
+  const close = yaw => { const low = life.seated ? .34 : 0, s = life.frame(state.x, state.y, state.z, yaw, {turn: -.30, far: phone() ? 1.25 : .98, high: 1.56 - low, to: (phone() ? 1.40 : 1.53) - low, fov: 30}); const dx = s.from[0] - state.x, dz = s.from[2] - state.z, r = Math.hypot(dx, dz) || 1, o = phone() ? 0 : .17; s.to[0] += dz / r * o; s.to[2] -= dx / r * o; return s; };
+
+  async function clothes({title = '丸北百貨店 婦人服', sub = '着てみてから、ゆっくりどうぞ', at = null} = {}) {
+    open(); if (at) { Object.assign(state, {x: at.x, z: at.z, y: at.y}); host.facing = at.yaw; }
+    const {data} = purse; let trying = data.wearing, list = [...data.extras]; const turn = life.shotYaw = host.facing; life.shot = whole(turn); act.act = undefined;
+    const items = (kinds, extra) => kinds.flatMap(o => o.colours.map(([name, p], k) => { const id = `${o.id}.${k}`, own = data.clothes.includes(id); return {id, extra, name: o.name, sub: name, about: o.about, price: o.price, art: chip(p), owned: own ? (id === data.wearing || data.extras.includes(id) ? '着用中' : '持っている') : undefined}; }));
+    const uniform = {id: 'uniform', name: '学校の制服', sub: 'いつもの', about: 'ここへ来たときの服。落ち着く。', art: 'linear-gradient(135deg,#f4f4f2 0 40%,#262b40 40%)', get owned() { return data.wearing === 'uniform' ? '着用中' : '持っている'; }};
+    await ui.counter({title, sub, cols: 3, leave: '終わる', hint: '選ぶと、その場で着てみられます。',
+      tabs: [...new Set(OUTFITS.map(o => o.shelf))].map(name => ({name, items: () => items(OUTFITS.filter(o => o.shelf === name))})).concat({name: '小物', items: () => items(EXTRAS, true)}, {name: 'いつもの', items: () => [uniform, ...items(OUTFITS.filter(o => o.colours.some((c, k) => data.clothes.includes(`${o.id}.${k}`)))).filter(i => i.owned)]}),
+      preview(it) { if (it.extra) list = list.includes(it.id) ? list.filter(i => i !== it.id) : [...list.filter(i => i.split('.')[0] !== it.id.split('.')[0]), it.id]; else trying = it.id; dress(trying, list); spin(); },
+      act: it => data.clothes.includes(it.id) ? it.extra ? (data.extras.includes(it.id) ? 'はずす' : '身につける') : it.id === data.wearing ? '' : 'これを着て帰る' : purse.can(it.price) ? `買う ${yen(it.price)}` : '',
+      async choose(it) {
+        if (!data.clothes.includes(it.id)) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '歩くと少しずつたまる'); return true; } data.clothes.push(it.id); foley.coin(); life.env().note(`${title}で「${named(it.id)}」を買った。`, '服'); ui.flash('買いもの', named(it.id)); }
+        if (it.extra) { const on = data.extras.includes(it.id) && list.includes(it.id) === false; data.extras = data.extras.filter(i => i.split('.')[0] !== it.id.split('.')[0]); if (!on && !(data.extras.includes(it.id))) data.extras.push(it.id); list = [...data.extras]; } else data.wearing = trying = it.id;
+        purse.save(); dress(); foley.good(); return true;
+      }});
+    dress(); life.shot = null;
+  }
+  async function beauty({title = '丸北ビューティー', sub = '白石 玲のカウンター'} = {}) {
+    const {data} = purse; let trial = {...data.make}; life.shot = close(host.facing); makeUp();
+    const items = part => [{id: part + ':', part, name: 'なし', sub: '素のまま', about: '何も足さない。それもひとつ。', art: 'repeating-linear-gradient(45deg,#dfe4e8 0 4px,#aab4bd 4px 8px)', owned: data.make[part] ? '落とす' : '今の顔'}, ...COSMETICS[part].items.map(([id, name, price, c, about]) => { const key = `${part}:${id}`; return {id: key, part, key: id, name: name.replace(/^.*「(.*)」$/, '$1'), sub: name.split('「')[0], about: `${name}。${about}`, price, art: hex(c), owned: data.beauty.includes(key) ? (data.make[part] === id ? '使用中' : '持っている') : undefined}; })];
+    await ui.counter({title, sub, cols: 3, leave: '終わる', hint: '選ぶと、鏡の中の顔で試せます。',
+      tabs: Object.entries(COSMETICS).map(([part, {name}]) => ({name, items: () => items(part)})),
+      preview(it) { trial = {...data.make, [it.part]: it.key}; foley.cloth(); makeUp(trial); },
+      act: it => !it.key ? (data.make[it.part] ? '落とす' : '') : data.beauty.includes(it.id) ? (data.make[it.part] === it.key ? '' : 'つける') : purse.can(it.price) ? `買ってつける ${yen(it.price)}` : '',
+      async choose(it) {
+        if (!it.key) delete data.make[it.part];
+        else { if (!data.beauty.includes(it.id)) { if (!purse.spend(it.price)) return true; data.beauty.push(it.id); foley.coin(); life.env().note(`${title}で「${it.name}」を買った。`, 'お化粧'); } data.make[it.part] = it.key; ui.flash('メイク', it.sub + '「' + it.name + '」'); }
+        purse.save(); makeUp(); foley.good(); return true;
+      }});
+    makeUp(); life.shot = null;
+  }
+
+  // -- Meals in the big dining hall, sitting down -------------------------------------------
+  const MENU = [['lunch', 'お子様ランチ', 980, '旗つきのチキンライス、えびフライ、プリンまで。何歳でも頼んでいい。', 'plate'], ['omu', 'ふわとろオムライス', 1080, 'スプーンを入れると、とろり。', 'omelette'], ['napo', '鉄板ナポリタン', 960, 'じゅうじゅう。ふちの卵がごちそう。', 'pasta'], ['soda', 'クリームソーダ', 680, '緑の泡の上に、雪みたいなアイス。', 'soda'], ['pudding', '固めのプリン', 520, 'カラメルはほろ苦い。', 'pudding'], ['parfait', '雪山パフェ', 1180, '羊蹄山のかたち。頂上から食べるのが作法。', 'parfait']];
+  let dish = null;
+  function serve(kind) {
+    const g = new T.Group(), add = (geo, col, x, y, z, sx = 1, sy = 1, sz = 1, o = {}) => { const m = new T.Mesh(geo, new T.MeshStandardMaterial({color: col, roughness: .42, ...o})); m.position.set(x, y, z); m.scale.set(sx, sy, sz); g.add(m); return m; };
+    const ball = new T.SphereGeometry(1, 32, 20), turn = pts => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), 48), plate = () => add(turn([[0, .006], [.075, .006], [.10, .014], [.125, .024], [.128, .027], [.10, .019], [.07, .011], [0, .010]]), 0xfaf7f0, 0, 0, 0, 1, 1, 1, {side: T.DoubleSide, roughness: .2});
+    if (kind === 'soda') { add(turn([[0, .004], [.034, .004], [.036, .012], [.010, .02], [.010, .05], [.034, .08], [.042, .17], [.040, .17], [.032, .084], [0, .07]]), 0xdff4f0, 0, 0, 0, 1, 1, 1, {transparent: true, opacity: .35, side: T.DoubleSide, roughness: .05}); add(turn([[0, .074], [.031, .084], [.0385, .15], [0, .15]]), 0x3fc98a, 0, 0, 0, 1, 1, 1, {transparent: true, opacity: .86, emissive: 0x0f5a38}); add(ball, 0xfdf6e4, 0, .165, 0, .032, .028, .032, {roughness: .8}); add(ball, 0xb51f2c, .012, .196, .006, .009, .009, .009, {roughness: .15}); add(new T.CylinderGeometry(.003, .003, .16, 12), 0xf0f0f0, -.02, .20, 0).rotation.z = .2; }
+    else if (kind === 'pudding' || kind === 'parfait') { if (kind === 'pudding') { plate(); add(turn([[0, .062], [.030, .062], [.036, .058], [.046, .012], [0, .012]]), 0xf0c95e, 0, 0, 0, 1, 1, 1, {roughness: .3}); add(turn([[0, .066], [.028, .066], [.035, .060], [.040, .040], [.036, .050], [0, .060]]), 0x5a2812, 0, 0, 0, 1, 1, 1, {roughness: .12}); add(ball, 0xfffaf0, 0, .074, 0, .014, .010, .014); add(ball, 0xb51f2c, 0, .088, 0, .008, .008, .008, {roughness: .15}); }
+      else { add(turn([[0, .004], [.036, .004], [.010, .016], [.010, .04], [.040, .07], [.058, .15], [.056, .15], [.038, .074], [0, .06]]), 0xeaf4f6, 0, 0, 0, 1, 1, 1, {transparent: true, opacity: .32, side: T.DoubleSide, roughness: .05}); for (const [y, r, c] of [[.075, .036, 0x8a3a5c], [.10, .044, 0xfaf0dc], [.125, .049, 0xd9a24a]]) add(new T.CylinderGeometry(r * 1.08, r, .024, 48), c, 0, y, 0); add(turn([[.056, .145], [.050, .17], [.030, .20], [.014, .232], [0, .24]]), 0xfbfaf6, 0, 0, 0, 1, 1, 1, {roughness: .9}); for (let k = 0; k < 7; k++) { const a = k * .9; add(ball, 0x6a2f58, Math.sin(a) * .044, .165, Math.cos(a) * .044, .0075, .0075, .0075, {roughness: .2}); } } }
+    else { plate(); if (kind === 'pasta') { for (let k = 0; k < 60; k++) { const a = k * 2.4, r = .012 + (k % 9) * .006; const t = add(new T.TorusGeometry(.024 + (k % 5) * .005, .0021, 8, 28), k % 3 ? 0xd9692c : 0xe58a3c, Math.sin(a) * r, .020 + (k % 7) * .0045, Math.cos(a) * r); t.rotation.set(1.57 + Math.sin(k) * .5, Math.cos(k * 1.7) * .5, k); } for (let k = 0; k < 9; k++) add(ball, k % 3 ? 0x4a8a3a : 0xb5453a, Math.sin(k * 2.1) * .038, .052, Math.cos(k * 2.1) * .038, .008, .004, .012); }
+      else { const lunch = kind === 'plate', x = lunch ? -.03 : 0, size = lunch ? .6 : 1; add(ball, 0xf3c33c, x, .018, 0, .072 * size, .036 * size, .044 * size, {roughness: .36}); add(ball, 0xb4231c, x, .018 + .033 * size, .006, .046 * size, .008, .014 * size, {roughness: .2});
+        add(new T.CylinderGeometry(.0014, .0014, .06, 8), 0xe8dcc0, x, .075, 0); add(new T.PlaneGeometry(.034, .022), 0x2b5fae, x + .018, .095, 0, 1, 1, 1, {side: T.DoubleSide}); for (let k = 0; k < 7; k++) add(ball, k % 2 ? 0x5a9a3c : 0x74b04c, .072 + (k % 3) * .012, .022 + (k % 2) * .007, -.035 + k * .010, .014, .009, .012, {roughness: .7}); add(ball, 0xc8322a, .082, .032, .035, .011, .011, .011, {roughness: .12});
+        if (lunch) { add(new T.CapsuleGeometry(.012, .055, 8, 24), 0xc98a3c, .032, .026, .03, 1, 1, 1, {roughness: .95}).rotation.set(1.57, 0, .7); add(ball, 0x7a4526, .02, .024, -.045, .024, .014, .020, {roughness: .5}); } } }
+    g.add(Object.assign(new T.HemisphereLight(0xfff4e0, 0x8a7a68, 1.6))); return g;
+  }
+  async function meal() {
+    const pickd = await ui.counter({title: '丸北 大食堂', sub: 'お好きな席へどうぞ', rows: true, leave: 'また今度', tabs: [{name: '', items: () => MENU.map(([id, name, price, about]) => ({id, name, sub: about, price, about, off: !purse.can(price)}))}], hint: '注文すると、窓ぎわの席へ案内されます。', act: () => '注文する', choose: async it => { purse.spend(it.price); foley.coin(); return false; }});
+    const m = MENU.find(q => q[0] === pickd); if (!m) return;
+    await ui.fade(true); const x = STORE.x - 6.5 - .45, z = STORE.z + 18.3 - .72, y = STORE.floors[2], back = {x: state.x, z: state.z, yaw: host.facing};
+    life.sit({x, y, z, yaw: Math.PI, drop: .41, out: .5}); dish = serve(m[4]); dish.position.set(x, y + .757, z + .50); host.scene.add(dish);
+    life.shot = {from: [x - 1.05, y + 1.42, z + 1.25], to: [x - .06, y + .98, z + .1], fov: 38, cut: true}; await wait(.2); await ui.fade(false); await wait(.6);
+    await ui.talk({name: '給仕さん', role: '丸北 大食堂', lines: [`お待たせしました、${m[1]}です。ごゆっくりどうぞ。`]});
+    act.act = 'eat'; for (let k = 0; k < 4; k++) { await wait(.9); foley.sip?.(); dish.scale.y = 1 - k * .16; } act.act = undefined;
+    await ui.talk({name: 'わたし', lines: [m[3], '…ごちそうさまでした。']}); life.env().note(`丸北の大食堂で「${m[1]}」を食べた。`, '食べもの');
+    await ui.fade(true); host.scene.remove(dish); dish.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); dish = null; life.rise(); Object.assign(state, {x: back.x, z: back.z, y}); host.facing = back.yaw; life.shot = null; await wait(.2); await ui.fade(false);
+  }
+
+  // -- Where it happens --------------------------------------------------------------------
+  const {beauty: stool, mirror} = STORE, nearBy = (s, p, r) => { const d = Math.hypot(s.x - p.x, s.z - p.z); return d < r && Math.abs(s.y - p.y) < .8 ? d + .02 : 0; };
+  const sitDown = () => life.run(async () => { life.sit({x: stool.x, y: stool.y, z: stool.z - .29, yaw: 0, drop: .42, out: -.95}); await wait(.5); await beauty(); life.rise(); });
+  providers.push(
+    s => { const d = !life.seated && nearBy(s, stool, 1.5); return d ? {label: '鏡の前に座ってメイクする', near: d * .5, run: sitDown} : null; },
+    s => { const d = !life.seated && nearBy(s, mirror, 2.2); return d ? {label: '鏡の前で着替える', near: d * .6, run: () => life.run(() => clothes({at: mirror}))} : null; });
+  extras.push({
+    trade(q) {
+      if (q.trade === 'fitting' || ['fashion', 'outdoor', 'shoes'].includes(q.trade)) return () => clothes({title: q.shop ?? '洋服', at: q.trade === 'fitting' ? mirror : null});
+      if (q.trade === 'cosmetic') return () => beauty({title: q.shop ?? '化粧品', sub: '色を試せます'});
+      if (q.trade === 'hall') return () => meal();
+      return null;
+    },
+    async spoken(who) {
+      if (who.id !== 'shiraishi') return;
+      const k = await ui.talk({name: who.name, role: who.role, lines: ['お掛けになりますか? 鏡をご用意しますね。'], choices: ['メイクをお願いする', '今日は見るだけ']});
+      if (k === 0) { life.shot = null; life.sit({x: stool.x, y: stool.y, z: stool.z - .29, yaw: 0, drop: .42, out: -.95}); await wait(.4); await beauty(); life.rise(); await ui.talk({name: who.name, role: who.role, lines: [Object.keys(purse.data.make).length ? 'とてもお似合いです。外の光でも、ぜひ見てくださいね。' : 'またいつでも、お立ち寄りください。']}); }
+    },
+    update(dt) {
+      if (turning > 0) { const a = Math.min(turning, dt * 5.4); turning -= a; host.facing += a; }
+      // The clothes are fetched when somebody comes near the counters, or has them on.
+      if (file === 'idle' && Math.abs(state.x - STORE.x) < 60 && Math.abs(state.z - STORE.z) < 60) open();
+    },
+    leave() { if (dish) { host.scene.remove(dish); dish = null; } }
+  });
+  pages.splice(1, 0, {name: 'おしゃれ', draw(s) {
+    const {data} = purse, style = 'color:#3a342a;background:#e2d7bd;border-color:#0003;padding:2px 14px;line-height:1.6;margin:3px 6px 3px 0', chosen = ';background:#8a3b2c;color:#fff';
+    const redraw = () => { s.replaceChildren(); this.draw(s); }, b = (name, on, f) => el('button', {textContent: name, style: style + (on ? chosen : ''), onclick: () => { f(); purse.save(); dress(); makeUp(); foley.cloth(); redraw(); }});
+    s.append(el('h3', {textContent: '服'}), el('p', {}, ...data.clothes.filter(c => !EXTRAS.some(x => x.id === c.split('.')[0])).map(c => b(named(c), c === data.wearing, () => { data.wearing = c; }))));
+    const small = data.clothes.filter(c => EXTRAS.some(x => x.id === c.split('.')[0])); if (small.length) s.append(el('h3', {textContent: '小物'}), el('p', {}, ...small.map(c => b(named(c), data.extras.includes(c), () => { const on = data.extras.includes(c); data.extras = data.extras.filter(i => i.split('.')[0] !== c.split('.')[0]); if (!on) data.extras.push(c); }))));
+    for (const [part, {name, items}] of Object.entries(COSMETICS)) { const own = items.filter(i => data.beauty.includes(`${part}:${i[0]}`)); if (own.length) s.append(el('h3', {textContent: name}), el('p', {}, ...own.map(i => b(i[1], data.make[part] === i[0], () => { if (data.make[part] === i[0]) delete data.make[part]; else data.make[part] = i[0]; })))); }
+    if (data.clothes.length < 2 && !data.beauty.length) s.append(el('p', {textContent: '丸北百貨店（駅前通を南へ、大通公園の先の左手）で、服や化粧品を選べる。'}));
+  }});
+  host.district.animate.ready.then(() => { dress(); makeUp(); });
+  return life.wardrobe = {dress, makeUp, clothes, beauty, meal, open, get shown() { return shown; }, get file() { return file; }, named};
+}

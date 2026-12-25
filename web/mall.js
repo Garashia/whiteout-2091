@@ -45,7 +45,7 @@ const PLATE = [
 ];
 const HOLES = [[-8, 8, VOID.z0, VOID.z1], [-12, -8, WELL.z0, WELL.z1], [8, 12, WELL.z0, WELL.z1]].map(([a, b, c, d]) => ({minX: OX + a, maxX: OX + b, minZ: OZ + c, maxZ: OZ + d}));
 
-function glassRail(kit, x0, z0, x1, z1, y, h = 1.12) {
+export function glassRail(kit, x0, z0, x1, z1, y, h = 1.12) {
   const {put, hit} = kit, len = Math.hypot(x1 - x0, z1 - z0), along = Math.abs(x1 - x0) > Math.abs(z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const B = (yy, hh, t, col, kind) => put(cx, yy, cz, along ? len : t, hh, along ? t : len, col, kind);
   B(y + .07, .14, .07, STEEL, 'in-steel'); B(y + h / 2 + .06, h - .12, .018, WHITE, 'in-pane'); B(y + h, .05, .075, OAK, 'in-plank');

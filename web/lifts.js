@@ -20,7 +20,8 @@ export const LIFTS = Object.freeze([
   lift('mall_b', '駅ビル エレベーター2号機', 183.4, -662.4, 0, mall),
   lift('platform_a', '1・2番線 エレベーター', 66, -744, -Math.PI / 2, [...rail, [16.5, '3F', '1・2番線ホーム']]),
   lift('platform_b', '3・4番線 エレベーター', 66, -780, -Math.PI / 2, [...rail, [16.5, '3F', '3・4番線ホーム']]),
-  lift('tv_lift', 'テレビ塔 展望エレベーター', 180, 60, -Math.PI / 2, [[.08, '1F', '大通公園'], [90.38, '展望台', '90m 展望デッキ']], {speed: 7, accel: 1.6, area: '大通公園・西1丁目'})
+  lift('tv_lift', 'テレビ塔 展望エレベーター', 180, 60, -Math.PI / 2, [[.08, '1F', '大通公園'], [90.38, '展望台', '90m 展望デッキ']], {speed: 7, accel: 1.6, area: '大通公園・西1丁目'}),
+  lift('store_a', '丸北百貨店 エレベーター', 56, 168.4, 0, [[.08, '1F', '化粧品・菓子・花'], [5.08, '2F', '服・靴・試着室'], [10.08, '3F', '大食堂・本']], {accent: 0xc9a25a, area: '丸北百貨店'})
 ]);
 
 export const cars = LIFTS.map(l => ({lift: l, y: l.stops[0].y, v: 0, stop: 0, goal: null, door: 0, hold: 0, heading: 1, chime: 0}));
