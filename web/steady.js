@@ -4,7 +4,7 @@
     coarse for depth: reflections, contact shade and sun shadows boil. Ask for 32 bits. */
 export function sharpSamplers(renderer) {
   const gl = renderer.getContext(), source = gl.shaderSource.bind(gl);
-  gl.shaderSource = (shader, text) => source(shader, text.replace('precision highp int;', 'precision highp int;\nprecision highp sampler2D;\nprecision highp samplerCube;'));
+  gl.shaderSource = (shader, text) => source(shader, text.replace('precision highp int;', 'precision highp int;\nprecision highp sampler2D;\nprecision highp samplerCube;\nprecision highp sampler2DArray;'));
 }
 
 /** One bad or blinding pixel would spread through bloom and reflections into whole blocks. */

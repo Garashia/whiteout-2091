@@ -16,9 +16,14 @@ Download a Blender file from [editable](editable/). The images are packed into e
 | [viaduct/](editable/viaduct/) | Standard span of the four-track line, canal arches, depot | [viaduct.py](viaduct.py) |
 | [flora.blend](editable/flora.blend) | Elm, ginkgo and Ezo spruce, two of each at three levels of detail | [flora.py](flora.py), [foliage.py](foliage.py) |
 | [fittings.blend](editable/fittings.blend) | Shop fittings, goods, furniture and plants | [fittings.py](fittings.py), [relief.py](relief.py) |
+| [ground.blend](editable/ground.blend) | Kerb stones with dropped, sloped and rounded pieces, light bollards, benches, tree grates, ploughed snow | [ground.py](ground.py) |
 | [cars.blend](editable/cars.blend), [mountains.blend](editable/mountains.blend) | Parked cars, and the ridge from Moiwa to Teine | [cars.py](cars.py), [mountains.py](mountains.py) |
 
-The last six rows carry no textures. Meshes in heritage, viaduct and fittings are named `PREFIX.GROUP.KIND`, and [kit.js](../web/kit.js) assigns the finishes from [surfaces.py](surfaces.py) by kind. Groups are `shell` (drawn far away), `detail` (nearby only) and `inside` (indoors only). In fittings, `shell1` and `shell2` are lighter copies for the middle and far distance, and `summer` and `winter` parts follow the season. The `neon` kind is dark by day and lit at night. The `window` kind draws the room behind the glass in its shader, so none has to be modelled. [forge.py](forge.py) holds the modelling tools and [pack.py](pack.py) compresses the exported GLB. To rebuild one set in place, run for example `blender -b --factory-startup -P art/heritage.py`, which updates `web/assets/` and `art/editable/` directly.
+The last seven rows carry no textures. Meshes in heritage, viaduct, ground and fittings are named `PREFIX.GROUP.KIND`, and [kit.js](../web/kit.js) assigns the finishes from [surfaces.py](surfaces.py) by kind. Groups are `shell` (drawn far away), `detail` (nearby only) and `inside` (indoors only). In fittings, `shell1` and `shell2` are lighter copies for the middle and far distance, and `summer` and `winter` parts follow the season. The `neon` kind is dark by day and lit at night. The `window` kind draws the room behind the glass in its shader, so none has to be modelled. [forge.py](forge.py) holds the modelling tools and [pack.py](pack.py) compresses the exported GLB. To rebuild one set in place, run for example `blender -b --factory-startup -P art/heritage.py`, which updates `web/assets/` and `art/editable/` directly.
+
+### The ground
+
+[paving.py](paving.py) draws the street in metres as height fields: 11 pavings, 12 picture manhole covers, and the lettering and signs of the road. It writes five sheets to `web/assets/surfaces`, which [paving.js](../web/paving.js) stacks into one array texture, because phones allow only sixteen textures at a time. Which block gets which paving, street and cover is decided in [paving-plan.js](../web/paving-plan.js), and [street.js](../web/street.js) draws it. Kerbs and street furniture are placed by [kerbs.js](../web/kerbs.js). `node tests/ground.mjs` checks that the sheets, the plan and the shader agree.
 
 ### Goods on the shelves
 
@@ -67,4 +72,4 @@ Open [localhost:8080](http://localhost:8080/), reload and check the station, win
 
 ## Checks
 
-Run `node tests/assets.mjs`, `node tests/chikaho.mjs`, `node tests/boarding.mjs`, `node tests/snow.mjs`, `node tests/terminal.mjs`, `node tests/station.mjs`, `node tests/mall.mjs`, `node tests/heritage.mjs`, `node tests/landmarks.mjs` and `node tests/tram-loop.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.
+Run `node tests/assets.mjs`, `node tests/ground.mjs`, `node tests/chikaho.mjs`, `node tests/boarding.mjs`, `node tests/snow.mjs`, `node tests/terminal.mjs`, `node tests/station.mjs`, `node tests/mall.mjs`, `node tests/heritage.mjs`, `node tests/landmarks.mjs` and `node tests/tram-loop.mjs` with Node.js 24. With Playwright, Chromium and Three.js 0.160.0 available, `node tests/scene.mjs` also checks a phone-sized viewport and failed GLB loads. Set `CHROMIUM_PATH` for a custom Chromium executable.

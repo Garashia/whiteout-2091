@@ -1,5 +1,5 @@
 // Relief geometry for the procedural blocks: roofscapes, balconies, fins,
-// canopies, signs, parked cars and corner gardens. The caller owns the batches.
+// canopies, signs and parked cars. The caller owns the batches.
 import {loadParts} from './models.js';
 import {reflectSky} from './surfaces.js';
 import {STYLE} from './map.js';
@@ -235,21 +235,16 @@ export function dressBuilding(b, lod, kit) {
   }
 }
 
-// Corner gardens, parking and yards at the scale of a whole block.
+// Parking at the scale of a whole block. The street shader lays its concrete.
 export function dressCell(cell, kit) {
-  const {trim, dome, car, winter, night} = kit;
+  const {trim, car, night} = kit;
   for (const lot of cell.lots || []) {
-    trim(lot.x, .02, lot.z, lot.w, .05, lot.d, 0x4b515a);
     const along = lot.side === 'e' || lot.side === 'w';
     const span = along ? lot.d : lot.w, deep = along ? lot.w : lot.d;
     const n = Math.floor((span - 1) / 2.7);
     for (let k = 0; k <= n; k++) {
       const a = (k - n / 2) * 2.7;
-      trim(lot.x + (along ? 0 : a), .05, lot.z + (along ? a : 0), along ? deep - 1 : .1, .02, along ? .1 : deep - 1, 0xc9cdd0);
-    }
-    if (winter) {
-      const s = lot.seed > .5 ? 1 : -1;
-      dome(lot.x + s * (lot.w / 2 - 1.2), .55, lot.z + lot.d / 2 - 1.2, 1.5, 1.2, 1.4, 0xdbe6f0);
+      trim(lot.x + (along ? 0 : a), .012, lot.z + (along ? a : 0), along ? deep - 1 : .1, .02, along ? .1 : deep - 1, 0xc9cdd0);
     }
     if (lot.side !== 'yard') {
       // Pay station.
@@ -260,18 +255,6 @@ export function dressCell(cell, kit) {
     }
   }
   for (const c of cell.cars || []) car(c, kit.near);
-  const g = cell.garden;
-  if (g) {
-    trim(g.x, .03, g.z, g.w, .06, g.d, 0x8d8880);
-    for (const s of [-1, 1]) {
-      trim(g.x + s * (g.w / 2 - 2.4), .28, g.z, 3, .52, g.d * .62, 0x9a958c);
-      trim(g.x + s * (g.w / 2 - 2.4), .56, g.z, 2.6, .12, g.d * .60, winter ? 0xdfe8ef : 0x4f7a4c);
-      trim(g.x + s * 5.2, .44, g.z + 3, .6, .1, 4.4, 0x8a5c3d);
-      for (const q of [1.2, 4.8]) trim(g.x + s * 5.2, .2, g.z + q, .5, .4, .2, 0x2b323d);
-    }
-    dome(g.x, .2, g.z - 6, 3.2, .4, 3.2, 0x9a958c);
-    dome(g.x, 1.9, g.z - 6, .8, 3, .8, 0x6c7680);
-  }
 }
 
 // Fictional tenants. Vertical blades on the left, wide boards on the right.

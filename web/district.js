@@ -6,7 +6,8 @@ import {CHIKAHO_HOLES} from './interiors.js';
 import {steady} from './split.js';
 import {createAvatar} from './avatar.js';
 import {inCanal} from './ground.js';
-import {loadModel, modelStatus} from './models.js';
+import {loadModel, loadParts, modelStatus} from './models.js';
+import {PART_KINDS, banksOf, furnitureOf, gratesOf, groundMaterials, kerbsOf} from './kerbs.js';
 
 const HALF = Math.PI * .5;
 const FULL = Math.PI;
@@ -120,7 +121,7 @@ export function installDistrict(T,scene,player,trams,snow) {
   // and leave the original atlas material on every indoor or glass component.
   const frost = new Map();
   const ledge = {Portal:3.32, Skylight:.18, Vendor:1.65, Lamp:6, Signal:5,
-                 Shelter:2.94, Drift:-1, Berm:-1, Concourse:9.15};
+                 Shelter:2.94, Drift:-1, Concourse:9.15};
   function exteriorMaterial(material,name){
     const minHeight = name.startsWith('Shop') ? 3.52 : name.startsWith('Blade') ? 7.69 : ledge[name];
     if(minHeight===undefined || material.transparent)return material;
@@ -168,8 +169,29 @@ export function installDistrict(T,scene,player,trams,snow) {
     }catch(e){status(name,'fallback');warn(name,e)}
   }
   library('architecture',{Skylight:2,SkylightGlass:2,Portal:6,Glass:6,Drift:6,Gate1:1,Gate2:1,Gate3:1,Gate4:1,Gate5:1,Gate6:1,
-    Shop0:64,Shop1:64,Shop2:64,Shop3:64,Blade0:32,Blade1:32,Blade2:32,Blade3:32,Berm:120});
+    Shop0:64,Shop1:64,Shop2:64,Shop3:64,Blade0:32,Blade1:32,Blade2:32,Blade3:32});
   library('street',{Lamp:128,Vendor:60,Signal:60,Shelter:36});
+  // Kerbs and what stands on them: one batch for every part and material.
+  const room={run:300,low:110,drop:110,rise:110,corner:36,bollard:108,bench:60,grate:60,bank0:40,bank1:40,bank2:40};
+  let shine;
+  const layout=new Map(), plan=(i,j)=>{
+    const id=i+':'+j;
+    if(!layout.has(id))layout.set(id,{kerbs:kerbsOf(i,j),things:furnitureOf(i,j),grates:gratesOf(i,j),banks:banksOf(i,j)});
+    return layout.get(id);
+  };
+  loadParts('ground').then(parts=>{
+    const mats=groundMaterials(T);
+    shine=mats.neon;
+    if(snow)for(const [kind,m] of Object.entries(mats))if(kind!=='neon'&&kind!=='snow')snowSurface(m,snow,{minHeight:.3});
+    for(const [part,kinds] of Object.entries(PART_KINDS))for(const kind of kinds){
+      const batch=new T.InstancedMesh(parts.get('ground.'+part+'.'+kind).geometry,mats[kind],room[part]);
+      batch.name=part+'.'+kind;batch.count=0;batch.visible=false;
+      batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      batches.set(batch.name,batch);scene.add(batch);
+    }
+    libraries.set('ground',new Set());generation++;
+  }).catch(e=>warn('ground',e));
+  function part(id,x,z,angle,length=1){for(const kind of PART_KINDS[id])set(id+'.'+kind,x,0,z,angle,length)}
   function set(id,x,y,z,angle=0,w=1,d=1){
     const b=batches.get(id);
     if(!b||b.count>=b.instanceMatrix.count)return false;
@@ -227,15 +249,15 @@ export function installDistrict(T,scene,player,trams,snow) {
     const ci=Math.floor(px/CELL),cj=Math.floor(pz/CELL);
     for(let i=ci-2;i<=ci+2;i++)for(let j=cj-2;j<=cj+2;j++){
       fixtures(i,j,place);
+      if(libraries.has('ground')&&!interior){
+        const {kerbs,things,grates,banks}=plan(i,j);
+        for(const [id,u,v,a,length] of kerbs)if(near(u,v,light?64:132))part(id,u,v,a,length);
+        for(const [id,u,v,a,w,d] of things)if(near(u,v,light?48:90)){part(id,u,v,a);hits.push([u,v,Math.cos(a),Math.sin(a),w,d])}
+        for(const [id,u,v,a] of grates)if(near(u,v,light?30:64))part(id,u,v,a);
+        if(winter)for(const [id,u,v,a] of banks)if(near(u,v,light?52:95))part(id,u,v,a);
+      }
       if(!libraries.has('architecture')||interior)continue;
       const cell=getCell(i,j);
-      if(winter&&cell.zone!==ZONE.FOREST)for(const s of [-1,1]){
-        for(const t of [26,39,72,91]){
-          const u=i*CELL+9.3*s,v=j*CELL+t;
-          if(v<-616 && v>-806 && u>-120 && u<226)continue;
-          if(near(u,v,light?48:95))set('Berm',u,0,v,0,.82,1.35);
-        }
-      }
       if(cell.openWorld||cell.zone===ZONE.FOREST)continue;
       for(const b of cell.buildings){
         if(b.south||b.y0!==0||b.h<5||b.style>=STYLE.MEIJI_BRICK)continue;
@@ -300,6 +322,7 @@ export function installDistrict(T,scene,player,trams,snow) {
     // The number of lamps is part of every shader: a lamp that comes and goes would
     // rebuild them all in the middle of a walk. An unused one stays, without light.
     // The plain picture keeps them for the same reason.
+    shine?.color.setScalar(night?2.1:.75);
     for(const l of lampPools)l.intensity=dark&&l.userData.placed?52:0;
     entranceLight.intensity=light?0:night?6:1;
   }

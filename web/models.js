@@ -2,7 +2,7 @@
 // leaves the simple geometry in place and is reported in dataset.models.
 // Files wait in a short queue, so what stands in front of the visitor comes first.
 const statuses = {}, pending = new Map(), ready = new Set();
-const RANK = {shibu: 0, street: 0, architecture: 0, flora: 1, tram: 2, cars: 2, mountains: 3};
+const RANK = {shibu: 0, street: 0, architecture: 0, ground: 0, flora: 1, tram: 2, cars: 2, mountains: 3};
 const LANES = 3, queue = [], pictures = {total: 0, done: 0};
 let module, busy = 0, reader;
 
