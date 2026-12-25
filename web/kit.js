@@ -204,6 +204,8 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       // A box with every edge rounded: car bodies, engine housings.
       pillow: () => { const g = new T.SphereGeometry(1, 32, 20), v = g.attributes.position, f = a => Math.sign(a) * Math.abs(a) ** .38; for (let k = 0; k < v.count; k++) { const a = f(v.getX(k)), b = f(v.getY(k)), c = f(v.getZ(k)), r = .5 / Math.max(1, (a ** 8 + b ** 8 + c ** 8) ** .125); v.setXYZ(k, a * r, b * r, c * r); } g.computeVertexNormals(); return g; },
       rock: () => new T.IcosahedronGeometry(.5, 1),
+      // A tuft of leaf cards out of the broad-leaved quarter of the foliage picture, lit as one round head.
+      card: () => { const pos = [], nor = [], uv = [], col = [], idx = [], v = new T.Vector3(), c = new T.Vector3(), turn = new T.Euler(); for (let k = 0; k < 10; k++) { const a = k * 2.4, y = 1 - (k + .5) / 5, r = Math.sqrt(Math.max(0, 1 - y * y)) * .2; c.set(Math.cos(a) * r, y * .22, Math.sin(a) * r); turn.set(Math.sin(k * 7.1) * .9, a, Math.cos(k * 3.7) * .7); const n = pos.length / 3; for (const [x, z, s, t] of [[-.36, .36, 0, 0], [.36, .36, .5, 0], [.36, -.36, .5, .5], [-.36, -.36, 0, .5]]) { v.set(x, z, 0).applyEuler(turn).add(c); pos.push(v.x, v.y, v.z); v.normalize(); nor.push(v.x, v.y, v.z); uv.push(s, t); col.push(1, 1, 1); } idx.push(n, n + 2, n + 1, n, n + 3, n + 2); } const g = new T.BufferGeometry(); for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(name, new T.Float32BufferAttribute(list, size)); g.setIndex(idx); return g; },
       ring: () => new T.TorusGeometry(.5, .018, 6, 48).rotateX(PI / 2),
       gable: () => prism([[-.5, 0], [.5, 0], [0, 1]]),
       hip: () => { const g = new T.CylinderGeometry(.18, Math.SQRT1_2, 1, 4).rotateY(PI / 4); g.computeVertexNormals(); return g.toNonIndexed(); },
@@ -357,7 +359,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       return mesh;
     });
   }
-  const seasonal = {snow: w => w, leaf: w => !w, summer: w => !w};
+  const seasonal = {snow: w => w, leaf: w => !w, summer: w => !w, 'green-summer-leafcard': w => !w};
   function finish({sky = [0x5f9fdc, 0xdfeaf2, 0x0b1534, 0x2c4478]} = {}) {
     if (!T) return;
     for (const part of sections) {
