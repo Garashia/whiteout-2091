@@ -9,15 +9,18 @@ const LIMIT = {first: 25000, jump: 6000}, SKIP = {first: 4000, jump: 1800};
 
 export function createVeil() {
   const $ = id => document.getElementById(id), root = $('veil');
-  let kind = root ? 'first' : null, since = performance.now(), frames = 0, calm = 0, painted = 1, shown = 0, over = since;
+  let kind = root ? 'first' : null, since = performance.now(), frames = 0, calm = 0, painted = 1, shown = 0, over = since, first = null;
   if ($('veilSkip')) $('veilSkip').onclick = () => finish();
   function finish() {
     if (!kind) return;
-    kind = null; over = performance.now();
+    const now = performance.now(); if (kind === 'first') first = now;
+    kind = null; over = now;
     root.dataset.state = 'gone';
   }
   return {
     get covering() { return kind !== null; },
+    /** Milliseconds from opening the page until the city first showed. */
+    get first() { return first; },
     /** True shortly after arriving, while the frame rate says nothing about the machine. */
     settling: (now, grace = 2500) => kind !== null || now - over < grace,
     jump(place) {

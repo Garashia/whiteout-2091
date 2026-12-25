@@ -956,7 +956,7 @@ export function start() {
         env: () => ({night: timeIdx === 0, season: seasonIdx, light}),
         stop() { resetInput(); setPortrait(false); },
         cut() { jumps++; steadyPicture.reset(); },
-        away: () => afar, setAfar, expresses, slide(d) { afar?.shift(d); flora.shift(d); }
+        away: () => afar, setAfar, expresses, slide(d) { afar?.shift(d); flora.shift(d); }, bench: () => runBench()
       };
       host.riding = () => Boolean(life?.rides?.aboard);
       life = createLife(host);
@@ -1816,6 +1816,22 @@ export function start() {
       zoom = 1;
     }
   }
+  // Timing this machine: from the notebook, or straight away with ?bench in the address.
+  let bench = null;
+  function runBench(seconds) {
+    return import('./bench.js').then(({createBench}) => (bench ??= createBench({
+      spots: spotsById, renderer, veil,
+      teleport: s => teleportTo(s.x, s.z, s.yaw, s.pitch, s.y),
+      look(a) { yaw = facing = a; },
+      mode: () => ['自動' + (light ? '→軽量' : thrift ? '→画素を節約' : ''), '軽量', '高画質'][quality],
+      prepare() {
+        const was = {x: state.x, y: state.y, z: state.z, yaw, pitch};
+        life?.ui.shut(); menu(false); setPortrait(false); resetInput(); if (paused) $('pause').click();
+        return () => teleportTo(was.x, was.z, was.yaw, was.pitch, was.y);
+      }
+    })).run(seconds)).catch(e => console.warn('No stopwatch today', e));
+  }
+  if (query.has('bench')) window.addEventListener('life', () => setTimeout(() => runBench(+query.get('bench') || undefined), 1500), {once: true});
   onModel(() => { quietFrom = performance.now() + 1200; });
   const gameLoop = new FrameLoop(dt => { if (!veil.covering) update(dt); }, () => { if (!veil.hold(performance.now())) render(); });
   gameLoop.start();
