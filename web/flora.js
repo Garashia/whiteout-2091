@@ -179,6 +179,7 @@ export function createFlora(T, scene, snow) {
   };
   const hash = (x, z) => { const v = Math.sin(x * 12.99 + z * 78.23) * 43758.55; return v - Math.floor(v); };
   return {
+    shift(x) { for (const b of batches) b.position.x = x; },
     start(nextSeason, index, isNight) {
       season = nextSeason; seasonIndex = index; night = isNight;
       for (const b of batches) b.count = 0;

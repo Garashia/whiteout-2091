@@ -50,9 +50,9 @@ export function createLife(host) {
       return list;
     },
     posts(x, y, z, env) {
-      const w = away(); if (w) return w.posts?.(env) ?? [];
       const out = [], warm = env.season === 2 || env.season === 1 && !env.night, casual = warm ? ['summer_woman', 'summer_youth', 'summer_man', 'summer_student'] : ['shopper', 'young_man', 'student', 'neighbour', 'office_man'];
       const any = id => casual[Math.floor(hash(id) * casual.length)];
+      const w = away(); if (w) return (w.posts?.(env) ?? []).map(p => p.figure ? p : {...p, figure: any(p.id)});
       for (const c of CAST) {
         if (c.floating) continue;
         const [px, py, pz, yaw, a] = env.night ? c.night : c.day;
@@ -288,7 +288,7 @@ export function createLife(host) {
       const sum = moved > 0 && !host.riding?.() ? purse.walk(Math.min(moved * dt, .4)) : 0; if (sum) ui.flash('ウォーキングポイント', `+${yen(sum)}`);
       const indoor = Boolean(queryLocationZone(state.x, state.y, state.z));
       if (state.y > 60 || host.riding?.()) crowd.clear();
-      else crowd.update(dt, state, camera, {...e, indoor, want: e.light ? 7 : indoor ? 15 : e.night ? 13 : 16, key: [e.night, e.season, away()?.id ?? 'city', Math.round(state.y / 4)].join()}, time);
+      else crowd.update(dt, state, camera, {...e, indoor, want: away()?.want ?? (e.light ? 7 : indoor ? 15 : e.night ? 13 : 16), key: [e.night, e.season, away()?.id ?? 'city', Math.round(state.y / 4)].join()}, time);
       if (!busy) crowd.push(state);
       // Winter breath.
       if (e.season === 0 && !indoor && (breath -= dt) < 0) { breath = 3.6 + Math.random(); puff(.05, .28); }

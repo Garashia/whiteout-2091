@@ -55,9 +55,9 @@ export function createExpress(T, scene, fleet) {
     work, load, build, get ready() { return Boolean(parts); },
     /** Before each picture. `e`: night, light, sky, horizon, time; `camera` decides what is worth drawing. */
     draw(camera, e) {
-      const near = Math.hypot(Math.max(0, Math.abs(camera.position.x) - 900), camera.position.z + 762) < 620;
+      const near = !e.away && Math.hypot(Math.max(0, Math.abs(camera.position.x) - 900), camera.position.z + 762) < 620;
       if (near) load();
-      group.visible = Boolean(parts) && near && !e.away; fleet.group.visible = !e.away;
+      group.visible = Boolean(parts) && near; fleet.group.visible = !e.away;
       if (!parts) return;
       work.light(e.night, e.time, e.sky, e.horizon);
       fleet.trains.forEach((tr, i) => {

@@ -6399,6 +6399,7 @@ class NeoTrainFleet {
     for (let i = 0; i < this.trains.length; i++) {
       const tr = this.trains[i];
       const c = tr.cfg;
+      const stood = tr.doorOpen === 1;
       tr.doorOpen = 0;
       tr.speed = c.speed;
       if (c.dwell <= 0) {
@@ -6413,9 +6414,9 @@ class NeoTrainFleet {
         if (tr.called && !riding) {
           // The passenger with a ticket is not kept waiting long, nor left behind.
           if (tr.line === tr.called ? tr.wide > 420 : tr.wide > 200) tr.shift += dt*2;
-          else if (tr.line === tr.called && tr.doorOpen === 1 && tr.held < 240) { tr.held += dt; tr.shift -= dt; }
+          else if (tr.line === tr.called && stood && tr.held < 240) { tr.held += dt; tr.shift -= dt; }
         }
-        const clock = simTime+i*8.6+tr.shift, u = ((clock%period)+period)%period;
+        const clock = simTime+i*8.6+tr.shift, u = clock >= 0 ? clock%period : clock%period+period;
         const t = u-ramp;
         if (t < 0 || t >= c.dwell) {
           const arrival = t < 0;
@@ -10293,7 +10294,12 @@ function findNearbyLift(x, y, z) {
   return at && {...at, lift: at.car.lift, inside: false};
 }
 
+// A town beyond the city brings its own ground, walls and named areas (away.js).
+let elsewhere = null;
+const setAway = world => { elsewhere = world; };
+
 function queryLocationZone(x, y, z) {
+  if (elsewhere) return elsewhere.zone(x, y, z);
   if(y < -1.8 && Math.abs(x)<=47.5 && z>=-290 && z<=-150)
     return {id:'arcade',name:'北一条地下街',floorTag:'B1F',isUnderground:true,isIndoors:true,minX:-47.5,maxX:47.5,minZ:-290,maxZ:-150};
   if (y < -1.8 && x >= CHIKAHO_MIN_X && x <= CHIKAHO_MAX_X && z >= CHIKAHO_MIN_Z && z <= CHIKAHO_MAX_Z) {
@@ -10310,6 +10316,7 @@ function queryLocationZone(x, y, z) {
 }
 
 function supportY(x, z, currentY) {
+  if (elsewhere) return elsewhere.floor(x, z, currentY);
   const ow = getOpenWorld();
   const maxStep = currentY + 0.95;
   let best = -999;
@@ -10356,6 +10363,7 @@ function supportY(x, z, currentY) {
 }
 
 function isClear3D(x, y, z, radius = 0.65) {
+  if (elsewhere) return elsewhere.clear(x, y, z, Math.min(radius, .4));
   const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
   // A lift car and its doorway are narrower than any corridor.
@@ -10440,7 +10448,7 @@ function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
   }
 
   // Prevent walking up through underground Chikaho ceiling outside the 6 sidewalk stairwells
-  if (state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
+  if (!elsewhere && state.y < -1.0 && state.y > -2.5 && !inCanal(state.x, state.z)) {
     let inHole = false;
     for (const h of ALL_PASSAGES) {
       if (state.x > h.minX && state.x < h.maxX && state.z > h.minZ && state.z < h.maxZ) {
@@ -10455,7 +10463,7 @@ function isClearHorizontal(x, y, z, r = 0.4) {
   return isClear3D(x, y, z, r);
 }
 
-return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, supportY, isClear3D, stepOpenWorldPlayer, isClearHorizontal};
+return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, setAway, queryLocationZone, supportY, isClear3D, stepOpenWorldPlayer, isClearHorizontal};
 })();
 // game.js
 const module41 = (() => {

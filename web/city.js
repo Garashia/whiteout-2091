@@ -16,7 +16,7 @@ import {
 } from './map.js';
 import {
   CHIKAHO_HOLE_RECTS, OPEN_INTERIOR_SPOTS,
-  getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, stepOpenWorldPlayer, isClearHorizontal
+  getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, stepOpenWorldPlayer, isClearHorizontal, setAway
 } from './interiors.js';
 import {nextStop, sendCar, stepLifts} from './lifts.js';
 import {
@@ -445,7 +445,13 @@ export function start() {
   // ---------------------------------------------------------------------------
   // 5. STREAMING SEAMLESS 1:1 OPEN-WORLD CITY + HOLLOW LANDMARKS & CHIKAHO B1F
   // ---------------------------------------------------------------------------
-  let lastKey = '';
+  let lastKey = '', afar = null;
+  /** Leave the city for a place of its own (away.js), or come home with null. */
+  function setAfar(world) {
+    if (afar && afar !== world) afar.dispose();
+    flora.shift(0); afar = world; setAway(world); lastKey = ''; sunlight.refresh();
+    for (const t of trams) t.visible = !world;
+  }
 
   function putBlock(b, x, y, z, w, h, d) {
     if (blocks.count >= MAX_BLOCKS) return;
@@ -462,6 +468,14 @@ export function start() {
     const key = [ci, cj, light, seasonIdx, timeIdx, district.detailed].join(':');
     if (lastKey === key) return;
     lastKey = key;
+    if (afar) {
+      // Out of town only the trees come from here; the place itself was built on arrival.
+      for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, wedges]) m.count = 0;
+      district.startTrees(); signs.start(false); cars.start(); flora.start(SEASONS[seasonIdx], seasonIdx, timeIdx === 0);
+      for (const t of afar.trees) { const d = Math.hypot(t.x - state.x, t.z - state.z); if (d < (light ? 420 : 900)) flora.add(t, light ? d * 1.8 : d); }
+      flora.end(); district.endTrees(); signs.end(); cars.end(); sunlight.refresh();
+      return;
+    }
     const openWorld = getOpenWorld();
 
     const batches = [blocks, trim, pitchedRoofs, domes, holoRings, wedges];
@@ -937,12 +951,14 @@ export function start() {
         aim(a, b) { yaw = a; pitch = b; }, turn(a) { yaw += a; facing += a; },
         env: () => ({night: timeIdx === 0, season: seasonIdx, light}),
         stop() { resetInput(); setPortrait(false); },
-        cut() { jumps++; steadyPicture.reset(); }
+        cut() { jumps++; steadyPicture.reset(); },
+        away: () => afar, setAfar, expresses, slide(d) { afar?.shift(d); flora.shift(d); }
       };
       host.riding = () => Boolean(life?.rides?.aboard);
       life = createLife(host);
       import('./rides.js').then(({createRides}) => createRides(life, host)).catch(e => console.warn('No buses today', e));
       import('./wardrobe.js').then(({createWardrobe}) => createWardrobe(life, host)).catch(e => console.warn('Shops shut today', e));
+      import('./journey.js').then(({createJourney}) => { life.journey = createJourney(life, host); }).catch(e => console.warn('No excursions today', e));
       window.dispatchEvent(new Event('life'));
       district.animate.life = life;
     }).catch(e => console.warn('A quiet city today', e));
@@ -956,8 +972,9 @@ export function start() {
   let jumps = 0;
   function teleportTo(tx, tz, tyaw, tpitch, ty = 0) {
     jumps++; steadyPicture.reset();
+    if (afar && Math.abs(tx - afar.x) > 2000) setAfar(null);
     if (Math.hypot(tx - state.x, tz - state.z) > 40 || Math.abs(ty - state.y) > 12) {
-      veil.jump(queryLocationZone(tx, ty, tz)?.name ?? districtName(Math.floor(tx / CELL), Math.floor(tz / CELL)));
+      veil.jump(afar ? afar.region.name : queryLocationZone(tx, ty, tz)?.name ?? districtName(Math.floor(tx / CELL), Math.floor(tz / CELL)));
       sunlight.settle();
     }
     state.x = tx;
@@ -1594,13 +1611,13 @@ export function start() {
 
     const locZone = queryLocationZone(state.x, state.y, state.z);
     const tm = TIMES[timeIdx];
-    const isUnderground = state.y < -1.5 && !inCanal(state.x, state.z);
+    const isUnderground = !afar && state.y < -1.5 && !inCanal(state.x, state.z);
 
     // Smooth atmospheric fog adaptation for underground Chikaho & high-altitude sky-decks
-    const fogScale = isUnderground ? 0.52 : (state.y > 50 ? 0.62 : 1.0);
+    const fogScale = afar ? afar.region.clear ?? .25 : isUnderground ? 0.52 : (state.y > 50 ? 0.62 : 1.0);
     scene.fog.density = tm.fogDensity * fogScale;
     groundUniforms.uFogDens.value = tm.fogDensity * fogScale;
-    ground.visible = !isUnderground || state.y > -5.9;
+    ground.visible = !afar && (!isUnderground || state.y > -5.9);
     ground.position.set(state.x, 0, state.z);
 
     player.position.set(state.x, state.y, state.z);
@@ -1699,13 +1716,15 @@ export function start() {
     camera.updateMatrixWorld();
     sunNow.set(...tm.sunDir).normalize();
     life?.draw(wait, light);
-    expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee});
+    expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee, away: Boolean(afar)});
+    if (afar) afar.draw({x: state.x, y: state.y, z: state.z, time: simTime, night: timeIdx === 0, winter: seasonIdx === 0, season: seasonIdx, light, fog: scene.fog.color, fogDensity: scene.fog.density, sun: sunNow,
+      view: {x: camera.position.x, z: camera.position.z, yaw: Math.atan2(-camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]), half: Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)}}, Math.min(.1, frameMs / 1000));
     drawLandmarks(state,simTime,timeIdx,seasonIdx,light,camera);
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
-    sky.update(camera, state, simTime, isUnderground);
-    lawn(seasonIdx, simTime, !light && !isUnderground && camera.position.y < 30);
-    sunlight.update(state, isUnderground || !!locZone?.isIndoors && !locZone.glazed && state.y < 90, light, now / 1000, timeIdx === 0);
+    sky.update(camera, state, simTime, isUnderground, Boolean(afar));
+    lawn(seasonIdx, simTime, !afar && !light && !isUnderground && camera.position.y < 30);
+    sunlight.update(state, isUnderground || !!locZone?.isIndoors && !locZone.glazed && state.y < 90, light, now / 1000, timeIdx === 0 && !afar);
 
     debugInspector.update({x: state.x, y: state.y, z: state.z, yaw}, simTime);
 
@@ -1726,7 +1745,8 @@ export function start() {
     const here = [Math.floor(state.x / CELL), Math.floor(state.z / CELL)];
     const crossing = !locZone && Math.abs(state.x)<120 && Math.abs(state.z-360)<=18;
     let zoneLabel = locZone ? locZone.name : crossing ? 'すすきの交差点' : districtName(here[0], here[1]);
-    if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
+    if (afar) zoneLabel = locZone?.name ?? afar.region.name;
+    else if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
     else if (aboard) zoneLabel = life.rides.label;
     else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
     else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
@@ -1734,10 +1754,10 @@ export function start() {
     else if (locZone?.id.startsWith('mall_')) zoneLabel = `${stationCfg.mallName} ${locZone.floorTag}`;
     if ($('zone').textContent !== zoneLabel) $('zone').textContent = zoneLabel;
 
-    const altText = state.ridingTrain
+    const altText = afar ? '' : state.ridingTrain
       ? `${state.ridingTrain.speedKmh}km/h → ${state.ridingTrain.dest}`
       : (Math.abs(state.y) > 0.6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : (locZone ? locZone.floorTag : '地上'));
-    const posLabel = aboard ? life.rides.detail : `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
+    const posLabel = afar ? `${afar.region.label}  •  ${season.label}/${tm.label}  ${temp}` : aboard ? life.rides.detail : `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
     if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
 
     if (!portraitBuffer) {
@@ -1763,7 +1783,7 @@ export function start() {
       renderer.render(post, flat);
     }
 
-    radar?.drawMini(state.x, state.y, state.z, yaw);
+    if (afar) radar?.drawAway(afar, state.x, state.z, yaw); else radar?.drawMini(state.x, state.y, state.z, yaw);
     veil.drawn(now, frameMs);
     if (!lifeAsked && !veil.covering) bringLife();
   }
