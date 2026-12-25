@@ -49,7 +49,7 @@ export function createAway(T, host, region) {
     let best = land(x - AWAY_X, z); if (best > y + .95 && best > y + 2.2) best = -99;
     for (const s of decks.get(key(x, z)) ?? []) if (x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && s.y <= y + .95 && s.y > best) best = s.y;
     for (const r of ramps) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) { const t = r.axis === 'z' ? (z - r.z0) / (r.z1 - r.z0) : (x - r.x0) / (r.x1 - r.x0), h = r.a + (r.b - r.a) * t; if (h <= y + .95 && h > best) best = h; }
-    return best;
+    return best === -99 ? land(x - AWAY_X, z) : best;
   };
   const [bx0, bx1, bz0, bz1] = region.bounds ?? [-300, 300, -300, 160];
   const clear = (x, y, z, r = .3) => {

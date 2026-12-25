@@ -1,7 +1,7 @@
 // What towns out of the city are put together from: houses, shops, stations, harbours, lights.
 // Everything is laid out in the local metres of a place opened with site.at(); z- is the street side.
 import {wordmark, poster, shop as unit} from './shops.js';
-import {slab} from './away-parts.js';
+import {slab, steam} from './away-parts.js';
 const PI = Math.PI, H = PI / 2;
 export const pick = (list, k) => list[Math.floor(Math.abs(Math.sin(k * 91.7 + 3.1) * 4375.5) % 1 * list.length)];
 export const letters = (ja, en, ink = 0xf4efe2, bg = 0x26323c, look = 0, serif = false) => wordmark(ja, en, bg, ink, look, serif);
@@ -208,3 +208,21 @@ export function ferry(p, {l = 96, col = 0xf4f3ee, stripe = 0x1f4f8a, name = '', 
   p.put(-l * .22, 17.0, 0, 5.6, 6.6, 3.8, stripe, 'enamel', 'taper'); p.put(-l * .22, 18.6, 0, 5.2, 1.0, 3.9, 0xf4f3ee, 'enamel'); p.put(-l * .22, 20.4, 0, 3.0, .5, 2.0, 0x2a2c30, 'metal'); p.put(l * .17, 19.4, 0, .3, 5.6, .3, 0xe8e8e4, 'metal', 'pipe'); p.put(l * .17, 20.4, 0, .2, .2, 4.6, 0xe8e8e4, 'metal'); p.put(l * .17, 21.8, 0, 2.6, .2, .3, 0xffffff, 'enamel'); for (const m of [-1, 1]) { p.put(l * .36, 6.4, m * B * .27, .07, .07, l * .001, 0xffffff, 'metal'); p.sign(-l * .02, 3.7, m * (B * .506), l * .24, 2.1, m > 0 ? 0 : PI, letters(name, en, 0x1f3f6a, col, 0), {near: 500}); }
   for (let k = 0; k < 18; k++) { const x = -l * .40 + k * l * .038; for (const m of [-1, 1]) p.put(x, 9.1, m * B * .45, .06, 1.0, .06, 0xe8e8e4, 'metal'); } for (const m of [-1, 1]) for (const y of [9.1, 9.6]) p.put(-l * .08, y, m * B * .45, l * .66, .05, .05, 0xe8e8e4, 'metal'); for (let k = 0; k < 8; k++) for (const m of [-1, 1]) p.light(-l * .36 + k * l * .1, m * (B * .5 + 2), 9, '#ffe2b8', .9);
 }
+
+/** A stone foot bath under a timber roof, 17 by 13 m. One sits on the south bench and faces the water. */
+export function footbath(site, bx, bz, {y, water = 0xbfd6d2, roof = 0x33475a, text = ['足湯', 'Foot bath', ''], keeper = [], id = 'bath', open = false} = {}) {
+  const {T} = site, p = site.at(bx, bz, 'Foot bath', {y, far: 1000}), W = 0x5c4430, S = 0x8f887a, H = PI / 2; p.floor(0, .12, 0, 17, 13, 0xa9a090, 'stone', .3);
+  for (const [x, z, w, d] of [[0, -3, 12, 1.1], [0, 3, 12, 1.1], [-5.6, 0, 1.0, 5], [5.6, 0, 1.0, 5]]) { p.put(x, .34, z, w, .56, d, S, 'in-stone'); p.put(x, .64, z, w, .08, d, 0xb08a5c, 'in-plank'); p.hit(x, .4, z, w, .7, d); }
+  const milk = new T.Mesh(new T.PlaneGeometry(10.4, 5.1).rotateX(-H), new T.MeshStandardMaterial({color: water, roughness: .12, transparent: true, opacity: .93})); milk.position.set(bx, y + .46, bz); site.move(milk, (t, dt, night) => { milk.material.emissive.set(0xffd9a4); milk.material.emissiveIntensity = night ? .16 : 0; milk.position.y = y + .46 + Math.sin(t * 1.3) * .004; });
+  for (const a of [-7.4, 0, 7.4]) for (const b of [-5, 5]) { p.solid(a, 2, b, .34, 4, .34, W, 'plank'); p.beam(a, 3.2, b, a + (a ? -Math.sign(a) : 0) * 1.1, 4, b, .16, W, 'plank'); } for (const b of [-5, 5]) p.put(0, 4.0, b, 16, .3, .3, W, 'plank');
+  if (open) { for (let k = 0; k <= 16; k++) p.put(-8 + k, 4.24, 0, .12, .2, 12.4, W, 'plank'); for (let k = 0; k < 9; k++) p.put(0, 4.42, -5.6 + k * 1.4, 17, .08, .1, 0x7a5f42, 'plank'); } else gable(p, 0, 4.1, 0, 17, 13, 3.2, roof, {wall: W});
+  for (const a of [-4, 4]) { p.put(a, 3.3, 0, .5, .6, .5, 0xffd9a4, 'glow', 'eight'); p.put(a, 3.62, 0, .66, .08, .66, W, 'plank'); p.beam(a, 3.65, 0, a, open ? 4.2 : 4.8, 0, .04, 0x2a2826, 'metal'); p.light(a, 0, 10, '#ffcf94', 1.2); }
+  for (const [x, z, r] of [[-6.6, -4, 1.4], [6.8, 4.2, 1.7], [-6.9, 4.4, 1.2]]) p.put(x, .3, z, r, r * .7, r, 0x77726a, 'in-stone', 'rock', x); p.put(-4.6, 1.0, -1.9, .5, 1.1, .5, 0x77726a, 'in-stone', 'rock', 2); p.beam(-4.6, 1.35, -1.9, -3.7, 1.1, -1.4, .14, 0xb08a5c, 'in-plank'); p.beam(-3.72, 1.1, -1.42, -3.6, .5, -1.32, .07, 0xd8e6e6, 'in-glass');
+  board(p, -10.6, 3, ...text, H, 0x3a5a6a); steam(site, [[bx - 3, y + .5, bz, .9], [bx + 1, y + .5, bz + .8, 1.0], [bx + 3.6, y + .5, bz - .6, .8]], {n: 10, rise: 3.4, opacity: .10}); if (keeper.length) p.post(8.6, .12, 1.6, 2, {id, role: 'staff', name: '湯守', lines: keeper}); return p;
+}
+/** The act that belongs to a foot bath: sit down, feet in, fully dressed. lines(season, night) → what one says. */
+export const soak = (bx, bz, y, lines, note) => ({x: bx, z: bz + 4.6, r: 5, label: '足湯につかる', async run({life, host, ui, foley, x}) {
+  const {state: me} = host, was = [me.x, me.y, me.z], {season, night} = host.env(); await ui.fade(true); Object.assign(me, {x: x + bx + 1.2, y: y + .30, z: bz + 2.75, vy: 0}); host.facing = 0; life.act.sit = true; life.act.drop = .36 / 1.105;
+  life.shot = {from: [x + bx - 2.2, y + 1.7, bz - 1.5], to: [x + bx + 1.1, y + 1.0, bz + 2.6], fov: 48, cut: true}; await life.wait(.5); await ui.fade(false); foley.good(); await life.wait(2.6); life.shot = {from: [x + bx + 3.6, y + 1.9, bz + 5.4], to: [x + bx - .6, y + .9, bz - 3], fov: 54, cut: true}; await life.wait(1.8); await ui.talk({name: 'わたし', lines: lines(season, night)}); await life.wait(1);
+  life.env().note(note, '景色'); await ui.fade(true); [me.x, me.y, me.z] = was; life.act.sit = false; life.shot = null; host.cut(); await life.wait(.25); await ui.fade(false);
+}});
