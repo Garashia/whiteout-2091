@@ -12,6 +12,8 @@ const css = `
 @keyframes lifeNod{to{transform:translateY(3px)}}
 #life .picks{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 #life .picks button{flex:1 1 40%;text-align:left;font-size:14px;padding:10px 14px;min-height:44px;background:#17304cf2;border-color:#9ff4ff44}
+/* A phone held sideways: the answers in one row, so that the face stays in sight. */
+@media(max-height:520px){#life .say{padding-top:8px;padding-bottom:8px}#life .say p{min-height:1.7em;font-size:14px}#life .picks{margin-top:6px;gap:6px}#life .picks button{flex:1 1 27%;font-size:13px;padding:6px 10px;min-height:38px}}
 #life .shop{position:absolute;right:max(16px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:min(430px,94vw);max-height:min(82vh,760px);display:flex;flex-direction:column;background:linear-gradient(#0c1a2ef5,#081221f8);border:1px solid #9ff4ff55;border-radius:16px;box-shadow:0 14px 44px #000a;pointer-events:auto;overflow:hidden}
 #life .shop header{position:static;background:none;border:0;padding:14px 18px 10px;text-shadow:none;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:1px solid #9ff4ff22;border-radius:0}
 #life .shop h2{margin:0;font-size:17px}#life .shop header small{display:block;color:#a9bccb;font-size:12px}
@@ -41,6 +43,9 @@ const css = `
 #life .caption{position:absolute;left:50%;top:max(86px,13vh);transform:translateX(-50%);background:#0a1626d9;border-left:3px solid #7ef6ff;border-radius:4px 10px 10px 4px;padding:8px 18px;font-size:14px;max-width:min(620px,92vw)}
 #life .caption small{display:block;color:#a7f5ff;font-size:11px;letter-spacing:.08em}
 body[data-scene] :is(nav,#pad,#run,#hint,#radarWrap,#enter,#lidCard){display:none!important}
+#life .guide{position:absolute;display:flex;align-items:center;gap:10px;background:#0a1626e6;border:1px solid #ffd84a66;border-left:3px solid #ffd84a;border-radius:4px 10px 10px 4px;padding:6px 8px 6px 12px;font-size:13px;line-height:1.35;pointer-events:auto}
+#life .guide[hidden]{display:none}#life .guide small{display:block;color:#ffd99a;font-size:11.5px}#life .guide button{flex:none;font-size:12.5px;padding:6px 10px;min-height:36px;background:#17304cf2;border-color:#ffd84a88}
+#life.guided .caption{top:max(140px,20vh)}body[data-scene] #life .guide{display:none}
 @media(max-width:560px){#life .shop{left:8px;right:8px;width:auto;top:auto;bottom:max(8px,env(safe-area-inset-bottom));transform:none;max-height:58vh}#life .goods{--cols:3!important}#life .goods.rows{--cols:1!important}#life .say p{font-size:15px}#life .caption{top:140px}}
 @media(prefers-reduced-motion:reduce){#life .say u{animation:none}}`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
@@ -131,6 +136,19 @@ export function createLifeUI({foley, purse}) {
   const wait = ms => new Promise(f => setTimeout(f, ms));
   async function fade(on) { dark.classList.toggle('on', on); await wait(380); }
 
+  /** A note that stays while there is somewhere to be, with one way of getting there. */
+  const sign = el('div', {className: 'guide', hidden: true}), text = el('div'), go = el('button'); sign.append(text, go); root.append(sign);
+  go.addEventListener('pointerdown', e => e.stopPropagation());
+  let shownGuide = '';
+  function guide(head, line = '', label = '', act = null) {
+    const key = head ? [head, line, label, innerWidth, innerHeight, 'scene' in document.body.dataset].join('|') : ''; // The map is away during a scene.
+    go.onclick = act; if (key === shownGuide) return; shownGuide = key;
+    sign.hidden = !head; root.classList.toggle('guided', Boolean(head)); if (!head) return;
+    text.replaceChildren(head, el('small', {textContent: line})); go.textContent = label; go.hidden = !label;
+    // Beside the little map, wherever this screen has put it.
+    const map = document.getElementById('radarWrap')?.getBoundingClientRect(), left = map?.width ? map.right + 8 : 14;
+    Object.assign(sign.style, {left: left + 'px', top: (map?.width ? map.top : 82) + 'px', maxWidth: Math.min(440, innerWidth - left - 8) + 'px'});
+  }
   /** pages: [{name, draw(section)}] */
   function openBook(pages) {
     if (!book.hidden) { close?.(); return; }
@@ -143,7 +161,7 @@ export function createLifeUI({foley, purse}) {
     step = code => { if (code === 'Escape' || code === 'KeyP') shut(); };
   }
   return {
-    root, el, talk, counter, flash, voice, fade, wait, openBook,
+    root, el, talk, counter, flash, voice, guide, fade, wait, openBook,
     hush() { caption.hidden = true; },
     get busy() { return !say.hidden || !shop.hidden || !book.hidden; },
     key(code) { step?.(code); }, shut() { close?.(); }
