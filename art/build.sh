@@ -18,6 +18,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/whiteout.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{art/editable,web/assets/surfaces}
 cp "$art"/*.py "$work/art/"
+# People and clothes are sewn on the visitor's own body, and the vehicles bring folders of their own.
+cp "$art/../web/assets/shibu.glb" "$work/web/assets/"
+mkdir -p "$work"/{art/editable,web/assets}/vehicles
 run_blender() {
   "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 "$@"
 }
@@ -30,9 +33,11 @@ rm "$work/s06.jpg"
 python3 "$work/art/paving.py" "$work/web/assets/surfaces"
 # Untextured sets: the game applies its own finishes by mesh name. The foliage
 # atlas comes first because the trees are cut from it.
-for set in foliage fittings ground flora cars mountains heritage akarenga viaduct wardrobe; do
+python3 "$work/art/fabrics.py"
+for set in foliage fittings ground flora cars mountains heritage akarenga viaduct people wardrobe; do
   run_blender -P "$work/art/$set.py"
 done
+run_blender -P "$work/art/people.py" -- light
 for set in bus tram express; do run_blender -P "$work/art/vehicles.py" -- "$set"; done
 
 # Reopen the saved documents after removing all standalone generated textures.
@@ -86,5 +91,6 @@ PY
 run_blender -P "$work/verify.py"
 mkdir -p -- "$output"
 cp "$work"/*.blend "$output/"
+rm "$work/web/assets/shibu.glb"
 cp -R "$work/art/editable/." "$work/web/assets/." "$output/"
 echo "Built the Blender documents and GLBs in $output"
