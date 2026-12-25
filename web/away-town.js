@@ -1,6 +1,7 @@
 // What towns out of the city are put together from: houses, shops, stations, harbours, lights.
 // Everything is laid out in the local metres of a place opened with site.at(); z- is the street side.
 import {wordmark, poster, shop as unit} from './shops.js';
+import {slab} from './away-parts.js';
 const PI = Math.PI, H = PI / 2;
 export const pick = (list, k) => list[Math.floor(Math.abs(Math.sin(k * 91.7 + 3.1) * 4375.5) % 1 * list.length)];
 export const letters = (ja, en, ink = 0xf4efe2, bg = 0x26323c, look = 0, serif = false) => wordmark(ja, en, bg, ink, look, serif);
@@ -87,8 +88,8 @@ export function board(p, x, z, title, en, text, yaw = PI, bg = 0x2b4a4a) {
   p.sign(x + s * .045, 1.5, z + c * .045, 2.14, 1.22, yaw, draw, {near: 60}); p.hit(x, 1, z, Math.abs(c) * 2.2 + .2, 2, Math.abs(s) * 2.2 + .2);
 }
 export function lighthouse(p, x, z, h = 24, {col = 0xf2f2ee, band = 0xc8372e, bands = 3, r = 4.2} = {}) {
-  p.put(x, .5, z, r * 2.2, 1.4, r * 2.2, 0xb8b4aa, 'stone', 'eight'); p.put(x, h * .42 + .6, z, r * 1.5, h * .84, r * 1.5, col, 'plaster', 'taper'); p.hit(x, 4, z, r * 1.5, 8, r * 1.5);
-  for (let k = 0; k < bands; k++) { const t = (k * 2 + 1.5) / (bands * 2 + 1), rr = r * 1.5 * (1 - .28 * t); p.put(x, .6 + h * .84 * t, z, rr + .06, h * .84 / (bands * 2 + 1), rr + .06, band, 'plaster', 'taper'); }
+  p.put(x, .5, z, r * 2.2, 1.4, r * 2.2, 0xb8b4aa, 'stone', 'eight'); p.put(x, h * .42 + .6, z, r * 1.5, h * .84, r * 1.5, col, 'enamel', 'taper'); p.hit(x, 4, z, r * 1.5, 8, r * 1.5);
+  for (let k = 0; k < bands; k++) { const t = (k * 2 + 1.5) / (bands * 2 + 1), rr = r * 1.5 * (1 - .28 * t); p.put(x, .6 + h * .84 * t, z, rr + .06, h * .84 / (bands * 2 + 1), rr + .06, band, 'enamel', 'taper'); }
   p.put(x, h * .85 + .7, z, r * 1.35, .3, r * 1.35, 0x4a4f55, 'metal', 'round'); for (let k = 0; k < 14; k++) { const a = k / 14 * 2 * PI; p.put(x + Math.cos(a) * r * .64, h * .85 + 1.35, z + Math.sin(a) * r * .64, .05, 1.1, .05, 0x4a4f55, 'metal'); } p.put(x, h * .85 + 1.9, z, r * 1.3, .5, r * 1.3, 0x4a4f55, 'metal', 'ring');
   p.put(x, h * .85 + 2.2, z, r * .72, 2.6, r * .72, 0xffffff, 'pane', 'eight'); p.put(x, h * .85 + 2.1, z, .9, 1.6, .9, 0xfff0c0, 'glow', 'eight'); p.put(x, h * .85 + 3.5, z, r * .86, 1.3, r * .86, band, 'sheet', 'cone'); p.put(x, h * .85 + 4.4, z, .1, 1.4, .1, 0x33383e, 'metal', 'pipe'); win(p, x, 1.9, z - r * .77, .9, 2, 0, {bars: 0});
 }
@@ -197,4 +198,13 @@ export function barn(p, x, z, {w = 11, d = 19, wall = 0x9a3a2c, roof = 0x4a5560,
   for (const s of [-1, 1]) { const f = z + s * (d / 2 + .03); p.put(x, 2, f, 3.4, 3.4, .08, 0xf2eee2, 'plank'); p.put(x, 2, f + s * .02, 3.1, 3.1, .08, wall, 'plank'); for (const m of [-1, 1]) p.put(x + m * .78, 2, f + s * .05, .12, 3.9, .06, 0xf2eee2, 'plank', 'box', 0, 0, m * .46); p.put(x, h + 2.6, f, 1.5, 1.7, .08, 0xf2eee2, 'plank'); p.put(x, h + 2.6, f + s * .03, 1.2, 1.4, .08, 0x33261e, 'plank'); for (const m of [-1, 1]) win(p, x + m * w * .36, 2.2, f, 1, 1.1, s < 0 ? 0 : 2, {frame: 0xf2eee2}); }
   for (const m of [-1, 1]) for (let k = 0; k < 5; k++) win(p, x + m * w / 2, 2.2, z - d * .38 + k * d * .19, 1, .9, m > 0 ? 3 : 1, {frame: 0xf2eee2}); for (const k of [-1, 1]) { p.put(x, h + 6.1, z + k * d * .25, .9, 1, .9, 0xc9ced2, 'metal', 'round'); p.put(x, h + 6.9, z + k * d * .25, 1.2, .6, 1.2, 0xaab0b4, 'metal', 'cone'); }
   if (silo) { const u = x + w / 2 + 2.6; p.solid(u, 5.2, z - d * .25, 3.8, 10.4, 3.8, 0x9a5a44, 'brick', 'round'); for (let k = 0; k < 6; k++) p.put(u, 1.2 + k * 1.7, z - d * .25, 3.88, .1, 3.88, 0x5a4a44, 'metal', 'round'); p.put(u, 10.4, z - d * .25, 4.0, 1.7, 4.0, roof, 'sheet', 'hemi'); }
+}
+/** A car ferry of `l` metres at the quay, bow towards +x, water line at y = 0. */
+export function ferry(p, {l = 96, col = 0xf4f3ee, stripe = 0x1f4f8a, name = '', en = ''} = {}) {
+  const {T} = p, B = l * .17, box = (x, y, w, d, h, c = col, r = 2.4) => p.custom(slab(T, w, d, h, Math.min(r, d * .3), .12), c, 'enamel', x, y, 0), row = (x0, x1, y, z, w = 1.3, h = .9, gap = 2.2) => { for (let x = x0; x < x1; x += gap) for (const m of [-1, 1]) p.put(x, y, m * z, w, h, .06, 0xffffff, 'window'); };
+  p.put(0, -2.4, 0, l, 8.6, B, col, 'enamel', 'hull'); p.put(0, -2.4, 0, l * 1.002, 8.6, B * 1.012, stripe, 'enamel', 'strake'); p.put(0, -2.5, 0, l * .97, 3.0, B * .95, 0x8a2f2a, 'enamel', 'hull'); p.hit(0, 2, 0, l, 9, B);
+  box(-l * .06, 5.6, l * .74, B * .92, 2.9); box(-l * .05, 8.6, l * .66, B * .84, 2.7); box(-l * .03, 11.4, l * .52, B * .74, 2.5); box(l * .20, 14.0, l * .09, B * .86, 2.6, col, 1.2); for (const [y, w, d] of [[8.5, .76, .96], [11.3, .68, .88], [13.9, .54, .78]]) p.custom(slab(T, l * w, B * d, .16, 2.4), 0xd3d6d4, 'enamel', -l * .05, y, 0);
+  row(-l * .40, l * .28, 7.2, B * .462); row(-l * .36, l * .26, 10.1, B * .422, 1.5, 1.1); row(-l * .27, l * .20, 12.7, B * .372, 1.5, 1.0); for (let k = 0; k < 9; k++) p.put(l * .247, 15.5, -B * .34 + k * B * .085, .08, 1.1, B * .07, 0xffffff, 'window'); for (const m of [-1, 1]) for (let k = 0; k < 6; k++) p.put(-l * .24 + k * 5.4, 9.9, m * B * .50, 3.6, 1.5, 1.5, 0xe8702a, 'enamel', 'ball');
+  p.put(-l * .22, 17.0, 0, 5.6, 6.6, 3.8, stripe, 'enamel', 'taper'); p.put(-l * .22, 18.6, 0, 5.2, 1.0, 3.9, 0xf4f3ee, 'enamel'); p.put(-l * .22, 20.4, 0, 3.0, .5, 2.0, 0x2a2c30, 'metal'); p.put(l * .17, 19.4, 0, .3, 5.6, .3, 0xe8e8e4, 'metal', 'pipe'); p.put(l * .17, 20.4, 0, .2, .2, 4.6, 0xe8e8e4, 'metal'); p.put(l * .17, 21.8, 0, 2.6, .2, .3, 0xffffff, 'enamel'); for (const m of [-1, 1]) { p.put(l * .36, 6.4, m * B * .27, .07, .07, l * .001, 0xffffff, 'metal'); p.sign(-l * .02, 3.7, m * (B * .506), l * .24, 2.1, m > 0 ? 0 : PI, letters(name, en, 0x1f3f6a, col, 0), {near: 500}); }
+  for (let k = 0; k < 18; k++) { const x = -l * .40 + k * l * .038; for (const m of [-1, 1]) p.put(x, 9.1, m * B * .45, .06, 1.0, .06, 0xe8e8e4, 'metal'); } for (const m of [-1, 1]) for (const y of [9.1, 9.6]) p.put(-l * .08, y, m * B * .45, l * .66, .05, .05, 0xe8e8e4, 'metal'); for (let k = 0; k < 8; k++) for (const m of [-1, 1]) p.light(-l * .36 + k * l * .1, m * (B * .5 + 2), 9, '#ffe2b8', .9);
 }

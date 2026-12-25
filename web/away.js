@@ -63,7 +63,7 @@ export function createAway(T, host, region) {
   const map = chart(region, S, host.light ? 1024 : 2048), chartMap = new T.CanvasTexture(map.canvas); chartMap.flipY = false; chartMap.anisotropy = 8; chartMap.generateMipmaps = true; chartMap.minFilter = T.LinearMipmapLinearFilter;
   const lamps = [], glowCanvas = document.createElement('canvas'); glowCanvas.width = glowCanvas.height = 512; const glowMap = new T.CanvasTexture(glowCanvas); glowMap.flipY = false;
   const heights = new T.DataTexture(Float32Array.from({length: 241 * 241}, (_, k) => H((k % 241) * 4 - 480, Math.floor(k / 241) * 4 - 480)), 241, 241, T.RedFormat, T.FloatType); heights.needsUpdate = true; heights.magFilter = heights.minFilter = T.NearestFilter;
-  const u = {aShift: {value: 0}, aChart: {value: chartMap}, aGlow: {value: glowMap}, aNight: {value: 0}, aWinter: {value: 0}, aTime: {value: 0}, aSeason: {value: 0}, aFog: {value: new T.Color()}, aFogD: {value: 0}, aSky: {value: new T.Color()}, aSun: {value: new T.Vector3(0, 1, 0)}, aHeights: {value: heights}, aSea: {value: sea ?? -999},
+  const u = {aShift: {value: 0}, aChart: {value: chartMap}, aGlow: {value: glowMap}, aNight: {value: 0}, aWinter: {value: 0}, aTime: {value: 0}, aSeason: {value: 0}, aFog: {value: new T.Color()}, aFogD: {value: 0}, aSky: {value: new T.Color()}, aSun: {value: new T.Vector3(0, 1, 0)}, aSunCol: {value: new T.Color(1, .82, .58)}, aHeights: {value: heights}, aSea: {value: sea ?? -999},
     aGrass: {value: [new T.Color(0x9a9468), new T.Color(0x7f9a52), new T.Color(region.green ?? 0x4d7a34), new T.Color(region.ochre ?? 0xa8843e)]}, aRock: {value: new T.Color(region.rock ?? 0x6a655e)}, aField: {value: new T.Color(region.soil ?? 0xb09a72)}, aSnowLine: {value: region.snowLine ?? 900}};
   const tex = {tGrass: {value: finishTextures(T, 'turf').map}, tRoad: {value: finishTextures(T, 'asphalt').map}, tStone: {value: finishTextures(T, region.paving ?? 'sett').map}, tRock: {value: finishTextures(T, 'tuff').map}};
   const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-3-' + (region.beach ?? 1) + (region.farm ? '-farm2' + (region.farm.z ?? 0) : '');
@@ -85,7 +85,7 @@ export function createAway(T, host, region) {
           crop *= (.82 + .3 * big) * mix(1., .72 + .5 * rows, near * .8); float lane = smoothstep(.482, .488, e.x) + smoothstep(.470, .478, e.y); k = mix(k, mix(crop, vec3(.36, .31, .24), min(1., lane)), wild); }` : ''}
         float shore = smoothstep(aSea + .4 + (1.5 + big) * ${(region.beach ?? 1).toFixed(2)}, aSea + .4 + big * .5 * ${(region.beach ?? 1).toFixed(2)}, aP.y); k = mix(k, vec3(.56, .50, .40) * (.80 + .3 * fine) * mix(1., .62, smoothstep(aSea + .35, aSea - .1, aP.y)), shore);
         vec3 stone = texture2D(tRock, vec2(g.x + g.y, aP.y * 1.4) / 5.).rgb; float cliff = smoothstep(.24, .42, slope + (big - .5) * .14); k = mix(k, aRock * mix(vec3(1.), stone * 1.9, .7) * (.7 + .6 * aNo(vec2((g.x - g.y) * .10, aP.y * .55))), cliff);
-        float powder = aWinter * smoothstep(.50, .30, slope + (big - .5) * .2) * smoothstep(aSea - .1, aSea + 1.6 + big, aP.y), high = smoothstep(aSnowLine, aSnowLine + 260., aP.y + (big - .5) * 340.) * step(aSeason, 1.5) * smoothstep(.62, .42, slope); powder = max(powder, high);
+        float powder = aWinter * smoothstep(.50, .30, slope + (big - .5) * .2) * smoothstep(aSea - .1, aSea + (1.6 + big) * ${Math.min(1, region.beach ?? 1).toFixed(2)}, aP.y), high = smoothstep(aSnowLine, aSnowLine + 260., aP.y + (big - .5) * 340.) * step(aSeason, 1.5) * smoothstep(.62, .42, slope); powder = max(powder, high);
         k = mix(k, vec3(.83, .88, .95) * (.93 + .07 * big), powder);
         float road = smoothstep(.40, .60, m.r), paved = smoothstep(.40, .60, m.g);
         vec3 tar = texture2D(tRoad, g / 4.).rgb * mix(1.1, .8, big), sett = texture2D(tStone, g / 3.).rgb * 1.05;
@@ -118,7 +118,7 @@ export function createAway(T, host, region) {
   let water = null;
   if (sea !== null) {
     water = new T.Mesh(new T.CircleGeometry(9000, 64).rotateX(-PI / 2), new T.ShaderMaterial({uniforms: u, transparent: true, vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position, 1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
-      fragmentShader: `varying vec3 w; uniform sampler2D aHeights, aGlow; uniform float aNight, aTime, aSea, aFogD, aWinter; uniform vec3 aFog, aSky, aSun; uniform float aShift;
+      fragmentShader: `varying vec3 w; uniform sampler2D aHeights, aGlow; uniform float aNight, aTime, aSea, aFogD, aWinter; uniform vec3 aFog, aSky, aSun, aSunCol; uniform float aShift;
         float hh(vec2 p){ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
         float no(vec2 p){ vec2 c=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(c),hh(c+vec2(1,0)),f.x),mix(hh(c+vec2(0,1)),hh(c+vec2(1)),f.x),f.y); }
         float deepAt(vec2 g){ vec2 t=(g+480.)/4.; vec2 f=fract(t); ivec2 i=ivec2(clamp(floor(t),0.,239.)); return aSea-mix(mix(texelFetch(aHeights,i,0).r,texelFetch(aHeights,i+ivec2(1,0),0).r,f.x),mix(texelFetch(aHeights,i+ivec2(0,1),0).r,texelFetch(aHeights,i+ivec2(1,1),0).r,f.x),f.y); }
@@ -128,7 +128,7 @@ export function createAway(T, host, region) {
           vec3 n = normalize(vec3(s.x * calm * fade * 2., 1., s.y * calm * fade * 2.)), r = reflect(v, n); r.y = abs(r.y);
           float f = .03 + .97 * pow(1. - clamp(-dot(v, n), 0., 1.), 4.5);
           vec3 sky = mix(mix(aFog, aSky, .25), aSky, sqrt(clamp(r.y * 1.5, 0., 1.)));
-          sky += mix(vec3(1., .82, .58), vec3(.5, .6, .8), aNight) * (pow(max(dot(r, aSun), 0.), 260.) * 2.4 + pow(max(dot(r, aSun), 0.), 18.) * .16);
+          sky += mix(aSunCol, vec3(.5, .6, .8), aNight) * (pow(max(dot(r, aSun), 0.), 260.) * 2.4 + pow(max(dot(r, aSun), 0.), 18.) * ${region.mood ? '.5' : '.16'});
           bool in_ = abs(g.x) < 476. && abs(g.y) < 476.; float deep = max(-2., in_ ? deepAt(g) : 9.);
           vec3 body = mix(vec3(${(region.water ?? [.03, .16, .20]).join()}), vec3(.004, .014, .03), aNight); body = mix(body + mix(vec3(.10, .17, .15), vec3(.01, .02, .03), aNight) * exp(-deep * .7), body, smoothstep(0., 6., deep));
           vec3 c = mix(body, sky, f);
@@ -215,11 +215,12 @@ at(x, z, name, options = {}) {
       return c;
     },
     zone: (x, y, z) => rooms.concat(region.zones ?? []).find(q => x - AWAY_X > q.x0 && x - AWAY_X < q.x1 && z > q.z0 && z < q.z1 && y > (q.y0 ?? -99) && y < (q.y1 ?? 999)) ?? null,
-    road(x, z) { const i = Math.floor(((x - AWAY_X) / S + .5) * map.pixels), j = Math.floor((z / S + .5) * map.pixels); return map.data[(j * map.pixels + i) * 4] > 128; },
+    /** Where strangers do not stroll: roadways, and what the town calls wild. */
+    road(x, z) { if (region.wild?.(x - AWAY_X, z)) return true; const i = Math.floor(((x - AWAY_X) / S + .5) * map.pixels), j = Math.floor((z / S + .5) * map.pixels); return map.data[(j * map.pixels + i) * 4] > 128; },
     /** Slide the whole landscape along x, for the view from a train. */
     shift(d) { group.position.x = AWAY_X + d; kits.position.x = d; u.aShift.value = d; },
     draw(frame, dt) {
-      Object.assign(u.aNight, {value: Number(frame.night)}); u.aWinter.value = Number(frame.winter); u.aSeason.value = frame.season; u.aTime.value = frame.time; u.aFog.value.copy(frame.fog); u.aFogD.value = frame.fogDensity; u.aSky.value.set(frame.night ? 0x0b1430 : 0x6fa4d8); u.aSun.value.copy(frame.sun);
+      Object.assign(u.aNight, {value: Number(frame.night)}); u.aWinter.value = Number(frame.winter); u.aSeason.value = frame.season; u.aTime.value = frame.time; u.aFog.value.copy(frame.fog); u.aFogD.value = frame.fogDensity; u.aSky.value.set(frame.night ? 0x0b1430 : region.mood?.zenith ?? 0x6fa4d8); if (!frame.night && region.mood) u.aSunCol.value.set(region.mood.sunColor); u.aSun.value.copy(frame.sun);
       tick(frame); for (const f of movers) f(frame.time, dt, frame.night, frame);
     },
     dispose() {

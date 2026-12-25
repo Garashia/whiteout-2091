@@ -12,20 +12,22 @@ const noise = `
 export function createSky(T, scene) {
   const uniforms = {
     uNight: {value: 1}, uTime: {value: 0}, uSeason: {value: 0}, uFog: {value: new T.Color()},
-    uSun: {value: new T.Vector3(0, 1, 0)}, uSunCol: {value: new T.Color()}, uGround: {value: new T.Color()}, uRelief: {value: null}
+    uSun: {value: new T.Vector3(0, 1, 0)}, uZenith: {value: new T.Color()}, uWarm: {value: 0}, uSunCol: {value: new T.Color()}, uGround: {value: new T.Color()}, uRelief: {value: null}
   };
   const dome = new T.Mesh(new T.SphereGeometry(1, 40, 24), new T.ShaderMaterial({
     uniforms, side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
     vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*vec4(mat3(modelViewMatrix)*position,1.); gl_Position.z=gl_Position.w*.99999; }',
     fragmentShader: `
-      varying vec3 d; uniform float uNight,uTime,uSeason; uniform vec3 uFog,uSun,uSunCol,uGround;
+      varying vec3 d; uniform float uNight,uTime,uSeason; uniform vec3 uFog,uSun,uSunCol,uGround,uZenith; uniform float uWarm;
       ${noise}
       void main(){
         vec3 v=normalize(d); float up=max(v.y,0.),toSun=max(dot(v,uSun),0.);
         // Day: deep blue overhead, warm haze low toward the sun.
-        vec3 day=mix(uFog,vec3(.19,.42,.74),pow(smoothstep(.0,.72,up),.62));
+        vec3 day=mix(uFog,uZenith,pow(smoothstep(.0,.72,up),.62));
         day=mix(day,vec3(1.,.80,.58),(pow(toSun,5.)*.42+pow(toSun,40.)*.35)*(1.-smoothstep(.1,.95,up)));
         day+=vec3(1.,.88,.70)*(pow(toSun,900.)*1.2+pow(toSun,120.)*.22);
+        // Low sun: a broad band of its colour along the horizon.
+        if(uWarm>0.){ day=mix(day,uSunCol,uWarm*exp(-up*5.5)*(.22+.78*pow(toSun,2.))); }
         vec3 dark=mix(uFog,vec3(.010,.018,.050),pow(smoothstep(-.02,.62,up),.55));
         // City glow, magenta to the south over Susukino, cyan above the station.
         dark+=mix(vec3(.030,.085,.12),vec3(.14,.035,.085),smoothstep(-.7,.7,v.z))*exp(-up*7.5);
@@ -48,7 +50,7 @@ export function createSky(T, scene) {
           float body=skyFbm(p*.85+vec2(drift,drift*.4)),n=smoothstep(cover,cover+.30,body);
           float lit=clamp(.62+(body-skyFbm(p*.85+vec2(drift,drift*.4)+uSun.xz*.22))*2.6,0.,1.);
           float cirrus=smoothstep(.48,.90,skyFbm(p*vec2(.5,2.4)+7.+drift))*.34;
-          vec3 cloudDay=mix(vec3(.60,.69,.80),vec3(1.,.975,.94),lit)+vec3(.22,.13,.04)*pow(toSun,6.);
+          vec3 cloudDay=mix(mix(vec3(.60,.69,.80),uZenith*.85+uSunCol*.18,uWarm),mix(vec3(1.,.975,.94),uSunCol*.75+uFog*.35,uWarm),lit)+vec3(.22,.13,.04)*pow(toSun,6.);
           vec3 cloudNight=mix(vec3(.030,.040,.080),vec3(.105,.105,.165),lit)+vec3(.08,.03,.055)*exp(-up*4.);
           float a=max(n*.86,cirrus)*smoothstep(.015,.17,up);
           col=mix(col,mix(cloudDay,cloudNight,uNight),a*mix(1.,.72,uNight));
@@ -126,7 +128,7 @@ export function createSky(T, scene) {
     set(tm, seasonIndex, night, fog) {
       uniforms.uGround.value.setHex(night ? (seasonIndex ? 0x10141f : 0x33415f) : seasonIndex ? 0x6b6c68 : 0xc3ccd6);
       uniforms.uNight.value = Number(night); uniforms.uSeason.value = seasonIndex;
-      uniforms.uFog.value.setHex(fog); uniforms.uSun.value.fromArray(tm.sunDir).normalize(); uniforms.uSunCol.value.setHex(tm.sunColor);
+      uniforms.uFog.value.setHex(fog); uniforms.uSun.value.fromArray(tm.sunDir).normalize(); uniforms.uSunCol.value.setHex(tm.sunColor); uniforms.uWarm.value = night ? 0 : tm.warm ?? 0; if (tm.zenith) uniforms.uZenith.value.setHex(tm.zenith); else uniforms.uZenith.value.setRGB(.19, .42, .74);
     },
     update(camera, state, time, underground, afar = false) {
       uniforms.uTime.value = time; dome.position.copy(camera.position); dome.visible = !underground; dome.scale.setScalar(10);
