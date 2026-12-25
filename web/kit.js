@@ -169,7 +169,30 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       } else shape.absarc(0, 0, .5, 0, PI, false);
       return new T.ExtrudeGeometry(shape, {depth: 1, bevelEnabled: false, curveSegments: 14}).translate(0, 0, -.5);
     };
+    /** A boat's hull in a unit box, bow towards +x, keel at 0 and rail at 1; `band` is just the rail strake. The inside is open down to a deck. */
+    const hull = band => {
+      const n = 22, m = 9, pos = [], idx = [], ring = [];
+      const beam = t => .5 * (t < .55 ? .80 + .20 * Math.sin(t / .55 * PI / 2) : Math.cos((t - .55) / .45 * PI / 2) ** .72), rail = t => .80 + .20 * t * t * t + .05 * (1 - t) ** 3;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n, b = Math.max(.004, beam(t)), top = rail(t), x = -.5 + t, line = [];
+        const at = (y, z) => { line.push([x + (t > .5 ? (y - .5) * .10 * ((t - .5) * 2) ** 2 : -(y - .5) * .02), y, z]); };
+        for (let j = 0; j <= m; j++) { const q = band ? .80 + .20 * j / m : j / m, y = top * q, w = (band ? 1.03 : 1) * (Math.min(1, .30 + .75 * Math.sin(q * PI / 2) ** .8)) * b; at(y, w); }
+        const w = line[m][2]; at(top, w - Math.min(w * .6, .045)); at(band ? top * .86 : .60, w - Math.min(w * .6, .05)); if (!band) at(.60, 0);
+        ring.push(line);
+      }
+      const k = ring[0].length, quad = (a, b, c, d, f) => (f ? idx.push(...a, ...b, ...c, ...a, ...c, ...d) : idx.push(...a, ...c, ...b, ...a, ...d, ...c)), mir = ([x, y, z]) => [x, y, -z];
+      for (let i = 0; i < n; i++) for (let j = 0; j < k - 1; j++) { const [a, b, c, d] = [ring[i][j], ring[i + 1][j], ring[i + 1][j + 1], ring[i][j + 1]]; quad(a, b, c, d, true); quad(mir(a), mir(b), mir(c), mir(d), false); }
+      if (!band) for (let j = 0; j < k - 1; j++) { const a = ring[0][j], b = ring[0][j + 1]; quad(a, b, mir(b), mir(a), true); }
+      pos.push(...idx); let g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.computeVertexNormals();
+      // Round the long sides: average the face normals that meet at a point unless they turn sharply.
+      const P = g.attributes.position, N = g.attributes.normal, seen = new Map(), key = i => [P.getX(i), P.getY(i), P.getZ(i)].map(v => Math.round(v * 1e4)).join();
+      for (let i = 0; i < P.count; i++) { const q = key(i); if (!seen.has(q)) seen.set(q, []); seen.get(q).push([N.getX(i), N.getY(i), N.getZ(i)]); }
+      const out = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const me = [N.getX(i), N.getY(i), N.getZ(i)], sum = [0, 0, 0]; for (const o of seen.get(key(i))) if (o[0] * me[0] + o[1] * me[1] + o[2] * me[2] > .72) for (let q = 0; q < 3; q++) sum[q] += o[q]; const l = Math.hypot(...sum) || 1; out.set(sum.map(v => v / l), i * 3); }
+      g.setAttribute('normal', new T.BufferAttribute(out, 3)); return g;
+    };
     const make = {
+      hull: () => hull(false),
+      strake: () => hull(true),
       box: () => new T.BoxGeometry(),
       round: () => new T.CylinderGeometry(.5, .5, 1, 28),
       pipe: () => new T.CylinderGeometry(.5, .5, 1, 10),
@@ -457,7 +480,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       }
     };
   }
-  return {place, put, beam, hit, solid, post, floor, stair, railing, lamp, bench, custom, model, prop, sign, describe, finish, tick: f => T && ticks.push(f), materialFor,
+  return {place, put, beam, hit, solid, post, floor, stair, railing, lamp, bench, custom, model, prop, sign, describe, finish, tick: f => T && ticks.push(f), materialFor, materials, geometry: geometryFor,
     withParts: (file, f) => T && loadParts(file).then(f).catch(e => console.warn('Missing model ' + file, e)),
     addCol, addSlab, addSlabWithHole, addRamp, addBelt, T, group, at: () => [ox, oz]};
 }

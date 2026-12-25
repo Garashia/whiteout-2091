@@ -473,6 +473,7 @@ export function start() {
       for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, wedges]) m.count = 0;
       district.startTrees(); signs.start(false); cars.start(); flora.start(SEASONS[seasonIdx], seasonIdx, timeIdx === 0);
       for (const t of afar.trees) { const d = Math.hypot(t.x - state.x, t.z - state.z); if (d < (light ? 420 : 900)) flora.add(t, light ? d * 1.8 : d); }
+      for (const c of afar.cars) cars.add(c, Math.hypot(c.x - state.x, c.z - state.z) < 150);
       flora.end(); district.endTrees(); signs.end(); cars.end(); sunlight.refresh();
       return;
     }

@@ -66,7 +66,7 @@ export function createAway(T, host, region) {
   const u = {aShift: {value: 0}, aChart: {value: chartMap}, aGlow: {value: glowMap}, aNight: {value: 0}, aWinter: {value: 0}, aTime: {value: 0}, aSeason: {value: 0}, aFog: {value: new T.Color()}, aFogD: {value: 0}, aSky: {value: new T.Color()}, aSun: {value: new T.Vector3(0, 1, 0)}, aHeights: {value: heights}, aSea: {value: sea ?? -999},
     aGrass: {value: [new T.Color(0x9a9468), new T.Color(0x7f9a52), new T.Color(region.green ?? 0x4d7a34), new T.Color(region.ochre ?? 0xa8843e)]}, aRock: {value: new T.Color(region.rock ?? 0x6a655e)}, aField: {value: new T.Color(region.soil ?? 0xb09a72)}, aSnowLine: {value: region.snowLine ?? 900}};
   const tex = {tGrass: {value: finishTextures(T, 'turf').map}, tRoad: {value: finishTextures(T, 'asphalt').map}, tStone: {value: finishTextures(T, region.paving ?? 'sett').map}, tRock: {value: finishTextures(T, 'tuff').map}};
-  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-1';
+  const ground = new T.MeshLambertMaterial(); ground.customProgramCacheKey = () => 'away-land-2';
   ground.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, tex);
     s.vertexShader = 'varying vec3 aP, aN;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n aP = position; aN = normal;');
@@ -86,10 +86,16 @@ export function createAway(T, host, region) {
         k = mix(k, vec3(.83, .88, .95) * (.93 + .07 * big), powder);
         float road = smoothstep(.40, .60, m.r), paved = smoothstep(.40, .60, m.g);
         vec3 tar = texture2D(tRoad, g / 4.).rgb * mix(1.1, .8, big), sett = texture2D(tStone, g / 3.).rgb * 1.05;
-        float drift = aWinter * smoothstep(.36, .78, big * .35 + fine * .30 + aNo(g * .55) * .35);
-        k = mix(k, mix(tar, vec3(.72, .77, .84), drift * .48), road); k = mix(k, mix(sett, vec3(.80, .85, .92), drift * .45), paved);
+        // Snow lies in the joints first and thins out over the high spots, so its edge is as fine as the stone.
+        float crumbs = aNo(g * 7.3) * .5 + aNo(g * 19.) * .5, lie = big * .55 + aNo(g * .43) * .45;
+        float onTar = aWinter * smoothstep(-.10, .14, lie - .50 + (crumbs - .5) * .36 - (dot(tar, vec3(.5)) - .10) * .8), onSett = aWinter * smoothstep(-.08, .16, lie - .60 + (crumbs - .5) * .30 - (dot(sett, vec3(.33)) - .28) * .9);
+        k = mix(k, mix(tar * mix(1., .74, aWinter), vec3(.74, .79, .86) * (.9 + .16 * crumbs), onTar * .86), road); k = mix(k, mix(sett * mix(1., .86, aWinter), vec3(.80, .85, .92) * (.9 + .14 * crumbs), onSett * .9), paved);
         float edge = aWinter * (smoothstep(.02, .25, max(m.r, m.g)) - smoothstep(.35, .5, max(m.r, m.g))); k = mix(k, vec3(.90, .94, 1.), clamp(edge, 0., 1.) * .8);
+        float kerb = (smoothstep(.38, .48, m.r) - smoothstep(.52, .62, m.r)) * (1. - aWinter * .5); k = mix(k, vec3(.44, .43, .41), kerb * near);
+        float lumps = near * max(powder * .9, max(onTar * road, onSett * paved) * .5) + near * (1. - aWinter) * (1. - road) * (1. - paved) * .35;
         diffuseColor.rgb = k;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (lumps > .01) { vec2 q = g * 2.3; float e = .35, h0 = aNo(q) + .45 * aNo(q * 4.1); vec2 d = vec2(aNo(q + vec2(e, 0.)) + .45 * aNo((q + vec2(e, 0.)) * 4.1), aNo(q + vec2(0., e)) + .45 * aNo((q + vec2(0., e)) * 4.1)) - h0; normal = normalize(normal - (viewMatrix * vec4(d.x, 0., d.y, 0.)).xyz * lumps * .55); }`)
       .replace('#include <opaque_fragment>', `
         vec3 pool = abs(aP.x) < 478. && abs(aP.z) < 478. ? texture2D(aGlow, aP.xz / ${S}. + .5).rgb : vec3(0.); outgoingLight += diffuseColor.rgb * pool * pool * 3.2 * aNight;
         #include <opaque_fragment>`);
@@ -124,7 +130,7 @@ export function createAway(T, host, region) {
           vec3 body = mix(vec3(${(region.water ?? [.03, .16, .20]).join()}), vec3(.004, .014, .03), aNight); body = mix(body + mix(vec3(.10, .17, .15), vec3(.01, .02, .03), aNight) * exp(-deep * .7), body, smoothstep(0., 6., deep));
           vec3 c = mix(body, sky, f);
           // Lamps on the shore stand in the water as broken columns of light.
-          if (aNight > .5) { vec2 back = normalize(v.xz); vec3 sum = vec3(0.); for (int k = 1; k < 12; k++) { vec2 p = g + back * (float(k) * 4.6 * (1. + d * .01)) + s * 40. * calm; if (abs(p.x) < 476. && abs(p.y) < 476.) { vec3 l = texture2D(aGlow, p / ${S}. + .5).rgb; sum += l * l * exp(-float(k) * .16); } } c += sum * .42 * (.55 + .9 * no(vec2(dot(g, vec2(-back.y, back.x)) * 1.3, dot(g, back) * .55 - aTime * 1.2))); }
+          if (aNight > .5) { vec2 back = normalize(v.xz); vec3 sum = vec3(0.); for (int k = 1; k < 12; k++) { vec2 p = g + back * (float(k) * 4.6 * (1. + d * .01)) + s * 40. * calm; if (abs(p.x) < 476. && abs(p.y) < 476.) { vec3 l = texture2D(aGlow, p / ${S}. + .5).rgb; sum += l * l * exp(-float(k) * .16); } } float glint = no(vec2(dot(g, vec2(-back.y, back.x)) * 1.7, dot(g, back) * .55 - aTime * 1.2)) * .65 + .35 * no(vec2(dot(g, vec2(-back.y, back.x)) * 5.1, dot(g, back) * 1.9 - aTime * 1.9)); c += sum * .55 / (1. + 1.1 * sum.r) * (.10 + 1.25 * smoothstep(.34, .78, glint)); }
           float foam = smoothstep(.55, .0, deep) * smoothstep(.42, .75, no(g * 1.4 + vec2(aTime * .25, 0.)) * .6 + .4 * sin(deep * 9. - aTime * 1.4) * .5 + .3); c = mix(c, mix(vec3(.86, .91, .95), vec3(.16, .20, .27), aNight), foam * .8);
           float haze = 1. - exp(-aFogD * aFogD * d * d); c = mix(c, aFog, haze);
           gl_FragColor = vec4(c, mix(clamp(.55 + deep * .35, .0, 1.), 1., f)); }`}));
@@ -132,9 +138,13 @@ export function createAway(T, host, region) {
   }
 
   // -- Everything built ----------------------------------------------------------------------
-  const kit = createKit(plan), movers = [], benches = [];
+  const kit = createKit(plan), movers = [], benches = [], rooms = [], cars = [];
   const site = {
     T, kit, group, land, sea, lamps, posts, benches, plan, region, half: PI / 2,
+    /** Under a roof: no snow falls here, and the name appears at the top. */
+    room(id, name, x, z, w, d, y0, y1, turn = 0) { const odd = Math.abs(Math.sin(turn)) > .7, a = (odd ? d : w) / 2, b = (odd ? w : d) / 2; rooms.push({id, name, floorTag: '店内', isIndoors: true, glazed: true, x0: x - a, x1: x + a, z0: z - b, z1: z + b, y0, y1}); },
+    /** A parked car on the ground at (x, z). */
+    car(x, z, angle = 0, tone = h2(x, z)) { const y = land(x, z), e = 1.4, s = Math.sin(angle), c = Math.cos(angle); cars.push({x: AWAY_X + x, z, y, angle, tone, tilt: Math.atan2(land(x - s * e, z - c * e) - land(x + s * e, z + c * e), 2 * e)}); plan.addCol(AWAY_X + x, z, Math.abs(s) * 4.2 + Math.abs(c) * 1.8, Math.abs(c) * 4.2 + Math.abs(s) * 1.8, y, y + 1.5); },
     /** A place of its own at (x, z), on the ground there. Heights passed on are above that ground. */
 at(x, z, name, options = {}) {
       const y = options.y ?? land(x, z), k = kit, turn = options.turn ?? 0, cs = Math.cos(turn), sn = Math.sin(turn), odd = Math.abs(sn) > .7;
@@ -148,6 +158,8 @@ at(x, z, name, options = {}) {
         sign(a, b, c, w, h, yaw, draw, o) { const [u, v] = R(a, c); k.sign(u, b + y, v, w, h, yaw + turn, draw, {near: 160, ...o}); },
         /** Ground to stand on, with a paved or boarded face. */
         floor(a, b, c, w, d, col, kind = 'stone', t = .16) { put(a, b - t / 2, c, w, t, d, col, kind); const [u, v] = R(a, c); plan.addSlab(AWAY_X + x + u, z + v, odd ? d : w, odd ? w : d, b + y); },
+        /** A flight along x or z, from `lo` at height y0 to `hi` at height y1. */
+        stair(along, lo, hi, cross, width, y0, y1, col, o) { const [u, v] = along === 'x' ? R(lo, cross) : R(cross, lo), [m, n] = along === 'x' ? R(hi, cross) : R(cross, hi), east = Math.abs(m - u) > Math.abs(n - v); k.stair(east ? 'x' : 'z', east ? u : v, east ? m : n, east ? v : u, width, y0 + y, y1 + y, col, o); },
         prop(n, a, b, c, t = 0, o) { const [u, v] = R(a, c); k.prop(n, u, b + y, v, t + turn, o); },
         post(a, b, c, yaw, info) { const [u, v] = R(a, c); posts.push({x: AWAY_X + x + u, y: b + y, z: z + v, yaw: yaw + turn, ...info}); },
         lamp(a, b, c, h = 3.4, col = 0x2f3843, r = 10) { const [u, v] = R(a, c); k.lamp(u, b + y, v, h, col); site.light(x + u, z + v, r); },
@@ -167,11 +179,23 @@ at(x, z, name, options = {}) {
   const trees = (region.trees?.(land) ?? []).filter(t => t.y !== undefined || map.data[(Math.floor((t.z / S + .5) * map.pixels) * map.pixels + Math.floor((t.x / S + .5) * map.pixels)) * 4] + map.data[(Math.floor((t.z / S + .5) * map.pixels) * map.pixels + Math.floor((t.x / S + .5) * map.pixels)) * 4 + 1] < 40 || Math.abs(t.x) > 478 || Math.abs(t.z) > 478).map(t => ({...t, x: t.x + AWAY_X, y: t.y ?? (Math.max(Math.abs(t.x), Math.abs(t.z)) < half ? land(t.x, t.z) : H(t.x, t.z))})).filter(t => sea === null || t.y > sea + .3);
   region.build(site);
   const tick = kit.finish(region.sky ? {sky: region.sky} : {});
+  // The lamps that light the ground also light the walls beside them.
+  for (const [id, m] of Object.entries(kit.materials)) if (!id.startsWith('in') && m.isMeshStandardMaterial) {
+    const make = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => key + '-lit';
+    m.onBeforeCompile = (s, r) => {
+      make.call(m, s, r); Object.assign(s.uniforms, {aGlow: u.aGlow, aHeights: u.aHeights, aNight: u.aNight, aSea: u.aSea, aShift: u.aShift});
+      s.fragmentShader = 'uniform sampler2D aGlow, aHeights; uniform float aNight, aSea, aShift;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `if (aNight > .5) {
+        vec3 an = normalize(fN); vec2 ag = fP.xz - vec2(${AWAY_X}. + aShift, 0.) + an.xz * 1.5; if (abs(ag.x) < 476. && abs(ag.y) < 476.) {
+          vec3 al = texture2D(aGlow, ag / ${S}. + .5).rgb; float ah = fP.y - max(aSea, texelFetch(aHeights, ivec2((ag + 480.) / 4. + .5), 0).r);
+          outgoingLight += diffuseColor.rgb * al * al * 2.4 * exp(-max(ah - 2.4, 0.) * .40) * (1. - .55 * abs(an.y)); } }
+        #include <opaque_fragment>`);
+    };
+  }
   { const g = glowCanvas.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'lighter'; const k = 512 / S; for (const [x, z, r, col, a] of lamps) { const X = (x + half) * k, Z = (z + half) * k, R = Math.max(1.5, r * k), f = g.createRadialGradient(X, Z, 0, X, Z, R); f.addColorStop(0, col); f.addColorStop(1, '#0000'); g.globalAlpha = a; g.fillStyle = f; g.fillRect(X - R, Z - R, 2 * R, 2 * R); } glowMap.needsUpdate = true; }
   const free = trees.filter(t => clear(t.x, t.y + .1, t.z, .5) || Math.abs(t.x - AWAY_X) > 290 || Math.abs(t.z) > 290);
 
   return {
-    id: region.id, region, site, land, floor, clear, posts: env => posts.filter(p => !p.when || p.when(env)).map(p => ({figure: p.trade ? /noodles|bakery|dining|cafe|market/.test(p.trade) ? 'shopkeeper' : 'clerk' : p.role === 'staff' ? 'staff' : undefined, ...p})), benches, trees: free, map,
+    id: region.id, region, site, land, floor, clear, posts: env => posts.filter(p => !p.when || p.when(env)).map(p => ({figure: p.trade ? /noodles|bakery|dining|cafe|market/.test(p.trade) ? 'shopkeeper' : 'clerk' : p.role === 'staff' ? 'staff' : undefined, ...p})), benches, trees: free, cars, map,
     x: AWAY_X, way: () => region.way,
     /** The place from above, for the small map. */
     plan() {
@@ -181,7 +205,7 @@ at(x, z, name, options = {}) {
       g.putImageData(p, 0, 0); g.fillStyle = '#8a5a48'; const seen = new Set(); for (const list of boxes.values()) for (const b of list) if (b.y1 - b.y0 > 2.6 && b.w * b.d > 6 && !seen.has(b)) { seen.add(b); g.fillRect((b.x - AWAY_X - b.w / 2 + half) / 2, (b.z - b.d / 2 + half) / 2, b.w / 2, b.d / 2); }
       return c;
     },
-    zone: (x, y, z) => region.zones?.find(q => x - AWAY_X > q.x0 && x - AWAY_X < q.x1 && z > q.z0 && z < q.z1 && y > (q.y0 ?? -99) && y < (q.y1 ?? 999)) ?? null,
+    zone: (x, y, z) => rooms.concat(region.zones ?? []).find(q => x - AWAY_X > q.x0 && x - AWAY_X < q.x1 && z > q.z0 && z < q.z1 && y > (q.y0 ?? -99) && y < (q.y1 ?? 999)) ?? null,
     road(x, z) { const i = Math.floor(((x - AWAY_X) / S + .5) * map.pixels), j = Math.floor((z / S + .5) * map.pixels); return map.data[(j * map.pixels + i) * 4] > 128; },
     /** Slide the whole landscape along x, for the view from a train. */
     shift(d) { group.position.x = AWAY_X + d; kits.position.x = d; u.aShift.value = d; },

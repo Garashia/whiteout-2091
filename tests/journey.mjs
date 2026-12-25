@@ -1,11 +1,12 @@
-// Twelve excursions: every town has a station, a way home, a sight, a notice and ground to walk on.
+// Twelve excursions: every town has a station, a way home, a sight and ground to walk on.
 import assert from 'node:assert/strict';
 import {LINES} from '../web/lines.js';
 import {TOWNS} from '../web/regions/towns.js';
-import {region as hakodate} from '../web/regions/hakodate.js';
+import {OWN, region} from '../web/regions/index.js';
 import {rideRegion} from '../web/regions/ride.js';
 
-const towns = {...TOWNS, hakodate};
+assert.ok(OWN.every(id => !TOWNS[id]), 'a rebuilt town leaves its first form behind');
+const towns = {}; for (const id of [...OWN, ...Object.keys(TOWNS)]) towns[id] = await region(id);
 assert.deepEqual(Object.keys(towns).sort(), LINES.map(l => l.id).sort(), 'one town for every line');
 for (const l of LINES) {
   const r = towns[l.id], {arrive: a, station: s, bounds: [x0, x1, z0, z1]} = r;

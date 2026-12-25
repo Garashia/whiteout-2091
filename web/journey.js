@@ -1,11 +1,11 @@
 // Excursions. A ticket, an express, an hour of landscape in about a minute, and a town at the
 // other end with its own map (web/regions). The same train waits there to bring one home.
+import {region} from './regions/index.js';
 import {LINES, lineOf} from './lines.js';
 import {GOODS} from './cast.js';
 import {createAway, AWAY_X} from './away.js';
 import {seatPlaces} from './express.js';
 
-const region = id => id === 'hakodate' ? import('./regions/hakodate.js').then(m => m.region) : import('./regions/towns.js').then(m => m.TOWNS[id]);
 const PI = Math.PI, yen = n => '¥' + n.toLocaleString('ja-JP'), HOME = {x: 0, z: -743, yaw: 0, y: 16.52};
 export const BENTO = {
   wakkanai: ['かにめし', 1480, 'ふたを開けると、いちめんのかに。'], asahikawa: ['旭岳しょうゆ飯', 1180, '焦がし醤油の香りがする。'], obihiro: ['炭火の豚丼弁当', 1280, 'ひもを引くと温まる。'], kushiro: ['さばの棒ずし', 1320, '脂がのって、口の中でほどける。'],

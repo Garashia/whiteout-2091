@@ -1,6 +1,6 @@
 // What towns out of the city are put together from: houses, shops, stations, harbours, lights.
 // Everything is laid out in the local metres of a place opened with site.at(); z- is the street side.
-import {wordmark, poster} from './shops.js';
+import {wordmark, poster, shop as unit} from './shops.js';
 const PI = Math.PI, H = PI / 2;
 export const pick = (list, k) => list[Math.floor(Math.abs(Math.sin(k * 91.7 + 3.1) * 4375.5) % 1 * list.length)];
 export const letters = (ja, en, ink = 0xf4efe2, bg = 0x26323c, look = 0, serif = false) => wordmark(ja, en, bg, ink, look, serif);
@@ -99,8 +99,8 @@ export function beamOf(site, x, y, z, speed = .7) {
 }
 export function boat(p, x, z, {l = 11, col = 0xf0ede4, stripe = 0x2f5f8a, turn = 0, y = 0, squid = false} = {}) {
   const c = Math.cos(turn), s = Math.sin(turn), at = (a, b) => [x + a * c + b * s, z - a * s + b * c], put = (a, h, b, w, hh, d, cc, k = 'enamel', g, rx = 0, rz = 0, an = 0) => { const [u, v] = at(a, b); p.put(u, y + h, v, w, hh, d, cc, k, g, turn + an, rx, rz); };
-  put(0, .35, 0, l * .72, 1.3, 2.9, col); put(0, .72, 0, l * .73, .24, 2.96, stripe); for (const m of [-1, 1]) { put(l * .45, .5, m * .62, l * .27, 1.24, 1.55, col, 'enamel', 'box', 0, .1, m * .40); put(l * .45, .8, m * .64, l * .27, .22, 1.6, stripe, 'enamel', 'box', 0, .1, m * .40); }
-  put(0, 1.04, 0, l * .7, .08, 2.6, 0xa58a66, 'plank'); put(-l * .16, 1.95, 0, l * .24, 1.9, 1.9, 0xf7f5ee); put(-l * .16 + l * .122, 2.3, 0, .03, .7, 1.6, 0xffffff, 'window'); for (const m of [-1, 1]) put(-l * .16, 2.3, m * .96, l * .18, .6, .03, 0xffffff, 'window'); put(-l * .16, 2.96, 0, l * .27, .12, 2.2, stripe); put(-l * .18, 4.1, 0, .1, 2.3, .1, 0xd8d8d4, 'metal', 'pipe');
+  const B = Math.min(3.1, l * .27); put(0, -.55, 0, l, 2.3, B, col, 'enamel', 'hull'); put(0, -.55, 0, l * 1.004, 2.3, B * 1.02, stripe, 'enamel', 'strake');
+  put(-l * .08, .86, 0, l * .66, .06, B * .80, 0xa58a66, 'plank'); put(-l * .16, 1.95, 0, l * .24, 1.9, 1.9, 0xf7f5ee); put(-l * .16 + l * .122, 2.3, 0, .03, .7, 1.6, 0xffffff, 'window'); for (const m of [-1, 1]) put(-l * .16, 2.3, m * .96, l * .18, .6, .03, 0xffffff, 'window'); put(-l * .16, 2.96, 0, l * .27, .12, 2.2, stripe); put(-l * .18, 4.1, 0, .1, 2.3, .1, 0xd8d8d4, 'metal', 'pipe');
   for (const m of [-1, 1]) for (let k = 0; k < 5; k++) put(-l * .32 + k * l * .17, 1.4, m * 1.4, .05, .7, .05, 0xc9ccd0, 'metal'); if (squid) for (const m of [-1, 1]) { put(l * .06, 3.1, m * 1.1, l * .7, .05, .05, 0x8c9096, 'metal'); for (let k = 0; k < 9; k++) put(-l * .26 + k * l * .08, 2.95, m * 1.1, .22, .3, .22, 0xeafff8, 'glow', 'ball'); }
 }
 /** The railway station of a town: platform, waiting express, hall with a clock and a name board. Tracks lie behind it (+z). */
@@ -121,3 +121,40 @@ export function station(p, {ja, en, w = 34, d = 13, h = 7, wall = 0xc9b48e, kind
 }
 /** Trees along a road. */
 export const avenue = (x0, z0, x1, z1, step, species, s = 1) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / step); return Array.from({length: n + 1}, (_, k) => ({x: x0 + (x1 - x0) * k / n, z: z0 + (z1 - z0) * k / n, s, deciduous: species !== 'spruce', ...(species ? {species} : {})})); };
+
+/** A shop one can walk into: a house over it, and shelves, counter and clerk inside. Faces -z before `turn`. */
+export function store(site, x, z, {turn = 0, y, w = 9, d = 9, h = 7.4, type = 'goods', ja, en, bg = 0x2b3036, fg = 0xf6f1e6, wall = 0xcab79a, kind = 'plank', trim = 0xefe8d8, roof = 0x3f4750, form = 'gable', serif = false, look = 0, awning = null, frames = 0x3a2f28, stone = 0x8d8b85} = {}) {
+  const base = y ?? site.land(x, z) + .14, p = site.at(x, z, ja, {turn, y: base, far: 1000}), H1 = 3.42, f = -d / 2, W = w / 2;
+  p.floor(0, 0, -.35, w + .5, d + 1.1, stone, 'stone', 1.6);
+  for (const m of [-1, 1]) { p.put(m * (W + .1), H1 / 2, 0, .2, H1, d + .2, wall, kind); for (const q of [-.22, .22]) win(p, m * (W + .2), 1.75, q * d, 1.4, 1.5, m > 0 ? 3 : 1, {frame: frames}); }
+  p.put(0, H1 / 2, d / 2 + .1, w + .4, H1, .2, wall, kind); p.put(0, (H1 + h) / 2, .02, w + .4, h - H1, d + .24, wall, kind); p.put(0, H1 + .06, f - .16, w + .5, .2, .5, trim, 'detail');
+  const n = Math.max(2, Math.round(w / 3)); for (let k = 0; k < n; k++) { const u = (k + .5 - n / 2) * w / n; win(p, u, (H1 + h) / 2 + .1, f - .1, Math.min(1.7, w / n - .7), Math.min(1.7, h - H1 - 1.5), 0, {frame: frames}); win(p, u, (H1 + h) / 2, d / 2 + .2, 1.2, 1.2, 2, {frame: frames}); } for (const m of [-1, 1]) win(p, m * (W + .2), (H1 + h) / 2, 0, 1.4, 1.4, m > 0 ? 3 : 1, {frame: frames});
+  if (awning !== null) for (let k = 0, q = Math.round((w - 1) / .46); k < q; k++) p.put(-(w - 1) / 2 + (k + .5) * (w - 1) / q, 2.78, f - .74, (w - 1) / q, .04, 1.2, k % 2 ? 0xf4efe4 : awning, 'sheet', 'box', 0, -.36);
+  for (const m of [-1, 1]) { p.beam(m * (W - .9), H1 + .5, f - .1, m * (W - .9), H1 + .55, f - .75, .035, 0x2c2c2c); p.put(m * (W - .9), H1 + .47, f - .75, .2, .16, .2, 0xffe0a8, 'glow', 'ball'); }
+  if (form === 'gable') gable(p, 0, h, 0, w + .4, d + .2, w * .36, roof, {across: true, wall, wallKind: kind}); else if (form === 'side') gable(p, 0, h, 0, w + .4, d + .2, d * .3, roof, {wall, wallKind: kind}); else flat(p, 0, h, 0, w + .4, d + .2, wall, w);
+  p.light(0, f - 2, 8, '#ffd9a4', 1.1);
+  const q = site.at(x, z, ja + ' inside', {turn, y: base, inside: true, near: 28, far: 130, rooms: 64, low: base - 4, high: base + 8});
+  unit(q, {x: 0, z: f, y: 0, turn: PI, w, d, h: H1, type, ja, en, bg, fg, look, serif, skin: 'enamel'}); site.room('store.' + ja, ja, x, z, w, d - .3, base - .5, base + 3.4, turn); return p;
+}
+/** A long warehouse with a passage through the middle and shops on both sides of it. Doors face -z and +z before `turn`. */
+export function hall(site, x, z, {turn = 0, y, w = 32, d = 18, h = 7, wall = 0x9a4a36, kind = 'brick', trim = 0xc9bda4, roof = 0x3a3d42, ja, en, bg = 0x2b2420, fg = 0xf4e6c4, frame = 0x2f4a40, units, ivy = false, foot = 1.4} = {}) {
+  const base = y ?? site.land(x, z) + .14, p = site.at(x, z, ja, {turn, y: base, far: 1500}), D = 1.9, T1 = 3.5, side = w / 2 - D;
+  p.put(0, -foot / 2 - .03, 0, w + .5, foot, d + .5, 0x8f887a, 'stone'); p.floor(0, 0, 0, w, d + .8, 0x8d857a, 'stone', .1);
+  for (const s of [-1, 1]) {
+    const f = s * d / 2, o = s < 0 ? 0 : 2;
+    for (const m of [-1, 1]) { p.put(m * (D + side / 2), h / 2, f - s * .2, side, h, .4, wall, kind); p.hit(m * (D + side / 2), h / 2, f - s * .2, side, h, .4); p.put(m * (D + .16), T1 / 2, f + s * .04, .34, T1, .5, trim, 'stone'); p.put(m * (D + 1.15), 1.75, f + s * .07, 1.5, 3.4, .1, frame, 'plank'); for (const q of [.7, 2.6]) p.put(m * (D + 1.15), q, f + s * .13, 1.5, .1, .03, 0x23262a, 'metal');
+      const n = Math.max(1, Math.floor((side - 2.6) / 3.3)); for (let k = 0; k < n; k++) { const u = m * (D + 3.7 + k * (side - 3.4) / n); win(p, u, 2.1, f, 1.3, 2.2, o, {frame}); p.put(u, 3.42, f + s * .06, 1.9, .3, .16, trim, 'stone'); win(p, u, h - 1.35, f, 1.2, 1.3, o, {frame}); p.put(u + m * 1.62, h / 2, f + s * .1, .5, h, .24, wall, kind); } }
+    p.put(0, (T1 + h) / 2, f - s * .2, 2 * D, h - T1, .4, wall, kind); p.put(0, T1 + .16, f + s * .05, 2 * D + 1.1, .34, .5, trim, 'stone'); p.put(0, h - 1.5, f + s * .06, 7.6, 1.24, .1, 0x1f1a17, 'detail'); p.sign(0, h - 1.5, f + s * .13, 7.3, 1.06, s < 0 ? PI : 0, letters(ja, en, fg, bg, 0, true), {near: 260, bright: 1.05}); for (const m of [-1, 1]) { p.beam(m * 2.7, h - .7, f, m * 2.7, h - .62, f + s * .7, .04, 0x23262a); p.put(m * 2.7, h - .72, f + s * .7, .26, .18, .26, 0xffd9a0, 'glow', 'ball'); p.put(m * (D + .16), 2.9, f + s * .42, .26, .44, .26, 0xffc878, 'glow', 'eight'); } p.light(0, f + s * 2.6, 12, '#ffc27a', 1.3); for (const m of [-1, 1]) p.light(m * w * .32, f + s * 1.5, 7, '#ffc27a', .6);
+  }
+  for (const m of [-1, 1]) { p.put(m * (w / 2 - .2), h / 2, 0, .4, h, d - .8, wall, kind); p.hit(m * (w / 2 - .2), h / 2, 0, .4, h, d); for (const q of [-.28, 0, .28]) { win(p, m * w / 2, 2.1, q * d, 1.3, 2.2, m > 0 ? 3 : 1, {frame}); win(p, m * w / 2, h - 1.35, q * d, 1.2, 1.3, m > 0 ? 3 : 1, {frame}); } p.put(m * w / 2, h + d * .14, 0, .1, 1.8, 1.8, trim, 'stone', 'round', 0, 0, H); }
+  gable(p, 0, h, 0, w, d, d * .29, roof, {wall, wallKind: kind, over: .45, kind: 'slate', seams: false}); for (const m of [-1, 1]) p.put(m * w * .26, h + d * .29 + .5, 0, 1.2, 1.4, 1.2, 0x6a6d70, 'metal');
+  if (ivy) for (let k = 0; k < 60; k++) { const a = Math.abs(Math.sin(k * 7.13)) % 1, b = Math.abs(Math.sin(k * 3.77)) % 1; p.put(-w / 2 + 1 + a * w * .34, .6 + b * (h - 1.2) * (1 - a * .4), -d / 2 - .1, .9 + b * .7, .8 + a * .6, .16, k % 3 ? 0x4a6a34 : 0x5f7d3c, 'summer', 'rock', a * 3); }
+  // Inside: brick above the shop fronts, open timber overhead, lamps down the middle.
+  const q = site.at(x, z, ja + ' inside', {turn, y: base, inside: true, near: 34, far: 120, rooms: 60, low: base - 4, high: base + 9}), L = d - .8;
+  q.put(0, .008, 0, 5.3, .016, L, 0x9a8f80, 'in-paver'); for (const m of [-1, 1]) { q.put(m * 2.72, (3.42 + h) / 2, 0, .12, h - 3.42, L, wall, 'in-brick'); for (let k = 0; k < 4; k++) { const v = -L / 2 + (k + .5) * L / 4; q.put(m * 2.6, h / 2 + 1.72, v, .3, h - 3.5, .3, 0x6e4c34, 'in-plank'); q.beam(m * 2.6, h - 1.4, v, m * 1.2, h - .25, v, .2, 0x6e4c34, 'in-plank'); } for (const s of [-1, 1]) q.put(m * 2.36, h / 2, s * (L / 2 - .02), .75, h, .06, wall, 'in-brick'); } for (const s of [-1, 1]) q.put(0, (T1 + h) / 2, s * (L / 2 - .02), 3.9, h - T1, .06, wall, 'in-brick');
+  for (let k = 0; k < 4; k++) { const v = -L / 2 + (k + .5) * L / 4; q.put(0, h - .26, v, 5.4, .3, .28, 0x6e4c34, 'in-plank'); q.prop('pendant', 0, h - .42, v, 0); } q.put(0, h - .04, 0, 5.5, .06, L, 0x8a6544, 'in-plank'); q.prop('planter', -2.05, .01, 0, H, {size: [1.22, 1.3, .48]}); q.prop('bench', 2.0, .01, 0, -H, {size: [2.1, .72, 1.02]});
+  units.forEach(([sja, sen, type, sbg], k) => { const m = k % 2 ? 1 : -1, v = (k < 2 ? -1 : 1) * L / 4; unit(q, {x: m * 2.66, z: v, y: 0, turn: -m * H, w: L / 2 - .06, d: w / 2 - 3.1, h: 3.42, type, ja: sja, en: sen, bg: sbg, serif: true, id: undefined}); });
+  site.room('hall.' + ja, ja, x, z, w - .6, d - .6, base - .5, base + h, turn); return p;
+}
+/** Zebra crossing or lane marks, a finger above the road. */
+export function crossing(site, x, z, w, l, along = 'x', col = 0xe8e8e4) { const p = site.at(x, z, 'Crossing', {near: 90, far: 260}); for (let k = 0, n = Math.round(w / .9); k < n; k++) { const u = (k + .5 - n / 2) * .9, [a, b] = along === 'x' ? [u, 0] : [0, u]; p.put(a, site.land(x + a, z + b) - p.y + .02, b, along === 'x' ? .45 : l, .012, along === 'x' ? l : .45, col, 'detail'); } }
