@@ -53,7 +53,7 @@ export function createAway(T, host, region) {
   };
   const [bx0, bx1, bz0, bz1] = region.bounds ?? [-300, 300, -300, 160];
   const clear = (x, y, z, r = .3) => {
-    const u = x - AWAY_X; if (u < bx0 || u > bx1 || z < bz0 || z > bz1) return false;
+    const u = x - AWAY_X; if ((u < bx0 || u > bx1 || z < bz0 || z > bz1) && !region.also?.some(([a, b, c, d]) => u > a && u < b && z > c && z < d)) return false; // `also`: lookouts out of town, reached by a ride.
     for (const c of boxes.get(key(x, z)) ?? []) if (y + 1.68 >= c.y0 && y + .38 <= c.y1 && Math.abs(x - c.x) < c.w / 2 + r && Math.abs(z - c.z) < c.d / 2 + r) return false;
     const g = land(u, z); if (y < g + 1.2) { if (sea !== null && g < sea - .25 && y < sea + .3 && floor(x, z, y) < sea) return false; const e = 1.2, sx = land(u + e, z) - land(u - e, z), sz = land(u, z + e) - land(u, z - e); if (Math.hypot(sx, sz) / (2 * e) > 1.05 && g > y + .5) return false; }
     return true;

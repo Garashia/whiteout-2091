@@ -2,12 +2,15 @@
 // on the far side, and the gas lamps come on twice. Shops, two warehouses and a canal boat are open.
 import {hills, smooth, scatter} from '../away.js';
 import {station, house, store, hall, block, win, gable, flat, mast, fence, board, boat, letters, avenue, pick, crossing, lighthouse, beamOf} from '../away-town.js';
+import {createTrip, jigback, suburb, cityLights} from '../away-parts.js';
 const PI = Math.PI, H = PI / 2, STONE = 0xb3a78e, ROAD = 3.2, WALK = 1.05, HILL = 9.8;
+const PEAK = 98, FOOT = [-150, HILL + ROAD + .16, 73], HEAD = [-190, PEAK + .16, 426], tengu = createTrip(); // The ropeway up Mount Tengu.
 const height = (x, z) => {
   const flat = -9 + 18 * smooth(78, 96, x), slope = ROAD + HILL * smooth(flat, 72, z), cut = smooth(-51, -55, z) * (1 - smooth(-88, -92, z)) * (1 - smooth(330, 420, Math.abs(x)));
   const up = smooth(210, 900, z) * 330 * (.72 + .45 * hills(x, z, 420)) + smooth(200, 460, z) * 8 + smooth(-280, -900, x) * 150 * (.7 + .5 * hills(x, z, 300)) * smooth(-140, -40, z);
   const sea = smooth(-146, -150, z), far = smooth(-3200, -5200, z) * 420 * (.7 + .5 * hills(x, z, 900));
-  return (slope + up) * (1 - cut) * (1 - sea) - 4 * Math.max(cut, sea) + far;
+  const all = (slope + up) * (1 - cut) * (1 - sea) - 4 * Math.max(cut, sea) + far; if (z < 384 || z > 504) return all;
+  return all + (PEAK - all) * smooth(40, 22, Math.max(Math.abs(x + 182) - 10, 0, Math.abs(z - 443) + 4));
 };
 const SHOPS = [ // Sakaimachi, east of the main street: [x, side, width, name, latin, kind, sign, wall, finish, form]
   [22, 1, 11, '北灯硝子', 'HOKUTO GLASS', 'goods', 0x24364a, STONE, 'stone', 'side'], [35, 1, 10, '海鳴り菓子舗', 'UMINARI', 'sweets', 0x7a3a2c, 0xe6dcc6, 'plaster', 'gable'], [47.5, 1, 11, '銀鱗荘 塩干', 'GINRIN', 'market', 0x1f3a4a, 0x7a5a40, 'plank', 'gable'], [60.5, 1, 11, '灯台珈琲', 'LIGHTHOUSE COFFEE', 'cafe', 0x3a4a42, 0x9a5a44, 'brick', 'flat'], [73.5, 1, 11, '雪虫書房', 'YUKIMUSHI BOOKS', 'books', 0x4a3a5a, 0xa89c86, 'stone', 'side'], [87, 1, 12, '坂の上のパン', 'BAKERY', 'bakery', 0x8a5a2c, 0xd8c3a0, 'plank', 'gable'],
@@ -17,15 +20,15 @@ const SHOPS = [ // Sakaimachi, east of the main street: [x, side, width, name, l
 ];
 let cruise = null;
 export const region = {
-  id: 'otaru', name: '小樽', label: '小樽・運河と硝子の街', sky: [0x5f9fdc, 0xdfeaf2, 0x0b1534, 0x3a3f68], height, sea: 0, calm: .22, clear: .3, water: [.03, .11, .13], paving: 'sett', green: 0x4f7038, bounds: [-215, 215, -143, 122],
+  id: 'otaru', name: '小樽', label: '小樽・運河と硝子の街', sky: [0x5f9fdc, 0xdfeaf2, 0x0b1534, 0x3a3f68], height, sea: 0, calm: .22, clear: .3, water: [.03, .11, .13], paving: 'sett', green: 0x4f7038, bounds: [-215, 215, -143, 122], also: [[-209, -157, 428, 456]],
   hello: '小樽、小樽です。運河へは、駅前の坂をまっすぐ下ってください。', way: '運河は坂を下りきったところ。右へ曲がると硝子の店、左へ曲がると寿司屋通りですよ。',
   arrive: {x: 0, z: 88, yaw: 0, pitch: -.03}, station: {x: 0, z: 117.4, y: HILL + ROAD + 1.05, gate: [0, 102]},
   chart(c) {
     c.rect('stone', 0, 86, 84, 30); c.rect('road', 0, 8, 12, 128); c.rect('stone', -9, 8, 6, 128); c.rect('stone', 9, 8, 6, 128); c.rect('road', 0, 36, 400, 9); c.rect('stone', 60, -26, 106, 9); c.rect('stone', -48, -26, 84, 9); c.rect('road', 0, -48, 440, 9);
-    c.rect('stone', 0, -108, 440, 12); c.rect('road', 0, -119, 440, 10); c.rect('stone', 0, -135, 440, 22); c.rect('stone', 118, -26, 34, 34); c.rect('road', 128, 6, 8, 60); c.rect('road', -100, 6, 8, 100); c.rect('stone', 0, 62, 340, 3.2);
+    c.rect('stone', 0, -108, 440, 12); c.rect('road', 0, -119, 440, 10); c.rect('stone', 0, -135, 440, 22); c.rect('stone', 118, -26, 34, 34); c.rect('road', 128, 6, 8, 60); c.rect('road', -100, 6, 8, 100); c.rect('stone', 16, 62, 308, 3.2); c.rect('stone', -150, 48, 8, 20); c.rect('stone', -140, 52, 14, 3.2); c.rect('stone', -137.6, 57, 3.2, 12);
   },
   trees: land => [...avenue(-9.4, 26, -9.4, 74, 12, 'elm', .7), ...avenue(9.4, 26, 9.4, 74, 12, 'elm', .7), ...avenue(-9.4, -12, -9.4, 12, 12, 'elm', .65), ...avenue(9.4, -12, 9.4, 12, 12, 'elm', .65), ...avenue(-205, -53.6, -20, -53.6, 13, 'elm', .55), ...avenue(20, -53.6, 205, -53.6, 13, 'elm', .55),
-    ...scatter(620, -470, 470, 150, 470, (x, z, r) => ({x, z, s: .75 + r * .6, ...(r > .55 ? {species: 'spruce'} : {deciduous: true})}), 4), ...scatter(120, -470, -225, -120, 150, (x, z, r) => ({x, z, s: .7 + r * .5, deciduous: true}), 6), ...scatter(90, 225, 470, -40, 150, (x, z, r) => ({x, z, s: .7 + r * .5, deciduous: true}), 9)],
+    ...scatter(520, -470, 470, 322, 470, (x, z, r) => Math.abs(x + 157 + (z - 92) * .103) < 9 || Math.hypot(x + 182, z - 440) < 44 ? null : ({x, z, s: .75 + r * .6, ...(r > .55 ? {species: 'spruce'} : {deciduous: true})}), 4), ...scatter(120, -470, -225, -120, 150, (x, z, r) => ({x, z, s: .7 + r * .5, deciduous: true}), 6), ...scatter(90, 225, 470, -40, 150, (x, z, r) => ({x, z, s: .7 + r * .5, deciduous: true}), 9)],
   build(site) {
     const {land, T} = site; cruise = null;
     station(site.at(0, 104, 'Otaru station', {y: HILL + ROAD}), {ja: '小樽', en: 'OTARU', form: 'modern', wall: 0xb9a88c, kind: 'stone', w: 42, h: 9.4, roof: 0x4a4f57, next: '札幌'});
@@ -83,6 +86,19 @@ export const region = {
     crossing(site, 0, 72.5, 11, 3.4); crossing(site, 0, -41.8, 11, 3, 'x');
     for (const [x, z, a] of [[-4.3, 30, 0], [-4.3, 22, 0], [4.3, 54, PI], [30, 39.4, H], [52, 39.4, H], [-46, 39.4, H], [-70, 32.8, -H], [-60, -51, H], [44, -51, H], [90, -45.2, -H], [-120, -45.2, -H], [36, -122.4, H], [-80, -122.4, H], [120, -115.8, -H], [-28, 84, .4], [30, 84, -.4], [-22, 88, .4]]) site.car(x, z, a);
 
+    // The town goes on up the hill: plain houses, and one point of light for each window that can be seen from the top.
+    { const line = (x, z) => Math.abs(x + 154 + (z - 73) * .113) < 13; suburb(site, [-440, 440, 142, 316], (x, z) => !line(x, z) && Math.abs(x) > 5 && Math.hypot(x / 440, (z - 142) / 190) < 1.02, {block: 44});
+      const r = k => { const v = Math.sin(k * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v); }, spots = []; for (let k = 0; k < 620; k++) { const x = -440 + r(k) * 880, z = 140 + r(k + .4) ** 1.3 * 180; if (!line(x, z)) spots.push([x, height(x, z) + 3.2, z, .8 + r(k + .2) * 1.3, pick([0xffb45e, 0xffe2b8, 0xffd08a, 0xe8f0ff], k)]); }
+      for (const z of [165, 209, 253, 297]) for (let x = -400; x < 401; x += 26) spots.push([x, height(x, z) + 6, z, 1.7, 0xffc67a]); for (let x = -200; x < 201; x += 13) for (const z of [-92, -54]) spots.push([x, 4, z, 1.6, 0xffb45e]); for (let z = -40; z < 75; z += 13) for (const m of [-1, 1]) spots.push([m * 8, height(m * 8, z) + 5, z, 1.6, 0xffc67a]); cityLights(site, spots, {dim: 1.4}); }
+    // -- The ropeway up Mount Tengu ------------------------------------------------------------
+    { region.rope = jigback(site, {foot: FOOT, head: HEAD, posts: [.34, .66], sag: 8, trip: tengu, col: 0xd23a34}); const Y = HILL + ROAD, W = 0xe9e6dc, R = 0xb23a34, p = site.at(-150, 64, 'Ropeway station', {y: Y, far: 1500}); for (const m of [-1, 1]) { p.solid(m * 7, 3.6, 0, 2.6, 7.2, 15, W, 'panel'); for (const z of [-4.6, 0, 4.6]) { p.put(m * 5.68, 2.3, z, .05, 2, 3, 0xffffff, 'window'); p.put(m * 8.32, 3.4, z, .05, 2.4, 2.6, 0xffffff, 'window'); } } p.floor(0, .16, 0, 11.4, 15.4, 0xb9b4a8, 'granite', .4); p.put(0, 7.5, .6, 18, .6, 18.6, R, 'metal'); p.put(0, 7.1, 0, 11, .14, 15, 0xeee9df, 'panel'); for (const z of [-5, -1, 3]) p.put(0, 7.0, z, 7, .06, .3, 0xfff2d6, 'glow'); fence(p, -1, 7.0, 1, 7.0, {h: 1.1, y0: .16, col: 0x2c3238, kind: 'metal', step: 1}); for (const m of [-1, 1]) fence(p, m * 4.2, 7.0, m * 5.6, 7.0, {h: 1.1, y0: .16, col: 0x2c3238, kind: 'metal', step: 1.4});
+      p.sign(0, 6.5, -8.0, 9, 1.0, PI, letters('天狗山ロープウェイ', 'MT. TENGU ROPEWAY', 0xffffff, R), {near: 260}); p.bench(-4.6, .16, 2, H); p.prop('vending', 4.9, .16, -4.6, -H, {size: [1, 1.85, .76]}); p.light(0, -2, 13, '#ffe6c0', 1.2); p.post(3.4, .16, 4.4, PI, {id: 'tengu.foot', role: 'staff', name: 'ロープウェイ係', lines: ['ようこそ、天狗山へ。山頂までは、あっという間です。', '晴れた夜は、小樽の港が、まるごと光って見えますよ。']}); board(p, -6.8, -9.2, '天狗山', 'Mount Tengu', '小樽の街の、すぐうしろに立つ山。函館山、藻岩山とならぶ夜景の名所です。', PI, 0x7a2a26);
+      const q = site.at(-182, 442, 'Tengu lookout', {y: PEAK, far: 2600}), L = 0x5a4636; q.floor(0, .16, 0, 52, 27, 0x9a7c5c, 'plank', .8); for (const [a, b] of [[-26, -12.2], [-3.6, 26]]) fence(q, a, -13.2, b, -13.2, {h: 1.1, y0: .16, col: 0x39424a, kind: 'metal', step: 2, rails: 3}); fence(q, -9.0, -13.2, -7.0, -13.2, {h: 1.1, y0: .16, col: 0x39424a, kind: 'metal', step: 1}); for (const m of [-1, 1]) fence(q, m * 26, -13.2, m * 26, 13.2, {h: 1.1, y0: .16, col: 0x39424a, kind: 'metal', step: 2.2, rails: 3});
+      for (const [x, z] of [[-13.4, -12.6], [-2.6, -12.6], [-13.4, 2], [-2.6, 2]]) q.solid(x, 4.2, z, .5, 8, .5, 0x7f8a92, 'metal'); q.put(-8, 8.4, -5.6, 14.4, .5, 17, R, 'metal'); q.put(-8, 8.08, -6, 7, .06, .3, 0xfff2d6, 'glow'); q.solid(-13, 3.4, 8.4, 20, 6.8, 8, W, 'panel'); q.put(-13, 7, 8.4, 21, .5, 9.4, R, 'metal'); for (let k = 0; k < 5; k++) q.put(-20.6 + k * 3.8, 2.6, 4.36, 3, 2.6, .1, 0xffe6b0, 'window'); q.sign(-13, 5.4, 4.3, 7, .8, PI, letters('天狗山 展望台', 'LOOKOUT', 0xffffff, R), {near: 160}); q.light(-8, 0, 14, '#ffe0b0', 1.1); q.light(12, 2, 14, '#ffdca8', .9);
+      for (const x of [2, 8, 14, 20]) { q.put(x, .78, -12.2, .12, 1.2, .12, 0x2c3238, 'metal', 'pipe'); q.put(x, 1.5, -12.2, .26, .26, .74, 0x4a5a64, 'enamel', 'pillow'); q.lamp(x + 3, .16, -11.4, 2.4, 0x2c3238, 6); } for (const x of [3, 9, 15]) q.bench(x, .16, -8.6, 0);
+      // The tengu himself: red, proud, and very used to having his nose rubbed.
+      const t = site.at(-162, 446, 'Tengu', {y: PEAK + .16, turn: .5, far: 400}), RED = 0xb8281f; t.solid(0, .5, .3, 2.6, 1, 1.8, 0x8a857b, 'granite'); t.put(0, 2.15, .2, 1.9, 2.3, 1.5, RED, 'enamel', 'ball'); t.put(0, 1.5, -.1, 1.5, 1.0, 1.1, RED, 'enamel', 'ball'); t.beam(0, 2.05, -.35, 0, 2.28, -1.75, .30, RED, 'enamel', 'pipe'); t.put(0, 2.28, -1.75, .34, .32, .3, 0xd8483a, 'enamel', 'ball'); for (const m of [-1, 1]) { t.put(m * .26, 1.98, -.5, .36, .3, .3, RED, 'enamel', 'ball'); t.put(m * .42, 2.5, -.46, .36, .22, .16, 0xf2c23a, 'enamel', 'ball', 0, 0, m * -.22); t.put(m * .40, 2.5, -.53, .11, .14, .1, 0x14110f, 'enamel', 'ball'); t.put(m * .48, 2.78, -.44, .72, .17, .24, 0xf2efe8, 'cloth', 'ball', 0, 0, m * .36); t.put(m * .40, 1.72, -.5, .62, .13, .2, 0xf2efe8, 'cloth', 'ball', 0, 0, m * -.42); t.put(m * .98, 2.1, .2, .22, .6, .4, RED, 'enamel', 'ball'); t.put(m * .86, 2.2, .5, .7, 1.9, .9, 0xf2efe8, 'cloth', 'ball'); } t.put(0, 1.52, -.55, .66, .09, .14, 0x4a120e, 'enamel', 'ball'); t.put(0, 1.12, -.32, .62, .74, .4, 0xf2efe8, 'cloth', 'ball'); t.put(0, 3.36, .1, .46, .42, .46, 0x1c1a1e, 'enamel', 'eight'); board(t, 2.6, -.3, '鼻なで天狗さん', 'Rub his nose', '学業も商いも、鼻が高くなるようにと。やさしく、三べんなでてください。', PI, 0x7a2a26); }
+
     // -- The harbour ----------------------------------------------------------------------------
     { const p = site.at(0, -140, 'Harbour', {y: land(0, -136), far: 1500}); for (let k = 0; k < 20; k++) { const x = -200 + k * 21; p.put(x, .3, -4.6, .5, .7, .5, 0x2f3338, 'metal', 'round'); p.put(x, .7, -4.6, .7, .16, .7, 0x2f3338, 'metal', 'round'); } for (let k = 0; k < 7; k++) boat(p, -150 + k * 48, -14, {y: -3.2, l: 13 + k % 3, squid: k % 2 === 1, stripe: pick([0x2f5f8a, 0xb53a30, 0x2f7a5a], k)}); p.put(0, -2.2, -8.6, 440, 5.2, .6, 0x857e70, 'panel');
       const q = site.at(150, -420, 'Breakwater', {y: 0, far: 3000}); q.put(-160, .6, 0, 420, 4, 9, 0x9a9a94, 'panel'); lighthouse(q, 56, 0, 13, {bands: 2, r: 2.4}); beamOf(site, 206, 13.4, -420, .9);
@@ -90,6 +106,10 @@ export const region = {
     for (let k = 0; k < 130; k++) site.light(-300 + (k * 97 % 600), 170 + (k * 53 % 280), 5, '#ffcf90', .4);
   },
   acts: [
+    {x: -150, z: 66, r: 6, label: '天狗山ロープウェイに乗る（¥1,600）', run: ctx => ropeway(ctx, true)},
+    {x: -190, z: 432, r: 6, y: PEAK, label: 'ロープウェイで下りる', run: ctx => ropeway(ctx, false)},
+    {x: -170, z: 431, r: 8, y: PEAK, label: '港の街を見おろす', async run({life, host, ui, x}) { const {night, season} = host.env(); host.facing = -.35; life.shot = {from: [x - 176, PEAK + 3.2, 432], to: [x - 40, 0, 60], fov: 42}; await life.wait(5); await ui.talk({name: 'わたし', lines: night ? ['港が、灯りの入江になってる。', 'あの帯が運河。…さっき歩いたとこだ。'] : ['海と坂のあいだに、街がぎゅっと。', ['屋根がぜんぶ雪。駅がどこだか、わかんない。', '港に、白い船。春の海の色だ。', '水平線まで見える。夏だなあ。', '山から街まで、赤い階段みたい。'][season]]}); life.env().note('天狗山から、小樽の港と街を見おろした。', '景色'); life.shot = null; }},
+    {x: -161, z: 443, r: 3.4, y: PEAK, label: '天狗さんの鼻をなでる', async run({life, host, ui, foley, x}) { host.facing = -2.6; life.shot = {from: [x - 165.4, PEAK + 2.3, 439.4], to: [x - 161.9, PEAK + 1.9, 445.4], fov: 50}; await life.wait(.8); for (let k = 0; k < 3; k++) { foley.cloth(); await life.wait(.55); } await ui.talk({name: 'わたし', lines: ['つるつる。…みんな、なでてるんだ。', 'テスト、よろしくおねがいします。']}); life.env().note('天狗さんの鼻を、三べんなでた。', '景色'); life.shot = null; }},
     {x: 21, z: -62.6, r: 3.4, label: '運河クルーズに乗る（¥1,800）', async run({life, host, world, ui, purse, foley, x}) {
       if (!cruise || !purse.spend(1800)) { ui.flash('お金が足りない', '歩くと、すこしずつたまります。'); return; } foley.coin(); await ui.fade(true);
       const {state} = cruise, {state: me} = host, was = [me.x, me.y, me.z], keep = [world.floor, world.clear], night = host.env().night; Object.assign(state, {on: true, t: 0, from: null});
@@ -104,3 +124,9 @@ export const region = {
     {x: 0, z: -64, r: 5, y: WALK, label: '運河を眺める', async run({life, ui, x}) { life.shot = {from: [x - 9, 3.0, -61.6], to: [x - 60, 2.2, -79], fov: 46}; await life.wait(3); await ui.talk({name: 'わたし', lines: ['水の上に、もうひとつの街。', 'ガス灯の数だけ、揺れてる。']}); life.env().note('小樽で、運河に映る灯りを眺めた。', '景色'); life.shot = null; }}
   ]
 };
+function ropeway(ctx, up) {
+  const night = ctx.host.env().night, r = region.rope; r.state.up = up;
+  return tengu.run(ctx, {price: up ? 1600 : 0, seconds: 23.5, land: up ? [-190, PEAK + .18, 434, 0] : [-150, FOOT[1] + .02, 66, 0], note: up ? '天狗山ロープウェイで、小樽の山頂へ。' : null,
+    place: t => { const [x, y, z] = r.at(t); return {at: [x - .5, y + .02, z + .2], yaw: 0, ...(up && t < 4.6 ? {from: [-139, FOOT[1] + 3.4, 92], to: [x, y + 2.2, z], fov: 52} : {from: [x + .82, y + 1.78, z + 1.95], to: [x - .6, y - (up ? 6 : 9), z - 26], fov: 62})}; },
+    lines: up ? [[1.2, '発車します。山頂まで、およそ四分の空の旅です。'], [8, night ? '運河の街灯、駅のランプ、港の船。…小樽の夜景は、近いのが自慢です。' : '見えてまいりました水平線の左が積丹、右が石狩です。'], [17.5, 'まもなく山頂。天狗さんが、鼻を長くしてお待ちです。']] : [[1.2, 'ふもとへまいります。'], [12, '…街のなかに、降りていくみたい。', 'わたし']]});
+}

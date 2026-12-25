@@ -54,6 +54,18 @@ export function cabin(T, {w = 4.6, d = 2.6, h = 2.5, col = 0xc83a32, trim = 0xe9
   return {group: g, night(on) { lamp.color.set(on ? 0xffe2b0 : 0xe8eef0); glass.color.set(on ? 0x141a26 : 0xbfd8e2); glass.opacity = on ? .10 : .16; for (const m of [paint, pale, dark, seat]) { m.emissive.copy(m.color); m.emissiveIntensity = on ? .16 : 0; } }};
 }
 
+/** A ropeway with two cabins that pass each other: foot and head are [x, y, z] of the cabin floor. `trip` is the ride of createTrip(). */
+export function jigback(site, {foot, head, posts = [.6], sag = 9, seconds = 24, gauge = 2.4, col = 0xc83a32, trip}) {
+  const {T} = site, X = head[0] - foot[0], Z = head[2] - foot[2], l = Math.hypot(X, Z), [dx, dz] = [X / l, Z / l], drop = 5.72, state = {up: true};
+  const knots = [[0, foot[1]], ...posts.map(e => [e, Math.max(foot[1] + (head[1] - foot[1]) * e, site.land(foot[0] + X * e, foot[2] + Z * e) + 9)]), [1, head[1]]];
+  const rope = e => { const i = Math.max(0, knots.findLastIndex(k => k[0] <= Math.min(e, .9999))), [a, y] = knots[i], [b, v] = knots[i + 1], t = clampQ((e - a) / (b - a)); return y + (v - y) * t - sag * (b - a) * t * (1 - t) * 4; };
+  const along = k => { const e = k * k * (3 - 2 * k), w = .02 * Math.min(1, e * 10, (1 - e) * 10); return [foot[0] + X * e, (rope(e - w) + rope(e + w)) / 2, foot[2] + Z * e]; }, beside = ([x, y, z], m) => [x - dz * gauge * m, y, z + dx * gauge * m];
+  for (const m of [-1, 1]) { const c = cabin(T, {arm: 3.2, col}); c.group.rotation.order = 'YXZ'; site.move(c.group, (t, dt, night) => { c.night(night); const s = trip.tick(t), k = s === null ? .5 + .5 * m * Math.sin(t * .055) : (m > 0) === state.up ? s / seconds : 1 - s / seconds; c.group.position.set(...beside(along(clampQ(k)), m)); c.group.rotation.set(Math.sin(t * .8 + m) * .012, Math.atan2(-dz, dx), 0); if (m > 0 && s !== null) trip.place?.(s); }); }
+  const g = site.at(0, 0, 'Cable', {y: 0, far: 4000}); for (const m of [-1, 1]) for (let k = 0; k < 40; k++) { const a = beside(along(k / 40), m), b = beside(along((k + 1) / 40), m); g.beam(a[0], a[1] + drop, a[2], b[0], b[1] + drop, b[2], .1, 0x22262b, 'metal'); }
+  for (const e of posts) { const x = foot[0] + X * e, z = foot[2] + Z * e, y = rope(e), b = site.land(x, z), t = site.at(x, z, 'Ropeway pylon', {y: b, far: 3000}), h = y + drop - .3 - b; for (const m of [-1, 1]) for (const n of [-1, 1]) t.beam(m * 2.6, -1, n * 2.6, m * .4, h, n * .4, .3, 0xcfd4d6, 'metal', 'pipe'); for (let k = 1; k < 7; k++) { const q = k / 7, r = 2.6 - 2.2 * q; for (const m of [-1, 1]) { t.beam(-r, h * q, m * r, r, h * q, m * r, .12, 0xcfd4d6, 'metal'); t.beam(m * r, h * q, -r, m * r, h * q, r, .12, 0xcfd4d6, 'metal'); } } t.beam(dz * (gauge + .4), h, -dx * (gauge + .4), -dz * (gauge + .4), h, dx * (gauge + .4), .4, 0xcfd4d6, 'metal'); t.hit(0, 1, 0, 5, 2, 5); }
+  return {state, dir: [dx, dz], /** Floor of the visitor's cabin after `s` seconds, up or down. */ at: s => beside(along(clampQ(state.up ? s / seconds : 1 - s / seconds)), 1)};
+}
+
 /** Rows of plain houses for the distance, one gable each. `test(x, z)` keeps the ground free; streets run along x every `block` metres. */
 export function suburb(site, [x0, x1, z0, z1], test, {block = 46, step = 15, far = 4000, turn = false} = {}) {
   const wall = [0xd9d2c2, 0xc7b8a0, 0xb8c0c2, 0xa88a72, 0xe4e0d6, 0x9fae9f, 0xcab0a0], roof = [0x3d4650, 0x5a3a34, 0x33505a, 0x4a4a4c, 0x6a4a38]; let n = 0;

@@ -29,6 +29,20 @@ export const FIGURES = {
 const pick = (list, n) => list[Math.floor(Math.abs(n) * 997) % list.length];
 const boneName = n => { const m = /^J_Bip_([CLR])_(\w+)$/.exec(n); return m && ({C: '', L: 'left', R: 'right'}[m[1]] + m[2]).replace(/^./, c => c.toLowerCase()); };
 
+/** Hair stays under a cap: what art/clothes.py cap() covers is drawn in to just inside it. Model metres, y up. */
+const CAPS = {grandpa: 1, summer_elder: 1, staff: 0, summer_youth: 0, summer_child: 0};
+const CAP = [[[-.010, .103], [.022, .106], [.046, .128], [.056, .130], [.066, .100], [.070, .012]], [[-.012, .104], [.010, .122], [.026, .124], [.044, .100], [.052, .050], [.053, .010]]];
+export function tuck(mesh, soft) {
+  const v = mesh.geometry.attributes.position, seam = mesh.geometry.attributes.seam, prof = CAP[soft], top = prof.at(-1)[0] - .006; let n = 0;
+  const wide = h => { for (let k = 1; k < prof.length; k++) if (h <= prof[k][0]) { const [a, r] = prof[k - 1], [b, q] = prof[k]; return r + (q - r) * Math.max(0, (h - a) / (b - a)); } return .01; };
+  for (let k = 0; k < v.count; k++) {
+    if (Math.floor(seam.getX(k) * 16) !== 1) continue; const x = v.getX(k), z = v.getZ(k), lean = (z + .012) * -.16, h = v.getY(k) - 1.548 - lean; if (h < prof[0][0]) continue;
+    const z0 = -.012 + (soft ? .010 : 0), g = Math.min(h, top), r = Math.hypot(x, (z - z0) / 1.07), most = Math.max(.004, wide(g) - .006), f = Math.min(1, most / Math.max(r, 1e-6)); if (f === 1 && g === h) continue;
+    v.setXYZ(k, x * f, 1.548 + lean + g, z0 + (z - z0) * f); n++;
+  }
+  v.needsUpdate = true; return n;
+}
+
 export function createPeople(T, scene, {places = 22} = {}) {
   const group = new T.Group(); group.name = 'People'; scene.add(group);
   const light = clothLight(T), moves = createMoves(T), figures = new Map(), here = [], spare = [];
@@ -47,7 +61,7 @@ export function createPeople(T, scene, {places = 22} = {}) {
     files.set(name, 'loading');
     loadModel(name, 2).then(({scene: file}) => {
       file.updateMatrixWorld(true);
-      file.traverse(o => { if (o.isSkinnedMesh) { unfold(T, o); figures.set(o.name, o); } });
+      file.traverse(o => { if (o.isSkinnedMesh) { unfold(T, o); if (o.name in CAPS) o.userData.tucked = tuck(o, CAPS[o.name]); figures.set(o.name, o); } });
       files.set(name, 'ready'); if (name === 'people') state = 'ready';
     }).catch(e => { files.set(name, 'failed'); console.warn('Fewer people today', e); });
   }
