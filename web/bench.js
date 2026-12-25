@@ -35,7 +35,12 @@ export function createBench(host) {
     banner.append(line, make('button', {textContent: 'やめる', onclick: () => { stopped = true; }}, BUTTON));
     document.body.append(banner);
     const restore = host.prepare(), rows = [];
+    // A phone would dim itself half way through, and a hidden page draws nothing to time.
+    let hidden = false, awake = null;
+    const watch = () => { if (document.hidden) hidden = stopped = true; };
+    document.addEventListener('visibilitychange', watch);
     try {
+      awake = await navigator.wakeLock?.request('screen').catch(() => null);
       for (let k = 0; k < ROUTE.length; k++) {
         const [id, name] = ROUTE[k], spot = host.spots.get(id);
         if (!spot) continue;
@@ -54,11 +59,16 @@ export function createBench(host) {
         info.autoReset = false; info.reset(); await frame();
         const calls = info.render.calls, triangles = info.render.triangles;
         info.autoReset = true;
-        if (document.hidden) { stopped = true; break; }
+        if (stopped) break;
         rows.push({name, ...figures(times), calls, triangles, mode: host.mode()});
       }
     } finally {
+      document.removeEventListener('visibilitychange', watch); awake?.release().catch(() => {});
       banner.remove(); restore(); running = false;
+    }
+    if (hidden) {
+      banner.textContent = '画面が消えたか別の画面になったので、測定を中止しました。もう一度どうぞ。';
+      document.body.append(banner); setTimeout(() => banner.remove(), 6000);
     }
     if (!stopped && rows.length) show(report(rows));
   }
