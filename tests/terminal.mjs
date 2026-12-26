@@ -92,7 +92,7 @@ assert.equal(stores,24);
 
 // Every map shortcut must have a real floor, unoccupied headroom and room
 // for a full-size player to leave. Some face a nearby display or railing.
-assert.equal(OPEN_INTERIOR_SPOTS.length,17);
+assert.equal(OPEN_INTERIOR_SPOTS.length,18);
 for (const spot of OPEN_INTERIOR_SPOTS) {
   const {x,y,z,id}=spot;
   assert.ok(isClearHorizontal(x,y,z,.65),id+' starts inside a collider');

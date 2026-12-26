@@ -1,5 +1,6 @@
 // Sendagaya Shibu, VRoid Studio beta. The baked T-pose faces local -Z.
 import {createMoves} from './pose.js';
+import {figure, FIGURE_SNOW} from './snow.js';
 
 const COVER = {body: 1, legs: 2, feet: 4, neck: 8, hair: 16};
 function paint(material, snow, cover, look) {
@@ -10,16 +11,24 @@ function paint(material, snow, cover, look) {
     material.depthWrite = true;
   }
   const skin = /Body_00/.test(material.name), iris = /EyeIris/.test(material.name), hair = /HAIR/.test(material.name) || /FaceBrow/.test(material.name);
-  material.customProgramCacheKey = () => 'shibu-v4' + skin + iris + hair;
+  // Snow lies on hair and clothes. On warm skin it is gone at once.
+  const locks = /HAIR_0|HairBack/.test(material.name), snowy = locks || /Tops|AccessoryNeck/.test(material.name);
+  material.customProgramCacheKey = () => 'shibu-v5' + skin + iris + hair + locks + snowy;
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, {powder:snow.coat, night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair});
-    const varying = 'varying vec3 frost, cut;\n';
+    Object.assign(shader.uniforms, {night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair, snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt});
+    const varying = 'varying vec3 cut; varying float skyward;\n';
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      float exposed = smoothstep(1.23,1.32,position.y) * smoothstep(.45,.92,normal.y);
-      frost = vec3(position.xz,exposed); cut = position;
+      cut = position;
+    `).replace('#include <project_vertex>', `
+      #include <project_vertex>
+      #ifdef USE_SKINNING
+        skyward = normalize(mat3(modelMatrix) * objectNormal).y;
+      #else
+        skyward = normalize(mat3(modelMatrix) * normal).y;
+      #endif
     `);
-    shader.fragmentShader = varying + 'uniform float powder, night; uniform float cover; uniform vec4 eyeTint, hairTint;\n' +
+    shader.fragmentShader = varying + (snowy ? FIGURE_SNOW : '') + 'uniform float night; uniform float cover; uniform vec4 eyeTint, hairTint;\n' +
       // Under other clothes there is nothing to draw: sleeves, legs and shoes stand on their own.
       shader.fragmentShader.replace('#include <map_fragment>', (skin ? `
         float side = abs(cut.x);
@@ -34,11 +43,11 @@ function paint(material, snow, cover, look) {
           float k = dye.a${iris ? '' : ' * (1. - smoothstep(.12, .30, diffuseColor.r - diffuseColor.b))'};
           diffuseColor.rgb = mix(diffuseColor.rgb, dye.rgb * ${iris ? '(l * 1.5 + .06)' : 'min(1.1, l * mix(2., 4.6, dot(dye.rgb, vec3(.33))) + .10 + .34 * dot(dye.rgb, vec3(.33)))'}, k); }` : ''))
       .replace('#include <opaque_fragment>', `
-        vec2 cell = floor(frost.xy * 135.);
-        float grain = fract(52.982 * fract(dot(cell,vec2(.06711,.00584))));
-        float flake = mix(step(.89,grain),.11,smoothstep(.003,.009,length(fwidth(frost.xy))));
         outgoingLight *= mix(vec3(1.),vec3(.64,.71,.94),night);
-        outgoingLight = mix(outgoingLight,vec3(.88,.94,1.),powder*frost.z*(.1+.83*flake));
+        ` + (snowy ? (locks ? `
+        // Strands face every way; snow settles on the shape of the whole head.
+        outgoingLight = figureSnow(outgoingLight, cut, normalize(cut - vec3(0., 1.50, .008)).y * .8 + abs(skyward) * .2, night);` : `
+        outgoingLight = figureSnow(outgoingLight, cut, skyward, night);`) : '') + `
         #include <opaque_fragment>
         gl_FragColor.a = 0.;
       `);

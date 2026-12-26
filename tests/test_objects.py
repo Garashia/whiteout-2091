@@ -44,7 +44,7 @@ class Objects(unittest.TestCase):
         self.assertEqual(base['props'], [])
         original = (self.folder/'base.json').read_bytes()
         starts = self.command('audit','--kind','spot')
-        self.assertEqual(starts['selectedByKind']['spot'],29)
+        self.assertEqual(starts['selectedByKind']['spot'],30)
         self.assertEqual(starts['count'],0)
         self.command('snapshot','--kind','spot','--search','station_gates','--out','old.json')
         self.command('put','--station','base.json','--at','0','.08','-661',

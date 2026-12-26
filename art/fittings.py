@@ -840,6 +840,98 @@ with prop('hedge_snow', group='winter') as f:
     hump = lambda u, v: .10 + .09 * sin(pi * v) ** .6 + .02 * sin(u * 4 * pi + 1.3) + .015 * sin(u * 6 * pi + v * 5)
     f.sheet(lambda u, v: ((u - .5) * 2.0, (v - .5) * 1.12, .97 + hump(u, v) * min(1, 9 * v * (1 - v) + .1)), 24, 10, .03, 0xe9f1f7, 'snow')
 
+# -- The barber's -------------------------------------------------------------
+OXBLOOD, PIPING, CHROME, MARBLE, TOWEL = 0x6f2c27, 0x3f1714, 0xe2e6ea, 0xe9e4da, 0xf4f1ea
+
+
+def hoop(x0, x1, y0, y1, z, r=.04, n=5):
+    """A rounded rectangle lying flat, for the piping round a cushion."""
+    out = []
+    for cx, cy, a in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, pi / 2), (x0 + r, y0 + r, pi), (x1 - r, y0 + r, 3 * pi / 2)):
+        out += [(x, y, z) for x, y in arc(cx, cy, r, a, a + pi / 2, n)]
+    return out
+
+
+with prop('barber_chair', crease=45) as f:            # pump chair, .55 m seat
+    f.lathe(0, 0, 0, [(0, 0), (.30, 0), (.318, .012), (.314, .030), (.285, .046), (.17, .060), (.095, .086), (.074, .120), (0, .120)], CHROME, 'metal', 48)
+    f.lathe(0, 0, .12, [(0, 0), (.064, 0), (.064, .19), (.078, .196), (.078, .228), (.050, .242), (.050, .315), (.095, .335), (.095, .36), (0, .36)], CHROME, 'metal', 36)
+    f.tube([(.05, .02, .19), (.19, .03, .17), (.27, .03, .10)], .012, CHROME, 'metal', 12)
+    f.rbox(.29, .03, .070, .075, .12, .026, INK, 'enamel', r=.01, steps=3)
+    f.rbox(0, 0, .36, .55, .52, .065, CHROME, 'metal', r=.022, steps=3)
+    f.rbox(0, -.012, .425, .545, .515, .115, OXBLOOD, 'enamel', r=.05, steps=5)
+    f.tube(hoop(-.263, .263, -.260, .236, .5405, .05), .0055, PIPING, 'enamel', 8, closed=True)
+    f.rbox(0, .262, .555, .50, .115, .545, OXBLOOD, 'enamel', r=.052, steps=5, tilt=(-.17, 0))
+    f.rbox(0, .323, .575, .46, .045, .50, CHROME, 'metal', r=.02, steps=3, tilt=(-.17, 0))
+    for k in range(3):                                # quilted rolls down the back
+        x = (k - 1) * .150
+        f.tube([(x - .066, .198, .63), (x - .066, .29, 1.05)], .004, PIPING, 'enamel', 8)
+        f.tube([(x + .066, .198, .63), (x + .066, .29, 1.05)], .004, PIPING, 'enamel', 8)
+    for side in (-1, 1):                              # headrest on two stems
+        f.tube([(side * .055, .33, 1.07), (side * .055, .365, 1.19)], .009, CHROME, 'metal', 10)
+    f.tube([(-.135, .352, 1.205), (-.10, .352, 1.205), (.10, .352, 1.205), (.135, .352, 1.205)], [.038, .058, .058, .038], OXBLOOD, 'enamel', 20)
+    for side in (-1, 1):
+        x = side * .315
+        f.tube([(side * .268, .19, .40), (x, .22, .45), (x, .23, .665), (x, .19, .70), (x, -.19, .70), (x, -.225, .665), (x, -.22, .45), (side * .268, -.19, .40)], .017, CHROME, 'metal', 12)
+        f.rbox(x, -.005, .708, .082, .40, .048, OXBLOOD, 'enamel', r=.022, steps=4)
+        f.tube([(side * .15, -.24, .39), (side * .15, -.34, .28), (side * .15, -.44, .165)], .014, CHROME, 'metal', 10)
+    f.rbox(0, -.455, .135, .40, .19, .026, CHROME, 'metal', r=.008, steps=2)
+    for k in range(5):
+        f.rbox(0, -.525 + k * .035, .160, .34, .011, .006, INK, 'enamel', r=.002)
+    f.tube([(-.215, -.55, .150), (.215, -.55, .150)], .011, CHROME, 'metal', 10)
+
+with prop('barber_vanity') as f:                      # 2.4 m dressing counter, back to the wall
+    f.box(0, .03, 0, 2.34, .34, .08, INK, 'body')
+    f.rbox(0, 0, .08, 2.40, .40, .70, WALNUT, 'plank', r=.012, steps=2)
+    f.rbox(0, -.005, .78, 2.46, .45, .045, MARBLE, 'granite', r=.012, steps=3)
+    for k in range(4):
+        x = -.90 + k * .60
+        for z, h in ((.11, .40), (.53, .22)):
+            f.rbox(x, -.205, z, .56, .012, h, 0x8a5e40, 'plank', r=.004)
+        f.tube([(x - .08, -.228, .66), (x + .08, -.228, .66)], .007, BRASS, 'metal', 10)
+        f.tube([(x - .08, -.228, .45), (x + .08, -.228, .45)], .007, BRASS, 'metal', 10)
+    for x, h, r, tint in ((-1.05, .20, .034, 0x2f6b73), (-.96, .25, .030, 0xc9a25a), (-.875, .16, .036, 0x8a3b2c), (.93, .22, .030, 0x39465e), (1.02, .17, .038, 0xe9e2d4)):
+        bottle(f, x, .07, .825, h, r, tint, CHROME)
+    f.lathe(-.66, .04, .825, [(0, 0), (.040, 0), (.046, .01), (.046, .13), (.043, .13), (.040, .012), (0, .012)], 0xbfe0ea, 'pane', 24)
+    for k, tint in enumerate((INK, 0x8a3b2c, INK, 0x2f6b73)):
+        a = k * 1.7
+        f.beam((-.66 + .014 * cos(a), .04 + .014 * sin(a), .84), (-.66 + .040 * cos(a), .04 + .040 * sin(a), 1.02), .0045, tint, 'enamel', 6)
+    for k in range(4):                                # folded towels
+        f.rbox(.52, .02, .825 + k * .036, .30 - k * .008, .21, .036, TOWEL if k % 2 else 0xe6e0d6, 'cloth', r=.016, steps=3)
+    for side in (-1, 1):                              # scissors laid open
+        f.tube([(-.30, -.08 + side * .028, .830), (-.20, -.08, .831), (-.085, -.08 - side * .022, .830)], [.005, .0045, .0012], CHROME, 'metal', 8)
+        f.tube([(-.30 + .019 * cos(2 * pi * k / 12), -.08 + side * .045 + .017 * sin(2 * pi * k / 12), .830) for k in range(12)], .0045, CHROME, 'metal', 8, closed=True)
+    f.rbox(.04, -.09, .825, .17, .028, .008, INK, 'enamel', r=.003)
+    for k in range(20):
+        f.box(-.033 + k * .0077, -.066, .825, .003, .022, .006, INK, 'enamel')
+    f.rbox(.25, -.03, .825, .055, .15, .048, 0x2a2f36, 'enamel', r=.02, steps=4)
+    f.rbox(.25, -.115, .835, .045, .022, .022, CHROME, 'metal', r=.006)
+
+with prop('barber_basin') as f:                       # shampoo basin on its cabinet
+    f.rbox(0, .02, 0, .66, .46, .74, WALNUT, 'plank', r=.02, steps=2)
+    f.lathe(0, -.01, .74, [(0, 0), (.20, 0), (.285, .045), (.31, .105), (.315, .125), (.295, .135), (.28, .125), (.255, .075), (.16, .035), (.028, .028), (0, .028)], 0xfbfaf6, 'enamel', 48, squash=.78)
+    f.lathe(0, -.01, .768, [(0, 0), (.030, 0), (.030, .006), (0, .008)], CHROME, 'metal', 20)
+    f.tube([(0, .20, .74), (0, .20, 1.00), (0, .17, 1.055), (0, .10, 1.065), (0, .055, 1.02), (0, .05, .975)], [.022, .019, .017, .017, .017, .019], CHROME, 'metal', 16)
+    for side in (-1, 1):
+        f.lathe(side * .11, .20, .84, [(0, 0), (.018, 0), (.024, .02), (.024, .045), (.012, .06), (0, .062)], CHROME, 'metal', 20)
+    f.tube([(.11, .20, .86), (.24, .17, .80), (.27, .08, .95), (.25, .03, .99)], .0085, CHROME, 'metal', 10)
+    f.tube([(.25, .03, .99), (.235, -.005, 1.012)], [.016, .030], CHROME, 'metal', 16)
+
+with prop('towel_steamer') as f:                      # hot towels behind glass, on a trolley
+    for x in (-.19, .19):
+        for y in (-.15, .15):
+            f.beam((x, y, .05), (x, y, .78), .013, CHROME, 'metal', 10)
+            f.ball(x, y, .027, .027, INK, 'enamel', 2)
+    f.rbox(0, 0, .28, .42, .34, .03, CHROME, 'metal', r=.01)
+    f.rbox(0, 0, .76, .46, .38, .035, CHROME, 'metal', r=.012, steps=2)
+    f.rbox(0, .03, .795, .44, .30, .36, 0xdfe3e6, 'enamel', r=.035, steps=4)
+    f.box(0, -.122, .835, .36, .006, .27, 0x3a2418, 'body')
+    for k, (x, z) in enumerate(((-.10, .875), (0, .875), (.10, .875), (-.05, .955), (.05, .955))):
+        f.beam((x, -.10, z), (x, -.145, z), .044, TOWEL, 'cloth', 16)
+    f.box(0, -.158, .835, .38, .004, .29, 0xcfe6ee, 'pane')
+    f.tube([(x, -.162, .98 + y * .76) for x, y, _ in hoop(-.19, .19, -.19, .19, 0, .02, 3)], .008, CHROME, 'metal', 8, closed=True)
+    f.tube([(.13, -.175, .93), (.13, -.175, 1.03)], .008, CHROME, 'metal', 10)
+    f.ball(-.14, -.135, 1.135, .012, 0xff7a45, 'glow', 2)
+
 # Stock on shelves is photographed from the front, with its depth, and leaves the
 # file: web/relief.js marches through that picture instead of drawing every packet.
 from relief import Shelf, shoot

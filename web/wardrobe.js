@@ -4,6 +4,7 @@ import {loadModel} from './models.js';
 import {clothMaterial, unfold} from './cloth.js';
 import {STORE} from './store.js';
 import {yen} from './purse.js';
+import {createHairdo, STYLES} from './hair.js';
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 /** id, name, price, about, shelf, colours: [name, palette]. */
@@ -67,7 +68,7 @@ export function paintFace(g, base, make, s) {
 export function createWardrobe(life, host) {
   const {T, player, state} = host, {purse, ui, foley, act, extras, pages, providers} = life, {el} = ui;
   purse.data.extras ??= []; purse.data.beauty ??= [];
-  const sewn = new Map(), worn = new Map(); let file = 'idle', shown = 'uniform', faces = null, turning = 0;
+  const sewn = new Map(), worn = new Map(); let file = 'idle', shown = 'uniform', faces = null, turning = 0, hairdo = null;
 
   // -- Clothes -------------------------------------------------------------------------
   function open() {
@@ -85,7 +86,7 @@ export function createWardrobe(life, host) {
     worn.set(key, mesh); return mesh;
   }
   /** Puts on a whole outfit at once. Without its sewing at hand the uniform simply stays on. */
-  function dress(outfit = purse.data.wearing, list = purse.data.extras) {
+  function dress(outfit = purse.data.wearing, list = purse.data.extras, cut = purse.data.cut ?? 'natural') {
     const body = life.body; if (!body) return false;
     if (outfit !== 'uniform' || list.length) open();
     const suit = outfit === 'uniform' ? null : piece(outfit), whole = Boolean(suit);
@@ -97,6 +98,9 @@ export function createWardrobe(life, host) {
     act.wide = whole && kind === 'nekopa' ? .12 : 0;
     for (const part of ['Tops', 'AccessoryNeck', 'Bottoms', 'Shoes']) for (const m of body.parts[part] ?? []) m.visible = !whole;
     body.cover.value = whole ? 7 + (hood && up ? body.COVER.hair : 0) : 0; shown = whole ? outfit : 'uniform';
+    // Thick collars and hoods hanging down the back push long hair out over them.
+    const drape = whole ? {down: .162, duffle: .162, cyber: .148, nekopa: up ? undefined : .172}[kind] : undefined;
+    (hairdo ??= createHairdo(T, body))?.set(cut, {hooded: Boolean(hood && up), hat: list.some(k => k.startsWith('beret')), drape});
     return whole || outfit === 'uniform';
   }
   /** Puts the hood up (clearing the head for it) or lets it down. */
@@ -215,6 +219,7 @@ export function createWardrobe(life, host) {
     const redraw = () => { s.replaceChildren(); this.draw(s); }, b = (name, on, f) => el('button', {textContent: name, style: style + (on ? chosen : ''), onclick: () => { f(); purse.save(); dress(); makeUp(); foley.cloth(); redraw(); }});
     s.append(el('h3', {textContent: '服'}), el('p', {}, ...data.clothes.filter(c => !EXTRAS.some(x => x.id === c.split('.')[0])).map(c => b(named(c), c === data.wearing, () => { data.wearing = c; }))));
     if (data.wearing.startsWith('nekopa.')) s.append(el('p', {}, b(hoodDown(data) ? 'フードをかぶる' : 'フードをおろす', false, () => hood(hoodDown(data)))));
+    if (data.cuts?.length) s.append(el('h3', {textContent: '髪型'}), el('p', {}, ...STYLES.filter(([id]) => id === 'natural' || data.cuts.includes(id)).map(([id, name]) => b(name, (data.cut ?? 'natural') === id, () => { data.cut = id; }))));
     const small = data.clothes.filter(c => EXTRAS.some(x => x.id === c.split('.')[0])); if (small.length) s.append(el('h3', {textContent: '小物'}), el('p', {}, ...small.map(c => b(named(c), data.extras.includes(c), () => { const on = data.extras.includes(c); data.extras = data.extras.filter(i => slot(i) !== slot(c)); if (!on) data.extras.push(c); }))));
     for (const [part, {name, items}] of Object.entries(COSMETICS)) { const own = items.filter(i => data.beauty.includes(`${part}:${i[0]}`)); if (own.length) s.append(el('h3', {textContent: name}), el('p', {}, ...own.map(i => b(i[1], data.make[part] === i[0], () => { if (data.make[part] === i[0]) delete data.make[part]; else data.make[part] = i[0]; })))); }
     if (data.clothes.length < 2 && !data.beauty.length) s.append(el('p', {textContent: '丸北百貨店（駅前通を南へ、大通公園の先の左手）で、服や化粧品を選べる。'}));

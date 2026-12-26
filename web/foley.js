@@ -52,6 +52,7 @@ export function createFoley(sound) {
     open(fizz) { rush({from: 5200, to: 2400, length: .06, gain: .22}); rush({at: .05, from: 7000, to: 5000, length: fizz ? .9 : .12, gain: fizz ? .06 : .03, q: .4}); },
     sip() { rush({from: 700, to: 1500, length: .28, gain: .035, q: 3, attack: .1}); },
     bin() { rush({from: 1800, to: 700, length: .09, gain: .16}); rush({at: .13, from: 1200, to: 500, length: .12, gain: .12}); },
+    snip() { rush({from: 6200, to: 4300, length: .045, gain: .11, q: 2}); rush({at: .07, from: 5200, to: 7600, length: .05, gain: .13, q: 2}); note(3900, {at: .072, length: .05, gain: .012, type: 'triangle'}); },
     page() { rush({from: 2600, to: 5200, length: .16, gain: .05, q: .6, attack: .05}); },
     cloth() { rush({from: 1500, to: 3200, length: .28, gain: .07, q: .5, attack: .12}); rush({at: .3, from: 2800, to: 1400, length: .24, gain: .05, q: .5, attack: .08}); },
     till() { note(1568, {length: .12, gain: .04}); note(2093, {at: .09, length: .5, gain: .05}); },

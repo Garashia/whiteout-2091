@@ -1,11 +1,13 @@
 // Looking glasses that really reflect. Only the one in front of the visitor is drawn, only
 // from close by, and into a small picture of its own.
 import {STORE} from './store.js';
+import {BARBER} from './barber-plan.js';
 
 /** Glass centre, the way it faces (yaw 0 looks towards +z) and its size, in metres of the city. */
 export const MIRRORS = Object.freeze([
   {x: STORE.mirror.x, y: STORE.floors[1] + 1.27, z: STORE.z + 16.86, yaw: 0, w: 2.5, h: 2.3, reach: 7},
-  {x: STORE.x, y: STORE.floors[0] + 1.42, z: STORE.z + 15.745, yaw: 0, w: .98, h: 1.06, reach: 3.4}
+  {x: STORE.x, y: STORE.floors[0] + 1.42, z: STORE.z + 15.745, yaw: 0, w: .98, h: 1.06, reach: 3.4},
+  {x: BARBER.x, y: BARBER.glass.y, z: BARBER.glass.z, yaw: Math.PI, w: BARBER.glass.w, h: BARBER.glass.h, reach: 7.2}
 ]);
 
 export function createMirrors(T, scene, renderer, player) {

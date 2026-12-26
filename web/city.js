@@ -962,6 +962,7 @@ export function start() {
       life = createLife(host);
       import('./rides.js').then(({createRides}) => createRides(life, host)).catch(e => console.warn('No buses today', e));
       import('./wardrobe.js').then(({createWardrobe}) => createWardrobe(life, host)).catch(e => console.warn('Shops shut today', e));
+      import('./barber.js').then(({createBarber}) => createBarber(life, host)).catch(e => console.warn('The barber is out', e));
       import('./journey.js').then(({createJourney}) => { life.journey = createJourney(life, host); }).catch(e => console.warn('No excursions today', e));
       window.dispatchEvent(new Event('life'));
       district.animate.life = life;
