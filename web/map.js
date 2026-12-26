@@ -7,6 +7,7 @@ import {lineCell} from './viaduct.js';
 import {clamp, overlaps} from './engine.js';
 import {fillBlock, exposeFronts} from './infill.js';
 import {groundCode} from './paving-plan.js';
+import {BARBER} from './barber-plan.js';
 
 export const CELL = 120;
 export const ROAD_HALF = 9.0;       // 18.0m 4-lane asphalt carriageway
@@ -733,9 +734,13 @@ function buildCell(i, j) {
         const heights = [[15,20],[19,24],[27,24],[23,18],[19,16],[16,13],[10,12]][n-1];
         const z0 = side===-1 ? 258 : 308;
         const title = '狸小路 '+n+'丁目・'+(side===-1?'北':'南')+'店列';
-        mass(title,cx-42,cx+42,z0,z0+34,heights[side===-1?0:1],
-          '異なる間口の店舗、軒下の陳列窓、上階の作業室をひとつの通りに並べた。',
-          '入れるのは店先まで。店内の奥行きは展示窓のみ。',STYLE.CYBER_CYAN);
+        const h = heights[side===-1?0:1], about = '異なる間口の店舗、軒下の陳列窓、上階の作業室をひとつの通りに並べた。', limit = '入れるのは店先まで。店内の奥行きは展示窓のみ。';
+        if (i === 1 && side === 1) { // 理髪店つむじ (barber-plan.js) is a room one walks into.
+          const door = cx - 42 + BARBER.w, back = BARBER.z + BARBER.deep;
+          mass(title,door,cx+42,z0,z0+34,h,about,limit,STYLE.CYBER_CYAN);
+          mass(title+'・理髪店の裏',cx-42,door,back,z0+34,h,about,limit,STYLE.CYBER_CYAN);
+          mass(title+'・理髪店の上階',cx-42,door,z0,back,h,about,limit,STYLE.CYBER_CYAN,BARBER.high+.4);
+        } else mass(title,cx-42,cx+42,z0,z0+34,h,about,limit,STYLE.CYBER_CYAN);
       }
     } else if (i === -1) {
       const issue='貫通通路と屋外階段は通行可能。劇場、宿泊階と地下鉄連絡通路は外観のみ。';

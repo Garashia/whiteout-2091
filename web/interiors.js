@@ -8,6 +8,7 @@ import {CELL, HALF_GRID, STYLE, getCell} from './map.js';
 import {groundCut, inCanal} from './ground.js';
 import {LIFTS as LIFT_LIST, cabAt, landingAt, liftClear, liftFloor} from './lifts.js';
 import {loadStationConfig, generateNeoStation, MEZZANINE_Y, PLATFORM_Y} from './station.js';
+import {BARBER} from './barber-plan.js';
 
 // 6 Underground Chikaho Entrances placed 100% ON THE PEDESTRIAN SIDEWALKS (|x| ∈ [10.6m, 15.6m]),
 // completely clear of the 18m asphalt carriageway (x ∈ [-9.0m, +9.0m])!
@@ -58,6 +59,7 @@ export const OPEN_INTERIOR_SPOTS = Object.freeze([
   },
   {id:'marukita_1f',name:'丸北百貨店 1F・化粧品売り場',short:'百貨店 1F 化粧品',tag:'百貨店 1F',sub:'正面のカウンターで色を試して化粧',x:56,y:.092,z:212,yaw:0,pitch:.08},
   {id:'marukita_2f',name:'丸北百貨店 2F・服と試着室',short:'百貨店 2F 服',tag:'百貨店 2F',sub:'服を選んで、試着室の鏡で着替える',x:56,y:5.092,z:213,yaw:0,pitch:.08},
+  {id:'barber',name:'理髪店 つむじ・狸小路1丁目',short:'理髪店 つむじ',tag:'理髪店',sub:'理髪台に座って髪型と色を選ぶ',x:142.5,y:.012,z:310.2,yaw:3.14159,pitch:.06},
   {
     id: 'chikaho',
     name: '地下歩行空間 チ・カ・ホ (B1F)',
@@ -113,6 +115,7 @@ export const CUTAWAY_ZONES = Object.freeze([
   {id: 'clock_tower',       name: '札幌市時計台・旧演武場', minX: 149, maxX: 174, minZ: -190, maxZ: -170, minY: -0.5, maxY: 14.0, floorY: 0.08, accent: 0x56f7ff},
   {id: 'brewery_hall',      name: '開拓赤煉瓦・量子ビヤホール',       minX: 626,  maxX: 674, minZ: -449, maxZ: -391, minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0xffa947},
   {id: 'taisho_hall',       name: '豊平大正公会堂・電脳交響ホール',   minX: -328, maxX: -272, minZ: 638,  maxZ: 682,  minY: -0.5, maxY: 22.0, floorY: 0.08, accent: 0x8efaff},
+  {id: 'barber_shop',       name: '理髪店 つむじ', tag: '1F', glazed: true, minX: BARBER.x - BARBER.w / 2, maxX: BARBER.x + BARBER.w / 2, minZ: BARBER.z, maxZ: BARBER.z + BARBER.deep, minY: -0.5, maxY: BARBER.high, floorY: 0.012, accent: 0xd9a05a},
   {id: 'tv_deck_90m',       name: '大通テレビ塔・90m展望デッキ',      minX: 169.5, maxX: 190.5, minZ: 49.5, maxZ: 70.5, minY: 89.0, maxY: 98.0, floorY: 90.38, accent: 0xff4593}
 ]);
 

@@ -249,11 +249,6 @@ export function createLife(host) {
   for (const list of Object.values(GOODS)) for (const g of list) NAMES[g[0]] = g[1];
   for (const d of DRINKS) NAMES['can.' + d.id] = d.name;
   const nameOf = id => NAMES[id] ??= Object.values(GOODS).flat().find(g => g[0] === id)?.[1] ?? id; // Some shops open later.
-  if (host.bench) pages.push({name: '速度', draw(s) {
-    const {el} = ui;
-    s.append(el('h3', {textContent: 'この端末の速さを測る'}), el('p', {textContent: '6か所を順に回って、1分ほどかけて測ります。終わると結果が出るので、コピーして送ってください。どこにも自動では送りません。'}),
-      el('button', {textContent: '測定を始める', style: 'color:#fff;background:#8a3b2c;border-color:#0003;padding:8px 18px;margin-top:8px', onclick: () => { ui.shut(); host.bench(); }}));
-  }});
   pages.push(
     {name: '持ち物', draw(s) {
       const {data} = purse, {el} = ui;
@@ -274,7 +269,13 @@ export function createLife(host) {
       for (const kind of [...new Set(data.notes.map(n => n[0]))]) s.append(el('h3', {textContent: kind}), ...data.notes.filter(n => n[0] === kind).map(n => el('p', {textContent: '・' + n[1]})));
     }}
   );
-  const openBook = () => { if (busy) return; host.stop(); ui.openBook(pages); };
+  if (host.bench) pages.push({name: '速度', last: true, draw(s) {
+    const {el} = ui;
+    s.append(el('h3', {textContent: 'この端末の速さを測る'}), el('p', {textContent: '6か所を順に回って、1分ほどかけて測ります。終わると結果が出るので、コピーして送ってください。どこにも自動では送りません。'}),
+      el('button', {textContent: '測定を始める', style: 'color:#fff;background:#8a3b2c;border-color:#0003;padding:8px 18px;margin-top:8px', onclick: () => { ui.shut(); host.bench(); }}));
+  }});
+  // The notebook opens on its first page, so pages about the game itself go at the back.
+  const openBook = () => { if (busy) return; host.stop(); ui.openBook([...pages].sort((x, y) => Boolean(x.last) - Boolean(y.last))); };
 
   // -- What is within reach -----------------------------------------------------------------
   providers.push(

@@ -2,6 +2,7 @@ import {buildParkRed} from './park-red.js';
 import {buildAkarenga} from './akarenga.js';
 import {buildClockHall} from './clock-hall.js';
 import {buildSouth} from './south.js';
+import {buildBarber} from './barber-shop.js';
 import {buildTvTower} from './tv-tower.js';
 import {buildCanal} from './canal.js';
 import {buildPit} from './pit.js';
@@ -19,6 +20,7 @@ const places = [
   ['Aka-renga',buildAkarenga,-571,-509,-331,-269,900],
   ['Clock hall',buildClockHall,120,240,-240,-120,420],
   ['Tanukikoji and Susukino',buildSouth,-600,240,240,480,350],
+  ['Barber',buildBarber,137,148,307,315,230],
   ['Sapporo TV Tower',buildTvTower,160,200,40,80,1650],
   ['Sosei river, far north',plan=>buildCanal(plan,-24,-13),240,360,-2880,-1440,500],
   ['Sosei river, north',plan=>buildCanal(plan,-12,-4),240,360,-1440,-360,560],

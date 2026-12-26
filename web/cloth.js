@@ -2,6 +2,7 @@
 // The model carries no paint. Vertex data name a colour zone and a weave; the wearer's
 // palette brings the colours, so one figure can go out in many outfits.
 import {loadPicture} from './models.js';
+import {figure, FIGURE_SNOW} from './snow.js';
 
 export const ZONES = ['skin', 'hair', 'top', 'low', 'trim', 'shoe', 'accent', 'inner', 'metal', 'glow', 'iris'];
 const WEAVES = 10, SIDE = 256;
@@ -35,12 +36,12 @@ export function clothMaterial(T, colours = {}, {subject = false} = {}) {
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   m.userData.palette = palette.value;
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'cloth-v2' + subject;
+  m.customProgramCacheKey = () => 'cloth-v3' + subject;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, clothLight(T), {palette});
-    s.vertexShader = 'attribute vec4 seam; varying vec4 cS; varying vec2 cU; varying vec3 cN, cP;\n' + s.vertexShader
+    Object.assign(s.uniforms, clothLight(T), {palette}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
+    s.vertexShader = 'attribute vec4 seam; varying vec4 cS; varying vec2 cU; varying vec3 cN, cP, cR;\n' + s.vertexShader
       .replace('#include <project_vertex>', `#include <project_vertex>
-        cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz;
+        cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz; cR = position;
         #ifdef USE_SKINNING
           cN = normalize(mat3(modelMatrix) * objectNormal);
         #else
@@ -48,7 +49,7 @@ export function clothMaterial(T, colours = {}, {subject = false} = {}) {
         #endif`);
     s.fragmentShader = `precision highp sampler2DArray;
       uniform sampler2DArray weaves; uniform sampler2D faces; uniform vec3 palette[${ZONES.length}], clothSun; uniform float clothNight, clothIndoor;
-      varying vec4 cS; varying vec2 cU; varying vec3 cN, cP;\n` + s.fragmentShader.replace('#include <map_fragment>', `
+      varying vec4 cS; varying vec2 cU; varying vec3 cN, cP, cR;\n` + (subject ? FIGURE_SNOW : '') + s.fragmentShader.replace('#include <map_fragment>', `
       int zone = int(cS.r * 16.), weave = int(cS.b * 16.);
       vec3 n = normalize(cN) * (gl_FrontFacing ? 1. : -1.), ink, look = normalize(cameraPosition - cP);
       float shade = cS.g, shine = 0., light = 0.;
@@ -87,6 +88,7 @@ export function clothMaterial(T, colours = {}, {subject = false} = {}) {
       // Faces do not glow from the far end of a dark street.
       ink *= 1. - clothNight * (1. - clothIndoor) * smoothstep(9., 38., distance(cameraPosition, cP)) * (zone == 0 || cU.x > 9.5 ? .58 : .34);
       if (zone == 9) ink = palette[9] * mix(.95, 2.6, max(clothNight, clothIndoor * .3));
+      ${subject ? 'if (zone != 0 && zone != 9 && cU.x <= 9.5) ink = figureSnow(ink, cR, n.y, clothNight * (1. - clothIndoor));' : ''}
 
       diffuseColor.rgb = ink;`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>' + (subject ? '\n gl_FragColor.a = 0.;' : ''));

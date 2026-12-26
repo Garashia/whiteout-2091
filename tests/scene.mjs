@@ -94,7 +94,7 @@ try {
       check(drawn('Tree twigs')===0&&drawn('Tree foliage')>0,'Seasonal foliage');
       check(t.debugInspector.enabled,'Debug panel');
       tap('debugBtn');
-      check(document.querySelectorAll('#spots button, #interiors button').length===29,'Atlas stops');
+      check(document.querySelectorAll('#spots button, #interiors button').length===30,'Atlas stops');
       const inspector=t.debugInspector;
       check(inspector.catalog.filter(n=>n.id.startsWith('tanuki.shop.')).length===134,'Storefront notes');
       tap('issuesBtn');

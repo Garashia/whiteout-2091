@@ -1,6 +1,7 @@
 // Ground in metres. +Z is south. Plan sources and what was adapted: docs/south.md.
 import {createKit} from './kit.js';
 import {yatai} from './yatai.js';
+import {BARBER} from './barber-plan.js';
 const arcade = [
   // Each list is a set of fictional frontage widths, not a list of actual tenants.
   // The different bay widths are used for mullions, awnings and fascia alike.
@@ -87,9 +88,10 @@ export function buildSouth(plan) {
         for (const z of [293,307]) addCol(x,z,.38,.38,0,10);
       for (const side of [-1,1]) for (const {x,w,b,name,design,limit} of bays(n,side)) {
         const street='狸小路'+n+'丁目';
+        const open=n===1&&side>0&&b===0;
         note('tanuki.shop.'+n+'.'+(side<0?'north':'south')+'.'+b,
-          street+(side<0?' 北側・':' 南側・')+name,street,x,1.96,300+side*7.43,w-.22,3.64,.76,
-          '間口'+w+'m。'+design,limit+' 架空の店で、入店はできない。');
+          street+(side<0?' 北側・':' 南側・')+(open?'理髪店 つむじ':name),street,x,1.96,300+side*7.43,w-.22,3.64,.76,
+          '間口'+w+'m。'+(open?'入口を開けた理髪店。理髪台に座ると髪型と色を選べる。':design),open?'架空の店。洗髪や顔そりは再現していない。':limit+' 架空の店で、入店はできない。');
       }
       note('arcade.canopy.'+(2-n),'狸小路 '+n+'丁目・'+(n===7?'切妻の旧架構':'採光帯のある鉄骨天蓋'),
         '狸小路',cx,n===7?7.5:11,300,84,2,16,
@@ -282,7 +284,13 @@ export function buildSouth(plan) {
       const row=bays(n,side);
       if (n===2) avenueCorner(-1,side,h,row[0].name,n);
       if (n===3) avenueCorner(1,side,h,row.at(-1).name,n);
-      box(cx,h/2,300+side*25,84,h,34,old?0x867362:0x858894);
+      const barber=n===1&&side>0, block=old?0x867362:0x858894;
+      if(barber){ // 理髪店つむじ keeps its own room at the west end: the block goes round it.
+        const door=cx-42+BARBER.w, back=BARBER.z+BARBER.deep, over=BARBER.high+.4, end=300+side*42;
+        box((door+cx+42)/2,h/2,300+side*25,cx+42-door,h,34,block);
+        box((cx-42+door)/2,h/2,(back+end)/2,BARBER.w,h,end-back,block);
+        box((cx-42+door)/2,(over+h)/2,(BARBER.z+back)/2,BARBER.w,h-over,back-BARBER.z,block);
+      } else box(cx,h/2,300+side*25,84,h,34,block);
       box(cx,h,300+side*25,84.25,.32,34.25,zinc);
       box(cx,.057,300+side*6.42,84,.014,.13,iron);
       // Rear windows on the streets running parallel to the arcade.
@@ -296,6 +304,13 @@ export function buildSouth(plan) {
         const yaw=side<0?0:Math.PI;
         const front=(dx,y,off,width,height,depth,c,mat=solid)=>
           box(x+dx,y,z-side*off,width,height,depth,c,mat);
+        if(barber && b===0){ // Only the floors above belong to the row.
+          front(0,5.8,.12,w-.57,2.21,.28,glass);
+          for(let j=8.5;j<h-1;j+=3.6) front(0,j,.13,w-.82,1.85,.3,glass);
+          front(0,6.16,.6,2.9,.19,.85,iron);
+          for(const dx of [-1.2,1.2])front(dx,5.9,.75,.07,.6,.06,zinc);
+          nearby=false; continue;
+        }
         front(0,2,.08,w-.12,4,.2,ink);
         front(0,1.56,.23,w-.52,2.62,.13,typ===1?0x618497:0x896643);
         front(-w*.5+.14,2.25,.3,.28,4.5,.55,frame);
