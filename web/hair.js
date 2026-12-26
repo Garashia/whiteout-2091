@@ -292,6 +292,7 @@ export function createHairdo(T, body) {
         else pin(tail(tie, k * 41), like.material);
         pin(band(tie), clip?.material ?? like.material).userData.bun = Boolean(tie.bun);
       });
+      body.again?.(); // What is drawn takes up the new shape.
       now = style; made = key;
     }
     for (const m of pieces) m.visible = !hooded && !(hat && m.userData.bun);

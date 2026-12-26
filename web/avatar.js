@@ -54,6 +54,26 @@ function paint(material, snow, cover, look) {
   };
 }
 
+/** Many pieces of one material, drawn as one. The pieces stay, unseen, for the barber to reshape; `again()` takes up their new points. */
+function gather(T, pieces) {
+  const like = pieces[0], geometry = new T.BufferGeometry(), starts = [0];
+  for (const m of pieces) starts.push(starts.at(-1) + m.geometry.attributes.position.count);
+  const copy = (name, k) => { const to = geometry.attributes[name], from = pieces[k].geometry.attributes[name], get = [from.getX, from.getY, from.getZ, from.getW], set = [to.setX, to.setY, to.setZ, to.setW];
+    for (let v = 0; v < from.count; v++) for (let c = 0; c < to.itemSize; c++) set[c].call(to, starts[k] + v, get[c].call(from, v)); };
+  for (const [name, a] of Object.entries(like.geometry.attributes)) {
+    const Type = a.isInterleavedBufferAttribute ? a.data.array.constructor : a.array.constructor;
+    geometry.setAttribute(name, new T.BufferAttribute(new Type(starts.at(-1) * a.itemSize), a.itemSize, a.normalized));
+    pieces.forEach((m, k) => copy(name, k));
+  }
+  geometry.setIndex(pieces.flatMap((m, k) => Array.from(m.geometry.index.array, v => v + starts[k])));
+  const mesh = new T.SkinnedMesh(geometry, like.material);
+  mesh.position.copy(like.position); mesh.quaternion.copy(like.quaternion); mesh.scale.copy(like.scale);
+  mesh.frustumCulled = false; mesh.layers.mask = like.layers.mask; mesh.name = 'Gathered ' + like.material.name;
+  like.parent.add(mesh); mesh.bind(like.skeleton, like.bindMatrix);
+  for (const m of pieces) m.visible = false;
+  return {mesh, pieces, again() { pieces.forEach((m, k) => copy('position', k)); geometry.attributes.position.needsUpdate = true; }};
+}
+
 /** The visitor. `animate(dt, speed, grounded)` moves the figure; `figure.ready` hands over the skeleton. */
 export function createAvatar(T, player, load, snow, status) {
   let animate = () => {}, arrived;
@@ -73,6 +93,15 @@ export function createAvatar(T, player, load, snow, status) {
       if (blink !== undefined) eyes.push([node.morphTargetInfluences, blink]);
     });
     for (const material of materials) paint(material, snow, cover, look);
+    // The hair alone arrives in 46 pieces. Faces keep theirs, for they blink.
+    const alike = new Map(), meshes = [];
+    scene.traverse(node => { if (node.isSkinnedMesh && !node.morphTargetDictionary && node.geometry.index) meshes.push(node); });
+    for (const m of meshes) alike.set(m.material, [...alike.get(m.material) ?? [], m]);
+    const gathered = [...alike.values()].filter(list => list.length > 1).map(list => gather(T, list));
+    // Outfits put the uniform away part by part, so the part lists must name what is drawn now.
+    for (const {mesh, pieces} of gathered) for (const part of ['Tops', 'AccessoryNeck', 'Bottoms', 'Shoes'])
+      if (parts[part]?.some(m => pieces.includes(m))) parts[part] = [...parts[part].filter(m => !pieces.includes(m)), mesh];
+    const again = () => gathered.forEach(g => g.again());
     const pose = createMoves(T)(joints);
     scene.scale.setScalar(1.105);
     animate = (dt, speed, grounded) => {
@@ -83,7 +112,7 @@ export function createAvatar(T, player, load, snow, status) {
     animate(0,0,true);
     player.clear().add(scene);
     player.userData.avatarReady = true;
-    arrived({scene, joints, parts, materials, cover, look, COVER});
+    arrived({scene, joints, parts, materials, cover, look, again, COVER});
   }).catch(error => {
     status('shibu','fallback');
     console.warn('Using the basic player',error);

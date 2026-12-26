@@ -57,8 +57,9 @@ export function createExpress(T, scene, fleet) {
     draw(camera, e) {
       const near = !e.away && Math.hypot(Math.max(0, Math.abs(camera.position.x) - 900), camera.position.z + 762) < 620;
       if (near && e.open) load(); // Not before the city itself is on screen.
-      group.visible = Boolean(parts) && near; fleet.group.visible = !e.away;
-      if (!parts) return;
+      // The plain boxes only stand in: over 500 of them, so never drawn from across town.
+      group.visible = Boolean(parts) && near; fleet.group.visible = near;
+      if (!parts) return near;
       work.light(e.night, e.time, e.sky, e.horizon);
       fleet.trains.forEach((tr, i) => {
         const look = tr.line?.look ?? (tr.plain ??= plainLook(tr.cfg)); let set = sets[i];
@@ -66,6 +67,7 @@ export function createExpress(T, scene, fleet) {
         tr.group.visible = false; set.group.position.set(tr.x, TRAIN_FLOOR_Y, tr.trackZ); set.group.visible = Math.abs(tr.x - camera.position.x) < 1500;
         set.doors(tr.platSide, tr.doorOpen); set.show(camera.position.x - tr.x, Math.hypot(camera.position.y - TRAIN_FLOOR_Y - 1.4, camera.position.z - tr.trackZ), e.light, e.night);
       });
+      return near;
     }
   };
 }

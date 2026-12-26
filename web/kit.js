@@ -359,6 +359,31 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       return mesh;
     });
   }
+  /** Shapes of one kind and colour are one draw, not one each: an escalator alone has a dozen. */
+  function welded(list) {
+    const groups = new Map();
+    for (const c of list) {
+      const g = c.geometry, plain = Object.values(g.attributes).every(a => a.array instanceof Float32Array && !a.isInterleavedBufferAttribute);
+      const key = plain ? [c.kind, c.col, Boolean(g.index), ...Object.keys(g.attributes).sort()].join() : c;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(c);
+    }
+    return [...groups.values()].map(parts => {
+      if (parts.length === 1) return parts[0];
+      const geometry = new T.BufferGeometry(), starts = [0];
+      for (const c of parts) starts.push(starts.at(-1) + c.geometry.attributes.position.count);
+      for (const [name, {itemSize}] of Object.entries(parts[0].geometry.attributes)) {
+        const out = new Float32Array(starts.at(-1) * itemSize);
+        parts.forEach((c, k) => {
+          const from = c.geometry.attributes[name], base = starts[k] * itemSize; out.set(from.array.subarray(0, from.count * itemSize), base);
+          if (name === 'position') for (let i = 0; i < from.count; i++) { out[base + i * 3] += c.x; out[base + i * 3 + 1] += c.y; out[base + i * 3 + 2] += c.z; }
+        });
+        geometry.setAttribute(name, new T.BufferAttribute(out, itemSize));
+      }
+      if (parts[0].geometry.index) geometry.setIndex(parts.flatMap((c, k) => Array.from(c.geometry.index.array, i => i + starts[k])));
+      return {geometry, col: parts[0].col, kind: parts[0].kind, x: 0, y: 0, z: 0};
+    });
+  }
   const seasonal = {snow: w => w, leaf: w => !w, summer: w => !w, 'green-summer-leafcard': w => !w};
   function finish({sky = [0x5f9fdc, 0xdfeaf2, 0x0b1534, 0x2c4478]} = {}) {
     if (!T) return;
@@ -375,7 +400,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
         block.add(mesh);
       }
       for (const mesh of lettering(part)) block.add(mesh);
-      for (const c of part.custom) {
+      for (const c of welded(part.custom)) {
         const m = materialFor(c.kind), mesh = new T.InstancedMesh(c.geometry, m, 1);
         mesh.setMatrixAt(0, matrix.makeTranslation(c.x, c.y, c.z));
         mesh.setColorAt(0, new T.Color(c.col)); mesh.name = c.kind; mesh.computeBoundingSphere();

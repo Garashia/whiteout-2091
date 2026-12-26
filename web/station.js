@@ -414,13 +414,11 @@ export class StationSignBoards {
     const ctx = cv.getContext('2d'), tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const face = new T.PlaneGeometry(4.6, 1.0), mat = new T.MeshBasicMaterial({map: tex}), post = new T.BoxGeometry(.07, .4, .07), steel = new T.MeshLambertMaterial({color: 0x8d949c}), back = new T.MeshLambertMaterial({color: 0x23282f});
     const row = new T.Group(); this.group.add(row);
-    for (const x of [-50.5, -25.25, 0, 25.25, 50.5]) {
-      const z = TRACK_Z[t] + side * (SCREEN_OFFSET + .42), y = PLATFORM_Y + 3.4, turn = side > 0 ? 0 : Math.PI;
-      const front = new T.Mesh(face, mat); front.position.set(x, y, z); front.rotation.y = turn;
-      const rear = new T.Mesh(face, back); rear.position.set(x, y, z - side * .03); rear.rotation.y = turn + Math.PI;
-      row.add(front, rear);
-      for (const u of [-1.9, 1.9]) { const leg = new T.Mesh(post, steel); leg.position.set(x + u, y - .69, z - side * .02); row.add(leg); }
-    }
+    const at = new T.Object3D(), hung = (geometry, material, places) => { const set = new T.InstancedMesh(geometry, material, places.length); places.forEach(([x, y, z, turn = 0], k) => { at.position.set(x, y, z); at.rotation.set(0, turn, 0); at.updateMatrix(); set.setMatrixAt(k, at.matrix); }); set.computeBoundingSphere(); row.add(set); };
+    const z = TRACK_Z[t] + side * (SCREEN_OFFSET + .42), y = PLATFORM_Y + 3.4, turn = side > 0 ? 0 : Math.PI, along = [-50.5, -25.25, 0, 25.25, 50.5];
+    hung(face, mat, along.map(x => [x, y, z, turn]));
+    hung(face, back, along.map(x => [x, y, z - side * .03, turn + Math.PI]));
+    hung(post, steel, along.flatMap(x => [-1.9, 1.9].map(u => [x + u, y - .69, z - side * .02])));
     return {cv, ctx, tex, row};
   }
 
@@ -686,11 +684,13 @@ export class NeoTrainFleet {
       const psdZ = trackZ + platSide * SCREEN_OFFSET;
       const trackPsd = [];
       let edge = -118;
+      // The panes are places only; all of one track's glass is drawn as one.
+      const panes = [];
       const screen = (x, width, z, depth) => {
-        const pane = new T.Mesh(cube, glassMat);
+        const pane = new T.Object3D();
         pane.scale.set(width, 2.43, depth);
         pane.position.set(x, PLATFORM_Y + 2.43/2, z);
-        this.group.add(pane);
+        panes.push(pane);
         return pane;
       };
       const fixedUntil = end => screen((edge+end)/2, end-edge, psdZ+platSide*0.11, 0.06);
@@ -709,13 +709,15 @@ export class NeoTrainFleet {
         trackPsd.push({left, right, bridge, baseX:doorX});
       }
       fixedUntil(118);
+      const glazing = new T.InstancedMesh(cube, glassMat, panes.length);
+      this.group.add(glazing);
 
       tGroup.position.set(0, 0, trackZ);
       this.group.add(tGroup);
 
       this.trains.push({
         cfg: tr, ti, dir, trackZ, platSide, totalLen, group: tGroup, doorPanels,
-        psd: trackPsd,
+        psd: trackPsd, panes, glazing,
         x: 0,
         doorOpen: 0,
         speed: 0,
@@ -798,6 +800,12 @@ export class NeoTrainFleet {
         sp.left.position.x = sp.baseX-offset;
         sp.right.position.x = sp.baseX+offset;
         sp.bridge.visible = tr.doorOpen > 0;
+      }
+      if (tr.glazed !== tr.doorOpen) {
+        tr.glazed = tr.doorOpen;
+        tr.panes.forEach((pane, k) => { pane.updateMatrix(); tr.glazing.setMatrixAt(k, pane.matrix); });
+        if (tr.glazing.instanceMatrix) tr.glazing.instanceMatrix.needsUpdate = true;
+        tr.glazing.computeBoundingSphere?.();
       }
       const ride = playerState?.ridingTrain;
       if (ride?.track === i+1) {

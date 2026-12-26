@@ -34,6 +34,7 @@ import {onModel} from './models.js';
 import {createVeil} from './veil.js';
 import {sharpSamplers, saneLight, createSteadyPicture, FrameLoop} from './steady.js';
 import {installDistrict, stationFixtures} from './district.js';
+import {keepStill} from './still.js';
 import {DebugInspector} from './debug.js';
 import {createMirrors} from './mirror.js';
 import {createExpress} from './express.js';
@@ -47,6 +48,7 @@ export function start() {
   sharpSamplers(renderer);
   saneLight(T);
   patchSunlight(T);
+  keepStill(T);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(70, 1, 0.2, 7000);
   const sound = new Sound();
@@ -1721,7 +1723,7 @@ export function start() {
     camera.updateMatrixWorld();
     sunNow.set(...tm.sunDir).normalize();
     life?.draw(wait, light);
-    expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee, away: Boolean(afar), open: lifeAsked});
+    signBoards.group.visible = expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee, away: Boolean(afar), open: lifeAsked});
     if (afar) afar.draw({x: state.x, y: state.y, z: state.z, time: simTime, night: timeIdx === 0, winter: seasonIdx === 0, season: seasonIdx, light, fog: scene.fog.color, fogDensity: scene.fog.density, sun: sunNow,
       view: {x: camera.position.x, z: camera.position.z, yaw: Math.atan2(-camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]), half: Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)}}, Math.min(.1, frameMs / 1000));
     drawLandmarks(state,simTime,timeIdx,seasonIdx,light,camera);
