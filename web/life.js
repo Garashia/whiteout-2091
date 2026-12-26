@@ -6,10 +6,11 @@ import {createLifeUI} from './life-ui.js';
 import {createPeople, FIGURES} from './people.js';
 import {createCrowd, hash} from './crowd.js';
 import {BENCHES} from './shops.js';
-import {CAST, GOODS, SPECIAL, STALL, clerkLine, smallTalk} from './cast.js';
+import {CAST, GOODS, SPECIAL, STALL, clerkLine} from './cast.js';
+import {smallTalk, aboutPlace, lately, placeKey} from './talk.js';
 import {createMeal} from './meal.js';
 import {DRINKS, byId, createCan, createSteam, isHot, thumb} from './drinks.js';
-import {CELL, PLACES, ZONE, getCell} from './map.js';
+import {CELL, PLACES, ZONE, getCell, districtName} from './map.js';
 import {furnitureOf} from './kerbs.js';
 import {TRAM_STOPS} from './tram-loop.js';
 import {inCanal, groundCut} from './ground.js';
@@ -160,7 +161,8 @@ export function createLife(host) {
   const faceOf = p => { const v = new T.Vector3(); p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw; p.joints.head.getWorldPosition(v); return [v.x, v.y - p.y + .085 * p.root.scale.x * (p.info.head ?? 1), v.z]; };
   function speak(p) {
     return run(async () => {
-      const q = p.post, who = q?.cast ?? null, c = env();
+      const q = p.post, who = q?.cast ?? null, c = env(), zone = queryLocationZone(p.x, p.y, p.z), key = placeKey({zone: zone?.id, district: districtName(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), town: away()?.id});
+      c.town = zone?.town;
       face(p.x, p.z); p.talking = true;
       // Where the face will be turned: a standing person turns right round, a seated one only the head.
       const toward = Math.atan2(-(state.x - p.x), -(state.z - p.z)), off = Math.atan2(Math.sin(toward - p.yaw), Math.cos(toward - p.yaw)), before = p.move.act;
@@ -179,13 +181,24 @@ export function createLife(host) {
         if (t?.buy || c.met > 1 && who.shop) await trade(who.shop === 'stall' ? STALL : GOODS[who.trade], who.name, who.role, p);
         for (const f of extras) await f.spoken?.(who, p, c);
       } else if (q?.trade) {
-        const goods = GOODS[SPECIAL[q.shop] ?? q.trade], line = q.line ?? clerkLine(q.trade, p.seed);
-        await ui.talk({name: q.name ?? '店員', role: q.shop ?? '', lines: ['いらっしゃいませ。' + (line.startsWith('いらっしゃい') || line.startsWith('らっしゃい') ? '' : line)]});
+        const goods = GOODS[SPECIAL[q.shop] ?? q.trade], served = p.served = (p.served ?? 0) + 1;
+        const line = served === 1 && q.line ? q.line : clerkLine(q.trade, p.seed + served * .0131, c.season), greet = line.startsWith('いらっしゃい') || line.startsWith('らっしゃい') ? line : 'いらっしゃいませ。' + line;
+        // Every other time the shopkeeper has something to say about round here as well.
+        await ui.talk({name: q.name ?? '店員', role: q.shop ?? '', lines: [greet, ...(served % 2 ? [] : aboutPlace(p, c, key) ?? [])]});
         const other = extras.find(f => f.trade?.(q)); if (other) await other.trade(q)(p); else if (goods) await trade(goods, q.shop, '', p);
       } else {
-        const t = q?.lines ? {name: q.name ?? '街の人', hello: q.lines[0], lines: q.lines.slice(1), choices: null} : smallTalk(p, c), first = t.choices ? await ui.talk({name: t.name, lines: [t.hello], choices: t.choices}) : (await ui.talk({name: t.name, lines: [t.hello, ...t.lines.slice(0, 1)]}), 2);
-        if (first === 0) await ui.talk({name: t.name, lines: [direction()]});
-        if (first === 1) await ui.talk({name: t.name, lines: t.lines});
+        if (q?.lines) { // Staff with words of their own: the welcome first, then talk of the place.
+          await ui.talk({name: q.name ?? '街の人', lines: p.told ? aboutPlace(p, c, key) ?? q.lines : q.lines}); p.told = !p.told;
+        } else {
+          const t = smallTalk(p, c), said = () => lately(p, c, key, q?.line);
+          if (!t.choices) await ui.talk({name: t.name, lines: [t.hello, ...said()]});
+          else {
+            const first = await ui.talk({name: t.name, lines: [t.hello], choices: t.choices});
+            if (first === 0) await ui.talk({name: t.name, lines: [direction()]});
+            if (first === 1) await ui.talk({name: t.name, lines: aboutPlace(p, c, key) ?? said()});
+            if (first === 2) await ui.talk({name: t.name, lines: said()});
+          }
+        }
       }
       p.talking = false; p.move.act = before;
     });

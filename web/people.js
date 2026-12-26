@@ -15,7 +15,7 @@ export const FIGURES = {
   student: {size: 1.06, wear: [{top: 0x26344f, low: 0x3a3d46, accent: 0x9a3a3a}, {top: 0x8a6a45, low: 0x33415c, accent: 0xe6dcc6}]},
   shopper: {size: 1.09, wear: [{top: 0xc3a273, low: 0xe8e2d6, accent: 0xe9d9c0}, {top: 0x8d2f3c, low: 0x2e2e34, accent: 0xd8d4cc}, {top: 0xd9d6cf, low: 0x5b5f68, accent: 0x3f6b6b}]},
   clerk: {size: 1.08, wear: [{top: 0x2c2f3a, low: 0x2c2f3a, accent: 0xc05a6c}, {top: 0x3a2f3a, low: 0x3a2f3a, accent: 0xd9b25a}]},
-  grandma: {size: 1.02, hair: [0xcfcac4, 0xe4e0da, 0xa7a09c], wear: [{top: 0x8a6f8c, low: 0x5a4a48, accent: 0xa9503f}, {top: 0x9c5a50, low: 0x3f4650, accent: 0x55684f}]},
+  grandma: {size: 1.02, laden: true /* the bag is in the right hand */, hair: [0xcfcac4, 0xe4e0da, 0xa7a09c], wear: [{top: 0x8a6f8c, low: 0x5a4a48, accent: 0xa9503f}, {top: 0x9c5a50, low: 0x3f4650, accent: 0x55684f}]},
   neighbour: {size: 1.09, wear: [{top: 0xe9e0cf, low: 0x3d5470, accent: 0x4b7a6b}, {top: 0xb9584a, low: 0x2f3440, accent: 0xe7ddc8}, {top: 0x6f86a0, low: 0x4a4038, accent: 0xd8a33c}]},
   child: {size: .82, head: 1.16, wear: [{top: 0xe0b23c, low: 0x3f5f8a, accent: 0xc94f4a}, {top: 0x4b9a8a, low: 0x5a4a6a, accent: 0xe8e0d0}, {top: 0xd9728a, low: 0x4a5a78, accent: 0x5a86b0}]},
   summer_man: {size: 1.16, wear: [{inner: 0xf4f3ee, low: 0x3a404c, accent: 0x2f4f7a}, {inner: 0xdbe6ef, low: 0x4b4640, accent: 0x7a3f35}]},
@@ -89,7 +89,7 @@ export function createPeople(T, scene, {places = 22} = {}) {
     if (!figures.has(someone.figure)) return null;
     const p = body(someone.figure), s = someone.seed ?? Math.random(), {info} = p;
     p.material.recolour({skin: pick(SKIN, s * 3.1), hair: pick(info.hair ?? HAIR, s * 7.7), iris: pick(EYES, s * 5.3), shoe: 0x3a2a22, trim: 0x26272c, inner: 0xf1efe8, metal: 0xc9b06a, ...info.wear[(someone.wear ?? Math.floor(s * 97)) % info.wear.length], ...someone.colours});
-    Object.assign(p, {x: 0, y: 0, z: 0, yaw: 0, speed: 0, move: {seed: s * 60, time: s * 50, stride: 1.35, drop: .40}}, someone, {seed: s});
+    Object.assign(p, {x: 0, y: 0, z: 0, yaw: 0, speed: 0, move: {seed: s * 60, time: s * 50, stride: 1.35, drop: .40, laden: info.laden}}, someone, {seed: s});
     p.root.scale.setScalar(info.size * (.97 + .06 * ((s * 13) % 1)));
     group.add(p.root); here.push(p);
     return p;

@@ -57,7 +57,7 @@ export function createJourney(life, host) {
     const X = AWAY_X, seats = seatPlaces.map(([x, z]) => ({x: X + x, z, yaw: -PI / 2})), taken = new Set();
     world.floor = () => FLOOR; world.want = 0;
     world.clear = (x, y, z, r = .3) => { const u = Math.abs(x - X), v = Math.abs(z); return u < 11.4 && (u > 1.55 && u < 11 ? v < .36 : v < 1.18); };
-    world.zone = () => ({id: 'express', name: `特急「${l.name}」車内`, isIndoors: true, floorTag: '指定席'});
+    world.zone = () => ({id: 'express', name: `特急「${l.name}」車内`, town: l.town, isIndoors: true, floorTag: '指定席'});
     const riders = seats.map((s, k) => ({...s, k})).filter(s => Math.abs(Math.sin(s.k * 77.7 + l.km)) > .72);
     riders.forEach(s => taken.add(s.k)); const list = riders.map(s => ({id: 'seat.' + s.k, figure: undefined, x: s.x, y: FLOOR, z: s.z + (s.z > 0 ? .24 : -.24), yaw: s.yaw, sit: true, act: ['', 'phone', ''][s.k % 3] || undefined, line: 'wait'}));
     list.push({id: 'wagon', figure: 'clerk', role: 'staff', trade: 'ekiben', shop: '車内販売', name: '車内販売', x: X + .9, y: FLOOR, z: .78, yaw: PI, counter: .4});
