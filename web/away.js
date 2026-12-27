@@ -39,7 +39,7 @@ export function createAway(T, host, region) {
   const land = (x, z) => { const u = clamp((x + half) / CELL, 0, N - 1.001), v = clamp((z + half) / CELL, 0, N - 1.001), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = grid[j * N + i], q = grid[j * N + i + 1], r = grid[j * N + N + i], s = grid[j * N + N + i + 1]; return a + b < 1 ? p + (q - p) * a + (r - p) * b : s + (r - s) * (1 - a) + (q - s) * (1 - b); };
 
   // -- What stands in the way -------------------------------------------------------------
-  const boxes = new Map(), decks = new Map(), ramps = [], posts = [], notes = [], key = (x, z) => Math.floor(x / 24) * 4096 + Math.floor(z / 24);
+  const trunks = new Map(), boxes = new Map(), decks = new Map(), ramps = [], posts = [], notes = [], key = (x, z) => Math.floor(x / 24) * 4096 + Math.floor(z / 24);
   const into = (map, x0, x1, z0, z1, o) => { for (let i = Math.floor(x0 / 24); i <= Math.floor(x1 / 24); i++) for (let j = Math.floor(z0 / 24); j <= Math.floor(z1 / 24); j++) { const k = i * 4096 + j; if (!map.has(k)) map.set(k, []); map.get(k).push(o); } };
   const plan = {T, group: kits, snow,
     addCol: (x, z, w, d, y0, y1) => into(boxes, x - w / 2 - 1, x + w / 2 + 1, z - d / 2 - 1, z + d / 2 + 1, {x, z, w, d, y0, y1}),
@@ -55,6 +55,7 @@ export function createAway(T, host, region) {
   const clear = (x, y, z, r = .3) => {
     const u = x - AWAY_X; if ((u < bx0 || u > bx1 || z < bz0 || z > bz1) && !region.also?.some(([a, b, c, d]) => u > a && u < b && z > c && z < d)) return false; // `also`: lookouts out of town, reached by a ride.
     for (const c of boxes.get(key(x, z)) ?? []) if (y + 1.68 >= c.y0 && y + .38 <= c.y1 && Math.abs(x - c.x) < c.w / 2 + r && Math.abs(z - c.z) < c.d / 2 + r) return false;
+    if (r >= .28) for (const t of trunks.get(key(x, z)) ?? []) if (y < t.y + 3 && y > t.y - 1.5 && Math.hypot(x - t.x, z - t.z) < .17 * t.s + r) return false; // Cameras look past them.
     const g = land(u, z); if (y < g + 1.2) { if (sea !== null && g < sea - .25 && y < sea + .3 && floor(x, z, y) < sea) return false; const e = 1.2, sx = land(u + e, z) - land(u - e, z), sz = land(u, z + e) - land(u, z - e); if (Math.hypot(sx, sz) / (2 * e) > 1.05 && g > y + .5) return false; }
     return true;
   };
@@ -158,7 +159,12 @@ at(x, z, name, options = {}) {
       const y = options.y ?? land(x, z), k = kit, turn = options.turn ?? 0, cs = Math.cos(turn), sn = Math.sin(turn), odd = Math.abs(sn) > .7;
       const R = (a, c) => [a * cs + c * sn, c * cs - a * sn];
       const open = () => k.place(AWAY_X + x, z, name, {near: 150, far: 1500, ...options}); open();
-      const put = (a, b, c, w, h, d, col, kind, geo, angle = 0, rx = 0, rz = 0) => { const [u, v] = R(a, c); k.put(u, b + y, v, w, h, d, col, kind, geo, angle + turn, rx, rz); };
+      const airy = {'window': 1, 'pane': 1, 'glow': 1, 'detail': 1, 'cloth': 1, 'summer': 1}; // Not of these.
+      const put = (a, b, c, w, h, d, col, kind, geo, angle = 0, rx = 0, rz = 0) => {
+        const [u, v] = R(a, c); k.put(u, b + y, v, w, h, d, col, kind, geo, angle + turn, rx, rz);
+        // Whatever stands as a post stops whoever walks into it.
+        if (h > 1.4 && Math.max(w, d) < .7 && Math.min(w, d) > .09 && !rx && !rz && !airy[kind] && !options.inside) { const e = geo === 'taper' ? .8 : 1; k.hit(u, b + y, v, Math.max(.12, w * e), h, Math.max(.12, d * e)); }
+      };
       const hit = (a, b, c, w, h, d) => { const [u, v] = R(a, c); if (odd || Math.abs(cs) > .98) k.hit(u, b + y, v, odd ? d : w, h, odd ? w : d); else { const n = Math.max(1, Math.round(Math.max(w, d) / Math.max(1.2, Math.min(w, d)))), e = Math.min(w, d) * .9; for (let i = 0; i < n; i++) { const f = (i + .5) / n - .5, [p, q] = R(a + (w > d ? f * w : 0), c + (w > d ? 0 : f * d)); k.hit(p, b + y, q, e, h, e); } } };
       const p = {T, kit: k, x, z, y, turn, site, put, hit, open,
         solid(a, b, c, w, h, d, col, kind, geo) { put(a, b, c, w, h, d, col, kind, geo); hit(a, b, c, w, h, d); },
@@ -207,6 +213,7 @@ at(x, z, name, options = {}) {
   }
   { const g = glowCanvas.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); g.globalCompositeOperation = 'lighter'; const k = 512 / S; for (const [x, z, r, col, a] of lamps) { const X = (x + half) * k, Z = (z + half) * k, R = Math.max(1.5, r * k), f = g.createRadialGradient(X, Z, 0, X, Z, R); f.addColorStop(0, col); f.addColorStop(1, '#0000'); g.globalAlpha = a; g.fillStyle = f; g.fillRect(X - R, Z - R, 2 * R, 2 * R); } glowMap.needsUpdate = true; }
   const free = trees.filter(t => region.loose?.(t.z) || clear(t.x, t.y + .1, t.z, .5) || Math.abs(t.x - AWAY_X) > 290 || Math.abs(t.z) > 290);
+  for (const t of free) into(trunks, t.x - 1, t.x + 1, t.z - 1, t.z + 1, {x: t.x, y: t.y, z: t.z, s: t.s ?? 1});
 
   return {
     id: region.id, region, site, land, floor, clear, posts: env => posts.filter(p => !p.when || p.when(env)).map(p => ({figure: p.trade ? /noodles|bakery|dining|cafe|market/.test(p.trade) ? 'shopkeeper' : 'clerk' : p.role === 'staff' ? 'staff' : undefined, ...p})), benches, trees: free, cars, map,

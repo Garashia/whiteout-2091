@@ -79,7 +79,7 @@ export function createJourney(life, host) {
     if (ok) { ui.flash('改札済み', `${l.town}ゆき 特急「${l.name}」`); return leave(l, purse.data.slow); }
     const k = await ui.talk({name: '車掌', role: `特急「${l.name}」`, lines: [`ご乗車ありがとうございます。この列車は、${l.town}ゆきです。`, `${l.words}…片道${l.minutes}分の旅ですよ。乗車券は、お持ちですか？`], choices: [`${l.town}へ、すぐ着く（${yen(l.fare)}）`, `車窓を眺めて行く（${yen(l.fare)}・約1分）`, 'まちがえました、降ります']});
     if (k < 2 && purse.can(l.fare)) { purse.spend(l.fare); foley.coin(); return leave(l, k === 1); }
-    if (k < 2) await ui.talk({name: '車掌', lines: ['おや、すこし足りないようですね。歩くとポイントがたまりますよ。']});
+    if (k < 2) await ui.talk({name: '車掌', lines: ['おや、すこし足りないようですね。街の人に「バイトない?」と聞いてみては。…だいたい、あります。']});
     await ui.fade(true); host.teleport(HOME.x, HOME.z, HOME.yaw, .04, HOME.y); await ui.fade(false);
   }
 
@@ -97,7 +97,7 @@ export function createJourney(life, host) {
     host.facing = PI / 2; foley.press(); let open = false;
     if (!Object.keys(purse.data.things).length && !Object.keys(box).length) { await ui.talk({name: 'コインロッカー', lines: ['預ける荷物がありません。', 'お買いものの帰りに、またどうぞ。']}); return; }
     await ui.counter({title: 'コインロッカー', sub: Object.keys(box).length ? 'L2-07 使用中' : '1回 ¥300・何度でも出し入れできます', rows: true, tabs: [{name: '預ける', items: () => list(purse.data.things, 'in:')}, {name: '取り出す', items: () => list(box, 'out')}], hint: 'お荷物を選んでください。', leave: '扉を閉める', act: it => it.id.startsWith('in:') ? Object.keys(box).length || open ? '預ける' : '預ける（¥300）' : '取り出す', choose(it) {
-      const put = it.id.startsWith('in:'), id = it.id.slice(3); if (put) { if (!open && !Object.keys(box).length) { if (!purse.spend(300)) { ui.flash('お金が足りない', '歩くと、すこしずつたまります。'); return true; } foley.coin(); open = true; } if (!purse.has(id)) return true; purse.add(id, -1); box[id] = (box[id] ?? 0) + 1; foley.drop(); }
+      const put = it.id.startsWith('in:'), id = it.id.slice(3); if (put) { if (!open && !Object.keys(box).length) { if (!purse.spend(300)) { ui.flash('お金が足りない', '街の人に「バイトない?」と聞けば、すぐ稼げます。'); return true; } foley.coin(); open = true; } if (!purse.has(id)) return true; purse.add(id, -1); box[id] = (box[id] ?? 0) + 1; foley.drop(); }
       else { if (!box[id]) return true; if (--box[id] <= 0) delete box[id]; purse.add(id); foley.cloth(); } purse.save(); return true; }});
     const n = Object.values(box).reduce((a, b) => a + b, 0); if (n) { ui.flash('カチャン', `L2-07 に ${n} 個。鍵はポケットへ。`); life.env().note('札幌駅のコインロッカーに荷物を預けた。', '街'); }
   });

@@ -16,7 +16,7 @@ export const region = {
   id: 'nemuro', name: '根室', label: '根室・朝日の岬', height, sea: 0, beach: .5, calm: .62, clear: .34, green: 0x7a9440, ochre: 0xb8923e, water: [.04, .12, .17], bounds: [-262, 312, -190, 62], paving: 'sett',
   mood: {label: '朝', sub: '03:42', sky: 0xf2b09a, fog: 0xf0bfae, fogDensity: .0015, horizon: 0xffc8a8, sunDir: [.94, .150, -.30], sunColor: 0xffb27a, zenith: 0x5f86bc, warm: .85, hemi: 0xd6cfe0, strength: .9},
   hello: '根室、根室です。日本でいちばん早い朝日の町です。', way: '北へ行くと花咲がにの港、右へ折れると岬の灯台。左の奥は、白鳥の湖です。',
-  arrive: {x: 0, z: 22, yaw: 0, pitch: .02}, station: {x: 0, z: 55.4, y: G + 1.05, gate: [0, 38]},
+  arrive: {x: 0, z: 22, yaw: 0, pitch: .02}, station: {x: 0, z: 57.9, y: G + 1.05, gate: [0, 38]},
   wild: (x, z) => inland(x, z) < 5 && !(Math.abs(x) < 48 && z > -126) || Math.hypot((x - LAKE[0]) / 118, (z - LAKE[1]) / 84) < 1.14,
   chart(c) {
     c.rect('stone', 0, 24, 70, 20); c.rect('road', 40, 6, 520, 10); c.rect('road', 0, -40, 11, 96); c.rect('stone', -7.8, -34, 4.4, 80); c.rect('stone', 7.8, -34, 4.4, 80); c.rect('stone', 0, -108, 92, 36); c.rect('road', 262, -58, 9, 132);

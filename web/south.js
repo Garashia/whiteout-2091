@@ -86,9 +86,12 @@ export function buildSouth(plan) {
       const cx=(2.5-n)*120;
       for (let x=cx-42;x<=cx+42;x+=7)
         for (const z of [293,307]) addCol(x,z,.38,.38,0,10);
+      // The gable ends towards the avenue carry shopfronts as well.
+      if (n===2||n===3) for (const z of [275,325]) addCol(n===3?-17.6:17.6,z,.8,34,0,4);
       for (const side of [-1,1]) for (const {x,w,b,name,design,limit} of bays(n,side)) {
         const street='狸小路'+n+'丁目';
         const open=n===1&&side>0&&b===0;
+        if (!open) addCol(x,300+side*7.5,w,.9,0,4); // The fronts stand proud of the building line.
         note('tanuki.shop.'+n+'.'+(side<0?'north':'south')+'.'+b,
           street+(side<0?' 北側・':' 南側・')+(open?'理髪店 つむじ':name),street,x,1.96,300+side*7.43,w-.22,3.64,.76,
           '間口'+w+'m。'+(open?'入口を開けた理髪店。理髪台に座ると髪型と色を選べる。':design),open?'架空の店。洗髪や顔そりは再現していない。':limit+' 架空の店で、入店はできない。');

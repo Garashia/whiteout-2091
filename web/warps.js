@@ -10,7 +10,7 @@ export const LIFE_SPOTS = Object.freeze([
   {id: 'beauty', name: '丸北百貨店 1F・化粧の椅子', short: '化粧の椅子', tag: 'メイク', sub: '鏡の前に座って色を試す', mark: '美', x: 56, y: F1 + .012, z: 208.4, yaw: 0, pitch: .05},
   {id: 'fitting', name: '丸北百貨店 2F・試着の鏡', short: '試着の鏡', tag: '着替え', sub: '持っている服に着替える', mark: '服', x: 56, y: F2 + .012, z: 207.9, yaw: PI, pitch: .05},
   {id: 'dining', name: '丸北百貨店 3F・大食堂', short: '百貨店の大食堂', tag: '食事', sub: 'お子様ランチもオムライスも', mark: '食', x: 49.8, y: F3 + .012, z: 201.9, yaw: 0, pitch: .05},
-  {id: 'ramen', name: '狸小路の屋台「みかみ」', short: '屋台みかみ', tag: 'ラーメン', sub: '味噌・塩・醤油', mark: '麺', x: -165, y: 0, z: 303.6, yaw: PI, pitch: .04},
+  {id: 'ramen', name: '狸小路の屋台「みかみ」', short: '屋台みかみ', tag: 'ラーメン', sub: '味噌・塩・醤油', mark: '麺', x: -165, y: 0, z: 303.2, yaw: PI, pitch: .04},
   {id: 'tickets', name: '札幌駅・指定席券売機', short: '特急の券売機', tag: 'きっぷ', sub: '十二の町への特急', mark: '券', x: -45, y: .08, z: -671.8, yaw: 0, pitch: .02},
   {id: 'lockers', name: '札幌駅・コインロッカー', short: 'コインロッカー', tag: '荷物', sub: '買った物を預ける', mark: '箱', x: -95.3, y: .08, z: -678, yaw: PI / 2, pitch: .02},
   {id: 'mall_2f', name: '駅ビル2F・服と靴の店', short: '駅ビル 2F 服', tag: '駅ビル 2F', sub: '外套・靴・鞄', mark: '服', x: 152, y: 4.51, z: -660, yaw: Math.PI / 2, pitch: .04},
@@ -20,12 +20,27 @@ export const LIFE_SPOTS = Object.freeze([
 
 /** One waiting place for every tram stop, and one for every name on the buses. */
 export function stopSpots() {
-  const out = TRAM_STOPS.map((s, k) => ({id: 'tram_' + k, name: '市電 ' + s.name, short: s.name, tag: '市電', sub: '環状線の停留所', mark: '電', x: s.x + s.nx * 5.7, y: 0, z: s.z + s.nz * 5.7, yaw: Math.atan2(s.nx, s.nz), pitch: .03}));
+  const out = TRAM_STOPS.map((s, k) => ({id: 'tram_' + k, name: '市電 ' + s.name, short: s.name, tag: '市電', sub: '環状線の停留所', mark: '電', x: s.x + s.nx * 5.2, y: 0, z: s.z + s.nz * 5.2, yaw: Math.atan2(s.nx, s.nz), pitch: .03}));
   const seen = new Set();
   for (const [k, q] of busStops().entries()) if (!seen.has(q.name)) { seen.add(q.name); out.push({id: 'bus_' + k, name: 'バス停 ' + q.name, short: q.name, tag: 'バス', sub: q.lines.length > 1 ? 'いくつもの系統が停まる' : 'バスの停留所', mark: '停', x: q.x + q.nx * 3.2, y: 0, z: q.z + q.nz * 3.2, yaw: Math.atan2(q.nx, q.nz), pitch: .03}); }
   return out;
 }
 
+/** Steps away from whoever keeps a shop: [ahead, aside], the most natural place first. */
+const BEFORE = []; for (let d = 1.3; d < 4.8; d += .3) for (let e = -3; e <= 3; e += .5) BEFORE.push([d, e]); BEFORE.sort((a, b) => a[0] + Math.abs(a[1]) * .7 - b[0] - Math.abs(b[1]) * .7);
+const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+/** Can one walk from here out of the door? */
+function leadsOut(world, x, y, z) {
+  const S = .3, seen = new Set([0]), q = [[0, 0, y]];
+  for (let k = 0; k < q.length && k < 9000; k++) {
+    const [i, j, h] = q[k], u0 = x + i * S, v0 = z + j * S; if (NEXT.every(([a, b]) => !world.zone(u0 + a * .7, h + 1, v0 + b * .7))) return true; // Well clear of the threshold.
+    for (const [a, b] of NEXT) {
+      const u = i + a, v = j + b, id = u * 4096 + v; if (seen.has(id)) continue; seen.add(id);
+      const f = world.floor(x + u * S, z + v * S, h); if (Math.abs(f - h) < .95 && world.clear(x + u * S, f, z + v * S, .4)) q.push([u, v, f]);
+    }
+  }
+  return false;
+}
 /** A town's own places: its station, its sights (acts that carry a `spot` name) and its shops. */
 export function townSpots(world, env) {
   const r = world.region, sights = [], shops = [];
@@ -38,7 +53,7 @@ export function townSpots(world, env) {
     let any = null;
     for (let d = 0; d <= reach; d += .4) for (let a = 0; a < (d ? 16 : 1); a++) {
       const x = s.x + Math.sin(a * PI / 8) * d, z = s.z + Math.cos(a * PI / 8) * d, y = world.floor(x, z, s.y + step - .4);
-      if (Math.abs(y - s.y) >= step || !world.clear(x, y, z, .32)) continue;
+      if (Math.abs(y - s.y) >= step || !world.clear(x, y, z, .42)) continue;
       any ??= {...s, x, y, z};
       for (const turn of [0, .5, -.5, 1, -1, 1.5, -1.5, 2]) { const yaw = s.yaw + turn * PI / 2; if (roomy(x, y, z, yaw)) return {...s, x, y, z, yaw}; }
     }
@@ -57,9 +72,13 @@ export function townSpots(world, env) {
   const seen = new Set();
   for (const p of world.posts(env)) {
     if (!p.trade || !p.shop || p.trade === 'gate' || seen.has(p.shop)) continue; seen.add(p.shop);
-    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), y = p.y ?? 0; let spot = null;
-    for (let d = 1.3; d < 2.8 && !spot; d += .3) { const x = p.x + fx * d, z = p.z + fz * d, f = world.floor(x, z, y + .5); if (Math.abs(f - y) < .6 && world.clear(x, f, z, .3)) spot = {x, z, y: f}; }
-    if (spot) shops.push({id: 'shop_' + shops.length, name: p.shop, short: p.shop, tag: 'お店', sub: `${r.name}のお店`, mark: '店', ...spot, yaw: p.yaw, pitch: .04});
+    // Before the counter if there is room, else beside it; never boxed in between two shelves.
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), y = p.y ?? 0; let spot = null; // The way they look.
+    for (const [d, e] of BEFORE) {
+      const x = p.x + fx * d + fz * e, z = p.z + fz * d - fx * e, f = world.floor(x, z, y + .5);
+      if (Math.abs(f - y) < .6 && world.clear(x, f, z, .42) && leadsOut(world, x, f, z)) { spot = {x, z, y: f, yaw: Math.atan2(x - p.x, z - p.z)}; break; }
+    }
+    if (spot) shops.push({id: 'shop_' + shops.length, name: p.shop, short: p.shop, tag: 'お店', sub: `${r.name}のお店`, mark: '店', ...spot, pitch: .04});
   }
   return {sights, shops};
 }

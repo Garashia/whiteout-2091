@@ -16,7 +16,7 @@ import {
 } from './map.js';
 import {
   CHIKAHO_HOLE_RECTS, OPEN_INTERIOR_SPOTS,
-  getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, stepOpenWorldPlayer, isClearHorizontal, setAway
+  getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, stepOpenWorldPlayer, isClearHorizontal, roomAt, setAway
 } from './interiors.js';
 import {LIFE_SPOTS, stopSpots, townSpots} from './warps.js';
 import {nextStop, sendCar, stepLifts} from './lifts.js';
@@ -692,7 +692,7 @@ export function start() {
   const legs = [-1, 1].map(s => part(0.18, 0.68, 0.22, s * 0.12, 0.34, 0, 0x1d2347));
 
   const district = installDistrict(T, scene, player, trams, snow);
-  const blocked=(x,y,z,r)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r)||(life?.rides?.blocks(x,y,z,r)??false);
+  const blocked=(x,y,z,r=.43)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r)||(life?.rides?.blocks(x,y,z,r)??false);
 
   // Two HDR pictures alternate, so wet streets can mirror the previous one.
   const pictures = [0, 1].map(() => new T.WebGLRenderTarget(1, 1, {type: T.HalfFloatType, samples: Math.min(4, renderer.capabilities.maxSamples)}));
@@ -1069,7 +1069,7 @@ export function start() {
   }
 
   const radar = ($('radar') && $('blueprint'))
-    ? new CityRadar($('radar'), $('blueprint'), teleportTo)
+    ? new CityRadar($('radar'), $('blueprint'), (...at) => warpTo(...at))
     : null;
   if (radar) radar.trams=tramLoop.cars;
   radar?.setStationConfig(stationCfg);
@@ -1372,7 +1372,8 @@ export function start() {
     b.innerHTML = `<span class="ptag${kind}">${sp.tag}</span><strong>${title}</strong><small>${sp.sub}</small>`;
     b.onclick = go; box.append(b); return b;
   };
-  const jump = sp => () => teleportTo(sp.x, sp.z, sp.yaw, sp.pitch, sp.y || 0);
+  const warpTo = (x, z, yaw, pitch, y = 0) => { const at = roomAt(x, y ?? 0, z); teleportTo(at.x, at.z, yaw, pitch, y ?? 0); };
+  const jump = sp => () => warpTo(sp.x, sp.z, sp.yaw, sp.pitch, sp.y || 0);
   for (const p of PLACES) card($('spots'), p, '', p.name, jump(p));
   if ($('lifeSpots')) for (const sp of LIFE_SPOTS) card($('lifeSpots'), sp, ' itag', sp.short, jump(sp));
   if ($('stops')) for (const sp of stopSpots()) card($('stops'), sp, '', sp.short, jump(sp));
@@ -1553,10 +1554,8 @@ export function start() {
       stepLifts(dt, []); tramLoop.update(dt, null); life.rides.advance(dt, null);
       speed = life.rides.carry(mx, mz, dt);
     } else {
-      const stepX = blocked(oldX+mx,state.y,oldZ) ? 0 : mx;
-      const stepZ = blocked(oldX+stepX,state.y,oldZ+mz) ? 0 : mz;
       stepLifts(dt, [state]);
-      stepOpenWorldPlayer(state, stepX, stepZ, dt, jumpQueued);
+      stepOpenWorldPlayer(state, mx, mz, dt, jumpQueued, blocked);
       tramLoop.update(dt,state); life?.rides?.advance(dt, state);
       trainFleet.resolveBoarding(state);
       speed = Math.hypot(state.x-oldX,state.z-oldZ)/dt;

@@ -139,7 +139,7 @@ export function createWardrobe(life, host) {
       preview(it) { if (it.extra) list = list.includes(it.id) ? list.filter(i => i !== it.id) : [...list.filter(i => slot(i) !== slot(it.id)), it.id]; else trying = it.id; dress(trying, list); spin(); },
       act: it => data.clothes.includes(it.id) ? it.extra ? (data.extras.includes(it.id) ? 'はずす' : '身につける') : it.id === data.wearing ? (it.id.startsWith('nekopa.') ? (hoodDown(data) ? 'フードをかぶる' : 'フードをおろす') : '') : 'これを着て帰る' : purse.can(it.price) ? `買う ${yen(it.price)}` : '',
       async choose(it) {
-        if (!data.clothes.includes(it.id)) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '歩くと少しずつたまる'); return true; } data.clothes.push(it.id); foley.coin(); life.env().note(`${title}で「${named(it.id)}」を買った。`, '服'); ui.flash('買いもの', named(it.id)); }
+        if (!data.clothes.includes(it.id)) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '街の人に「バイトない?」と聞けば、すぐ稼げます。'); return true; } data.clothes.push(it.id); foley.coin(); life.env().note(`${title}で「${named(it.id)}」を買った。`, '服'); ui.flash('買いもの', named(it.id)); }
         if (it.extra) { const on = data.extras.includes(it.id) && list.includes(it.id) === false; data.extras = data.extras.filter(i => slot(i) !== slot(it.id)); if (!on && !(data.extras.includes(it.id))) data.extras.push(it.id); list = [...data.extras]; }
         else if (it.id === data.wearing && it.id.startsWith('nekopa.')) { hood(hoodDown(data)); list = [...data.extras]; }
         else data.wearing = trying = it.id;

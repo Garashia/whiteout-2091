@@ -168,7 +168,7 @@ export function windowWall(kit, {along, at, a0, a1, out, height, openings = []})
   for (const [p, q] of [...openings, [a1, a1]]) { wall(from, p, 0, 4.3); from = q; }
   for (let k = 0; k <= n; k++) {
     const a = a0 + k * step, c = a + step / 2;
-    if (!clear(a, .4)) { B(a, height / 2, .42, 1.1, height, .62, 0xd8cfbd, 'stone'); B(a, .5, .46, 1.2, 1, .7, 0x6d6a66, 'panel'); }
+    if (!clear(a, .4)) { B(a, height / 2, .42, 1.1, height, .62, 0xd8cfbd, 'stone'); B(a, .5, .46, 1.2, 1, .7, 0x6d6a66, 'panel'); if (along === 'x') hit(a, 2.2, at + out * .4, 1.2, 4.4, .82); else hit(at + out * .4, 2.2, a, .82, 4.4, 1.2); }
     else B(a, (height + 4.4) / 2, .42, 1.1, height - 4.4, .62, 0xd8cfbd, 'stone');
     if (k === n) continue;
     for (const y of rows) for (const m of [-1, 0, 1]) {

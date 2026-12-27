@@ -18,6 +18,20 @@ const CHARACTERS = {
     kinds: [[0, 2, 'TILE'], [7, 7, 'PANEL'], [0, 1, 'PANEL'], [0, 4, 'TILE'], [7, 7, 'METAL'], [0, 2, 'TOWN']]}
 };
 
+/** The pay station of a car park, at its street corner. */
+export const payStation = lot => lot.side === 'yard' ? null : {x: lot.x + lot.w / 2 - .5, z: lot.z - lot.d / 2 + .5};
+
+/** The canopy over a building's door: the face it is on, how wide, and where its two posts stand. */
+export function entranceOf(b) {
+  if ((b.y0 || 0) >= .6 || b.infill || b.south || b.custom) return null;
+  const open = b.open || {n: 1, s: 1, e: 1, w: 1}, faces = [];
+  if (open.s) faces.push([0, 1]); if (open.n) faces.push([0, -1]); if (open.e) faces.push([1, 0]); if (open.w) faces.push([-1, 0]);
+  if (!faces.length) return null;
+  const roll = Math.sin(b.x * 12.9898 + b.z * 78.233 + 21 * 37.719) * 43758.5453, face = faces[Math.floor((roll - Math.floor(roll)) * faces.length)];
+  const [fx, fz] = face, wide = Math.min(9, (fx ? b.d : b.w) * .3), reach = 2.6;
+  return {face, wide, reach, posts: [-1, 1].map(s => { const a = s * (wide / 2 - .4); return fx ? {x: b.x + fx * (b.w / 2 + reach), z: b.z + a} : {x: b.x + a, z: b.z + fz * (b.d / 2 + reach)}; })};
+}
+
 export function fillBlock(out, character, hash, {open = [], maxFloors = 99} = {}) {
   const {cx, cz, i, j} = out;
   const spec = CHARACTERS[character];

@@ -70,7 +70,7 @@ export function createBarber(life, host) {
         : (data.make.hair ?? '') === it.key ? '' : dyed(it.key) ? (it.key ? 'この色にする' : '色を落とす') : `染めてもらう ${yen(it.price)}`,
       async choose(it) {
         const list = it.kind === 'cut' ? data.cuts : data.beauty, id = it.kind === 'cut' ? it.key : `hair:${it.key}`, free = it.kind === 'cut' ? mine(it.key) : dyed(it.key);
-        if (!free) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '歩くと少しずつたまる'); return true; } list.push(id); foley.coin(); }
+        if (!free) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '街の人に「バイトない?」と聞けば、すぐ稼げます。'); return true; } list.push(id); foley.coin(); }
         if (it.kind === 'cut') { data.cut = cut = it.key; if (it.key !== 'natural') life.env().note(`理髪店つむじで「${it.name}」にしてもらった。`, 'おしゃれ'); }
         else if (it.key) data.make.hair = dye = it.key; else { delete data.make.hair; dye = ''; }
         purse.save();

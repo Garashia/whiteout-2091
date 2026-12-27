@@ -1,7 +1,7 @@
 // What the visitor owns and remembers: money, things, clothes, faces, tickets and notes.
 // Kept in this browser only.
 const STORE = 'whiteout2091.life', START = 30000;
-const fresh = () => ({v: 1, money: START, things: {}, clothes: ['uniform'], wearing: 'uniform', make: {}, met: {}, notes: [], stamps: {}, flags: {}, drinks: {}, walked: 0, paid: 0, ticket: null});
+const fresh = () => ({v: 1, money: START, things: {}, clothes: ['uniform'], wearing: 'uniform', make: {}, met: {}, notes: [], stamps: {}, flags: {}, drinks: {}, walked: 0, paid: 0, jobs: 0, ticket: null});
 
 export function createPurse(storage) {
   let data = fresh(), later = 0;

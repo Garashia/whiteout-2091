@@ -57,7 +57,7 @@ function storey(y) {
   if (cache.has(y)) return cache.get(y);
   const flat = y === 0, out = {
     slabs: now.slabs.filter(s => Math.abs(s.y - y) < .4 && (!flat || s.y > .02)),
-    walls: now.colliders.filter(c => c.yMin < y + 1.25 && c.yMax > y + .55 && c.w < 200 && c.d < 200),
+    walls: now.colliders.filter(c => !c.under && c.yMin < y + 1.25 && c.yMax > y + .55 && c.w < 200 && c.d < 200),
     ramps: now.ramps.filter(r => Math.min(Math.abs(r.yStart - y), Math.abs(r.yEnd - y)) < .5),
     belts: now.belts.filter(b => b.yMin < y + 1 && b.yMax > y - .3 && (Math.abs(b.yMin - y) < .6 || Math.abs(b.yMax - y) < .6)),
     lifts: LIFTS.filter(l => l.stops.some(s => Math.abs(s.y - y) < .9)),

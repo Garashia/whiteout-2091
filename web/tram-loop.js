@@ -111,7 +111,7 @@ function advance(car, dt) {
 
 // Disc against the car's oriented footprint. For the camera, use the same
 // query without a state object. The centre bellows reach 1.348 m each side.
-function contact(car,x,z,r,state,dt) {
+function contact(car,x,z,r=PEDESTRIAN,state,dt) {
   const dx=x-car.x, dz=z-car.z;
   if (Math.abs(dx)>8+r || Math.abs(dz)>8+r) return false;
   const {tx,tz,halfLength:HALF_LENGTH=TRAM_LENGTH,halfWidth:HALF_WIDTH=TRAM_WIDTH} = car;

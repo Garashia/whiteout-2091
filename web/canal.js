@@ -33,7 +33,7 @@ export function buildCanal(plan, first = -24, last = 24) {
       }
       // The parapet at the water's edge.
       railing(s * 12.86, walk, -60, s * 12.86, 60, {h: 1.02, col: STEEL, step: 2, bars: 2, block: 0});
-      hit(s * 12.6, walk + 1.6, 0, .5, 4.4, 120);
+      hit(s * 12.6, -2, 0, .5, 3.6, 120); // Ends under the street: any higher and it bars the bridges.
 
       // Flight down from the street, one on each bank.
       const z0 = s * -30.6, z1 = s * -24.2, land = s * -32.3;

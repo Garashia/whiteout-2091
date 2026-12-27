@@ -276,7 +276,7 @@ function buildOpenWorld(stationCfg) {
   // B + C. 1:1 Life-Size Editable Neo Sapporo Station, Mall & 173m JR Monolith
   // -------------------------------------------------------------------------
   generateNeoStation(stationCfg || loadStationConfig(), {
-    addCol, addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps, note
+    addSlab, addSlabWithHole, addRamp, box, texBox, dome, ring, tree, label, drawSteps, note
   });
 
   // -------------------------------------------------------------------------
@@ -285,6 +285,15 @@ function buildOpenWorld(stationCfg) {
   const terminal = terminalPlan(stationCfg || loadStationConfig(),colliders,addSlab);
   // Put each obstacle in every sector touched by its footprint. Rebuilt
   // with the terminal plan, so edits never retain a stale collision index.
+  // Under the low end of a flight there is stone, not a crawl space: closed wherever a head would touch.
+  for (const r of ramps) {
+    const lo = Math.min(r.yStart, r.yEnd), rise = Math.abs(r.yEnd - r.yStart), z = r.axis === 'z', long = z ? r.maxZ - r.minZ : r.maxX - r.minX, slope = rise / long;
+    for (let h = .95; h < 2 && h + .25 <= rise; h += .25) {
+      const d = (h + .125) / slope, t = r.yStart < r.yEnd ? d : long - d, w = .25 / slope;
+      addCol(z ? (r.minX + r.maxX) / 2 : r.minX + t, z ? r.minZ + t : (r.minZ + r.maxZ) / 2, z ? r.maxX - r.minX : w, z ? w : r.maxZ - r.minZ, lo, lo + h + .3 - slope * .66); // Lower than whoever climbs past it, even at a run.
+      colliders.at(-1).under = true;
+    }
+  }
   const sectors = new Map();
   for (const c of colliders) {
     for(let i=Math.floor((c.x-c.w/2)/32); i<=Math.floor((c.x+c.w/2)/32); i++)
@@ -394,7 +403,10 @@ export function supportY(x, z, currentY) {
   return best > -500 ? best : CHIKAHO_Y;
 }
 
-export function isClear3D(x, y, z, radius = 0.65) {
+/** Half the width of a walking body. Vehicles and street furniture use the same figure. */
+export const BODY = .43;
+
+export function isClear3D(x, y, z, radius = BODY) {
   if (elsewhere) return elsewhere.clear(x, y, z, Math.min(radius, .4));
   const limit = HALF_GRID * CELL;
   if (Math.abs(x) > limit || Math.abs(z) > limit) return false;
@@ -423,13 +435,31 @@ export function isClear3D(x, y, z, radius = 0.65) {
         for (const col of cell.colliders) {
           if (y < 70 && !col.planOnly && overlaps(foot, col)) return false;
         }
+        // Trunks stop whoever walks, not the narrow feelers of the camera: it may look past a tree.
+        if (y < 3 && radius >= .28) for (const t of cell.trees) if ((t.x - x) ** 2 + (t.z - z) ** 2 < (.17 * t.s + radius) ** 2) return false;
       }
     }
   }
   return true;
 }
 
-export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false) {
+/** The nearest place around (x, z) where a body fits on the same floor, or null. */
+function wayOut(x, y, z, free) {
+  for (let d = .06; d < 3.4; d += d < .9 ? .06 : .2) for (let k = 0; k < 16; k++) {
+    const u = x + Math.sin(k * Math.PI / 8) * d, w = z + Math.cos(k * Math.PI / 8) * d;
+    if (free(u, w) && Math.abs(supportY(u, w, y) - y) < .95) return {x: u, z: w, d};
+  }
+  return null;
+}
+
+/** Where a warp to (x, y, z) sets somebody down: there, or beside whatever stands there. */
+export function roomAt(x, y, z) {
+  const free = (u, w) => isClear3D(u, y, w);
+  return free(x, z) ? {x, z} : wayOut(x, y, z, free) ?? {x, z};
+}
+
+/** `blocked` adds whatever is not part of the building plan: vehicles, street furniture. */
+export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false, blocked = null) {
   const cab = cabAt(state.x, state.y, state.z);
   if (cab && cab.goal !== null) {
     // stepLifts() moves the car; the passenger may turn and shuffle inside it.
@@ -449,8 +479,19 @@ export function stepOpenWorldPlayer(state, moveX, moveZ, dt, jumpPressed = false
     return;
   }
 
-  if (moveX !== 0 && isClear3D(state.x + moveX, state.y, state.z)) state.x += moveX;
-  if (moveZ !== 0 && isClear3D(state.x, state.y, state.z + moveZ)) state.z += moveZ;
+  const free = (x, z) => isClear3D(x, state.y, z) && !blocked?.(x, state.y, z, BODY);
+  if (moveX || moveZ) {
+    // A passer-by, a bus, a closing door or a warp can leave somebody too close to a wall, where every
+    // step would be refused. Whoever tries to walk there is let out by the shortest way instead.
+    const out = free(state.x, state.z) ? null : wayOut(state.x, state.y, state.z, free);
+    if (out) {
+      const go = Math.min(1, 3 * dt / out.d);
+      state.x += (out.x - state.x) * go; state.z += (out.z - state.z) * go;
+    } else {
+      if (moveX && free(state.x + moveX, state.z)) state.x += moveX;
+      if (moveZ && free(state.x, state.z + moveZ)) state.z += moveZ;
+    }
+  }
 
   for (const b of getOpenWorld().belts) {
     if (state.x < b.minX || state.x > b.maxX || state.z < b.minZ || state.z > b.maxZ || state.y < b.yMin - .3 || state.y > b.yMax + .3 || state.vy > .05) continue;
