@@ -504,7 +504,7 @@ export function buildSouth(plan) {
   // have distinct blade spacings, deep returns and a framed light well.
   box(-59.5,23,401,83,16,46,0x59463e);
   box(-59.5,15.42,401,83.4,.82,46.6,oak);
-  box(-59.5,30.5,401,84,1,47,iron);
+  box(-59.5,30.65,401,84,1,47,iron); // Proud of the walls under it: two roofs in one plane flicker.
   for(let j=0;j<82;j++){
     const x=-100+j;
     if(x<-46 || x>-25)box(x,23,377.58,.27,14.1,.84, j%5===0?oak:stone,solid,0,.26);

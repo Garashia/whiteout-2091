@@ -128,12 +128,13 @@ body[data-portrait] #debugOverlay{display:none}
 #mapLevels button[aria-pressed=true]{background:#fbf8f0;color:#2c3137;border-color:#fbf8f0}#mapLevels button[aria-pressed=true] small{color:#6f6a5e}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font:500 11px system-ui;color:#d5dde2}
 .legend b{display:inline-block;width:13px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#express[hidden],#mapLevels[hidden],#atlas .legend[hidden]{display:none}
 .sec-title{margin:0 0 7px;font-size:12px;letter-spacing:1.4px;color:var(--c)}
 .sec-title.gold{color:#ffd76e;margin-top:14px}
-#spots,#interiors{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#spots button,#interiors button{text-align:left;padding:9px 10px;display:flex;flex-direction:column;gap:2px}
-#spots strong,#interiors strong{font-size:12.5px;letter-spacing:.3px}
-#spots small,#interiors small{color:#a8d4f0;letter-spacing:.4px;margin:0;font-family:system-ui,sans-serif;font-size:10px}
+#spots,#interiors,#lifeSpots,#stops,#townSights,#townShops{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#spots button,#interiors button,#lifeSpots button,#stops button,#away button{text-align:left;padding:9px 10px;display:flex;flex-direction:column;gap:2px}
+#spots strong,#interiors strong,#lifeSpots strong,#stops strong,#away strong{font-size:12.5px;letter-spacing:.3px}
+#spots small,#interiors small,#lifeSpots small,#stops small,#away small{color:#a8d4f0;letter-spacing:.4px;margin:0;font-family:system-ui,sans-serif;font-size:10px}
 .ptag{display:inline-block;align-self:flex-start;font:700 9px monospace;color:#04162e;background:var(--c);padding:1px 6px;border-radius:4px;margin-bottom:2px}
 .ptag.itag{background:#ffd76e}
 
@@ -168,7 +169,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
   header{left:10px;padding:4px 10px}
   h1{font-size:16px}
   #radarWrap{top:128px;left:10px;width:104px;height:104px}
-  #spots,#interiors{grid-template-columns:1fr}
+  #spots,#interiors,#lifeSpots,#stops,#townSights,#townShops{grid-template-columns:1fr}
   footer{display:none}
   #enter{max-width:88vw;white-space:normal;bottom:158px}
   #radarWrap{top:152px;width:78px;height:78px}
@@ -366,7 +367,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
 <section id="atlas" hidden>
   <div class="atlas-box">
     <div class="atlas-head">
-      <div><small>SAPPORO 2091　1:1</small><h2>ネオ札幌都市図</h2></div>
+      <div><small id="atlasSmall">SAPPORO 2091　1:1</small><h2 id="atlasTitle">ネオ札幌都市図</h2></div>
       <button id="back">散策に戻る (ESC)</button>
     </div>
     <div id="express" role="group" aria-label="主な行き先">
@@ -406,10 +407,22 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
         </div>
       </div>
       <div>
+        <div id="home">
         <h3 class="sec-title">街の行き先</h3>
         <div id="spots"></div>
+        <h3 class="sec-title gold">お店・暮らし</h3>
+        <div id="lifeSpots"></div>
         <h3 class="sec-title gold">駅・地下街・館内</h3>
         <div id="interiors"></div>
+        <h3 class="sec-title gold">市電・バスの停留所</h3>
+        <div id="stops"></div>
+        </div>
+        <div id="away" hidden>
+          <h3 class="sec-title">見どころ</h3>
+          <div id="townSights"></div>
+          <h3 class="sec-title gold">お店</h3>
+          <div id="townShops"></div>
+        </div>
       </div>
     </div>
   </div>

@@ -211,12 +211,12 @@ at(x, z, name, options = {}) {
   return {
     id: region.id, region, site, land, floor, clear, posts: env => posts.filter(p => !p.when || p.when(env)).map(p => ({figure: p.trade ? /noodles|bakery|dining|cafe|market/.test(p.trade) ? 'shopkeeper' : 'clerk' : p.role === 'staff' ? 'staff' : undefined, ...p})), benches, trees: free, cars, map,
     x: AWAY_X, way: () => region.way,
-    /** The place from above, for the small map. */
-    plan() {
-      if (this.picture) return this.picture;
-      const c = this.picture = document.createElement('canvas'), n = c.width = c.height = 480, g = c.getContext('2d'), p = g.createImageData(n, n);
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * 2 - half + 1, z = j * 2 - half + 1, y = land(x, z), k = (Math.floor((j + .5) / n * map.pixels) * map.pixels + Math.floor((i + .5) / n * map.pixels)) * 4, shade = clamp(1 + (y - land(x + 4, z + 4)) * .09, .6, 1.3), tone = sea !== null && y < sea ? [118, 170, 196] : map.data[k] > 128 ? [246, 243, 234] : map.data[k + 1] > 128 ? [226, 212, 188] : map.data[k + 2] > 128 ? [214, 196, 150] : [166 * shade, 194 * shade, 142 * shade]; p.data.set([...tone, 255], (j * n + i) * 4); }
-      g.putImageData(p, 0, 0); g.fillStyle = '#8a5a48'; const seen = new Set(); for (const list of boxes.values()) for (const b of list) if (b.y1 - b.y0 > 2.6 && b.w * b.d > 6 && !seen.has(b)) { seen.add(b); g.fillRect((b.x - AWAY_X - b.w / 2 + half) / 2, (b.z - b.d / 2 + half) / 2, b.w / 2, b.d / 2); }
+    /** The place from above: `n` pixels across its 960 m, for the small map and (finer) the town map. */
+    plan(n = 480) {
+      const made = (this.pictures ??= {}); if (made[n]) return made[n];
+      const c = made[n] = document.createElement('canvas'), m = S / n, g = c.getContext('2d'); c.width = c.height = n; const p = g.createImageData(n, n);
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = (i + .5) * m - half, z = (j + .5) * m - half, y = land(x, z), k = (Math.floor((j + .5) / n * map.pixels) * map.pixels + Math.floor((i + .5) / n * map.pixels)) * 4, shade = clamp(1 + (y - land(x + 4, z + 4)) * .09, .6, 1.3), tone = sea !== null && y < sea ? [118, 170, 196] : map.data[k] > 128 ? [246, 243, 234] : map.data[k + 1] > 128 ? [226, 212, 188] : map.data[k + 2] > 128 ? [214, 196, 150] : [166 * shade, 194 * shade, 142 * shade]; p.data.set([...tone, 255], (j * n + i) * 4); }
+      g.putImageData(p, 0, 0); g.fillStyle = '#8a5a48'; const seen = new Set(); for (const list of boxes.values()) for (const b of list) if (b.y1 - b.y0 > 2.6 && b.w * b.d > 6 && !seen.has(b)) { seen.add(b); g.fillRect((b.x - AWAY_X - b.w / 2 + half) / m, (b.z - b.d / 2 + half) / m, b.w / m, b.d / m); }
       return c;
     },
     zone: (x, y, z) => rooms.concat(region.zones ?? []).find(q => x - AWAY_X > q.x0 && x - AWAY_X < q.x1 && z > q.z0 && z < q.z1 && y > (q.y0 ?? -99) && y < (q.y1 ?? 999)) ?? null,

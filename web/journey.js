@@ -121,6 +121,8 @@ export function createJourney(life, host) {
   }
   extras.push({
     update(dt) {
+      // The city map can take one straight home: then the town, and its waiting train, are done with.
+      if (world && host.away() !== world) { coach?.dispose?.(); coach = null; world = null; line = null; ride = null; }
       const l = state.ridingTrain?.line;
       if (l && !world) {
         const tr = host.trainFleet.trains.find(t => t.line?.id === l); const away = tr && (Math.abs(tr.x) > 90 || purse.data.ticket === l && !purse.data.slow); // Straight away with a ticket in hand.

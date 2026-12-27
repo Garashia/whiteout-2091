@@ -125,16 +125,16 @@ export function createWardrobe(life, host) {
   // -- Scenes --------------------------------------------------------------------------
   const phone = () => innerWidth < 700, wait = life.wait;
   const spin = async () => { foley.cloth(); turning = Math.PI * 2; await wait(.05); };
-  /** The camera for looking somebody up and down, clear of the sheet on the right (or below). */
-  const whole = yaw => { const s = life.frame(state.x, state.y, state.z, yaw, {turn: -.42, far: phone() ? 4.4 : 3.1, high: 1.28, to: phone() ? .42 : .86, fov: 40}); const dx = s.from[0] - state.x, dz = s.from[2] - state.z, r = Math.hypot(dx, dz) || 1, o = phone() ? 0 : .72; s.to[0] += dz / r * o; s.to[2] -= dx / r * o; return s; };
-  const close = yaw => { const low = life.seated ? .34 : 0, s = life.frame(state.x, state.y, state.z, yaw, {turn: -.30, far: phone() ? 1.25 : .98, high: 1.56 - low, to: (phone() ? 1.40 : 1.53) - low, fov: 30}); const dx = s.from[0] - state.x, dz = s.from[2] - state.z, r = Math.hypot(dx, dz) || 1, o = phone() ? 0 : .17; s.to[0] += dz / r * o; s.to[2] -= dx / r * o; return s; };
+  /** The camera for looking somebody up and down. `keep` holds them clear of the sheet, wherever it lies. */
+  const whole = yaw => ({...life.frame(state.x, state.y, state.z, yaw, {turn: -.42, far: phone() ? 4.4 : 3.1, high: 1.28, to: .86, fov: 40}), keep: {at: [state.x, state.y + .84, state.z], w: .85, h: 1.78}});
+  const close = yaw => { const low = life.seated ? .34 : 0; return {...life.frame(state.x, state.y, state.z, yaw, {turn: -.30, far: phone() ? 1.25 : .98, high: 1.56 - low, to: 1.5 - low, fov: 30}), keep: {at: () => life.myHead(), w: .34, h: .40}}; };
 
   async function clothes({title = '丸北百貨店 婦人服', sub = '着てみてから、ゆっくりどうぞ', at = null} = {}) {
     open(); if (at) { Object.assign(state, {x: at.x, z: at.z, y: at.y}); host.facing = at.yaw; }
     const {data} = purse; let trying = data.wearing, list = [...data.extras]; const turn = life.shotYaw = host.facing; life.shot = whole(turn); act.act = undefined;
     const items = (kinds, extra) => kinds.flatMap(o => o.colours.map(([name, p], k) => { const id = `${o.id}.${k}`, own = data.clothes.includes(id); return {id, extra, name: o.name, sub: name, about: o.about, price: o.price, art: chip(p), owned: own ? (id === data.wearing || data.extras.includes(id) ? '着用中' : '持っている') : undefined}; }));
     const uniform = {id: 'uniform', name: '学校の制服', sub: 'いつもの', about: 'ここへ来たときの服。落ち着く。', art: 'linear-gradient(135deg,#f4f4f2 0 40%,#262b40 40%)', get owned() { return data.wearing === 'uniform' ? '着用中' : '持っている'; }};
-    await ui.counter({title, sub, cols: 3, leave: '終わる', hint: '選ぶと、その場で着てみられます。',
+    await ui.counter({title, sub, cols: 3, peek: true, leave: '終わる', hint: '選ぶと、その場で着てみられます。',
       tabs: [...new Set(OUTFITS.map(o => o.shelf))].map(name => ({name, items: () => items(OUTFITS.filter(o => o.shelf === name))})).concat({name: '小物', items: () => items(EXTRAS, true)}, {name: 'いつもの', items: () => [uniform, ...items(OUTFITS.filter(o => o.colours.some((c, k) => data.clothes.includes(`${o.id}.${k}`)))).filter(i => i.owned)]}),
       preview(it) { if (it.extra) list = list.includes(it.id) ? list.filter(i => i !== it.id) : [...list.filter(i => slot(i) !== slot(it.id)), it.id]; else trying = it.id; dress(trying, list); spin(); },
       act: it => data.clothes.includes(it.id) ? it.extra ? (data.extras.includes(it.id) ? 'はずす' : '身につける') : it.id === data.wearing ? (it.id.startsWith('nekopa.') ? (hoodDown(data) ? 'フードをかぶる' : 'フードをおろす') : '') : 'これを着て帰る' : purse.can(it.price) ? `買う ${yen(it.price)}` : '',
@@ -150,7 +150,7 @@ export function createWardrobe(life, host) {
   async function beauty({title = '丸北ビューティー', sub = '白石 玲のカウンター'} = {}) {
     const {data} = purse; let trial = {...data.make}; life.shot = close(host.facing); makeUp();
     const items = part => [{id: part + ':', part, name: 'なし', sub: '素のまま', about: '何も足さない。それもひとつ。', art: 'repeating-linear-gradient(45deg,#dfe4e8 0 4px,#aab4bd 4px 8px)', owned: data.make[part] ? '落とす' : '今の顔'}, ...COSMETICS[part].items.map(([id, name, price, c, about]) => { const key = `${part}:${id}`; return {id: key, part, key: id, name: name.replace(/^.*「(.*)」$/, '$1'), sub: name.split('「')[0], about: `${name}。${about}`, price, art: hex(c), owned: data.beauty.includes(key) ? (data.make[part] === id ? '使用中' : '持っている') : undefined}; })];
-    await ui.counter({title, sub, cols: 3, leave: '終わる', hint: '選ぶと、鏡の中の顔で試せます。',
+    await ui.counter({title, sub, cols: 3, peek: true, leave: '終わる', hint: '選ぶと、鏡の中の顔で試せます。',
       tabs: Object.entries(COSMETICS).map(([part, {name}]) => ({name, items: () => items(part)})),
       preview(it) { trial = {...data.make, [it.part]: it.key}; foley.cloth(); makeUp(trial); },
       act: it => !it.key ? (data.make[it.part] ? '落とす' : '') : data.beauty.includes(it.id) ? (data.make[it.part] === it.key ? '' : 'つける') : purse.can(it.price) ? `買ってつける ${yen(it.price)}` : '',
@@ -182,7 +182,7 @@ export function createWardrobe(life, host) {
     const m = MENU.find(q => q[0] === pickd); if (!m) return;
     await ui.fade(true); const x = STORE.x - 5.2 - .45, z = STORE.z + 23.0 - .70, y = STORE.floors[2], back = {x: state.x, z: state.z, yaw: host.facing};
     life.sit({x, y, z, yaw: Math.PI, drop: .41, out: .5}); dish = serve(m[4]); dish.position.set(x, y + .757, z + .50); host.scene.add(dish);
-    life.shot = {from: [x - 1.05, y + 1.42, z + 1.25], to: [x - .06, y + .98, z + .1], fov: 38, cut: true}; await wait(.2); await ui.fade(false); await wait(.6);
+    life.shot = {from: [x - 1.05, y + 1.42, z + 1.25], to: [x - .06, y + .98, z + .1], fov: 38, cut: true, keep: {at: [x, y + .98, z + .2], w: .8, h: .75}}; await wait(.2); await ui.fade(false); await wait(.6);
     await ui.talk({name: '給仕さん', role: '丸北 大食堂', lines: [`お待たせしました、${m[1]}です。ごゆっくりどうぞ。`]});
     act.act = 'eat'; for (let k = 0; k < 4; k++) { await wait(.9); foley.sip?.(); dish.scale.y = 1 - k * .16; } act.act = undefined;
     await ui.talk({name: 'わたし', lines: [m[3], '…ごちそうさまでした。']}); life.env().note(`丸北の大食堂で「${m[1]}」を食べた。`, '食べもの');

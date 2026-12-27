@@ -5,6 +5,7 @@ import {Particles, clamp} from './engine.js';
 import {CELL, PLACES, isWalkable} from './map.js';
 import {OPEN_INTERIOR_SPOTS, isClear3D, isClearHorizontal, queryLocationZone, supportY} from './interiors.js';
 import {loadStationConfig} from './station.js';
+import {LIFE_SPOTS, stopSpots} from './warps.js';
 import {LEVELS, FONT, themeOf, drawChart, drawNames, drawFrame} from './chart.js';
 
 const REACH = {x0: -13 * CELL, x1: 10 * CELL, z0: -12 * CELL, z1: 9 * CELL};
@@ -16,6 +17,7 @@ const NAMES = {
 };
 const spots = [
   ...PLACES.map(p => ({...p, y: 0, level: 0, text: p.label || p.name, detail: p.sub})),
+  ...[...LIFE_SPOTS, ...stopSpots()].map(p => ({...p, level: LEVELS.reduce((a, l) => Math.abs(l.y - p.y) < Math.abs(a - p.y) ? l.y : a, 0), text: p.short, detail: p.name, inside: p.y !== 0, minor: p.mark === '電' || p.mark === '停'})),
   ...OPEN_INTERIOR_SPOTS.map(p => ({...p, level: p.y > 20 ? 0 : LEVELS.reduce((a, l) => Math.abs(l.y - p.y) < Math.abs(a - p.y) ? l.y : a, 0), text: NAMES[p.id] || p.name, detail: p.name, mark: MARKS[p.id.split('_')[0]] || '館', inside: true}))
 ];
 
@@ -30,6 +32,7 @@ export class CityRadar {
     this.level = 0; this.view = {x: (REACH.x0 + REACH.x1) / 2, z: (REACH.z0 + REACH.z1) / 2, s: 0};
     this.sheet = document.createElement('canvas'); this.tile = document.createElement('canvas');
     this.sheetKey = this.tileKey = '';
+    this.reach = REACH; this.town = null;
     this.revision = 0;
     this.bindAtlasInteraction();
   }
@@ -37,11 +40,23 @@ export class CityRadar {
   setLiveTrains(trains) { this.liveTrains = trains; }
 
   // Fit the whole city; also the lower limit of the zoom.
-  fit() { const r = this.atlas.getBoundingClientRect(); return Math.min(r.width / (REACH.x1 - REACH.x0), r.height / (REACH.z1 - REACH.z0)) || .2; }
+  /** Out of town the atlas is the town's own: `town` is {world, spots}, or null for the city. */
+  setTown(town) {
+    if (town) town = {...town, spots: town.spots.map(p => ({...p, level: 0, text: p.short, detail: p.sub}))};
+    const same = this.town?.world === town?.world; this.town = town; this.hoverPlace = null; this.sheetKey = ''; this.revision++;
+    if (same) return;
+    if (town) {
+      const r = town.world.region, boxes = [r.bounds ?? [-300, 300, -300, 160], ...(r.also ?? [])], x = town.world.x;
+      this.reach = {x0: x + Math.min(...boxes.map(b => b[0])) - 30, x1: x + Math.max(...boxes.map(b => b[1])) + 30, z0: Math.min(...boxes.map(b => b[2])) - 30, z1: Math.max(...boxes.map(b => b[3])) + 30};
+      this.cityView ??= this.view; this.cityLevel ??= this.level; this.view = {x: (this.reach.x0 + this.reach.x1) / 2, z: (this.reach.z0 + this.reach.z1) / 2, s: 0}; this.level = 0;
+    } else if (this.cityView) { this.reach = REACH; this.view = this.cityView; this.setLevel(this.cityLevel); this.cityView = this.cityLevel = null; }
+    const tabs = document.getElementById('mapLevels'), legend = document.querySelector('#atlas .legend'); if (tabs) tabs.hidden = Boolean(town); if (legend) legend.hidden = Boolean(town);
+  }
+  fit() { const r = this.atlas.getBoundingClientRect(), R = this.reach; return Math.min(r.width / (R.x1 - R.x0), r.height / (R.z1 - R.z0)) || .2; }
   hold() {
     const v = this.view, least = this.fit(), r = this.atlas.getBoundingClientRect(); v.s = clamp(v.s || least, least, 9);
     const hx = r.width / 2 / v.s, hz = r.height / 2 / v.s, mid = (a, b, h, q) => b - a <= 2 * h ? (a + b) / 2 : clamp(q, a + h, b - h);
-    v.x = mid(REACH.x0, REACH.x1, hx, v.x); v.z = mid(REACH.z0, REACH.z1, hz, v.z);
+    v.x = mid(this.reach.x0, this.reach.x1, hx, v.x); v.z = mid(this.reach.z0, this.reach.z1, hz, v.z);
   }
   zoom(k, cx, cy) {
     const r = this.atlas.getBoundingClientRect(), v = this.view, dx = (cx ?? r.width / 2) - r.width / 2, dy = (cy ?? r.height / 2) - r.height / 2;
@@ -58,7 +73,7 @@ export class CityRadar {
     let moved = 0;
     const pick = (a, b) => {
       const r = el.getBoundingClientRect(), v = this.view; let best = null, least = 15;
-      for (const p of spots) { if (p.level !== this.level) continue; const d = Math.hypot((p.x - v.x) * v.s + r.width / 2 - a, (p.z - v.z) * v.s + r.height / 2 - b); if (d < least) { best = p; least = d; } }
+      for (const p of this.town?.spots ?? spots) { if (p.level !== this.level) continue; const d = Math.hypot((p.x - v.x) * v.s + r.width / 2 - a, (p.z - v.z) * v.s + r.height / 2 - b); if (d < least) { best = p; least = d; } }
       return best;
     };
     el.addEventListener('pointerdown', e => { el.setPointerCapture?.(e.pointerId); if (!pointers.size) moved = 0; pointers.set(e.pointerId, at(e)); });
@@ -89,7 +104,7 @@ export class CityRadar {
     tools?.addEventListener('click', e => {
       const act = e.target.closest('button')?.dataset.map, p = this.player;
       if (act === 'in') this.zoom(1.6); if (act === 'out') this.zoom(1 / 1.6);
-      if (act === 'here' && p) this.focus(p.x, p.z, Math.max(this.view.s, 1.1), p.y > 20 ? 0 : p.y);
+      if (act === 'here' && p) this.focus(p.x, p.z, Math.max(this.view.s, 1.1), this.town || p.y > 20 ? 0 : p.y);
       if (act === 'all') { this.setLevel(0); this.view.s = 0; this.hold(); }
     });
     if (tabs) {
@@ -105,6 +120,14 @@ export class CityRadar {
   // Closest free floor around the point that was clicked.
   goNear(x, z) {
     const y = this.level;
+    if (this.town) {
+      const {world} = this.town;
+      for (let r = 0; r <= 64; r += 4) for (let a = 0; a < 8; a++) {
+        const tx = x + Math.cos(a * Math.PI / 4) * r, tz = z + Math.sin(a * Math.PI / 4) * r, ty = world.floor(tx, tz, world.land(tx - world.x, tz) + 1);
+        if (world.clear(tx, ty, tz, .6)) { this.onTeleport(tx, tz, null, null, ty); return; }
+      }
+      return;
+    }
     for (let r = 0; r <= 64; r += y ? 2 : 6) for (let a = 0; a < 8; a++) {
       const tx = x + Math.cos(a * Math.PI / 4) * r, tz = z + Math.sin(a * Math.PI / 4) * r;
       if (y ? Math.abs(supportY(tx, tz, y + .1) - y) < .3 && isClear3D(tx, y + .05, tz) : isWalkable(tx, tz, 1) && isClearHorizontal(tx, 0, tz, .7)) { this.onTeleport(tx, tz, null, null, y); return; }
@@ -181,11 +204,15 @@ export class CityRadar {
     if (!this.view.s) this.hold();
     const v = this.view, view = {x: v.x, z: v.z, s: v.s * dpr, w: W, h: H}, level = this.level, options = {morning: this.morning, season: this.season, level, dpr};
     const key = [v.x, v.z, v.s, W, H, level, this.morning, this.season, this.revision].join();
-    const X = q => (q - v.x) * view.s + W / 2, Z = q => (q - v.z) * view.s + H / 2, shown = spots.filter(p => p.level === level);
+    const X = q => (q - v.x) * view.s + W / 2, Z = q => (q - v.z) * view.s + H / 2, shown = (this.town?.spots ?? spots).filter(p => p.level === level && !(p.minor && v.s < .9)); // Stops wait for a closer look.
     if (key !== this.sheetKey) {
       this.sheetKey = key; this.sheet.width = W; this.sheet.height = H;
       const g = this.sheet.getContext('2d'), c = themeOf(this.morning), taken = [[0, 0, W, 17 * dpr], [0, 0, 17 * dpr, H]];
-      drawChart(g, view, options);
+      if (this.town) {
+        const {world} = this.town;
+        g.fillStyle = this.morning ? '#cfe0e4' : '#0d1a2b'; g.fillRect(0, 0, W, H);
+        g.globalAlpha = this.morning ? 1 : .62; g.drawImage(world.plan(960), X(world.x - 480), Z(-480), 960 * view.s, 960 * view.s); g.globalAlpha = 1;
+      } else drawChart(g, view, options);
       // Pins close to one already placed wait for a closer look.
       const kept = this.pins = [];
       for (const p of shown) {
@@ -202,10 +229,10 @@ export class CityRadar {
         taken.push([spot[0], spot[1] - th, spot[0] + tw, spot[1] + th]);
         g.textAlign = 'left'; g.strokeStyle = c.halo; g.lineWidth = 3.4 * dpr; g.fillStyle = c.text; g.strokeText(p.text, ...spot); g.fillText(p.text, ...spot);
       }
-      drawNames(g, view, {...options, taken}); drawFrame(g, view, options);
+      if (!this.town) { drawNames(g, view, {...options, taken}); drawFrame(g, view, options); }
     }
     const g = this.atlasCtx; g.drawImage(this.sheet, 0, 0);
-    this.live(g, view, dpr, level);
+    if (!this.town) this.live(g, view, dpr, level);
     const hot = this.hoverPlace;
     if (hot) {
       const x = X(hot.x), y = Z(hot.z), c = themeOf(this.morning); this.drawPlace(g, hot, x, y, dpr, true);
