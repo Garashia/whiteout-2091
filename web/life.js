@@ -93,6 +93,8 @@ export function createLife(host) {
     while (!tight && r > .7 && !isClear3D(x + fx * r, y + over, z + fz * r, .2)) r -= .15;
     return {from: [x + fx * r, y + high, z + fz * r], to: [x + Math.cos(yaw) * slide, y + to, z - Math.sin(yaw) * slide], fov};
   };
+  /** Where the visitor's face is now (a little above the head bone), for a view to keep in sight. */
+  const myHead = (lift = .07) => { const v = body?.joints.head.getWorldPosition(new T.Vector3()); return v ? [v.x, v.y + lift, v.z] : [state.x, state.y + 1.45 + lift, state.z]; };
   async function run(task) {
     if (busy) return;
     busy++; host.stop();
@@ -121,10 +123,10 @@ export function createLife(host) {
     return run(async () => {
       const {season} = host.env(), s = Math.sin(m.turn), c = Math.cos(m.turn);
       Object.assign(state, {x: m.x + s * 1.02, z: m.z + c * 1.02}); face(m.x, m.z);
-      shot = {from: [m.x + s * 2.5 + c * 1.05, m.y + 1.62, m.z + c * 2.5 - s * 1.05], to: [m.x + s * .3 - c * .25, m.y + 1.16, m.z + c * .3 + s * .25], fov: 42};
+      shot = {from: [m.x + s * 2.5 + c * 1.05, m.y + 1.62, m.z + c * 2.5 - s * 1.05], to: [m.x + s * .3 - c * .25, m.y + 1.16, m.z + c * .3 + s * .25], fov: 42, keep: {at: [m.x + s * .8, m.y + 1.26, m.z + c * .8], w: .8, h: 1.0}}; // Head, shoulders and the buttons.
       foley.press();
       const list = hot => DRINKS.filter(d => Boolean(isHot(d, season)) === hot).map(d => ({id: d.id, name: d.name, price: d.price, art: thumb(d), about: d.about, tone: hot ? 'hot' : 'cold', off: !purse.can(d.price)}));
-      const id = await ui.counter({title: '自動販売機', sub: 'あったか〜い と つめた〜い', tabs: [{name: 'あったか〜い', items: () => list(true)}, {name: 'つめた〜い', items: () => list(false)}].filter(t => t.items().length), cols: 3, hint: 'ボタンを選んでください。', act: () => '買う', choose: async it => { if (!purse.spend(it.price)) { foley.buzzer(); return true; } return false; }});
+      const id = await ui.counter({title: '自動販売機', sub: 'あったか〜い と つめた〜い', peek: true, tabs: [{name: 'あったか〜い', items: () => list(true)}, {name: 'つめた〜い', items: () => list(false)}].filter(t => t.items().length), cols: 3, hint: 'ボタンを選んでください。', act: () => '買う', choose: async it => { if (!purse.spend(it.price)) { foley.buzzer(); return true; } return false; }});
       if (!id) return;
       const d = byId(id), hot = isHot(d, season);
       foley.coin(); act.act = 'press'; await wait(.55); foley.press(); await wait(.5); foley.drop(); act.act = 'stoop'; await wait(.95);
@@ -143,7 +145,7 @@ export function createLife(host) {
     if (!seat) { host.facing = near(host.facing + Math.PI * (isClear3D(state.x + Math.sin(host.facing) * 1.6, state.y, state.z + Math.cos(host.facing) * 1.6, .3) ? 1 : 0)); }
     await wait(.25);
     const yaw = host.facing, low = seat ? .34 : 0;
-    shot = frame(state.x, state.y, state.z, yaw, {turn: -.62, far: 1.32, high: 1.52 - low, to: 1.41 - low, fov: 34, slide: .06});
+    shot = {...frame(state.x, state.y, state.z, yaw, {turn: -.62, far: 1.32, high: 1.52 - low, to: 1.41 - low, fov: 34, slide: .06}), keep: {at: () => myHead(), w: .6, h: .6}};
     await wait(.5); foley.open(d.fizz); await wait(.7);
     act.act = 'drink';
     for (let k = 0; k < 3; k++) { await wait(.55); foley.sip(); for (let n = 0; n < 4; n++) { if (hot || host.env().season === 0) puff(.034, .5); await wait(.5); } await wait(.35); }
@@ -171,7 +173,7 @@ export function createLife(host) {
       if (!q?.counter && !p.move.sit && Math.hypot(p.x - state.x, p.z - state.z) < 1 && isClear3D(back[0], state.y, back[1], .3)) [state.x, state.z] = back;
       // Square on to the face, through the visitor's own eyes. A seat has no room to step back into.
       const [fx, head, fz] = faceOf(p), lens = p.move.sit ? {far: .95, fov: 36, tight: true} : {far: q?.counter ? 1.7 : 1.3, fov: 32, over: q?.counter ? .65 : 0};
-      shot = {...frame(fx, p.y, fz, yaw, {turn: 0, high: head + .02, to: head - .15, ...lens}), own: true}; // The face sits high, clear of the words.
+      shot = {...frame(fx, p.y, fz, yaw, {turn: 0, high: head + .02, to: head - .15, ...lens}), own: true, keep: {at: [fx, p.y + head - .02, fz], w: .36, h: .46}}; // The face stays clear of the words.
       p.move.act = p.move.sit ? undefined : who?.greets ? 'clasp' : 'talk';
       if (who) {
         c.met = purse.meet(who.id);
@@ -223,6 +225,7 @@ export function createLife(host) {
   async function eat(food, place) {
     const low = seat ? .36 : 0; if (seat) shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.36, high: 1.72 - low, to: 1.33 - low, fov: 40});
     else shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.42, high: 1.72, to: 1.32, fov: 40});
+    shot.keep = {at: () => myHead(-.12), w: .65, h: .75};
     act.act = meal?.take(food[0]) === 'cup' ? 'drink' : 'eat'; for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { puff(.04, .4); await wait(.7); }
     act.act = undefined; await wait(.2); meal?.away(); await ui.talk({name: 'わたし', lines: [`${food[1]}…おいしい。`, food[3]]});
     env().note(place ? `${place}で${food[1]}を食べた。` : `旅の途中で${food[1]}を食べた。`, '食べもの');
@@ -306,7 +309,7 @@ export function createLife(host) {
   }
 
   const life = {
-    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, env, face, sit, rise, trade, eat, nameOf, speak, openBook, world,
+    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, myHead, env, face, sit, rise, trade, eat, nameOf, speak, openBook, world,
     get busy() { return busy > 0 || ui.busy; }, get seated() { return Boolean(seat); }, get target() { return target; }, get body() { return body; },
     set shot(s) { shot = s; }, get shot() { return shot; },
     /** Off the bench, off the bus: the visitor is somewhere else now. */

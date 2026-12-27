@@ -232,6 +232,11 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
     metal: ['paint', {metal: 1, gloss: .62}], brass: ['paint', {metal: 1, gloss: .42}], enamel: ['paint', {gloss: .5}], cloth: ['turf', {bump: .5}],
     plaster: ['snow', {bump: .25}]
   };
+  // Faces that lie in one plane would shimmer, black through white, more so the further off they are.
+  // So each kind of thing is given its own depth: a plinth over its wall, trim over that, light over trim.
+  const LAYER = {stone: .5, granite: 1, detail: 1.5, dark: 1.5, metal: 1.5, brass: 1.5, steel: 1.5, enamel: 1.5, scratch: 1.5, board: 1.5, mirror: 1.5, glow: 2.5, neon: 2.5, window: 2.5, glass: 2.5};
+  // Far from the origin, single floats put "the same plane" a hundredth of a millimetre apart, so the step is generous.
+  function layered(m, rank) { if (rank) Object.assign(m, {polygonOffset: true, polygonOffsetFactor: -.2 * rank, polygonOffsetUnits: -6 * rank}); return m; }
   function materialFor(kind, painted = false) {
     const id = kind + (painted ? '+' : '');
     if (materials[id]) return materials[id];
@@ -242,9 +247,9 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
       const inside = kind.startsWith('in'), [name, options = {}] = FINISHES[kind.replace(/^in-|^inside$/, '')] || FINISHES.body;
       const m = finishMaterial(T, name, {...options, vertexColors: painted, inside, grime: inside ? .22 : 1,
         side: kind === 'sheet' || kind === 'roofside' ? T.DoubleSide : undefined});
-      return materials[id] = inside || ['leaf', 'summer'].includes(kind) || !snow ? m : snowSurface(m, snow);
+      return materials[id] = layered(inside || ['leaf', 'summer'].includes(kind) || !snow ? m : snowSurface(m, snow), LAYER[kind.replace(/^in-/, '')]);
     }
-    const m = new T.MeshBasicMaterial({vertexColors: painted});
+    const m = layered(new T.MeshBasicMaterial({vertexColors: painted}), LAYER[kind.replace(/^in-/, '')]);
     if (kind.endsWith('pane')) Object.assign(m, {transparent: true, opacity: .34, depthWrite: false, side: T.DoubleSide});
     m.customProgramCacheKey = () => 'kit-' + kind;
     m.onBeforeCompile = s => {
@@ -349,13 +354,13 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
         if (c.page !== page) continue;
         const cs = Math.cos(s.yaw), sn = Math.sin(s.yaw);
         for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
-          at.push(s.x + cs * s.w * (a - .5), s.y + s.h * (b - .5), s.z - sn * s.w * (a - .5));
+          at.push(s.x + cs * s.w * (a - .5) + sn * .004, s.y + s.h * (b - .5), s.z - sn * s.w * (a - .5) + cs * .004); // Proud of its board.
           uv.push((c.x + .5 + a * (c.w - 1)) / 2048, 1 - (c.y + .5 + (1 - b) * (c.h - 1)) / canvas.height); tone.push(s.bright, s.bright, s.bright);
         }
       }
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(at, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(tone, 3));
-      const mesh = new T.Mesh(g, new T.MeshBasicMaterial({map, vertexColors: true})); mesh.name = 'lettering';
+      const mesh = new T.Mesh(g, layered(new T.MeshBasicMaterial({map, vertexColors: true}), 4)); mesh.name = 'lettering';
       return mesh;
     });
   }

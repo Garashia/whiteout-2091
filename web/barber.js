@@ -39,10 +39,7 @@ export function createBarber(life, host) {
 
   function look(view) {
     const [turn, far, high, to] = VIEWS[view][phone() ? 2 : 1], shot = life.frame(state.x, state.y, state.z, host.facing, {turn, far, high, to, fov: 36, tight: true});
-    if (!phone()) { // The list covers the right of the screen: keep the head left of it.
-      const dx = shot.from[0] - state.x, dz = shot.from[2] - state.z, r = Math.hypot(dx, dz) || 1, o = far * Math.tan(shot.fov * PI / 360) * Math.min(440, innerWidth * .6) / innerHeight;
-      shot.to[0] += dz / r * o; shot.to[2] -= dx / r * o;
-    }
+    shot.keep = {at: () => life.myHead(.03), w: .46, h: .50}; // The head and all its hair, clear of the list.
     return shot;
   }
   /** Scissors behind a closed curtain, then the result. */
@@ -62,7 +59,7 @@ export function createBarber(life, host) {
       ...COSMETICS.hair.items.map(([key, name, price, colour, about]) => ({id: 'dye:' + key, kind: 'dye', key, name: name.replace(/^ヘアカラー「(.*)」$/, '$1'), sub: '', about, price, art: '#' + colour.toString(16).padStart(6, '0'),
         owned: data.make.hair === key ? 'いま' : dyed(key) ? '切替' : '', off: !dyed(key) && !purse.can(price)}))];
     const views = () => Object.entries(VIEWS).map(([key, [name]]) => ({id: 'view:' + key, kind: 'view', key, name, sub: '', about: '鏡を向けてもらう。', art: picture(el, cut, key === 'back')}));
-    await ui.counter({title: '理髪店 つむじ', sub: '選ぶと、鏡の中で試せます', cols: phone() ? 3 : 4, leave: 'おわる', hint: '気に入ったら「切ってもらう」。向きは「鏡」で変えられます。',
+    await ui.counter({title: '理髪店 つむじ', sub: '選ぶと、鏡の中で試せます', cols: phone() ? 3 : 4, peek: true, leave: 'おわる', hint: '気に入ったら「切ってもらう」。向きは「鏡」で変えられます。',
       tabs: [{name: '髪型', items: styles}, {name: '色', items: colours}, {name: '鏡', items: views}],
       preview(it) {
         if (it.kind === 'view') { view = it.key; life.shot = look(view); foley.cloth(); return; }

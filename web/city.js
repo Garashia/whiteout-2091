@@ -18,6 +18,7 @@ import {
   CHIKAHO_HOLE_RECTS, OPEN_INTERIOR_SPOTS,
   getOpenWorld, rebuildOpenWorld, findNearbyLift, queryLocationZone, stepOpenWorldPlayer, isClearHorizontal, setAway
 } from './interiors.js';
+import {LIFE_SPOTS, stopSpots, townSpots} from './warps.js';
 import {nextStop, sendCar, stepLifts} from './lifts.js';
 import {
   loadStationConfig, saveStationConfig, resetStationConfig,
@@ -948,6 +949,22 @@ export function start() {
   const mirrors = createMirrors(T, scene, renderer, player);
   let life = null, lifeAsked = false;
   const sunNow = new T.Vector3(0, 1, 0), scenes = {k: 0, last: null, from: new T.Vector3(), quat: new T.Quaternion(), gaze: new T.Matrix4(), a: new T.Vector3(), b: new T.Vector3()};
+  // What a chosen view must show, clear of whatever panel is open over the picture.
+  const framing = {k: 0, lens: new T.PerspectiveCamera(), at: new T.Vector3(), aim: new T.Vector3(), quat: new T.Quaternion(), fov: 40};
+  function frameClear(shot, v, plain, wait) {
+    const W = canvas.clientWidth, H = canvas.clientHeight, keep = v.keep, free = shot && keep ? life.ui.clear(W, H) : null;
+    framing.k = clamp(framing.k + (free ? wait : -wait) / .25, 0, 1);
+    if (free) {
+      // `at` may follow somebody who is still sitting down.
+      framing.aim.set(...(typeof keep.at === 'function' ? keep.at() : keep.at)); framing.at.lerp(framing.aim, framing.of === shot ? .12 : 1); framing.of = shot;
+      const d = Math.max(.3, scenes.a.distanceTo(framing.at)), fit = Math.max(keep.h * .55 / d * H / (free.b - free.t), keep.w * .55 / d * H / (free.r - free.l));
+      framing.fov = clamp(2 * Math.atan(fit) * 180 / Math.PI, plain, Math.max(plain, 74));
+      const t = Math.tan(framing.fov * Math.PI / 360), x = (free.l + free.r) / W - 1, y = 1 - (free.t + free.b) / H;
+      framing.lens.position.copy(scenes.a); framing.lens.up.copy(camera.up); framing.lens.lookAt(framing.at);
+      framing.lens.rotateY(Math.atan(x * t * W / H)); framing.lens.rotateX(-Math.atan(y * t)); framing.quat.copy(framing.lens.quaternion);
+    }
+    return framing.k * framing.k * (3 - 2 * framing.k);
+  }
   function bringLife() {
     lifeAsked = true;
     import('./life.js').then(({createLife}) => {
@@ -1336,7 +1353,7 @@ export function start() {
   function menu(open) {
     resetInput();
     $('atlas').hidden = !open;
-    if(open)$('atlas').scrollTop=0;
+    if(open){$('atlas').scrollTop=0;atlasPlace();}
     if (open && $('stationEditor')) $('stationEditor').hidden = true;
     if (open && debugInspector.enabled) debugInspector.setEnabled(false);
   }
@@ -1350,21 +1367,32 @@ export function start() {
     $('pause').textContent = paused ? '▶' : 'Ⅱ';
   };
 
-  for (const p of PLACES) {
+  const card = (box, sp, kind, title, go) => {
     const b = document.createElement('button');
-    b.innerHTML = `<span class="ptag">${p.tag}</span><strong>${p.name}</strong><small>${p.sub}</small>`;
-    b.onclick = () => teleportTo(p.x, p.z, p.yaw, p.pitch, p.y || 0);
-    $('spots').append(b);
+    b.innerHTML = `<span class="ptag${kind}">${sp.tag}</span><strong>${title}</strong><small>${sp.sub}</small>`;
+    b.onclick = go; box.append(b); return b;
+  };
+  const jump = sp => () => teleportTo(sp.x, sp.z, sp.yaw, sp.pitch, sp.y || 0);
+  for (const p of PLACES) card($('spots'), p, '', p.name, jump(p));
+  if ($('lifeSpots')) for (const sp of LIFE_SPOTS) card($('lifeSpots'), sp, ' itag', sp.short, jump(sp));
+  if ($('stops')) for (const sp of stopSpots()) card($('stops'), sp, '', sp.short, jump(sp));
+  /** Out of town the atlas lists, and draws, the town one is in. */
+  function atlasPlace() {
+    if (!$('away')) return;
+    const town = afar?.region.station?.gate ? afar : null;
+    $('home').hidden = $('express').hidden = Boolean(town); $('away').hidden = !town;
+    $('atlasSmall').textContent = town ? 'HOKKAIDO 2091' : 'SAPPORO 2091　1:1';
+    $('atlasTitle').textContent = town ? `${town.region.name}の町の地図` : 'ネオ札幌都市図';
+    if (!town) { radar?.setTown(null); return; }
+    const {sights, shops} = townSpots(town, {...life?.env?.(), night: timeIdx === 0, season: seasonIdx});
+    $('townSights').replaceChildren(); $('townShops').replaceChildren();
+    card($('townSights'), {tag: '特急', sub: 'ネオ札幌駅へ戻る'}, ' itag', '札幌へ帰る', () => { menu(false); life.run(() => life.journey.goHome()); });
+    for (const sp of sights) card($('townSights'), sp, '', sp.short, jump(sp));
+    for (const sp of shops) card($('townShops'), sp, ' itag', sp.short, jump(sp));
+    radar?.setTown({world: town, spots: [...sights, ...shops]});
   }
 
-  if ($('interiors')) {
-    for (const sp of OPEN_INTERIOR_SPOTS) {
-      const b = document.createElement('button');
-      b.innerHTML = `<span class="ptag itag">${sp.tag}</span><strong>${sp.short}</strong><small>${sp.sub}</small>`;
-      b.onclick = () => teleportTo(sp.x, sp.z, sp.yaw, sp.pitch, sp.y);
-      $('interiors').append(b);
-    }
-  }
+  if ($('interiors')) for (const sp of OPEN_INTERIOR_SPOTS) card($('interiors'), sp, ' itag', sp.short, jump(sp));
 
   addEventListener('keydown', e => {
     sound.unlock();
@@ -1716,9 +1744,12 @@ export function start() {
       scenes.a.set(...v.from); scenes.b.set(...v.to);
       if (!shot || v.cut !== true) { scenes.from.lerpVectors(camera.position, scenes.a, k); } else { scenes.k = 1; scenes.from.copy(scenes.a); }
       scenes.quat.setFromRotationMatrix(scenes.gaze.lookAt(scenes.a, scenes.b, camera.up));
+      let lens = v.fov * Math.max(1, .8 / camera.aspect);
+      const clear = frameClear(shot, v, lens, wait);
+      if (clear > 0) { scenes.quat.slerp(framing.quat, clear); lens += (framing.fov - lens) * clear; }
       camera.quaternion.slerp(scenes.quat, scenes.k === 1 ? 1 : k); camera.position.copy(scenes.from);
-      fov += (v.fov * Math.max(1, .8 / camera.aspect) - fov) * (scenes.k === 1 ? 1 : k); player.visible = !v.own;
-    }
+      fov += (lens - fov) * (scenes.k === 1 ? 1 : k); player.visible = !v.own;
+    } else framing.k = 0;
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld();
     sunNow.set(...tm.sunDir).normalize();

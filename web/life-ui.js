@@ -49,7 +49,9 @@ body[data-scene] :is(nav,#pad,#run,#hint,#radarWrap,#enter,#lidCard){display:non
 #life .guide[hidden]{display:none}#life .guide small{display:block;color:#ffd99a;font-size:11.5px}#life .guide button{flex:none;font-size:12.5px;padding:6px 10px;min-height:36px;background:#17304cf2;border-color:#ffd84a88}
 #life.guided .caption{top:max(140px,20vh)}body[data-scene] #life .guide{display:none}
 @media(max-width:560px){#life .shop{left:8px;right:8px;width:auto;top:auto;bottom:max(8px,env(safe-area-inset-bottom));transform:none;max-height:58vh}#life .goods{--cols:3!important}#life .goods.rows{--cols:1!important}#life .say p{font-size:15px}#life .caption{top:140px}}
-@media(prefers-reduced-motion:reduce){#life .say u{animation:none}}`;
+@media(prefers-reduced-motion:reduce){#life .say u{animation:none}}
+/* A counter with a mirror behind it leaves more of the screen to look into. */
+@media(max-width:560px){#life .shop.peek{max-height:46vh}#life .shop.peek header{padding-top:9px;padding-bottom:7px}#life .shop.peek .goods{padding-top:8px;padding-bottom:8px}#life .shop.peek footer{padding-top:7px}}`;
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
 
 export function createLifeUI({foley, purse}) {
@@ -90,8 +92,9 @@ export function createLifeUI({foley, purse}) {
   }
 
   /** A counter. items: [{id, name, sub, price, art (canvas or colour), mark, off}]. `choose(item)` may keep it open by returning true. */
-  function counter({title, sub = '', tabs, cols = 3, rows = false, leave = 'やめる', hint = '', act, choose, preview}) {
+  function counter({title, sub = '', tabs, cols = 3, rows = false, leave = 'やめる', hint = '', act, choose, preview, peek = false}) {
     return new Promise(done => {
+      shop.classList.toggle('peek', peek);
       const cash = el('span', {className: 'cash'}), grid = el('div', {className: 'goods' + (rows ? ' rows' : '')}), foot = el('p', {textContent: hint}), go = el('button', {className: 'go', hidden: true}), bar = el('div', {className: 'tabs', hidden: tabs.length < 2});
       grid.style.setProperty('--cols', rows ? 1 : cols);
       const money = () => { cash.textContent = yen(purse.data.money); };
@@ -162,8 +165,16 @@ export function createLifeUI({foley, purse}) {
     book.replaceChildren(bar, body); book.hidden = false; show(0); close = shut;
     step = code => { if (code === 'Escape' || code === 'KeyP') shut(); };
   }
+  /** The part of a W×H screen that neither a panel nor the title lies over, for the camera. Null with nothing open. */
+  function clear(W, H) {
+    const box = !shop.hidden ? shop : !say.hidden ? say : null; if (!box) return null;
+    const r = box.getBoundingClientRect(), title = document.querySelector('header')?.getBoundingClientRect();
+    // Words and sheets across the bottom leave the top; a panel at one side leaves the other.
+    const free = box === say || r.width > W * .7 ? {l: 0, r: W, t: W <= 560 && title?.height ? title.bottom : 0, b: r.top} : {l: 0, r: r.left, t: 0, b: H};
+    return free.r - free.l > 80 && free.b - free.t > 80 ? free : null;
+  }
   return {
-    root, el, talk, counter, flash, voice, guide, fade, wait, openBook,
+    root, el, talk, counter, flash, voice, guide, fade, wait, openBook, clear,
     hush() { caption.hidden = true; },
     get busy() { return !say.hidden || !shop.hidden || !book.hidden; },
     key(code) { step?.(code); }, shut() { close?.(); }

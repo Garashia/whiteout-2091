@@ -20,6 +20,8 @@ Start in third person outside the station. Switch to first person for a closer l
 
 Open **都市図** for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. Drag to pan, scroll or pinch to zoom, and switch floors from the basement to 4F. Close up it shows station floor plans and shop names. Choose a pin or an entry in the list to travel.
 
+The list also takes you to things to do (the make-up chair, the fitting mirror, the dining hall, the ramen stall, the ticket machines and so on) and to every tram and bus stop. Out of town, the atlas becomes a map of the town you are in, with its sights, its shops and the way back to Sapporo.
+
 ![City map with floor plans](docs/screenshots/atlas.jpg)
 
 ### Walking the city centre

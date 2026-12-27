@@ -45,9 +45,9 @@ export const region = {
     fly(site, 'swan', {x: 0, y: 58, z: -260, r: 420, n: 11, speed: .28, straight: true}); fly(site, 'gull', {x: 60, y: 14, z: -170, r: 24, n: 6, speed: .2});
   },
   acts: [
-    {x: PAD[0], z: PAD[1] + 4, r: 6, label: '気球に乗る（¥2,000）', run(ctx) { const night = ctx.host.env().night, s = ctx.host.env().season; ctx.foley.whoosh?.(); return trip.run(ctx, {price: 2000, seconds: 40, voice: 'パイロット', note: '帯広で気球に乗った。地平線が、まるかった。',
+    {x: PAD[0], z: PAD[1] + 4, r: 6, spot: '熱気球', label: '気球に乗る（¥2,000）', run(ctx) { const night = ctx.host.env().night, s = ctx.host.env().season; ctx.foley.whoosh?.(); return trip.run(ctx, {price: 2000, seconds: 40, voice: 'パイロット', note: '帯広で気球に乗った。地平線が、まるかった。',
       place: t => { const y = G + .05 + lift(t), x = PAD[0] + drift(t), z = PAD[1], a = .5 + t * .055, inside = {from: [x + Math.sin(a) * .1 + .55, y + 1.95, z + .72], to: [x - Math.sin(a - .9) * 30, y - 5.5, z - Math.cos(a - .9) * 30], fov: 62}; return {at: [x - .35, y + .09, z - .15], yaw: a - .9, ...(t < 7 ? {from: [x + 9, G + 1.7, z + 12], to: [x, y + 5 + t * .4, z], fov: 58} : t < 26 ? inside : {from: [x + 17, y + 3, z + 21], to: [x, y + 4.5, z], fov: 52})}; },
       lines: [[1, 'バーナー、いくよ。…そのまま、つかまってて。'], [9, night ? '見て。町の灯りの向こうは、ぜんぶ畑。真っ暗なのが、いいでしょう。' : ['ほら、雪の畑。防風林の線だけが、黒く残るんだ。', '種まき前の畑は茶色と緑の市松。いちばん好きな季節。', 'じゃがいもの花、小麦、ビート。色がぜんぶ作物だよ。', '刈り取りのすんだ畑が金色だ。十勝の秋。'][s]], [18, '左手が日高山脈。雲が山でせき止められて、ここはいつも晴れる。十勝晴れ、っていうんだ。'], [29, 'さあ、ゆっくり下りるよ。ひざを、すこし曲げて。']]}); }},
-    {x: -72, z: -128, r: 8, label: '花の庭を眺める', async run({life, host, ui, x}) { const s = host.env().season; life.shot = {from: [x - 57, G + 2.6, -112], to: [x - 74, G + 1, -130], fov: 44}; await life.wait(4); await ui.talk({name: 'わたし', lines: s ? ['輪っかの中に、輪っか。', 'いちばん外の花から、順番に起きていくみたい。'] : ['いまは雪の下で、球根が順番を待ってる。', '…春に、もう一回来よう。']}); life.env().note(s ? '帯広の花の庭を歩いた。' : '帯広の庭は、雪の下で春を待っていた。', '景色'); life.shot = null; }}
+    {x: -72, z: -128, r: 8, spot: '花の庭', label: '花の庭を眺める', async run({life, host, ui, x}) { const s = host.env().season; life.shot = {from: [x - 57, G + 2.6, -112], to: [x - 74, G + 1, -130], fov: 44}; await life.wait(4); await ui.talk({name: 'わたし', lines: s ? ['輪っかの中に、輪っか。', 'いちばん外の花から、順番に起きていくみたい。'] : ['いまは雪の下で、球根が順番を待ってる。', '…春に、もう一回来よう。']}); life.env().note(s ? '帯広の花の庭を歩いた。' : '帯広の庭は、雪の下で春を待っていた。', '景色'); life.shot = null; }}
   ]
 };
