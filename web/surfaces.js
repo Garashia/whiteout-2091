@@ -116,7 +116,8 @@ export function foliageMaterial(T, {inside = false, tinted = false} = {}) {
 }
 
 /** Standard material with one finish. Tint is the intended average colour. */
-export function finishMaterial(T, name, {metal = 0, gloss = 1, bump = 1, vertexColors = false, side, inside = false, grime = 1, local = false, sky, polish = 0} = {}) {
+// Glossy paint is left flat: its orange peel is all but lost in the packed picture, and a mirror shows the noise as blocks.
+export function finishMaterial(T, name, {metal = 0, gloss = 1, bump = name === 'paint' && gloss < .9 ? 0 : 1, vertexColors = false, side, inside = false, grime = 1, local = false, sky, polish = 0} = {}) {
   const [size, mean, relief, rough] = FINISH[name], maps = finishTextures(T, name);
   const m = new T.MeshStandardMaterial({metalness: metal, roughness: 1, vertexColors});
   if (side) m.side = side;
