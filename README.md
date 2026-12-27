@@ -49,6 +49,7 @@ The crystal in the station plaza answers your steps with rings of light. The dia
 Residents walk, wait, chat and mind the counters. Press **E** (or tap the button) near something to use it. **P** opens the notebook with your money, belongings, clothes and notes, kept in this browser only.
 
 - Buy a can from a vending machine, watch the steam and drink it on a bench
+- Short of cash? Ask a passer-by or a clerk for work: there is nothing to do, and you are paid for the day
 - Ride the trams or three bus lines, walk about inside, sit down and get off at any stop
 - Enter the Marukita department store south of Odori Park: try on eight outfits before a mirror that reflects, sit down for make-up on 1F, order a meal in the 3F dining hall
 
