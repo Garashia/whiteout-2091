@@ -191,7 +191,7 @@ export function createRides(life, host) {
       if (!on && walker && Math.abs(walker.y) < 2.5) for (const b of service.buses) if (Math.abs(b.x - walker.x) < 9 && Math.abs(b.z - walker.z) < 9) tramLoop.contact(b, walker.x, walker.z, .43, walker, dt);
     },
     carry,
-    blocks(x, y, z, r) {
+    blocks(x, y, z, r = .43) {
       if (y < -.5 || y > 3.2 || on && !act) return false;
       for (const b of service.buses) if (b !== on?.c && Math.abs(b.x - x) < 9 && Math.abs(b.z - z) < 9 && tramLoop.contact(b, x, z, r)) return true;
       for (const q of stops) if (!q.plaza && Math.abs(q.x - x) < 9 && Math.abs(q.z - z) < 9) { const u = (x - q.x) * q.tx + (z - q.z) * q.tz, w = (x - q.x) * q.nx + (z - q.z) * q.nz; if (Math.abs(u) < 2.2 + r && Math.abs(w - 5.35) < .06 + r || Math.abs(u - (q.pole ??= 3.5)) < .12 + r && Math.abs(w - 2.9) < .12 + r || Math.abs(u + .55 * (q.flip ?? 1)) < 1.3 + r && Math.abs(w - 4.98) < .24 + r) return true; }

@@ -16,7 +16,7 @@ export const region = {
   id: 'niseko', name: 'ニセコ', label: 'ニセコ・羊蹄山のふもと', height, sea: null, clear: .22, snowLine: 760, green: 0x6c9a44, farm: {z: 60}, woods: {y: 14, near: 200, top: 900, open: 'smoothstep(26., 18., abs(g.x + 108. + 18. * sin(g.y / 26.))) * step(g.y, -150.) * step(-440., g.y)'}, bounds: [-206, 206, -376, 62], paving: 'sett',
   wild: (x, z) => z < -142 && z > -342,
   hello: 'ニセコ、ニセコです。羊蹄山が、正面に見えます。', way: 'リフト乗り場は、通りを北へ行って左奥。足湯は右の広場です。',
-  arrive: {x: 0, z: 22, yaw: 0, pitch: .04}, station: {x: 0, z: 55.4, y: 4.05, gate: [0, 38]},
+  arrive: {x: 0, z: 22, yaw: 0, pitch: .04}, station: {x: 0, z: 57.9, y: 4.05, gate: [0, 38]},
   chart(c) {
     c.rect('stone', 0, 24, 84, 22); c.rect('road', 0, 6, 400, 11); c.rect('road', 0, -40, 11, 80); c.rect('stone', -7.8, -36, 4.4, 74); c.rect('stone', 7.8, -36, 4.4, 74); c.rect('road', 0, -84, 400, 9); c.rect('stone', 20, -112, 130, 40); c.rect('stone', -62, -124, 60, 32); c.rect('road', 110, -39, 8, 84); c.disc('stone', TOP[0] + 14, TOP[1] - 4, 11);
   },

@@ -8,6 +8,7 @@ import {createCrowd, hash} from './crowd.js';
 import {BENCHES} from './shops.js';
 import {CAST, GOODS, SPECIAL, STALL, clerkLine} from './cast.js';
 import {smallTalk, aboutPlace, lately, placeKey} from './talk.js';
+import {jobAt, thought} from './jobs.js';
 import {createMeal} from './meal.js';
 import {DRINKS, byId, createCan, createSteam, isHot, thumb} from './drinks.js';
 import {CELL, PLACES, ZONE, getCell, districtName} from './map.js';
@@ -186,8 +187,10 @@ export function createLife(host) {
         const goods = GOODS[SPECIAL[q.shop] ?? q.trade], served = p.served = (p.served ?? 0) + 1;
         const line = served === 1 && q.line ? q.line : clerkLine(q.trade, p.seed + served * .0131, c.season), greet = line.startsWith('いらっしゃい') || line.startsWith('らっしゃい') ? line : 'いらっしゃいませ。' + line;
         // Every other time the shopkeeper has something to say about round here as well.
-        await ui.talk({name: q.name ?? '店員', role: q.shop ?? '', lines: [greet, ...(served % 2 ? [] : aboutPlace(p, c, key) ?? [])]});
-        const other = extras.find(f => f.trade?.(q)); if (other) await other.trade(q)(p); else if (goods) await trade(goods, q.shop, '', p);
+        const other = extras.find(f => f.trade?.(q)), says = {name: q.name ?? '店員', role: q.shop ?? '', lines: [greet, ...(served % 2 ? [] : aboutPlace(p, c, key) ?? [])]};
+        if (other) { await ui.talk(says); await other.trade(q)(p); }
+        else if (!goods) await ui.talk(says);
+        else { const k = await ui.talk({...says, choices: ['買いものをする', 'バイトさせてください', 'また今度']}); if (k === 0) await trade(goods, q.shop, '', p); if (k === 1) await work(p, key, says.name, says.role, true); }
       } else {
         if (q?.lines) { // Staff with words of their own: the welcome first, then talk of the place.
           await ui.talk({name: q.name ?? '街の人', lines: p.told ? aboutPlace(p, c, key) ?? q.lines : q.lines}); p.told = !p.told;
@@ -199,11 +202,22 @@ export function createLife(host) {
             if (first === 0) await ui.talk({name: t.name, lines: [direction()]});
             if (first === 1) await ui.talk({name: t.name, lines: aboutPlace(p, c, key) ?? said()});
             if (first === 2) await ui.talk({name: t.name, lines: said()});
+            if (first === 3) await work(p, key, t.name, '');
           }
         }
       }
       p.talking = false; p.move.act = before;
     });
+  }
+  /** A day's work without any work in it: yes, darkness, wages. */
+  async function work(p, key, name, role, shop = false) {
+    const {data} = purse, job = jobAt(key, {shop, season: host.env().season, turn: data.jobs ?? 0}), me = lines => ui.talk({name: '', lines});
+    if (await ui.talk({name, role, lines: [`「${job.name}」なら、ありますよ。`, ...job.ask, `日給は ${yen(job.pay)} です。`], choices: ['働く', 'やめておく']})) { await ui.talk({name, role, lines: ['いつでもどうぞ。だれでもできますから。']}); return; }
+    foley.door(); await ui.fade(true); await wait(.9); await me(['…………。', job.did]); await ui.fade(false);
+    p.move.act = 'bow'; await ui.talk({name, role, lines: [job.after, 'おつかれさまでした。こちら、日給です。']});
+    data.jobs = (data.jobs ?? 0) + 1; purse.earn(job.pay); foley.coin(); ui.flash('バイト代', `+${yen(job.pay)}（${job.name}）`);
+    p.move.act = 'talk'; const mind = thought(data.jobs); if (mind) await ui.talk({name: 'わたし', lines: [mind]});
+    if (purse.note(`「${job.name}」のバイトをした。${job.did}`, 'バイト')) await wait(.2);
   }
   /** The way to a well-known place, given as people do. */
   function direction() {
@@ -268,7 +282,7 @@ export function createLife(host) {
   pages.push(
     {name: '持ち物', draw(s) {
       const {data} = purse, {el} = ui;
-      s.append(el('h3', {textContent: 'おさいふ'}), el('p', {className: 'sum', textContent: yen(data.money)}), el('p', {textContent: `歩いた距離 ${(data.walked / 1000).toFixed(2)} km（500 m ごとに ¥200）`}), el('h3', {textContent: '持ち物'}));
+      s.append(el('h3', {textContent: 'おさいふ'}), el('p', {className: 'sum', textContent: yen(data.money)}), el('p', {textContent: `歩いた距離 ${(data.walked / 1000).toFixed(2)} km（500 m ごとに ¥200）`}), el('p', {textContent: `働いた日数 ${data.jobs ?? 0} 日（街の人やお店の人に「バイトない?」と聞ける）`}), el('h3', {textContent: '持ち物'}));
       const things = Object.entries(data.things);
       if (!things.length) s.append(el('p', {textContent: 'ポケットは空っぽ。'}));
       for (const [id, n] of things) {

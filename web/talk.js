@@ -1048,5 +1048,5 @@ export function smallTalk(p, c) {
   const name = {child: '子ども', elder: ['散歩中のお年寄り', '買い物帰りのお年寄り'][seed % 2], work: '通勤中の人', student: '学生', young: '若い人', adult: ['通りがかりの人', '買い物中の人', '街の人'][seed % 3]}[who];
   const hellos = WHO[who].hello.filter(e => (!e.tags.includes('n') || c.night) && (!e.tags.includes('d') || !c.night));
   const hello = fill(next(hellos, p.seed, p.greeted_ = (p.greeted_ ?? -1) + 1), c)[0];
-  return {name, hello, choices: kid ? null : ['道をたずねる', 'このへんの話', '最近どう?', 'さようなら']};
+  return {name, hello, choices: kid ? null : ['道をたずねる', 'このへんの話', '最近どう?', 'バイトない?', 'さようなら']};
 }

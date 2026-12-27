@@ -13,7 +13,7 @@ const height = (x, z) => {
 export const region = {
   id: 'asahikawa', name: '旭川', label: '旭川・買物公園', height, sea: 0, beach: .3, calm: .6, clear: .3, snowLine: 520, bounds: [-206, 206, -232, 62], paving: 'sett',
   hello: '旭川、旭川です。木のぬくもりの駅へ、ようこそ。', way: '買物公園は駅の正面から北へ。ペンギンたちは、つきあたりの動物園で待っていますよ。',
-  arrive: {x: 0, z: 20, yaw: 0, pitch: .02}, station: {x: 0, z: 59.4, y: 4.05, gate: [0, 44.5]},
+  arrive: {x: 0, z: 20, yaw: 0, pitch: .02}, station: {x: 0, z: 59.9, y: 4.05, gate: [0, 44.5]},
   chart(c) {
     c.rect('stone', 0, 24, 96, 24); c.rect('road', 0, 6, 400, 11); c.rect('stone', 0, -58, 21, 118); c.rect('road', 0, -58, 400, 10); c.rect('stone', 0, -55, 21, 3); c.rect('road', -46, -72, 9, 156); c.rect('road', 46, -112, 9, 244); c.rect('road', 0, -150, 400, 9);
     c.rect('stone', 0, -128, 74, 32); c.rect('stone', 0, -104, 26, 24); c.curve('stone', [[-30, -122], [-20, -134], [-2, -130], [14, -136], [30, -122], [16, -114], [-6, -119], [-22, -113], [-30, -122]], 3.4);

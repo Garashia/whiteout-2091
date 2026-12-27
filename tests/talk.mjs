@@ -38,3 +38,14 @@ for (const key of PLACE_KEYS) {
 for (const c of CAST) assert(moreFor(c.id, {night: false, season: 0}).length >= 4, c.name + ' has little to add');
 for (let season = 0; season < 4; season++) assert(clerkLine('bakery', .3, season));
 console.log(`${PLACE_KEYS.length} places have their own talk; ${heard.size} different lines heard in ${said} sayings.`);
+
+// Empty work: something on offer everywhere, in every season, with wages and nothing to do.
+const {JOBS, jobAt, thought} = await import('../web/jobs.js');
+assert.equal(new Set(JOBS.map(j => j.id)).size, JOBS.length);
+for (const j of JOBS) { assert(j.name && j.ask.length && j.did && j.after && j.pay >= 5000 && j.pay <= 15000, j.id); for (const k of j.at ?? []) assert(k === 'shop' || PLACE_KEYS.includes(k), `${j.id}: no such place ${k}`); }
+for (const key of PLACE_KEYS) for (const shop of [false, true]) for (let season = 0; season < 4; season++) {
+  const got = Array.from({length: 12}, (_, turn) => jobAt(key, {shop, season, turn}));
+  assert(got.every(j => j && (season === 0 || !j.snow)), `${key}: no work`); assert(new Set(got.slice(0, 7)).size === 7, `${key}: the same work twice in a week`);
+}
+assert(thought(1) && thought(2) === null);
+console.log(`${JOBS.length} empty jobs on offer`);

@@ -3,6 +3,7 @@
 import {loadParts} from './models.js';
 import {reflectSky} from './surfaces.js';
 import {STYLE} from './map.js';
+import {entranceOf, payStation} from './infill.js';
 import {PATTERN as P, gridOf, skinOf, seedOf} from './facade.js';
 
 const CONCRETE = 0x8b919a, STEEL = 0x56616f, IRON = 0x2b323d, PALE = 0xc6cbd0;
@@ -205,12 +206,12 @@ export function dressBuilding(b, lod, kit) {
     }
   }
   // Entrances: canopy, posts and a lit soffit on the main street face.
-  const front = faces[Math.floor(r(11) * faces.length)];
-  if (front && y0 < .6 && !b.infill) {
-    const W = front[0] ? d : w, cw = Math.min(9, W * .3);
+  const entry = entranceOf(b);
+  if (entry) {
+    const front = entry.face, cw = entry.wide;
     on(front, 0, 4.1, 1.5, cw, .28, 3, STEEL);
     on(front, 0, 3.94, 1.5, cw - .5, .05, 2.5, night ? 0xffd9a0 : 0xe7dfd0);
-    for (const s of [-1, 1]) on(front, s * (cw / 2 - .4), 2, 2.6, .2, 4, .2, STEEL);
+    for (const p of entry.posts) trim(p.x, 2, p.z, .2, 4, .2, STEEL);
   }
   if (b.infill && b.front) {
     const f = {n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0]}[b.front];
@@ -246,9 +247,9 @@ export function dressCell(cell, kit) {
       const a = (k - n / 2) * 2.7;
       trim(lot.x + (along ? 0 : a), .012, lot.z + (along ? a : 0), along ? deep - 1 : .1, .02, along ? .1 : deep - 1, 0xc9cdd0);
     }
-    if (lot.side !== 'yard') {
-      // Pay station.
-      const px = lot.x + lot.w / 2 - .5, pz = lot.z - lot.d / 2 + .5;
+    const pay = payStation(lot);
+    if (pay) {
+      const {x: px, z: pz} = pay;
       trim(px, 1.5, pz, .12, 3, .12, 0x2b323d);
       trim(px, 2.7, pz, .9, .9, .14, night ? 0xffd34d : 0xd9b030);
       trim(px, .7, pz + .5, .5, 1.4, .4, 0xd9b030);

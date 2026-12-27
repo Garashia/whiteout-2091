@@ -25,14 +25,15 @@ function outside(kit) {
   sides.forEach(({along, at, out, half, bays, yaw, open, show}, side) => {
     const B = (a, y, o, w, h, d, col, kind, geo) => along === 'x' ? put(a, y, at + out * o, w, h, d, col, kind, geo) : put(at + out * o, y, a, d, h, w, col, kind, geo);
     const K = (a, y, w, h, d = .5) => along === 'x' ? hit(a, y, at, w, h, d) : hit(at, y, a, d, h, w);
+    const K2 = (a, y, o, w, h, d) => along === 'x' ? hit(a, y, at + out * o, w, h, d) : hit(at + out * o, y, a, d, h, w);
     const S = (a, y, o, w, h, draw, opt) => along === 'x' ? sign(a, y, at + out * o, w, h, yaw, draw, opt) : sign(at + out * o, y, a, w, h, yaw, draw, opt);
     const step = 2 * half / bays, levels = [ROOF + 1.2, ROOF + 5.5, ROOF + 9.8, ROOF + 14.1, ROOF + 18.4];
-    B(0, (4.6 + TOP) / 2, -.06, 2 * half, TOP - 4.6, .50, CREAM, 'stone'); if (!show) { B(0, 2.3, 0, 2 * half, 4.6, .5, CREAM, 'stone'); }
+    B(0, (4.6 + TOP) / 2, -.06, 2 * half, TOP - 4.6, .50, CREAM, 'stone'); if (!show) { B(0, 2.3, 0, 2 * half, 4.6, .5, CREAM, 'stone'); K2(0, 2.3, .08, 2 * half, 4.6, .66); }
     K(0, (4.4 + TOP) / 2, 2 * half, TOP - 4.4);
     for (let k = 0; k <= bays; k++) {
       const a = -half + k * step, door = show && open.includes(k - 1) && open.includes(k);
       B(a, TOP / 2 + (door ? 2.4 : 0), .34, .92, TOP - (door ? 4.8 : 0) + .8, .62, 0xf0e8d6, 'stone'); B(a, TOP / 2 + 3, .70, .30, TOP - 7, .16, BRONZE, 'metal');
-      if (!door) { B(a, .55, .40, 1.06, 1.1, .74, 0x4a4642, 'granite'); K(a, 2.2, .92, 4.4, 1.2); }
+      if (!door) { B(a, .55, .40, 1.06, 1.1, .74, 0x4a4642, 'granite'); K2(a, 2.2, .1, 1.06, 4.4, 1.36); }
       if (k === bays) continue;
       const c = a + step / 2, w = step - 1.0;
       // Upper storeys: tall bronze windows in threes, ribbed panels between them.
@@ -44,7 +45,7 @@ function outside(kit) {
       if (!show) { B(c, 2.1, .30, w - .3, 3.4, .10, 0x5c5046, 'body'); for (let q = 0; q < 10; q++) B(c, .7 + q * .32, .37, w - .4, .05, .05, 0x74675a, 'detail'); continue; }
       if (open.includes(k)) continue;
       // A show window: a lit stage 1.3 m deep, different in every bay.
-      B(c, 2.16, .16, w, 3.5, .02, 0xffffff, 'pane'); K(c, 2.2, w, 4.4, .3); B(c, .26, .20, w, .52, .30, 0x4a4642, 'granite'); B(c, 4.12, .20, w, .55, .22, BRONZE, 'metal');
+      B(c, 2.16, .16, w, 3.5, .02, 0xffffff, 'pane'); K2(c, 2.2, -.53, w, 4.4, 1.64); B(c, .26, .20, w, .52, .30, 0x4a4642, 'granite'); B(c, 4.12, .20, w, .55, .22, BRONZE, 'metal');
       B(c, .50, -.60, w, .06, 1.4, [0x7a4a38, 0xd8cbb0, 0x3f4a55, 0x6a5a48][k % 4], 'in-plank'); B(c, 2.2, -1.32, w, 3.5, .06, [0x8c3340, 0x2f4658, 0xd9c7a4, 0x51604a][(k + side) % 4], 'in-cloth'); B(c, 3.92, -.5, w - .3, .03, .10, 0xffe6bf, 'in-glow');
       for (const m of [-1, 1]) B(c + m * w / 2, 2.2, -.58, .06, 3.5, 1.44, IVORY, 'in-body');
       const at2 = (a2, o) => along === 'x' ? [a2, at + out * o] : [at + out * o, a2];

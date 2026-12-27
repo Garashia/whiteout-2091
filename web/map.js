@@ -5,7 +5,7 @@
 // Buildable block plot = 87m x 87m (local -43.5m .. +43.5m around cell center).
 import {lineCell} from './viaduct.js';
 import {clamp, overlaps} from './engine.js';
-import {fillBlock, exposeFronts} from './infill.js';
+import {fillBlock, exposeFronts, entranceOf, payStation} from './infill.js';
 import {groundCode} from './paving-plan.js';
 import {BARBER} from './barber-plan.js';
 
@@ -161,6 +161,10 @@ export function getCell(i, j) {
     cell.landmark = 'department_store'; cell.name = '丸北百貨店';
   }
   exposeFronts(cell);
+  // Canopy posts and pay stations are as solid as they look.
+  const stand = (x, z, w, d) => cell.colliders.push({x: x - w / 2, y: z - d / 2, w, h: d});
+  for (const b of cell.buildings) for (const p of entranceOf(b)?.posts ?? []) stand(p.x, p.z, .2, .2);
+  for (const lot of cell.lots ?? []) { const p = payStation(lot); if (p) stand(p.x, p.z + .32, .5, .76); }
   cellCache.set(key, cell);
   return cell;
 }
@@ -211,7 +215,9 @@ function buildCell(i, j) {
     out.buildings.push(b);
     if (opts.solid !== false && y0 < 2.8) {
       // Custom buildings bring their own hit volumes in 3D (heritage.js).
-      out.colliders.push({x: bx - bw * 0.5, y: bz - bd * 0.5, w: bw, h: bd, ...(opts.custom && {planOnly: true})});
+      // A front is never flat: pipes, sills, fins and plinths stand up to a hand's length before it.
+      const lip = opts.custom ? 0 : .16;
+      out.colliders.push({x: bx - bw * 0.5 - lip, y: bz - bd * 0.5 - lip, w: bw + 2 * lip, h: bd + 2 * lip, ...(opts.custom && {planOnly: true})});
     }
   };
 

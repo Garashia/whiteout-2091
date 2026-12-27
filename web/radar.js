@@ -130,7 +130,7 @@ export class CityRadar {
     }
     for (let r = 0; r <= 64; r += y ? 2 : 6) for (let a = 0; a < 8; a++) {
       const tx = x + Math.cos(a * Math.PI / 4) * r, tz = z + Math.sin(a * Math.PI / 4) * r;
-      if (y ? Math.abs(supportY(tx, tz, y + .1) - y) < .3 && isClear3D(tx, y + .05, tz) : isWalkable(tx, tz, 1) && isClearHorizontal(tx, 0, tz, .7)) { this.onTeleport(tx, tz, null, null, y); return; }
+      if (y ? Math.abs(supportY(tx, tz, y + .1) - y) < .3 && isClear3D(tx, y + .05, tz) : isWalkable(tx, tz, 1) && isClearHorizontal(tx, 0, tz, .7) && Math.abs(supportY(tx, tz, .1)) < .3) { this.onTeleport(tx, tz, null, null, y); return; }
     }
   }
 

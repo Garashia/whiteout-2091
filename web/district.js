@@ -38,7 +38,9 @@ function fixtures(i,j,put) {
   if (!through && i!==0 && (i+j)%2===0) put('Shelter',x+side*14.8,z+57,-side*HALF);
   if (i!==0 || (j!==-3 && j!==-1)) put('Vendor',x+side*15.82,z+76,-side*HALF);
 }
-const extents={Lamp:[.22,.22],Signal:[.22,.22],Vendor:[.57,.455],Shelter:[2.4,.91]};
+// What is solid in each piece, in its own frame: centre along and out, half width, half depth.
+// A shelter is its glass back and its bench; one may step in under the roof.
+const solids={Lamp:[[0,0,.22,.22]],Signal:[[0,0,.22,.22]],Vendor:[[0,0,.57,.455]],Shelter:[[0,-.70,2.3,.16],[0,-.12,1.24,.30]]};
 const warnings = new Set();
 function warn(name,error) {
   if(!warnings.has(name)) console.warn('Using simple geometry for '+name,error);
@@ -212,8 +214,9 @@ export function installDistrict(T,scene,player,trams,snow) {
     function place(id,u,v,a){
       if(!libraries.has('street')||!near(u,v)||interior)return;
       if(!set(id,u,0,v,a))return;
-      const [w,d]=extents[id];
-      hits.push([u,v,Math.cos(a),Math.sin(a),w,d]);
+      const c=Math.cos(a),s=Math.sin(a);
+      for(const [p,q,w,d] of solids[id])hits.push([u+p*c+q*s,v-p*s+q*c,c,s,w,d]);
+      const [w,d]=id==='Shelter'?[2.4,.91]:solids[id][0].slice(2);
       set('Shadow',u,.022,v,a,4*w+1,4*d+1);
       if(id==='Lamp')lamps.push([u+Math.sin(a)*3,v+Math.cos(a)*3]);
     }

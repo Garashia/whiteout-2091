@@ -107,6 +107,7 @@ export function createKit({T, group, snow, addCol = noop, addSlab = noop, addSla
     put(x, y + h / 2, z, .12, h, .12, col, 'body', 'eight');
     put(x, y + h + .22, z, .38, .44, .38, 0xffdca0, 'glow', 'eight');
     put(x, y + h + .5, z, .54, .12, .54, col, 'body', 'eight');
+    hit(x, y + 1.1, z, .22, 2.2, .22);
   }
   function bench(x, y, z, angle = 0, w = 2.4) {
     const c = Math.cos(angle), s = Math.sin(angle);

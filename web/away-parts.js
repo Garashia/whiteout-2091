@@ -14,7 +14,7 @@ export function createTrip() {
      * place(t) → {at: [x, y, z] (local metres, where the visitor is), yaw, from, to, fov}. lines: [[second, text, who]].
      */
     async run({life, host, world, ui, purse, foley, x}, {price = 0, seconds, sit = false, drop = .36, place, lines = [], land = null, note = null, voice = '案内放送', tune = null}) {
-      if (price && !purse.spend(price)) { ui.flash('お金が足りない', '歩くと、すこしずつたまります。'); return false; }
+      if (price && !purse.spend(price)) { ui.flash('お金が足りない', '街の人に「バイトない?」と聞けば、すぐ稼げます。'); return false; }
       if (price) foley.coin(); await ui.fade(true);
       const {state: me} = host, was = [me.x, me.y, me.z], keep = [world.floor, world.clear]; let at = place(0).at;
       const mine = (a, b) => Math.hypot(a - me.x, b - me.z) < .5; world.floor = (a, b, y) => mine(a, b) ? at[1] : keep[0](a, b, y); world.clear = (a, y, b, r) => mine(a, b) || keep[1](a, y, b, r); life.act.sit = sit; if (sit) life.act.drop = drop / 1.105;
@@ -68,9 +68,9 @@ export function jigback(site, {foot, head, posts = [.6], sag = 9, seconds = 24, 
 
 /** Rows of plain houses for the distance, one gable each. `test(x, z)` keeps the ground free; streets run along x every `block` metres. */
 export function suburb(site, [x0, x1, z0, z1], test, {block = 46, step = 15, far = 4000, turn = false} = {}) {
-  const wall = [0xd9d2c2, 0xc7b8a0, 0xb8c0c2, 0xa88a72, 0xe4e0d6, 0x9fae9f, 0xcab0a0], roof = [0x3d4650, 0x5a3a34, 0x33505a, 0x4a4a4c, 0x6a4a38]; let n = 0;
+  const wall = [0xd9d2c2, 0xc7b8a0, 0xb8c0c2, 0xa88a72, 0xe4e0d6, 0x9fae9f, 0xcab0a0], roof = [0x3d4650, 0x5a3a34, 0x33505a, 0x4a4a4c, 0x6a4a38]; let n = 0; const [near0, near1, near2, near3] = site.region.bounds ?? [-300, 300, -300, 160];
   for (let u0 = x0; u0 < x1; u0 += 240) for (let v0 = z0; v0 < z1; v0 += 240) { const cx = Math.min(x1, u0 + 240) / 2 + u0 / 2, cz = Math.min(z1, v0 + 240) / 2 + v0 / 2, p = site.at(cx, cz, 'Suburb', {y: 0, near: far, far});
-    for (let u = u0; u < Math.min(x1, u0 + 240); u += step) for (let v = v0; v < Math.min(z1, v0 + 240); v += block / 2) { const k = n++, x = u + (rnd(k) - .5) * 3, z = v + (Math.round(v / (block / 2)) % 2 ? -4 : 4) + (rnd(k + .4) - .5) * 2; if (rnd(k + .2) < .16 || !test(x, z)) continue; const y = site.land(x, z), tall = rnd(k + .6) > .93, w = tall ? 14 : 8 + rnd(k + .1) * 3, d = tall ? 11 : 7 + rnd(k + .3) * 2, h = tall ? 12 + rnd(k) * 14 : 4.6 + rnd(k + .5) * 1.6; p.put(x - cx, y + h / 2 - .4, z - cz, w, h + .8, d, wall[k % 7], tall ? 'panel' : 'plank'); if (tall) p.put(x - cx, y + h + .3, z - cz, w + .5, .6, d + .5, 0x8a8e92, 'panel'); else p.put(x - cx, y + h, z - cz, d + 1, 2.6, w + .8, roof[k % 5], 'sheet', 'gable', H); } }
+    for (let u = u0; u < Math.min(x1, u0 + 240); u += step) for (let v = v0; v < Math.min(z1, v0 + 240); v += block / 2) { const k = n++, x = u + (rnd(k) - .5) * 3, z = v + (Math.round(v / (block / 2)) % 2 ? -4 : 4) + (rnd(k + .4) - .5) * 2; if (rnd(k + .2) < .16 || !test(x, z)) continue; const y = site.land(x, z), tall = rnd(k + .6) > .93, w = tall ? 14 : 8 + rnd(k + .1) * 3, d = tall ? 11 : 7 + rnd(k + .3) * 2, h = tall ? 12 + rnd(k) * 14 : 4.6 + rnd(k + .5) * 1.6; p.put(x - cx, y + h / 2 - .4, z - cz, w, h + .8, d, wall[k % 7], tall ? 'panel' : 'plank'); if (tall) p.put(x - cx, y + h + .3, z - cz, w + .5, .6, d + .5, 0x8a8e92, 'panel'); else p.put(x - cx, y + h, z - cz, d + 1, 2.6, w + .8, roof[k % 5], 'sheet', 'gable', H); if (x > near0 && x < near1 && z > near2 && z < near3) p.hit(x - cx, y + 2, z - cz, w, 6, d); } }
 }
 
 /** Lights far away: one point each, seen only at night. spots: [x, y, z, size in metres, colour]. */
