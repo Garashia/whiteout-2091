@@ -262,7 +262,7 @@ body[data-season]:not([data-season=winter]) .flakes{display:none}
 #veilBar{position:absolute;inset:0;transform:scaleX(0);transform-origin:0 50%;background:linear-gradient(90deg,#edd3a000,var(--brass) 55%,#fff8e6);transition:transform .2s;box-shadow:0 0 9px #edd3a08c}
 .state{display:flex;align-items:center;gap:14px;min-height:46px;margin-top:11px;font-size:13.500px;color:var(--mute)}#veilLine{margin:0}
 #veilSum{font:600 21px/1 var(--num);color:var(--snow)}
-#veilSkip{margin-left:auto}#veilSkip[hidden]{display:inline-flex!important;visibility:hidden}
+#veilSkip{margin-left:auto;white-space:nowrap}@media(max-width:480px){.state{gap:9px}#veilLine{font-size:12px;white-space:nowrap}#veilSum{font-size:18px}#veilSkip{padding-left:16px;padding-right:16px;font-size:13px}}#veilSkip[hidden]{display:inline-flex!important;visibility:hidden}
 
 @media(pointer:fine) and (min-width:850px){#pad,#run{display:none}#enter{right:auto;left:57%;bottom:38%}#enter:not([data-wait]) i::before{content:"E";position:absolute;right:-10px;bottom:-5px;min-width:20px;padding:0 5px;border-radius:3px;background:var(--ink);color:var(--snow);box-shadow:0 0 0 1px #f6f2e966;font:600 13px/19px var(--num);text-align:center}}
 @media(max-width:860px),(pointer:coarse){body{--stick:150px}}
