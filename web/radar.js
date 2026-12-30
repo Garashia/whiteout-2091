@@ -6,7 +6,7 @@ import {CELL, PLACES, isWalkable} from './map.js';
 import {OPEN_INTERIOR_SPOTS, isClear3D, isClearHorizontal, queryLocationZone, supportY} from './interiors.js';
 import {loadStationConfig} from './station.js';
 import {LIFE_SPOTS, stopSpots} from './warps.js';
-import {LEVELS, FONT, themeOf, drawChart, drawNames, drawFrame} from './chart.js';
+import {LEVELS, FONT, THEME, drawChart, drawNames, drawFrame} from './chart.js';
 
 const REACH = {x0: -13 * CELL, x1: 10 * CELL, z0: -12 * CELL, z1: 9 * CELL};
 const MINI = {street: .40, indoor: 1.25};
@@ -22,13 +22,19 @@ const spots = [
   ...OPEN_INTERIOR_SPOTS.map(p => ({...p, level: p.y > 20 ? 0 : LEVELS.reduce((a, l) => Math.abs(l.y - p.y) < Math.abs(a - p.y) ? l.y : a, 0), text: NAMES[p.id] || p.name, detail: p.name, mark: markOf(p.id), inside: true}))
 ];
 
+/** A town is painted for the daylight on its roads; on the map it goes with the dark city plan. */
+function dusk(g, w, h) {
+  g.save(); g.globalCompositeOperation = 'saturation'; g.globalAlpha = .3; g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'multiply'; g.globalAlpha = 1; g.fillStyle = '#a3a9c4'; g.fillRect(0, 0, w, h); g.restore();
+}
+
 export class CityRadar {
   constructor(miniCanvas, atlasCanvas, onTeleport) {
     this.mini = miniCanvas; this.miniCtx = miniCanvas.getContext('2d');
     this.atlas = atlasCanvas; this.atlasCtx = atlasCanvas?.getContext('2d');
     this.onTeleport = onTeleport;
     this.particles = new Particles(); this.atlasParticles = new Particles();
-    this.hoverPlace = null; this.morning = true; this.season = 0; // Printed paper stays light after dark.
+    this.hoverPlace = null; this.season = 0;
     this.stationCfg = loadStationConfig(); this.liveTrains = null;
     this.level = 0; this.view = {x: (REACH.x0 + REACH.x1) / 2, z: (REACH.z0 + REACH.z1) / 2, s: 0};
     this.sheet = document.createElement('canvas'); this.tile = document.createElement('canvas');
@@ -140,7 +146,7 @@ export class CityRadar {
 
   // Trams, trains and the player, redrawn every frame over the cached sheet.
   live(g, view, dpr, level) {
-    const c = themeOf(this.morning), {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2;
+    const c = THEME, {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2;
     if (level === 0 || level === 16.5) for (const t of this.liveTrains || []) {
       if (level === 0 && s / dpr > .9 && t.x > -128 && t.x < 235) continue;
       const l = Math.max(9 * dpr, t.totalLen * s), d = Math.max(2.6 * dpr, 2.9 * s);
@@ -152,15 +158,18 @@ export class CityRadar {
   }
   drawPlayer(g, x, y, yaw, dpr, reach) {
     const a = Math.atan2(-Math.cos(yaw), -Math.sin(yaw)), glow = g.createRadialGradient(x, y, 0, x, y, reach);
-    g.save(); glow.addColorStop(0, 'rgba(214,69,46,.42)'); glow.addColorStop(1, 'rgba(214,69,46,0)'); g.fillStyle = glow; g.beginPath(); g.moveTo(x, y); g.arc(x, y, reach, a - .5, a + .5); g.fill();
-    g.translate(x, y); g.rotate(a + Math.PI / 2); g.scale(dpr, dpr); g.fillStyle = '#d6452e'; g.strokeStyle = '#fff'; g.lineWidth = 1.8; g.lineJoin = 'round';
-    g.beginPath(); g.moveTo(0, -7.5); g.lineTo(5.4, 5.6); g.lineTo(0, 2.6); g.lineTo(-5.4, 5.6); g.closePath(); g.stroke(); g.fill(); g.restore();
+    g.save(); glow.addColorStop(0, 'rgba(255,240,205,.62)'); glow.addColorStop(1, 'rgba(255,240,205,0)'); g.fillStyle = glow; g.beginPath(); g.moveTo(x, y); g.arc(x, y, reach, a - .55, a + .55); g.fill();
+    g.translate(x, y); g.rotate(a + Math.PI / 2); g.scale(dpr, dpr); g.lineJoin = 'round'; g.shadowColor = '#000a'; g.shadowBlur = 5 * dpr;
+    const dart = () => { g.beginPath(); g.moveTo(0, -9); g.lineTo(6.6, 6.6); g.lineTo(0, 3.2); g.lineTo(-6.6, 6.6); g.closePath(); };
+    dart(); g.strokeStyle = '#171920'; g.lineWidth = 3.4; g.stroke(); g.shadowColor = '#0000'; g.fillStyle = '#fffaf0'; g.fill();
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(6.6, 6.6); g.lineTo(0, 3.2); g.closePath(); g.fillStyle = '#e2b56a'; g.fill(); g.restore();
   }
+  /** A dark seal with a brass rim: round out of doors, on its corner for what is inside. */
   drawPlace(g, p, x, y, dpr, active) {
-    const c = themeOf(this.morning), r = (active ? 10.5 : 8.6) * dpr;
-    g.fillStyle = p.inside ? c.lift : p.mark === '園' || p.mark === '学' ? (this.morning ? '#4e7a42' : '#5f9a62') : p.mark === '館' ? (this.morning ? '#a4553a' : '#c9785a') : c.text;
-    g.strokeStyle = c.panel; g.lineWidth = 1.6 * dpr; g.beginPath(); p.inside ? g.roundRect(x - r, y - r, r * 2, r * 2, r * .5) : g.arc(x, y, r, 0, 7); g.fill(); g.stroke();
-    g.fillStyle = c.panel; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '0px'; g.font = `700 ${r * 1.12}px ${FONT}`; g.fillText(p.mark || '所', x, y + r * .06);
+    const c = THEME, r = (active ? 13.5 : 10.5) * dpr, seal = q => { g.beginPath(); if (p.inside) { g.moveTo(x, y - q * 1.2); g.lineTo(x + q * 1.2, y); g.lineTo(x, y + q * 1.2); g.lineTo(x - q * 1.2, y); g.closePath(); } else g.arc(x, y, q, 0, 7); };
+    g.save(); g.shadowColor = '#000b'; g.shadowBlur = 6 * dpr; seal(r); g.fillStyle = active ? c.brass : c.panel; g.fill(); g.restore();
+    seal(r - .8 * dpr); g.strokeStyle = active ? c.panel : c.brass; g.lineWidth = 1.3 * dpr; g.stroke();
+    g.fillStyle = active ? c.panel : c.brass; g.textAlign = 'center'; g.textBaseline = 'middle'; g.letterSpacing = '0px'; g.font = `700 ${r * 1.04}px Title,${FONT}`; g.fillText(p.mark || '所', x, y + r * .05);
   }
 
   drawMini(px, py, pz, yaw) {
@@ -168,33 +177,27 @@ export class CityRadar {
     if (el.width !== W) { el.width = el.height = W; this.tileKey = ''; }
     const zone = queryLocationZone(px, py, pz), high = py > 20, level = high ? 0 : LEVELS.reduce((a, l) => Math.abs(l.y - py) < Math.abs(a - py) ? l.y : a, 0);
     const s = (zone && !high ? MINI.indoor : MINI.street) * dpr, step = 60 * (MINI.street * dpr / s), cx = Math.round(px / step) * step, cz = Math.round(pz / step) * step;
-    const key = [cx, cz, s, level, this.morning, this.season, W, this.revision].join();
+    const key = [cx, cz, s, level, this.season, W, this.revision].join();
     if (key !== this.tileKey) {
       // One tile a little larger than the window, redrawn after a short walk.
       this.tileKey = key; this.tile.width = this.tile.height = Math.ceil(W + step * s * 1.05); this.tileView = {x: cx, z: cz, s, w: this.tile.width, h: this.tile.height};
-      drawChart(this.tile.getContext('2d'), this.tileView, {morning: this.morning, season: this.season, level, dpr});
+      drawChart(this.tile.getContext('2d'), this.tileView, {season: this.season, level, dpr});
     }
     const g = this.miniCtx, view = {x: px, z: pz, s, w: W, h: W};
     g.drawImage(this.tile, (cx - px) * s + W / 2 - this.tile.width / 2, (cz - pz) * s + W / 2 - this.tile.height / 2);
     this.live(g, view, dpr, level);
     this.drawPlayer(g, W / 2, W / 2, yaw, dpr * .95, 34 * dpr);
-    const c = themeOf(this.morning), tag = zone?.floorTag || (level < 0 ? 'B1F' : '');
-    g.textAlign = 'left'; g.textBaseline = 'middle'; g.letterSpacing = '0px'; g.lineJoin = 'round'; g.strokeStyle = c.halo; g.lineWidth = 3 * dpr; g.fillStyle = c.text;
-    if (tag) { g.font = `700 ${11 * dpr}px ${FONT}`; g.strokeText(tag, 7 * dpr, 12 * dpr); g.fillText(tag, 7 * dpr, 12 * dpr); }
-    g.textAlign = 'center'; g.font = `700 ${9.5 * dpr}px ${FONT}`; g.strokeText('N', W - 11 * dpr, 20 * dpr); g.fillText('N', W - 11 * dpr, 20 * dpr);
-    g.beginPath(); g.moveTo(W - 11 * dpr, 5 * dpr); g.lineTo(W - 7.4 * dpr, 13 * dpr); g.lineTo(W - 14.6 * dpr, 13 * dpr); g.closePath(); g.stroke(); g.fill();
   }
 
   /** Out of town: the picture its roads are painted from. */
   drawAway(world, px, pz, yaw) {
     const el = this.mini, dpr = Math.min(3, devicePixelRatio || 1), size = el.clientWidth || 134, W = Math.round(size * dpr), g = this.miniCtx;
     if (el.width !== W) { el.width = el.height = W; this.tileKey = ''; }
-    const s = .42 * dpr, c = themeOf(this.morning), k = world.plan();
-    g.fillStyle = this.morning ? '#cfe0e4' : '#0d1a2b'; g.fillRect(0, 0, W, W);
+    const s = .42 * dpr, k = world.plan();
+    g.fillStyle = '#1d2430'; g.fillRect(0, 0, W, W);
     const X = u => (u - (px - world.x)) * s + W / 2, Z = v => (v - pz) * s + W / 2;
-    g.globalAlpha = this.morning ? 1 : .55; g.drawImage(k, X(-480), Z(-480), 960 * s, 960 * s); g.globalAlpha = 1;
+    g.drawImage(k, X(-480), Z(-480), 960 * s, 960 * s); dusk(g, W, W);
     this.drawPlayer(g, W / 2, W / 2, yaw, dpr * .95, 34 * dpr);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = c.halo; g.lineWidth = 3 * dpr; g.fillStyle = c.ink ?? c.text ?? '#123'; g.font = `700 ${9.5 * dpr}px ${FONT}`; g.strokeText('N', W - 11 * dpr, 12 * dpr); g.fillText('N', W - 11 * dpr, 12 * dpr);
   }
 
   drawAtlas(px, py, pz, yaw) {
@@ -203,29 +206,29 @@ export class CityRadar {
     const dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(el.clientWidth * dpr), H = Math.round(el.clientHeight * dpr);
     if (el.width !== W || el.height !== H) { el.width = W; el.height = H; this.hold(); }
     if (!this.view.s) this.hold();
-    const v = this.view, view = {x: v.x, z: v.z, s: v.s * dpr, w: W, h: H}, level = this.level, options = {morning: this.morning, season: this.season, level, dpr};
-    const key = [v.x, v.z, v.s, W, H, level, this.morning, this.season, this.revision].join();
+    const v = this.view, view = {x: v.x, z: v.z, s: v.s * dpr, w: W, h: H}, level = this.level, options = {season: this.season, level, dpr};
+    const key = [v.x, v.z, v.s, W, H, level, this.season, this.revision].join();
     const X = q => (q - v.x) * view.s + W / 2, Z = q => (q - v.z) * view.s + H / 2, shown = (this.town?.spots ?? spots).filter(p => p.level === level && !(p.minor && v.s < .9)); // Stops wait for a closer look.
     if (key !== this.sheetKey) {
       this.sheetKey = key; this.sheet.width = W; this.sheet.height = H;
-      const g = this.sheet.getContext('2d'), c = themeOf(this.morning), taken = [[0, 0, W, 17 * dpr], [0, 0, 17 * dpr, H]];
+      const g = this.sheet.getContext('2d'), c = THEME, taken = [];
       if (this.town) {
         const {world} = this.town;
-        g.fillStyle = this.morning ? '#cfe0e4' : '#0d1a2b'; g.fillRect(0, 0, W, H);
-        g.globalAlpha = this.morning ? 1 : .62; g.drawImage(world.plan(960), X(world.x - 480), Z(-480), 960 * view.s, 960 * view.s); g.globalAlpha = 1;
+        g.fillStyle = '#1d2430'; g.fillRect(0, 0, W, H);
+        g.drawImage(world.plan(960), X(world.x - 480), Z(-480), 960 * view.s, 960 * view.s); dusk(g, W, H);
       } else drawChart(g, view, options);
       // Pins close to one already placed wait for a closer look.
       const kept = this.pins = [];
       for (const p of shown) {
-        const x = X(p.x), y = Z(p.z); if (x < 0 || y < 0 || x > W || y > H || kept.some(q => Math.hypot(q[1] - x, q[2] - y) < 19 * dpr)) continue;
-        kept.push([p, x, y]); taken.push([x - 10 * dpr, y - 10 * dpr, x + 10 * dpr, y + 10 * dpr]);
+        const x = X(p.x), y = Z(p.z); if (x < 0 || y < 0 || x > W || y > H || kept.some(q => Math.hypot(q[1] - x, q[2] - y) < 23 * dpr)) continue;
+        kept.push([p, x, y]); taken.push([x - 13 * dpr, y - 13 * dpr, x + 13 * dpr, y + 13 * dpr]);
       }
       g.lineJoin = 'round'; g.textBaseline = 'middle';
       for (const [p, x, y] of kept) {
         this.drawPlace(g, p, x, y, dpr, false);
-        g.font = `700 ${10.5 * dpr}px ${FONT}`; const tw = g.measureText(p.text).width, th = 7 * dpr;
-        const options2 = [[x + 13 * dpr, y], [x - 13 * dpr - tw, y], [x - tw / 2, y + 18 * dpr], [x - tw / 2, y - 18 * dpr]];
-        const spot = options2.find(([a, b]) => a > 18 * dpr && a + tw < W - 4 && !taken.some(q => q[0] < a + tw && q[2] > a && q[1] < b + th && q[3] > b - th));
+        g.font = `700 ${11.5 * dpr}px ${FONT}`; const tw = g.measureText(p.text).width, th = 7 * dpr;
+        const options2 = [[x + 16 * dpr, y], [x - 16 * dpr - tw, y], [x - tw / 2, y + 21 * dpr], [x - tw / 2, y - 21 * dpr]];
+        const spot = options2.find(([a, b]) => a > 8 * dpr && a + tw < W - 6 * dpr && !taken.some(q => q[0] < a + tw && q[2] > a && q[1] < b + th && q[3] > b - th));
         if (!spot) continue;
         taken.push([spot[0], spot[1] - th, spot[0] + tw, spot[1] + th]);
         g.textAlign = 'left'; g.strokeStyle = c.halo; g.lineWidth = 3.4 * dpr; g.fillStyle = c.text; g.strokeText(p.text, ...spot); g.fillText(p.text, ...spot);
@@ -236,7 +239,7 @@ export class CityRadar {
     if (!this.town) this.live(g, view, dpr, level);
     const hot = this.hoverPlace;
     if (hot) {
-      const x = X(hot.x), y = Z(hot.z), c = themeOf(this.morning); this.drawPlace(g, hot, x, y, dpr, true);
+      const x = X(hot.x), y = Z(hot.z), c = THEME; this.drawPlace(g, hot, x, y, dpr, true);
       g.font = `700 ${12 * dpr}px ${FONT}`; const a = g.measureText(hot.name).width; g.font = `500 ${10 * dpr}px ${FONT}`; const b = g.measureText(hot.detail || '').width, bw = Math.max(a, b) + 20 * dpr, bh = 42 * dpr;
       const bx = clamp(x - bw / 2, 20 * dpr, W - bw - 6 * dpr), by = y - bh - 15 * dpr < 20 * dpr ? y + 15 * dpr : y - bh - 15 * dpr;
       g.fillStyle = c.panel; g.strokeStyle = c.edge; g.lineWidth = dpr; g.beginPath(); g.roundRect(bx, by, bw, bh, 5 * dpr); g.fill(); g.stroke();

@@ -31,6 +31,17 @@
 
 街区はプログラムで生成し、Blender モデルを組み合わせています。[district.js](../web/district.js) がプレイヤーの近くに同じ形状を繰り返し配置し、照明、接地影、冬の装飾を管理します。乗車できる駅の列車は [station.js](../web/station.js) で生成し、路面電車のモデルは市街地の路線に使っています。
 
+## 画面に出る絵
+
+店の札と持ち物の絵は [goods.py](goods.py) が86品を作って撮り、[goods_sheet.py](goods_sheet.py) が種類ごとの1枚（`web/assets/ui/goods-*.webp`）と、どこに何があるかの表（`web/goods.js`）にまとめます。札を開いたときに、その種類の1枚だけを読み込みます。
+
+```sh
+uv run --with bpy --with pillow python art/goods.py 出力先
+python3 art/goods_sheet.py 出力先 着た姿の写真の置き場
+```
+
+服・小物・髪型の札は、ゲームの中で実際に着た姿を撮った写真です（`服の番号.png`、髪型は `cut_番号.png`）。2つめの引数を省くと、それ以外の札だけを作り直します。読み込み画面の絵は街で撮った写真を [keyart.py](keyart.py) で仕上げたもの、パネルの隅の霜は [frost.py](frost.py) が描いたものです。
+
 ## VRoid
 
 [β Ver AvatarSample_1（Sendagaya Shibu）](https://vroid.pixiv.help/hc/ja/articles/360012381793) はピクシブの CC0 モデルです。[元の VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) を取得したら、リポジトリ直下で `python3 art/shibu.py Sendagaya_Shibu.vrm` を実行します。VRM の利用については公式ページの VRoid Hub 利用規約に関する注記をご確認ください。ゲーム用の GLB には骨格、基本色テクスチャ、まばたきを残しています。テクスチャは [webp.py](webp.py) で WebP に変換します。目や髪などの細かい画像は無劣化、大きな服と肌の画像は品質95です。動作と雪の表現は [avatar.js](../web/avatar.js) で制御します。

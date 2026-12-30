@@ -31,6 +31,17 @@ Six fittings (gondola, wall shelf, chiller, shoes, bags and books) model their s
 
 The game combines textured Blender models with procedural city blocks. [district.js](../web/district.js) places repeated meshes near the player, manages lights and contact shadows, and selects winter details. The boardable station trains are generated in [station.js](../web/station.js). The tram model is for the separate street routes.
 
+## Pictures in the interface
+
+[goods.py](goods.py) models and renders the 86 things on sale; [goods_sheet.py](goods_sheet.py) lays them out by kind (`web/assets/ui/goods-*.webp`) and writes the table of places (`web/goods.js`). A sheet is fetched when the first card on it is shown.
+
+```sh
+uv run --with bpy --with pillow python art/goods.py OUT
+python3 art/goods_sheet.py OUT WORN
+```
+
+Clothes, accessories and haircuts are photographs of the visitor wearing them in the game (`WORN/duffle.0.png`, `WORN/cut_long.png`). Leave the second folder out to make the other sheets only. [keyart.py](keyart.py) finishes the pictures for the loading screen, [frost.py](frost.py) draws the frost in the corners of the panels.
+
 ## VRoid
 
 [Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1) by pixiv Inc. is CC0. See the official notice about VRoid Hub terms for VRM use. Download the [source VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) and run `python3 art/shibu.py Sendagaya_Shibu.vrm` from the repository root. The game GLB retains the skeleton, base colour textures and blink. [webp.py](webp.py) stores the textures as WebP: lossless for small, detailed maps such as eyes and hair, quality 95 for the large cloth and skin maps. [avatar.js](../web/avatar.js) controls motion and snow.

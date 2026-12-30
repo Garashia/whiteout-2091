@@ -1,3 +1,4 @@
+import {icon, glyphFor} from './icons.js';
 import {createLandmarks} from './landmarks.js';
 import {facadeMaterial, skinOf} from './facade.js';
 import {dressBuilding, dressCell, createSigns, createCars, signageLevel, mix as mixHex} from './dress.js';
@@ -45,6 +46,7 @@ import {pieces, sheet, steady} from './split.js';
 export function start() {
   const $ = id => document.getElementById(id);
   const canvas = $('city');
+  for (const b of document.querySelectorAll('[data-icon]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon) + (b.hasAttribute('data-ghost') ? icon(b.dataset.icon) : ''));
   const renderer = new T.WebGLRenderer({canvas, alpha: false, antialias: false, powerPreference: 'high-performance'});
 
   sharpSamplers(renderer);
@@ -980,7 +982,7 @@ export function start() {
         aim(a, b) { yaw = a; pitch = b; }, turn(a) { yaw += a; facing += a; },
         env: () => ({night: timeIdx === 0, season: seasonIdx, light}),
         stop() { resetInput(); setPortrait(false); },
-        cut() { jumps++; steadyPicture.reset(); },
+        cut() { jumps++; steadyPicture.reset(); }, page,
         away: () => afar, setAfar, expresses, slide(d) { afar?.shift(d); flora.shift(d); }, bench: () => runBench()
       };
       host.riding = () => Boolean(life?.rides?.aboard);
@@ -1050,23 +1052,34 @@ export function start() {
     sound.tone(520, 0.10, 'sine', 700);
     sendCar(car, stop);
   }
-  // The plate with the name of the place. Upright lettering keeps "3F" and "12" on their feet.
-  const SIGHTS = /^(akarenga|clock|taisho|tv_|brewery|jr_sky)/;
-  let plateNow = '';
-  function writePlate(name, line, floor, kind) {
-    const plate = $('plate'), flat = kind === 'ride';
-    const set = (box, text) => { box.replaceChildren(...text.split(/([0-9A-Za-z]{1,3})/).map((part, k) => { if (k % 2 === 0 || flat) return part; const i = document.createElement('i'); i.textContent = part; return i; })); return box; };
-    plate.dataset.kind = kind;
-    const [first, ...rest] = name.split(/・(?=.{3})/);
-    $('zone').replaceChildren(...[first, rest.join('・')].filter(Boolean).map(part => set(Object.assign(document.createElement('span'), {style: 'display:block'}), part)));
-    set($('pos'), line);
+  // The name of the place beside the map; on arriving in a new one, once across the picture.
+  const SIGHTS = /^(akarenga|clock|taisho|tv_|brewery|jr_sky)/, GREAT = /^(mall_|marukita|store)/;
+  let plateNow = '', arriving = null, arrived = -1e9;
+  const greeted = new Map();
+  const parts = name => { const [first, ...rest] = name.split(/・(?=.{3})/); return [first, rest.join('・')].filter(Boolean); };
+  function writePlate(name, line, floor, kind, zone) {
+    $('plate').dataset.kind = kind;
+    $('zone').replaceChildren(...parts(name).map(part => Object.assign(document.createElement('span'), {style: 'display:block', textContent: part})));
+    $('pos').textContent = line;
     $('floor').hidden = !floor; $('floor').textContent = floor;
+    arriving = kind === 'ride' || kind === 'shop' && !GREAT.test(zone) ? null : {name, line: [line, floor].filter(Boolean).join('　'), at: performance.now()};
   }
-  /** The push button by the road: what pressing it does, or the lit words that ask to wait. */
+  function greet(now) {
+    const box = $('arrive');
+    if (!box.hidden && (now - arrived > 3700 || life?.busy)) box.hidden = true;
+    if (!arriving || now - arriving.at < 700 || now - arrived < 8000) return;
+    if (now - (greeted.get(arriving.name) ?? -1e9) < 240000) { arriving = null; return; }
+    if (life?.busy || portrait || !$('menu').hidden || life?.ui.telling) return;
+    box.firstElementChild.textContent = parts(arriving.name).join(' '); box.lastElementChild.textContent = arriving.line;
+    greeted.set(arriving.name, arrived = now); arriving = null; box.hidden = false;
+  }
+  /** What the button does here, or the words that ask to wait. */
+  let prompted = '';
   function prompt(text, waiting = false) {
     const box = $('enter'); if (!box) return;
     if (box.hidden !== !text) box.hidden = !text;
-    if (text && box.textContent !== text) box.textContent = text;
+    if (text && prompted !== text) { box.innerHTML = `<i>${icon(waiting ? 'clock' : glyphFor(text))}</i>`; box.append(text); }
+    prompted = text;
     if (box.hasAttribute('data-wait') !== waiting) box.toggleAttribute('data-wait', waiting);
   }
   // The operating panel shows only while the visitor stands inside a car.
@@ -1365,6 +1378,12 @@ export function start() {
   applyEnvironment();
   detail(false);
 
+  /** The knob, and the lit arc of the ring towards which it is pushed. */
+  function push(x, y) {
+    const pad = $('pad'), far = Math.hypot(x, y);
+    pad.firstChild.style.transform = far ? `translate(${x * 32}px,${y * 32}px)` : '';
+    pad.style.setProperty('--push', far > .2 ? far.toFixed(2) : 0); if (far > .2) pad.style.setProperty('--way', Math.round(Math.atan2(x, -y) * 180 / Math.PI) + 'deg');
+  }
   function resetInput() {
     keys.clear();
     run = false;
@@ -1372,21 +1391,33 @@ export function start() {
     stick = look = null;
     dx = dy = 0;
     velX = velZ = 0;
-    $('pad').firstChild.style.transform = '';
+    push(0, 0);
     $('run').classList.remove('active');
   }
 
+  /** A full page lies over the last picture of the street, which then need not be drawn. */
+  function page(name) {
+    if (name && !document.body.dataset.page) {
+      const small = $('blur'), wide = 192; stale = Math.max(stale, 1); render();
+      small.width = wide; small.height = Math.max(1, Math.round(wide * innerHeight / innerWidth));
+      small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height); // In the same breath, while the picture is still there.
+    }
+    if (name) document.body.dataset.page = name; else delete document.body.dataset.page;
+  }
   function menu(open) {
     resetInput();
     if (open && paused) $('pause').click();
     if (open) pocket(false);
+    if (open === $('atlas').hidden) page(open ? 'map' : null);
     $('atlas').hidden = !open;
     if(open){$('atlas').scrollTop=0;atlasPlace();}
     if (open && $('stationEditor')) $('stationEditor').hidden = true;
     if (open && debugInspector.enabled) debugInspector.setEnabled(false);
   }
 
-  if ($('book')) $('book').onclick = () => { sound.unlock(); pocket(false); life?.openBook(); };
+  const openBook = name => { sound.unlock(); if (portrait) setPortrait(false); pocket(false); life?.openBook(name); };
+  for (const b of document.querySelectorAll('[data-page]')) if (b !== document.body) b.onclick = () => openBook(b.dataset.page);
+  $('bookQuick').onclick = () => openBook(); $('selfQuick').onclick = () => { sound.unlock(); setPortrait(true); }; $('menuShut').onclick = () => pocket(false);
   $('map').onclick = () => { sound.unlock(); sound.tone(490, 0.08, 'sine', 660); menu(true); };
   $('back').onclick = () => menu(false);
   $('pause').onclick = () => {
@@ -1395,11 +1426,18 @@ export function start() {
     $('pause').lastChild.textContent = paused ? '中' : 'する';
     pocket(false);
   };
-  // One button on the map's post holds the rest; it also leads back out of a pause and of the look at oneself.
+  // One button holds the rest; it also leads back out of a pause and of the look at oneself.
+  let pose = null;
   function pocket(open) {
-    $('menu').hidden = !open;
-    $('menuBtn').setAttribute('aria-expanded', String(open));
-    $('menuBtn').textContent = open ? 'とじる' : paused ? '再開する' : portrait ? 'もどる' : 'メニュー';
+    $('menu').hidden = !open; document.body.toggleAttribute('data-menu', open);
+    pose = open ? life?.pose?.() ?? null : null; if (open) purseLine();
+    const word = paused ? '再開する' : portrait ? 'もどる' : '', b = $('menuBtn');
+    b.setAttribute('aria-expanded', String(open)); b.lastElementChild.textContent = word || 'メニュー';
+    b.toggleAttribute('data-word', Boolean(word)); b.firstElementChild.outerHTML = icon(paused ? 'play' : portrait ? 'back' : 'menu');
+  }
+  function purseLine() {
+    const d = life?.purse.data; $('purse').hidden = !d; if (!d) return;
+    $('purse').innerHTML = [['おさいふ', '¥' + d.money.toLocaleString('ja-JP'), 'cash'], ['歩いた距離', (d.walked / 1000).toFixed(1) + ' km', ''], ['駅スタンプ', Object.keys(d.stamps).length + ' / 12', '']].map(([a, b, c]) => `<span>${a}<b class="${c}">${b}</b></span>`).join('');
   }
   $('menuBtn').onclick = () => {
     sound.unlock(); resetInput();
@@ -1479,9 +1517,7 @@ export function start() {
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', resetInput);
 
-  if (!navigator.maxTouchPoints) {
-    $('hint').textContent = 'WASD で歩く　Shift で走る　ドラッグで見まわす　Space でとぶ　E で話す・使う';
-  }
+  $('hint').innerHTML = (navigator.maxTouchPoints ? [['左', '歩く'], ['右', '見まわす']] : [['W A S D', '歩く'], ['Shift', '走る'], ['ドラッグ', '見まわす'], ['Space', 'とぶ'], ['E', '話す・使う']]).map(([k, t]) => `<span><kbd>${k}</kbd>${t}</span>`).join('');
   setTimeout(() => $('hint').classList.add('read'), 26000);
 
   $('run').onpointerdown = e => {
@@ -1505,7 +1541,7 @@ export function start() {
       const u = e.clientX - stick.clientX, v = e.clientY - stick.clientY;
       const s = Math.max(40, Math.hypot(u, v));
       dx = u / s; dy = v / s;
-      $('pad').firstChild.style.transform = `translate(${dx * 32}px,${dy * 32}px)`;
+      push(dx, dy);
     }
     if (e.pointerId === look?.pointerId) {
       if (portrait) {
@@ -1526,7 +1562,7 @@ export function start() {
     }
   };
   canvas.onlostpointercapture = e => {
-    if (e.pointerId === stick?.pointerId) { stick = null; dx = dy = 0; $('pad').firstChild.style.transform = ''; }
+    if (e.pointerId === stick?.pointerId) { stick = null; push(dx = 0, dy = 0); }
     if (e.pointerId === look?.pointerId) look = null;
   };
 
@@ -1578,6 +1614,7 @@ export function start() {
     const wish = Math.hypot(u, v);
     if (life?.busy || life?.seated) { u = v = 0; jumpQueued = false; }
     if (portrait && (u || v || state.ridingTrain || jumpQueued)) setPortrait(false);
+    if (pose && (u || v)) pocket(false);
     const maxSpd = (run || held('ShiftLeft', 'ShiftRight')) ? 19.5 : 6.4;
     const mag = Math.hypot(u, v);
     const sn = Math.sin(yaw), cs = Math.cos(yaw);
@@ -1657,6 +1694,7 @@ export function start() {
     lastDraw = now;
 
     if (document.hidden) return;
+    if (document.body.dataset.page === 'book') return;
     if (!$('atlas').hidden) {
       radar?.drawAtlas(state.x, state.y, state.z, yaw, simTime);
       return;
@@ -1774,7 +1812,7 @@ export function start() {
       camera.lookAt(state.x,state.y+h,state.z);
     }
     // A chosen view, as in a film: beside the vending machine, across a counter.
-    const shot = portrait ? null : life?.shot ?? null;
+    const shot = portrait ? null : life?.shot ?? (aboard || state.ridingTrain ? null : pose);
     if (shot) scenes.last = shot; else if (scenes.last?.leap) scenes.k = 0;
     scenes.k = clamp(scenes.k + (shot ? wait : -wait) / .42, 0, 1);
     if (scenes.k > 0 && scenes.last) {
@@ -1821,7 +1859,7 @@ export function start() {
     const height = Math.abs(state.y) > .6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : '', street = crossing ? '南4条通' : gridAddress(...here);
     // [name, small line, storey, kind of plate]
     const sign = afar && locZone?.id === 'express' ? [locZone.name.replace('車内', ''), `${locZone.town}ゆき`, '', 'ride']
-      : afar ? [locZone?.name ?? afar.region.name, locZone ? afar.region.name : afar.region.label, '', 'sight']
+      : afar ? [locZone?.name ?? afar.region.name, locZone ? afar.region.name : afar.region.label.replace(`${afar.region.name}・`, ''), '', 'sight']
       : state.ridingTrain ? [state.ridingTrain.name, `${state.ridingTrain.speedKmh} km/h　${state.ridingTrain.dest}ゆき`, '', 'ride']
       : aboard ? [life.rides.label.replace(/^乗車中: /, ''), life.rides.detail, '', 'ride']
       : !locZone ? [crossing ? 'すすきの・交差点' : districtName(...here), street, height, state.y < -2 ? 'under' : 'street']
@@ -1831,7 +1869,8 @@ export function start() {
       : locZone.id.startsWith('mall_') ? [stationCfg.mallName, street, locZone.floorTag, 'shop']
       : [locZone.name, street, locZone.floorTag, locZone.isUnderground ? 'under' : SIGHTS.test(locZone.id) ? 'sight' : 'shop'];
     const written = sign.join('|');
-    if (written !== plateNow) { plateNow = written; writePlate(...sign); }
+    if (written !== plateNow) { plateNow = written; writePlate(...sign, locZone?.id ?? ''); }
+    greet(now);
 
     if (!portraitBuffer) {
       groundUniforms.uPrev.value = steadyPicture.texture; groundUniforms.uPrevDepth.value = target.depthTexture;

@@ -38,16 +38,6 @@ export function label(d, w = 384, h = 256) {
   }
   return c;
 }
-const thumbs = new Map();
-export function thumb(d) {
-  if (thumbs.has(d.id)) { const old = thumbs.get(d.id), c = document.createElement('canvas'); c.width = old.width; c.height = old.height; c.getContext('2d').drawImage(old, 0, 0); return c; }
-  const c = document.createElement('canvas'); c.width = 92; c.height = 128; const x = c.getContext('2d');
-  x.beginPath(); x.roundRect(20, 8, 52, 112, 9); x.save(); x.clip(); x.drawImage(label(d), 52, 0, 88, 256, 20, 8, 52, 112);
-  const g = x.createLinearGradient(20, 0, 72, 0); g.addColorStop(0, '#0007'); g.addColorStop(.22, '#fff5'); g.addColorStop(.4, '#fff0'); g.addColorStop(1, '#0008'); x.fillStyle = g; x.fillRect(20, 8, 52, 112);
-  x.fillStyle = '#c9ced2'; x.fillRect(20, 8, 52, 6); x.fillRect(20, 114, 52, 6); x.restore();
-  thumbs.set(d.id, c); return thumb(d);
-}
-
 export function createCan(T) {
   const pts = [[0, .001], [.019, 0], [.0232, .003], [.0262, .010], [.0262, .117], [.0245, .124], [.0232, .1262], [.0238, .1285], [.0228, .1290], [.0216, .1262], [0, .1258]].map(p => new T.Vector2(...p));
   const metal = new T.MeshStandardMaterial({color: 0xd4d8dc, metalness: .9, roughness: .3}), wrap = new T.MeshStandardMaterial({metalness: .35, roughness: .34});

@@ -91,8 +91,10 @@ try {
       check(t.portraitTarget()===null,'Dispose portrait buffer when walking');
       const menu=document.getElementById('menu');
       tap('menuBtn');check(!menu.hidden,'Menu opens');
-      tap('view');t.render();check(!t.player.visible&&!menu.hidden,'First-person view, with the menu left open');
+      // The visitor stands beside the open menu, whichever view is chosen for walking.
+      tap('view');t.render();check(!menu.hidden&&document.getElementById('view').lastChild.textContent==='一人称','Another view, with the menu left open');
       tap('pause');check(menu.hidden&&document.getElementById('menuBtn').textContent==='再開する','The menu button leads out of a pause');
+      t.render();check(!t.player.visible,'First-person view');
       tap('menuBtn');check(menu.hidden&&document.getElementById('pause').lastChild.textContent==='する','Walking again');
       check(!/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/u.test(document.body.textContent),'No pictograms in the interface');
       tap('season');tap('debugBtn');t.render();

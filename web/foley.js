@@ -47,7 +47,10 @@ export function createFoley(sound) {
   return {
     rush, note, tune, bed,
     coin() { [2093, 2637, 3136].forEach((h, k) => note(h, {at: k * .09, length: .16, gain: .025})); },
-    press() { note(1320, {length: .07, gain: .04, type: 'square', to: 1200}); },
+    /** A fingernail on glass. */
+    press() { note(2350, {length: .09, gain: .022}); note(3520, {at: .004, length: .16, gain: .012}); rush({from: 5200, to: 3800, length: .018, gain: .035, q: .8}); },
+    /** A sheet of glass drawn in, or put away again. */
+    slide(away = false) { rush({from: away ? 2600 : 900, to: away ? 700 : 3400, length: away ? .16 : .26, gain: .030, q: .5, attack: away ? .02 : .10}); if (!away) { note(1568, {at: .09, length: .5, gain: .010}); note(2349, {at: .13, length: .6, gain: .008}); } },
     drop() { rush({from: 300, to: 90, length: .13, gain: .30, kind: 'lowpass'}); rush({at: .11, from: 900, to: 300, length: .10, gain: .16}); note(180, {at: .10, length: .16, gain: .06, to: 90, type: 'triangle'}); },
     open(fizz) { rush({from: 5200, to: 2400, length: .06, gain: .22}); rush({at: .05, from: 7000, to: 5000, length: fizz ? .9 : .12, gain: fizz ? .06 : .03, q: .4}); },
     sip() { rush({from: 700, to: 1500, length: .28, gain: .035, q: 3, attack: .1}); },

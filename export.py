@@ -44,4 +44,4 @@ def classic_bundle():
 script = '<script type="module">'
 head = Path('classic.html').read_text().split(script)[0]
 Path('classic.html').write_text(head + script + '\n' + classic_bundle() + '\n</script></body></html>\n')
-Path('index.html').write_text((web / 'play.html').read_text().replace('./city.js', './web/city.js'))
+Path('index.html').write_text((web / 'play.html').read_text().replace('./city.js', './web/city.js').replace('url(./assets/', 'url(./web/assets/'))

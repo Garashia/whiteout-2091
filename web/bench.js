@@ -10,8 +10,7 @@ export function createBench(host) {
   let running = false;
   const frame = () => new Promise(r => requestAnimationFrame(r));
   const make = (tag, props = {}, style = '') => { const e = Object.assign(document.createElement(tag), props); e.style.cssText = style; return e; };
-  const BUTTON = 'pointer-events:auto;touch-action:manipulation;min-height:44px;padding:9px 16px;font:700 15px var(--sign)';
-  const CARD = 'background:var(--paper);color:var(--ink);border-radius:3px;box-shadow:0 2px 0 #8d979b,0 6px 18px #0009;';
+  const CARD = 'background:linear-gradient(168deg,#2b2e39f7,#15171ffa 62%);color:var(--snow);box-shadow:inset 0 0 0 1px #edd3a08c,0 6px 22px #000a;';
 
   /** Frame intervals in milliseconds over `seconds`; `each` is told how far along it is. */
   async function sample(seconds, each) {
@@ -33,7 +32,7 @@ export function createBench(host) {
     running = true;
     const banner = make('div', {}, 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:8px;' + CARD + 'padding:14px 20px;font-size:14px;text-align:center;pointer-events:none;max-width:82vw');
     const line = make('div'); let stopped = false;
-    banner.append(line, make('button', {textContent: 'やめる', onclick: () => { stopped = true; }}, BUTTON));
+    banner.append(line, make('button', {className: 'b2', textContent: 'やめる', onclick: () => { stopped = true; }}, 'pointer-events:auto;touch-action:manipulation'));
     document.body.append(banner);
     const restore = host.prepare(), rows = [];
     // A phone would dim itself half way through, and a hidden page draws nothing to time.
@@ -95,14 +94,14 @@ export function createBench(host) {
 
   function show(text) {
     const panel = make('div', {}, 'position:fixed;inset:max(12px,4vh) max(10px,calc(50vw - 300px));z-index:60;display:flex;flex-direction:column;gap:10px;' + CARD + 'padding:16px;pointer-events:auto');
-    const area = make('textarea', {readOnly: true, value: text}, 'flex:1;min-height:0;width:100%;resize:none;background:#fff;color:var(--ink);border:1.5px solid var(--ink);border-radius:0;padding:10px;font:12px/1.7 ui-monospace,monospace;user-select:text;-webkit-user-select:text;touch-action:pan-y');
-    const copy = make('button', {textContent: '結果をコピー'}, BUTTON);
+    const area = make('textarea', {readOnly: true, value: text}, 'flex:1;min-height:0;width:100%;resize:none;background:#0c0e13a6;color:var(--snow);border:1px solid #f6f2e93d;border-radius:0;padding:10px;font:12px/1.7 ui-monospace,monospace;user-select:text;-webkit-user-select:text;touch-action:pan-y');
+    const copy = make('button', {className: 'b1', textContent: '結果をコピー'}, 'touch-action:manipulation');
     copy.onclick = async () => {
       try { await navigator.clipboard.writeText(text); copy.textContent = 'コピーしました'; }
       catch { area.focus(); area.select(); copy.textContent = document.execCommand('copy') ? 'コピーしました' : '文字を長押ししてコピーしてください'; }
     };
     const bar = make('div', {}, 'display:flex;gap:8px;justify-content:flex-end');
-    bar.append(copy, make('button', {textContent: 'とじる', onclick: () => panel.remove()}, BUTTON));
+    bar.append(copy, make('button', {className: 'b2', textContent: 'とじる', onclick: () => panel.remove()}, 'touch-action:manipulation'));
     panel.append(make('strong', {textContent: '測定の結果（コピーして送ってください）'}), area, bar);
     document.body.append(panel);
   }
