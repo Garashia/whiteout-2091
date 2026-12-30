@@ -278,6 +278,13 @@ class Head:
         self.brow = spline(b, 40, power=1)
 
     # ------------------------------------------------ the grid
+    def heights(self, k, ez, mz):
+        """Heights of the rows on the front line. Openings keep whole numbers of rows."""
+        eh, mh = self.eye[1], self.mouth[1]
+        return np.concatenate([np.linspace(ez + 36, ez + 15.0, k(4)), np.linspace(ez + 11.0, ez - 12.8, eh + 1), np.linspace(ez - 16.2, TIP + 11, k(3)),
+                               np.linspace(TIP + 8, TIP - 8, k(8)), np.linspace(TIP - 11.5, mz + 5.5, k(3)), np.linspace(mz + 2.2, mz - 2.2, mh + 1),
+                               np.linspace(mz - 4.5, self.z0 + 9, k(5)), [self.z0 + 4.5]])
+
     def grid(self):
         q, n = self.p, self.NH
         t = np.linspace(0, 1, n + 1)
@@ -289,10 +296,7 @@ class Head:
         mw, mh = self.mouth
         k = lambda c: max(1, int(round(c * self.dense)))
         ez, mz = EYE[1] + q.eye_z, MZ + q.mouth_z
-        # Heights on the front line. Openings keep whole numbers of rows.
-        zs = np.concatenate([np.linspace(ez + 36, ez + 15.0, k(4)), np.linspace(ez + 11.0, ez - 12.8, eh + 1), np.linspace(ez - 16.2, TIP + 11, k(3)),
-                             np.linspace(TIP + 8, TIP - 8, k(8)), np.linspace(TIP - 11.5, mz + 5.5, k(3)), np.linspace(mz + 2.2, mz - 2.2, mh + 1),
-                             np.linspace(mz - 4.5, self.z0 + 9, k(5)), [self.z0 + 4.5]])
+        zs = self.heights(k, ez, mz)
         line = np.linspace(float(self.line(0.)), 88, 800)                    # from the lowest point of the chin upwards
         P = self.base(0 * line, line)
         front = np.interp(zs, P[:, 2], line)

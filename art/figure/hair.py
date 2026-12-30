@@ -299,7 +299,7 @@ class Hair:
         return unit(lerp(u, unit((P - [0, 14, 0]) * [1, 1, 0]), smoothstep(1510, 1430, P[:, 2])[:, None]))
 
     def layer(self, first, locks, base, start=None, turn=1588., gap=(120, 70, 150, 90, 130, 60, 160, 80), splits=None, drift=None, lift=0., ridge=.34, curl=0., zone='hair', tip=0., shade=1.,
-              swing=1., bone=None, close=1.25, lap=1.2, blunt=0., rank=None):
+              swing=1., bone=None, close=1.25, lap=1.2, blunt=0., rank=None, rows=None):
         """`first`: azimuth at which the layer begins (or: begins and ends, and the widths are shares); locks: [(degrees wide, height of the tip, degrees the tip swings, mm it curls outwards)], side by side.
         Between two locks the sheet opens `gap` mm above the lower of their tips (or at the height given in `splits`). `start(azimuth)`: where on the head that hair grows
         (seen from the top); without it the layer comes out from under another. `drift(azimuth, height)`: degrees by which all the hair
@@ -307,6 +307,7 @@ class Hair:
         shadow on this one when the head is built; False: this one neither throws nor takes any."""
         n = len(locks)
         m, nd, nu, nl = {2: (7, 9, 5, 12), 1: (5, 6, 3, 9), 0: (3, 4, 2, 5)}[self.fine]
+        nu = rows or nu
         first, last = first if np.ndim(first) else (first, first + sum(l[0] for l in locks))
         edge = first + np.r_[0, np.cumsum([l[0] for l in locks])] * (last - first) / sum(l[0] for l in locks)
         tips = [l[1] for l in locks]

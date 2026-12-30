@@ -39,6 +39,7 @@ def facing(V, F, N):
 
 class Face(Head):
     """All parts of one head, in the reference head's own millimetres."""
+    cast = 1.                                            # how far the nose stands out for the shadow it throws
 
     def __init__(self, fine=True, brow_h=2.6, lash=1.0, spikes=1.0, **p):
         size = dict(NH=32, rows=1.0, eye=(12, 4), mouth=(14, 2)) if fine == 2 else dict(NH=25, rows=.72, eye=(10, 4), mouth=(8, 2)) if fine else dict(NH=13, rows=.4, eye=(6, 2), mouth=(4, 2))
@@ -448,7 +449,7 @@ class Face(Head):
         # The nose that throws the shadow is broader and plainer than the one that is drawn.
         def nose(P):
             q, a = P[..., 2], np.abs(P[..., 0])
-            h = curve([TIP - 13, TIP - 8, TIP - 1, TIP + 12, TIP + 30, TIP + 46], [0, 9, 19, 12.5, 5, 0], q) * np.exp(-(a / curve([TIP - 12, TIP, TIP + 30], [8., 8.5, 6.5], q)) ** 2)
+            h = curve([TIP - 13, TIP - 8, TIP - 1, TIP + 12, TIP + 30, TIP + 46], [0, 9, 19, 12.5, 5, 0], q) * self.cast * np.exp(-(a / curve([TIP - 12, TIP, TIP + 30], [8., 8.5, 6.5], q)) ** 2)
             return P + A([0, -1., 0]) * (h * smoothstep(-22, -52, P[..., 1]))[..., None]
         P = nose(B)
         # One rounded form, flat in front of the cheek so that a triangle of light stays there, and hardly turned down towards the jaw.

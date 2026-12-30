@@ -158,10 +158,17 @@ export const FIGURE_LIGHT = `
       float k = mix(smoothstep(-.012, .012, when - turn), cut(.04, key), max(smoothstep(.93, .97, cU.y), smoothstep(.41, .45, abs(cU.x - .5)))) * smoothstep(.25, .95, shade);
       k *= 1. - .85 * max(hair.x, hairView.y > 0. ? 0. : map.b);
       vec3 dark = ink * vec3(.815, .670, .665) * mix(vec3(1.), dim * 1.42, .36);
+      #ifdef FINE
+        dark = ink * vec3(.830, .745, .755) * mix(vec3(1.), dim * 1.42, .30);                  // a quiet, clearly darker shade: pink all over is what makes a drawing look cheap
+      #endif
       vec3 col = mix(dark, ink * lit * vec3(1.03, 1.0, 1.015), k);
       float f = max(dot(n, look), 0.), turned = 1. - smoothstep(.10, .80, f);
       col *= mix(vec3(1.), vec3(1., .85, .83), map.g * turned * .85); col += (1. - col) * col * map.g * smoothstep(.55, 1., f) * .20;
-      col *= mix(vec3(1.), vec3(1.05, .86, .82), 4. * k * (1. - k));                          // blood shows where light runs out
+      #ifdef FINE
+        col *= mix(vec3(1.), vec3(1.02, .89, .84), 3.2 * k * (1. - k));
+      #else
+        col *= mix(vec3(1.), vec3(1.05, .86, .82), 4. * k * (1. - k));                          // blood shows where light runs out
+      #endif
       col *= mix(vec3(1.), vec3(.925, .850, .862), hair.y);
       return vec4(col + edge * vec3(.62, .50, .48) * .45, 1.);
     }
@@ -172,6 +179,18 @@ export const FIGURE_LIGHT = `
       float h = cU.y * 420. - look.y * 22., reach = lock.g, ahead = dot(normalize(n.xz + 1e-4), normalize(look.xz)), w = fwidth(h) * .8 + 1.2;
       float face = smoothstep(-.10, .80, ahead), top = 62. + 16. * lock.r, low = 104. + 70. * reach * face;
       float halo = smoothstep(top - 26., top + 12., h) * smoothstep(low + 16., low - 22., h) * smoothstep(-.30, .45, ahead), again = smoothstep(246., 276., h) * smoothstep(300. + 50. * reach, 280., h);
+      #ifdef FINE
+        // Hers is drawn in flat tones with an edge between them: a lit side, the hair, its shade, a deeper one where lock lies over lock. Light lies where the
+        // form turns to it and breaks up along the strokes; no ring round the crown. The colours stay quiet, the distance from light to dark carries it.
+        vec3 hair = mix(base * mix(.965, 1.035, lock.r), pal(11), smoothstep(.40, .62, cS.a + (lock.g - .5) * .30));
+        float open = cut(-.02, key + (shade - 1.) * .8), deep = smoothstep(.50, .62, shade), lie = key + (reach - .5) * .24 + (lock.r - .5) * .06;
+        vec3 shadow = hair * mix(vec3(.66, .60, .68), vec3(.48, .42, .50), 1. - deep) * mix(vec3(1.), dim * 1.4, .3);
+        vec3 bright = mix(hair, pal(18), (smoothstep(.30, .80, lie) * .30 + smoothstep(.80, .84, lie) * .24) * (1. - .75 * cS.a));
+        vec3 c = mix(shadow, bright * lit, open * deep);
+        c = mix(c, c * vec3(.80, .74, .76), lock.b * .28);
+        c += mix(hair, pal(18), .5) * lit * rimmed(n, look, key) * .40;
+        return vec4(c, 0.);
+      #endif
       float ring = smoothstep(82. - w, 84. + w + 4., h) * smoothstep(96. + 30. * reach + w, 90. + 22. * reach - w, h) * smoothstep(.45, .62, reach) * smoothstep(.15, .55, ahead);
       float k = cut(-.06, key + (shade - 1.) * .9), cover = smoothstep(.50, .64, shade);
       vec3 col = base * mix(.90, 1.10, lock.r);
@@ -184,6 +203,24 @@ export const FIGURE_LIGHT = `
       col += mix(base, pal(18), .50) * lit * rimmed(n, look, key) * cover * .8;
       return vec4(col + edge * mix(base, vec3(.6), .4) * .5 * smoothstep(.45, .9, shade), 0.);
     }
+    #ifdef FINE
+    if (kind == 12) {
+      // An eye with a picture of its own (art/figure/shima.py): the iris lies behind the clear front of the eye, so its middle slides a little as one
+      // walks round, while the rim stays and the lights glide on the surface.
+      vec2 p = (cU - .5) * 8., q = p - gaze.xy; vec3 F = normalize(cA), L = normalize(cross(vec3(0., 1., 0.), F)); float r2 = dot(q, q), aa = fwidth(q.y);
+      vec2 v = clamp(vec2(dot(look, L), look.y - F.y) / max(dot(look, F), .45), -1.2, 1.2), m = q - v * .16 * fsat(1. - r2), l = q - v * .05;
+      vec4 ball = texture2D(eyes, vec2(clamp(m.x / 2.4 + .5, .002, .998) * .5, .5 - m.y / 2.4)), glint = texture2D(eyes, vec2(clamp(l.x / 2.4 + .5, .002, .998) * .5 + .5, .5 - l.y / 2.4));
+      if (max(abs(q.x), abs(q.y)) > 1.18) ball.a = glint.a = 0.;
+      float lid = 1. - shade, soft = smoothstep(.10, .85, lid);
+      vec3 col = mix(vec3(.985, .975, .975), vec3(.965, .875, .865), smoothstep(1.05, 1.60, abs(p.x)) * .8);
+      col = mix(col, col * vec3(.72, .69, .80), max(soft * .55, cut(.52, lid) * .8));
+      col = mix(col, ball.rgb * mix(vec3(1.), vec3(.60, .56, .70), cut(.52, lid) * .55), ball.a);
+      col *= mix(vec3(1.), vec3(.84, .79, .85), .8 * hairShade(look).x);
+      col *= mix(mix(vec3(1.), vec3(.84, .85, .97), figNight), vec3(1.), figIndoor);
+      col = mix(col, glint.rgb, glint.a * (1. - .8 * smoothstep(.05, .20, aa)));
+      return vec4(col, 1.);
+    }
+    #endif
     if (kind == 12) {
       // The eye as it is painted: nearly black above, where the lid throws its shadow, then full colour, then a pale bowl of light below; a firm dark
       // outline; a pupil that sinks into the dark and is no target; one large oval light half over the dark, one small. Its outline is a trapezium
@@ -322,14 +359,15 @@ export function shades({hair, eyes, tips}) {
 export const FACES = {young: [0, 0, .5, 1], elder: [.5, 0, .25, .5], man: [.75, 0, .25, .5], grandpa: [.5, .5, .25, .5], child: [.75, .5, .25, .5]};
 
 /** `subject`: the visitor, who gathers snow and writes the portrait's coverage. `person`: from figurePerson, when several pieces belong together. */
-export function figureMaterial(T, colours = {}, {subject = false, place = FACES.young, folds = null, person = figurePerson(T), skins = null} = {}) {
+export function figureMaterial(T, colours = {}, {subject = false, place = FACES.young, folds = null, person = figurePerson(T), skins = null, lifts = null, eyes = null} = {}) {
   const light = figureLight(T), palette = {value: ZONES.map(z => new T.Color(colours[z] ?? DEFAULT[z]))};
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   const own = m.userData = {...person, palette: palette.value, folds: {value: folds ?? light.plain}, place: person.place ?? {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v15' + subject;
+  m.userData.fine = !!eyes;
+  m.customProgramCacheKey = () => 'figure-v16' + subject + !!eyes;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, legsAt: own.legsAt, limb: own.limb, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, skins ? {skins} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
+    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, legsAt: own.legsAt, limb: own.limb, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, skins ? {skins} : null, lifts ? {lifts} : null, eyes ? {eyes} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;
     s.vertexShader = VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));').replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `
       #include <project_vertex>
@@ -339,7 +377,7 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
       #else
         cN = normalize(mat3(modelMatrix) * normal); cA = mat3(modelMatrix) * vec3(0., 0., -1.);
       #endif`);
-    s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; vec3 pal(int z) { return palette[z]; }\n` + FIGURE_LIGHT + GRADE + (subject ? FIGURE_SNOW : '') + s.fragmentShader
+    s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; vec3 pal(int z) { return palette[z]; }\n` + (eyes ? '#define FINE\nuniform sampler2D eyes;\n' : '') + FIGURE_LIGHT + GRADE + (subject ? FIGURE_SNOW : '') + s.fragmentShader
       .replace('#include <map_fragment>', `vec4 ink = figureColour();
       ${subject ? 'if (ink.a < .5 && int(cS.r * 32.) != 9) ink.rgb = figureSnow(ink.rgb, cR, normalize(cN).y, figNight * (1. - figIndoor));' : ''}
       float afar = ${subject ? '0.' : 'step(16., distance(cameraPosition, cP))'};
@@ -352,10 +390,11 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
 /** The drawn contour: the same mesh turned inside out and pushed outwards. Only worth it close to the camera. */
 export function figureContour(T, material, subject = false) {
   const m = new T.MeshBasicMaterial({side: T.BackSide});
-  m.customProgramCacheKey = () => 'contour-v11' + subject;
+  const fine = !!material.userData.fine;
+  m.customProgramCacheKey = () => 'contour-v13' + subject + fine;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, hat: material.userData.hat, legsAt: material.userData.legsAt, limb: material.userData.limb, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor, figGrade: shared.figGrade});
-    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK, cD;\n' + TURN + PRESS + s.vertexShader.replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `
+    s.vertexShader = `#define HAIRLINE ${fine ? '.42' : '.75'}\nattribute vec4 seam; varying float cZ, cK, cD;\n` + TURN + PRESS + s.vertexShader.replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `
       float far = length((modelViewMatrix * vec4(transformed, 1.)).xyz); int kind = int(seam.b * 32.);
       cZ = seam.r; cK = seam.b; cD = far;
       #ifdef USE_SKINNING
@@ -363,12 +402,12 @@ export function figureContour(T, material, subject = false) {
       #else
         vec3 push = normal;
       #endif
-      transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? .75 : lineWidth(seam.a, kind)) * min(.00045 + far * .00036, .0030));
+      transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? HAIRLINE : lineWidth(seam.a, kind)) * min(.00045 + far * .00036, .0030));
       #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));');
     if (!/objectNormal/.test(s.vertexShader.split('skinnormal')[0])) s.vertexShader = s.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
     s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; uniform float figNight, figIndoor; varying float cZ, cK, cD;\n` + GRADE + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 ink = palette[int(cZ * 32.)]; int kind = int(cK * 32.);
-      ink = kind == 10 ? ink * vec3(.60, .33, .30) : ink * ink * .6 + ink * .18;
+      ink = kind == 10 ? ink * ${fine ? 'vec3(.47, .33, .30)' : 'vec3(.60, .33, .30)'} : ${fine ? 'kind == 11 ? ink * vec3(.46, .38, .38) : ' : ''}ink * ink * .6 + ink * .18;
       float afar = ${subject ? '0.' : 'step(16., cD)'};
       diffuseColor.rgb = figureGraded(ink * mix(1., .72, figNight * (1. - figIndoor)), mix(.94, 1.10, afar));`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = afar;');
   };
