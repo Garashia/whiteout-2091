@@ -2,7 +2,7 @@
 // each with bones of their own. A fixed set of places is filled with whoever is near.
 import {loadModel} from './models.js';
 import {createMoves} from './pose.js';
-import {clothLight, clothMaterial, unfold} from './cloth.js';
+import {clothLight, clothMaterial, nap, stir, unfold} from './cloth.js';
 import {createDrape, cutOf, limbOf} from './drape.js';
 
 const HAIR = [0x231c1b, 0x33251f, 0x4a3026, 0x6b4630, 0x1d1d24, 0x55403a], SKIN = [0xffffff, 0xfff4ea, 0xf6e6da, 0xffeee6], EYES = [0x6b4028, 0x4d3524, 0x5a5230, 0x3f4f66];
@@ -47,7 +47,7 @@ export function tuck(mesh, soft) {
 export function createPeople(T, scene, {places = 22} = {}) {
   const group = new T.Group(); group.name = 'People'; scene.add(group);
   const light = clothLight(T), moves = createMoves(T), figures = new Map(), here = [], spare = [];
-  let state = 'idle'; const files = new Map();
+  let state = 'idle', blown = 0; const files = new Map();
   // A soft dark patch under each person, stretched away from the sun.
   const blob = document.createElement('canvas'); blob.width = blob.height = 64;
   const b = blob.getContext('2d'), fade = b.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -62,7 +62,10 @@ export function createPeople(T, scene, {places = 22} = {}) {
     files.set(name, 'loading');
     loadModel(name, 2).then(({scene: file}) => {
       file.updateMatrixWorld(true);
-      file.traverse(o => { if (o.isSkinnedMesh) { unfold(T, o); if (o.name in CAPS) o.userData.tucked = tuck(o, CAPS[o.name]); figures.set(o.name, o); } });
+      const all = []; file.traverse(o => { if (o.isSkinnedMesh) all.push(o); });
+      for (const o of all) if (!/_\d$/.test(o.name)) { unfold(T, o); if (o.name in CAPS) o.userData.tucked = tuck(o, CAPS[o.name]); o.userData.levels = [o.geometry]; figures.set(o.name, o); }
+      // The coarser models are other triangles between the same points: they cost a list of numbers each.
+      for (const o of all) { const [, name, k] = /^(.+)_(\d)$/.exec(o.name) ?? [], base = figures.get(name); if (!base) continue; const g = new T.BufferGeometry(); g.attributes = base.geometry.attributes; g.setIndex(o.geometry.index); g.boundingSphere = base.geometry.boundingSphere; base.userData.levels[+k] = g; }
       files.set(name, 'ready'); if (name === 'people') state = 'ready';
     }).catch(e => { files.set(name, 'failed'); console.warn('Fewer people today', e); });
   }
@@ -81,7 +84,7 @@ export function createPeople(T, scene, {places = 22} = {}) {
     mesh.bind(new T.Skeleton(bones, source.skeleton.boneInverses), new T.Matrix4());
     if (info.head) joints.head.scale.setScalar(info.head);
     root.traverse(o => { o.matrixAutoUpdate = true; });
-    return {figure, root, mesh, joints, material, drape, pose: moves(joints), info};
+    return {figure, root, mesh, levels: source.userData.levels, level: 0, nap: undefined, joints, material, drape, pose: moves(joints), info};
   }
 
   /** someone: {figure, seed, x, y, z, yaw, wear?}. Returns the person, or null while the models are on their way. */
@@ -101,7 +104,7 @@ export function createPeople(T, scene, {places = 22} = {}) {
     const k = here.indexOf(p);
     if (k < 0) return;
     here.splice(k, 1); group.remove(p.root); p.move = {}; spare.push(p);
-    if (spare.length > 10) { const old = spare.shift(); old.mesh.skeleton.dispose(); old.material.dispose(); old.drape?.dispose(); }
+    if (spare.length > 10) { const old = spare.shift(); old.mesh.skeleton.dispose(); old.material.dispose(); old.nap?.material.dispose(); old.drape?.dispose(); }
   }
   /** How a shadow lies: flat, or along the slope of a hill town. */
   function laid(p, slope, away) { tilt.identity(); if (slope && away < 25) { slope(p.x, p.z, p.y, lie); if (lie[0] || lie[1]) tilt.setFromUnitVectors(up, slant.set(-lie[0], 1, -lie[1]).normalize()); } return tilt; }
@@ -109,12 +112,18 @@ export function createPeople(T, scene, {places = 22} = {}) {
   function draw(dt, eye, {sun, night, indoor, light: lite, slope}) {
     light.clothSun.value.copy(sun); light.clothNight.value = night ? 1 : 0; light.clothIndoor.value = indoor ? 1 : 0;
     const e = eye.matrixWorld.elements, far = lite ? 48 : 85;
-    let n = 0;
+    let n = 0; blown += dt; stir.value ??= new T.Vector2(); stir.value.set(blown, indoor ? .05 : .24);
     for (const p of here) {
       const dx = p.x - eye.position.x, dz = p.z - eye.position.z, away = Math.hypot(dx, dz), ahead = -(dx * e[8] + dz * e[10]);
       p.root.visible = !p.hidden && away < far && (ahead > -1.5 || away < 3);
       if (!p.root.visible) { p.drape?.slack(); p.move.time = (p.move.time ?? 0) + dt; continue; }
       p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw;
+      // Fewer triangles further away, with a little slack so that nobody flickers between two.
+      const near = lite ? 5 : 8, wide = lite ? 14 : 24, fine = away < near + (p.level < 1 ? .8 : 0) ? 0 : away < wide + (p.level < 2 ? 1.5 : 0) ? 1 : 2, level = Math.min(fine, p.levels.length - 1);
+      if (level !== p.level) { p.level = level; p.mesh.geometry = p.levels[level]; }
+      // Wool has a nap for whoever stands close to it.
+      if (!lite && away < 4.5 && p.nap === undefined) { p.nap = nap(T, p.mesh, 5, {net: p.material.userData.net}); if (p.nap) p.mesh.add(p.nap); }
+      if (p.nap) p.nap.visible = !lite && away < 5;
       // Someone on the far pavement does not need sixty poses a second.
       p.wait = (p.wait ?? 0) + dt;
       if (away < 22 || p.wait > (away < 45 ? .032 : .06)) {

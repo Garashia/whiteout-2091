@@ -14,7 +14,8 @@ from tailor import BONES, full, root
 yup = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], float)
 
 
-def export(name, blend=None):
+def export(name, blend=None, lods=()):
+    """`lods`: triangles of the coarser models that art/pack.mjs adds for people further away."""
     arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
     heads = {b.name: yup @ np.array(b.head_local) for b in arm.data.bones}
     order = [full(b) for b in BONES]
@@ -81,7 +82,7 @@ def export(name, blend=None):
             'WEIGHTS_0': write(weight[v].astype(np.uint8), 5121, 'VEC4', True)}
         index = back[t]
         small = len(uniq) < 65536
-        meshes.append({'name': o.name, 'extras': {'span': span, 'cloth': cloth}, 'primitives': [{'attributes': attributes, 'material': 0,
+        meshes.append({'name': o.name, 'extras': {'span': span, 'cloth': cloth, **({'lods': list(lods)} if lods else {})}, 'primitives': [{'attributes': attributes, 'material': 0,
                        'indices': write(index.astype(np.uint16 if small else np.uint32).reshape(-1, 1), 5123 if small else 5125, 'SCALAR', target=34963)}]})
         nodes.append({'name': o.name, 'mesh': len(meshes) - 1, 'skin': 0})
         tri += len(t) // 3

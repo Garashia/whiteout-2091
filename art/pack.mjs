@@ -48,7 +48,7 @@ export function pack(from, to) {
   };
   const meshes = [], nodeOf = new Map(), lines = [];
   doc.meshes.forEach((mesh, k) => {
-    const {span, aim, lods = [], error = .004} = mesh.extras, prim = mesh.primitives[0], at = Object.fromEntries(Object.entries(prim.attributes).map(([key, v]) => [key, read(doc, bin, v)]));
+    const {span, cloth, aim, lods = [], error = .004} = mesh.extras, prim = mesh.primitives[0], at = Object.fromEntries(Object.entries(prim.attributes).map(([key, v]) => [key, read(doc, bin, v)]));
     let F = Uint32Array.from(read(doc, bin, prim.indices).data); const was = F.length / 3, feel = sense(at, span);
     // zone, shade, kind, line: zone and kind must not mix; the bones follow the place.
     const near = [.35, .35, .35, 1.6, 1.6, 4, .25, 4, .1], far = [.10, .10, .10, .25, .25, .8, .10, .5, 0];
@@ -67,14 +67,14 @@ export function pack(from, to) {
       attributes[key] = put(a, data, used, 'ATTRIBUTES', 34962, bounds);
     }
     nodeOf.set(k, meshes.length); const index = {n: 1, comp: 5123, type: 'SCALAR'};
-    lists.forEach((g, q) => meshes.push({name: mesh.name + (q ? '_' + q : ''), extras: {span}, primitives: [{attributes, material: 0, indices: put(index, Uint16Array.from(g, v => fresh[v]), g.length, 'TRIANGLES', 34963)}]}));
+    lists.forEach((g, q) => meshes.push({name: mesh.name + (q ? '_' + q : ''), extras: {span, cloth}, primitives: [{attributes, material: 0, indices: put(index, Uint16Array.from(g, v => fresh[v]), g.length, 'TRIANGLES', 34963)}]}));
     lines.push(`${mesh.name} ${was} -> ${lists.map(g => g.length / 3).join('/')} triangles, ${used} points`);
   });
-  const nodes = doc.nodes.map(node => node.mesh === undefined ? node : {...node, mesh: nodeOf.get(node.mesh)});
+  const scenes = doc.scenes.map(q => ({...q, nodes: [...q.nodes]})), nodes = doc.nodes.map(node => node.mesh === undefined ? node : {...node, mesh: nodeOf.get(node.mesh)});
   // The coarser lists hang beside their first model.
-  doc.nodes.forEach((node, i) => { if (node.mesh === undefined) return; const base = nodeOf.get(node.mesh), up = nodes.find(q => q.children?.includes(i)); for (let q = 1; meshes[base + q]?.name.startsWith(meshes[base].name + '_'); q++) { nodes.push({name: meshes[base + q].name, mesh: base + q, skin: node.skin}); up.children.push(nodes.length - 1); } });
+  doc.nodes.forEach((node, i) => { if (node.mesh === undefined) return; const base = nodeOf.get(node.mesh), up = nodes.find(q => q.children?.includes(i))?.children ?? scenes.find(q => q.nodes.includes(i)).nodes; for (let q = 1; meshes[base + q]?.name.startsWith(meshes[base].name + '_'); q++) { nodes.push({name: meshes[base + q].name, mesh: base + q, skin: node.skin}); up.push(nodes.length - 1); } });
   const skins = doc.skins.map(s => { const a = read(doc, bin, s.inverseBindMatrices); return {...s, inverseBindMatrices: put(a, a.data, a.count)}; });
-  const out = {...doc, nodes, meshes, skins, accessors, bufferViews: views, buffers: [{byteLength: size}, {byteLength: raw, extensions: {EXT_meshopt_compression: {fallback: true}}}],
+  const out = {...doc, scenes, nodes, meshes, skins, accessors, bufferViews: views, buffers: [{byteLength: size}, {byteLength: raw, extensions: {EXT_meshopt_compression: {fallback: true}}}],
     extensionsUsed: ['KHR_mesh_quantization', 'EXT_meshopt_compression'], extensionsRequired: ['KHR_mesh_quantization', 'EXT_meshopt_compression']};
   let text = Buffer.from(JSON.stringify(out)); text = Buffer.concat([text, Buffer.alloc(-text.length & 3, 32)]); const blob = Buffer.concat(chunks), head = Buffer.alloc(20), mid = Buffer.alloc(8);
   head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + blob.length, 8); head.writeUInt32LE(text.length, 12); head.write('JSON', 16); mid.writeUInt32LE(blob.length, 0); mid.write('BIN\0', 4);

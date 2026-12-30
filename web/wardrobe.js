@@ -1,7 +1,7 @@
 // Clothes and make-up. An outfit is one whole piece of sewing (art/wardrobe.py) that takes the
 // place of the uniform in a single step; make-up is painted over the picture of the face.
 import {loadModel} from './models.js';
-import {clothMaterial, unfold} from './cloth.js';
+import {clothMaterial, nap, unfold} from './cloth.js';
 import {cutOf, limbOf} from './drape.js';
 import {STORE} from './store.js';
 import {yen} from './purse.js';
@@ -84,6 +84,8 @@ export function createWardrobe(life, host) {
     const bones = source.skeleton.bones.map(b => body.joints[boneName(b.name)]); if (bones.some(b => !b)) { console.warn('No place to pin', key); return null; }
     const mesh = new T.SkinnedMesh(source.geometry, clothMaterial(T, info.colours[colour]?.[1] ?? {}, {subject: true, net: cutOf(T, source.geometry, k => limbOf(source.skeleton.bones[k].name)) && body.net}));
     mesh.frustumCulled = false; mesh.layers.enable(1); mesh.visible = false; mesh.name = 'Worn ' + key; body.scene.add(mesh); mesh.bind(new T.Skeleton(bones, source.skeleton.boneInverses), new T.Matrix4());
+    // The nap of wool and fur is drawn over it, and comes and goes with it.
+    const hair = nap(T, mesh, phone() ? 5 : 10, {subject: true, net: mesh.material.userData.net}); if (hair) mesh.add(hair);
     worn.set(key, mesh); return mesh;
   }
   /** Puts on a whole outfit at once. Without its sewing at hand the uniform simply stays on. */

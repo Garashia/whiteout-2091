@@ -1,10 +1,29 @@
 // Sendagaya Shibu, VRoid Studio beta. The baked T-pose faces local -Z.
 import {createDrape, createTresses, cutOf, drapeShader, limbOf} from './drape.js';
+import {clothLight, FINISH, KNIT, LEATHER, RELIEF, RIB, SATIN, SHIRTING, TWILL, FOLDS} from './cloth.js';
 import {createMoves} from './pose.js';
 import {figure, FIGURE_SNOW} from './snow.js';
 
 const COVER = {body: 1, legs: 2, feet: 4, neck: 8, hair: 16};
-function paint(material, snow, cover, look, net) {
+/** What the uniform is made of. The CC0 pictures give its colours and its large folds; the threads come from art/fabrics.py. `metres` is what one
+ *  whole picture covers, measured on the model; `weave` finds the cloth at a point of the picture `m` (0 to 1, from the top left) with colour c. */
+const SEWN = {
+  Tops: {metres: [.91, .91], weave: `c.r > .36 || c.b > c.r + .22 ? ${SHIRTING} : m.y > .905 || (m.y < .56 && m.y > .36 && abs(abs(m.x - .5) - (.565 - m.y) * .40) < .022 && abs(m.x - .5) < .1) ? ${RIB} : ${KNIT}`, gauge: 1.9},
+  Bottoms: {metres: [1.19, .57], weave: `${TWILL}`, gauge: 1.5}, AccessoryNeck: {metres: [.235, .235], weave: `${SATIN}`, gauge: 1}, Shoes: {metres: [.41, .41], weave: `${LEATHER}`, gauge: 1.3},
+  Body_00: {metres: [.66, 1.84], weave: `m.y > .55 && c.r < .42 && c.r - c.b < .10 ? ${RIB} : -1`, gauge: 2.6}
+};
+const threads = cloth => `
+  { vec3 c = diffuseColor.rgb; vec2 m = vMapUv, u = m * vec2(${cloth.metres}); int weave = ${cloth.weave};
+    vec4 yarn = texture(weaves, vec3(u * ${cloth.gauge.toFixed(2)} / .12, float(max(weave, 0)))), fold = texture(weaves, vec3(u / .60, ${FOLDS}.));
+    vec3 even = normalize(cN) * (gl_FrontFacing ? 1. : -1.), eye = normalize(cameraPosition - cP); mat2x3 lay = threads(even, cP, u);
+    if (weave >= 0) {
+      bool yarns = KNITTED(weave); vec3 n = normalize(even + lay * ((.5 - yarn.gb) * 1.3 + (.5 - fold.gb) * (yarns ? .16 : .40))), to = normalize(mix(clothSun, vec3(0., 1., 0.), clothIndoor * .7)), ink = c;
+      ink *= yarns ? .62 + .62 * smoothstep(.05, .80, yarn.r) : weave == ${TWILL} ? .96 + .12 * (yarn.r - .5) : .92 + .14 * yarn.r;
+      float bump = dot(n - even, to) + .35 * (n.y - even.y), key = smoothstep(-.35, .55, dot(even, to) + bump * .9);
+      vec3 more = finish(weave, ink, n, even, eye, to, vec3(1.), yarn, fold, 0.);
+      diffuseColor.rgb = ink * mix(.86, 1.08, key) * (1. + bump * .6) + more;
+    } }`;
+function paint(material, snow, cover, look, net, light) {
   // Cut out lashes and hair before writing inverse coverage for portrait MSAA.
   if (material.transparent) {
     material.transparent = false;
@@ -13,11 +32,11 @@ function paint(material, snow, cover, look, net) {
   }
   const skin = /Body_00/.test(material.name), iris = /EyeIris/.test(material.name), hair = /HAIR/.test(material.name) || /FaceBrow/.test(material.name);
   // Snow lies on hair and clothes. On warm skin it is gone at once.
-  const locks = /HAIR_0|HairBack/.test(material.name), snowy = locks || /Tops|AccessoryNeck/.test(material.name), skirt = /Bottoms/.test(material.name);
-  material.customProgramCacheKey = () => 'shibu-v6' + skin + iris + hair + locks + snowy + skirt;
+  const locks = /HAIR_0|HairBack/.test(material.name), snowy = locks || /Tops|AccessoryNeck/.test(material.name), skirt = /Bottoms/.test(material.name), cloth = SEWN[/Tops|Bottoms|AccessoryNeck|Shoes|Body_00/.exec(material.name)?.[0]];
+  material.customProgramCacheKey = () => 'shibu-v7' + skin + iris + hair + locks + snowy + skirt + (cloth?.metres ?? '');
   material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, {night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair, snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt});
-    const varying = 'varying vec3 cut; varying float skyward;\n';
+    Object.assign(shader.uniforms, {night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair, snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt}, cloth ? light : null);
+    const varying = 'varying vec3 cut; varying float skyward;\n' + (cloth ? 'varying vec3 cN, cP;\n' : '');
     shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       cut = position;
@@ -28,8 +47,14 @@ function paint(material, snow, cover, look, net) {
       #else
         skyward = normalize(mat3(modelMatrix) * normal).y;
       #endif
+      ${cloth ? `cP = (modelMatrix * vec4(transformed, 1.)).xyz;
+      #ifdef USE_SKINNING
+        cN = normalize(mat3(modelMatrix) * objectNormal);
+      #else
+        cN = normalize(mat3(modelMatrix) * normal);
+      #endif` : ''}
     `);
-    shader.fragmentShader = varying + (snowy ? FIGURE_SNOW : '') + 'uniform float night; uniform float cover; uniform vec4 eyeTint, hairTint;\n' +
+    shader.fragmentShader = varying + (snowy ? FIGURE_SNOW : '') + (cloth ? 'precision highp sampler2DArray; uniform sampler2DArray weaves; uniform vec3 clothSun; uniform float clothNight, clothIndoor;\n' + RELIEF + FINISH : '') + 'uniform float night; uniform float cover; uniform vec4 eyeTint, hairTint;\n' +
       // Under other clothes there is nothing to draw: sleeves, legs and shoes stand on their own.
       shader.fragmentShader.replace('#include <map_fragment>', (skin ? `
         float side = abs(cut.x);
@@ -39,7 +64,7 @@ function paint(material, snow, cover, look, net) {
         if (over) discard;` : '') + (hair ? `
         // Hair that a hood has swallowed is tucked away, so that the hood can close in at the neck.
         if (mod(floor(cover / 16.), 2.) > .5 && cut.y < 1.385) discard;` : '') + `
-        #include <map_fragment>` + (iris || hair ? `
+        #include <map_fragment>` + (cloth ? threads(cloth) : '') + (iris || hair ? `
         { vec4 dye = ${iris ? 'eyeTint' : 'hairTint'}; float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
           float k = dye.a${iris ? '' : ' * (1. - smoothstep(.12, .30, diffuseColor.r - diffuseColor.b))'};
           diffuseColor.rgb = mix(diffuseColor.rgb, dye.rgb * ${iris ? '(l * 1.5 + .06)' : 'min(1.1, l * mix(2., 4.6, dot(dye.rgb, vec3(.33))) + .10 + .34 * dot(dye.rgb, vec3(.33)))'}, k); }` : ''))
@@ -106,7 +131,7 @@ export function createAvatar(T, player, load, snow, status) {
     });
     const drape = createDrape(T, joints), net = {value: drape.texture}, curls = joints.head.children.filter(b => /^HairJoint/.test(b.name)).map(b => { const chain = [b]; while (chain.at(-1).children[0]?.isBone) chain.push(chain.at(-1).children[0]); return chain; }), tresses = createTresses(T, joints.head, curls);
     const skirt = parts.Bottoms?.[0], hem = skirt ? cutOf(T, skirt.geometry, k => limbOf(skirt.skeleton.bones[k].name), true) : null; drape.wear(hem);
-    for (const material of materials) paint(material, snow, cover, look, net);
+    for (const material of materials) paint(material, snow, cover, look, net, clothLight(T));
     const mane = addMane(T, joints.head, [...parts._Hair_ ?? [], ...parts.HairBack ?? []]); tresses.add('mane', [mane], {firm: 8, axis: [0, -.06, 0], on: false});
     // The hair alone arrives in 46 pieces. Faces keep theirs, for they blink.
     const alike = new Map(), meshes = [];

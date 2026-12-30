@@ -21,10 +21,11 @@ export const limbOf = name => /_Hips$/.test(name) ? 0 : /_L_(UpperLeg|Skirt)/.te
 
 /** How a garment hangs: the net it rests in, and where each of its points lies on that net (attribute `drape`: round, down, 1 for cloth
  *  that swings). `part(bone)` names what a bone is: 0 hips, 1 left thigh, 2 right thigh. `whole` takes every point for a skirt; otherwise only
- *  those sewn with hang() of art/tailor.py do. Worked out once per garment and kept. Null: nothing here that hangs. */
+ *  pieces sewn with hang() of art/tailor.py do. Worked out once per garment and kept. Null: nothing here that hangs. */
 export function cutOf(T, geometry, part, whole = false) {
   if (geometry.userData.cut !== undefined) return geometry.userData.cut;
-  const p = geometry.attributes.position, index = geometry.attributes.skinIndex, weight = geometry.attributes.skinWeight, drape = new Float32Array(p.count * 3), mine = [], rest0 = [];
+  const p = geometry.attributes.position, index = geometry.attributes.skinIndex, weight = geometry.attributes.skinWeight, drape = new Float32Array(p.count * 3), rest0 = [];
+  let mine = [];
   const used = new Set(geometry.index.array); let low = TOP;
   for (const i of used) {
     const x = p.getX(i), y = p.getY(i), w = [0, 0, 0]; let sum = 0;
@@ -33,8 +34,25 @@ export function cutOf(T, geometry, part, whole = false) {
     const all = w[0] + w[1] + w[2]; if (!sum || all < sum * .985) continue;
     for (let k = 0; k < 3; k++) w[k] /= all;
     const t = ease(TOP, .42, y) * .62, left = ease(-.085, .085, -x);
-    if (!whole && (y > .905 || Math.abs(w[1] - t * left) > .012 || Math.abs(w[2] - t * (1 - left)) > .012)) { rest0.push([i, x, y, p.getZ(i)]); continue; }
-    mine.push([i, x, y, p.getZ(i), w]); low = Math.min(low, y);
+    if (whole) low = Math.min(low, y);
+    mine.push([i, x, y, p.getZ(i), w, whole || Math.abs(w[1] - t * left) < .012 && Math.abs(w[2] - t * (1 - left)) < .012]);
+  }
+  // Clothes are judged piece by piece, a piece being whatever hangs together: near the waist a hem that only sits there carries the same
+  // weights as a skirt. A skirt has them all the way down.
+  const root = new Map(), top = i => { while (root.get(i) !== i) { root.set(i, root.get(root.get(i))); i = root.get(i); } return i; };
+  if (!whole) {
+    const seat = new Map(), list = geometry.index.array, join = (a, b) => root.set(top(a), top(b)), up = new Set(), pieces = new Map();
+    for (const [i] of mine) root.set(i, i);
+    for (const [i, x, y, z] of mine) { const key = `${Math.round(x * 5e3)} ${Math.round(y * 5e3)} ${Math.round(z * 5e3)}`; if (seat.has(key)) join(i, seat.get(key)); else seat.set(key, i); }
+    for (let k = 0; k < list.length; k += 3) {
+      const face = [list[k], list[k + 1], list[k + 2]], on = face.filter(i => root.has(i)); for (let n = 1; n < on.length; n++) join(on[0], on[n]);
+      if (on.length && on.length < 3 && face.some(i => p.getY(i) > TOP + .07)) up.add(on[0]);
+    }
+    for (const m of mine) { const id = top(m[0]); if (!pieces.has(id)) pieces.set(id, {fit: 0, all: 0, low: 9, tall: false}); const q = pieces.get(id); if (m[2] < .905) { q.all++; q.fit += m[5] ? 1 : 0; } q.low = Math.min(q.low, m[2]); }
+    for (const i of up) pieces.get(top(i)).tall = true;
+    const hangs = new Set([...pieces].filter(([, q]) => q.low < .83 && q.fit > q.all * .9).map(([id]) => id)), rest = [];
+    for (const m of mine) if (hangs.has(top(m[0]))) { rest.push(m); low = Math.min(low, m[2]); } else rest0.push([m[0], m[1], m[2], m[3], pieces.get(top(m[0])).tall]);
+    mine = rest;
   }
   // Belts, pockets and buckles use the same weights here and there. A skirt goes all the way round.
   const round = new Set(mine.filter(m => m[2] < TOP - (TOP - low) * .5).map(m => Math.floor((Math.atan2(m[1], -m[3]) / TAU + 1) * COLS) % COLS));
@@ -52,13 +70,21 @@ export function cutOf(T, geometry, part, whole = false) {
     const a = c / COLS * TAU, y = TOP - r * high; rest.set([Math.sin(a) * radius, y, -Math.cos(a) * radius], n * 3);
     if (q) for (let k = 0; k < 3; k++) weights[n * 3 + k] = share[from * 4 + k] / q; else { const t = ease(TOP, .42, y) * .62, left = ease(-.085, .085, -rest[n * 3]); weights.set([1 - t, t * left, t * (1 - left)], n * 3); }
   }
-  // Pockets, toggles and belts have weights of their own. What lies on the cloth goes where the cloth goes.
-  for (const [i, x, y, z] of rest0) {
-    if (y < low) continue;
-    // Under a long skirt the tops of the legs are drawn in, so that a hip turned back stays inside.
-    const u = (Math.atan2(x, -z) / TAU + 1) % 1 * COLS, v = (TOP - y) / high, c = Math.floor(u), r = Math.min(ROWS - 1, Math.floor(v)), f = u - c, g = v - r, reach = (a, b) => { const k = (b * COLS + a % COLS) * 3; return Math.hypot(rest[k], rest[k + 2]); };
-    if (Math.hypot(x, z) > (reach(c, r) * (1 - f) + reach(c + 1, r) * f) * (1 - g) + (reach(c, r + 1) * (1 - f) + reach(c + 1, r + 1) * f) * g - .006) drape.set([u, v, 1], i * 3);
-    else if (low < .66 && y > .72) { const f = 1 - .30 * ease(.72, .80, y), a = Math.sign(x) * .075; p.setX(i, a + (x - a) * f); p.setZ(i, z * f); }
+  // Pockets, toggles and belts lie on the cloth and go where it goes, each as one piece; what reaches round the body (the hem of a sweater) stays with the body.
+  const bits = new Map();
+  for (const [i, x, y, z, tall] of rest0) {
+    const u = (Math.atan2(x, -z) / TAU + 1) % 1 * COLS, v = clamp((TOP - y) / high, 0, ROWS), c = Math.floor(u), r = Math.min(ROWS - 1, Math.floor(v)), f = u - c, g = v - r, reach = (a, b) => { const k = (b * COLS + a % COLS) * 3; return Math.hypot(rest[k], rest[k + 2]); };
+    const out = Math.hypot(x, z) > (reach(c, r) * (1 - f) + reach(c + 1, r) * f) * (1 - g) + (reach(c, r + 1) * (1 - f) + reach(c + 1, r + 1) * f) * g - .006, id = top(i);
+    if (!bits.has(id)) bits.set(id, {out: 0, all: 0, round: new Set(), own: [], tall});
+    const bit = bits.get(id); bit.all++; bit.out += out && y > low ? 1 : 0; bit.round.add(c % COLS); bit.own.push([i, x, y, z, u, v]);
+  }
+  for (const bit of bits.values()) {
+    const lies = !bit.tall && bit.round.size < COLS * .45 && bit.out > bit.all * .5;
+    for (const [i, x, y, z, u, v] of bit.own) {
+      if (lies) drape.set([u, v, 1], i * 3);
+      // Under a long skirt the tops of the legs are drawn in, so that a hip turned back stays inside.
+      else if (low < .66 && y > .72 && y <= .905 && bit.out < bit.all * .5) { const f = 1 - .30 * ease(.72, .80, y), a = Math.sign(x) * .075; p.setX(i, a + (x - a) * f); p.setZ(i, z * f); }
+    }
   }
   geometry.setAttribute('drape', new T.BufferAttribute(drape, 3));
   const dist = (a, b) => Math.hypot(rest[a * 3] - rest[b * 3], rest[a * 3 + 1] - rest[b * 3 + 1], rest[a * 3 + 2] - rest[b * 3 + 2]), down = new Float32Array(N), across = new Float32Array(N), away = new Float32Array(N);

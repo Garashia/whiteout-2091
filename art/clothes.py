@@ -12,23 +12,25 @@ SIDES = (-1, 1)
 def knit(s, aran=False, loose=0.):
     room = lambda z: (.017 + loose + .015 * ease(1.05, .93, z), .015 + loose + .014 * ease(1.05, .93, z))
     cable = (lambda z, u: .0035 * max(0, sin(u * 2 * pi * 11)) * (.6 + .4 * sin(z * 190 + 3 * sin(u * 2 * pi * 11)))) if aran else None
-    bodice(s, TOP, KNIT, .90, room=room, wrinkle=.005, puff=cable, n=66 if aran else 44, rows=28 if aran else 20)
+    bodice(s, TOP, ARAN if aran else KNIT, .90, room=room, wrinkle=.005, puff=cable, n=66 if aran else 44, rows=28 if aran else 20)
     hem(s, TOP, RIB, .880, .930, lambda z: (.030 + loose, .027 + loose), .006)
     for side in SIDES:
-        sleeve(s, side, TOP, KNIT, room=lambda x: .012 + loose + .009 * ease(.3, .48, x), puff=(lambda x, u: .003 * max(0, sin(u * 2 * pi * 5))) if aran else None)
+        sleeve(s, side, TOP, ARAN if aran else KNIT, room=lambda x: .012 + loose + .009 * ease(.3, .48, x), puff=(lambda x, u: .003 * max(0, sin(u * 2 * pi * 5))) if aran else None)
         cuff(s, side, TOP, RIB, .490, .545, .006, .005)
     high_neck(s, TOP, RIB, fold=aran)
 
 
-def shirt(s, tie=False, zone=INNER, low=.92):
-    room = lambda z: (.013, .011)
-    bodice(s, zone, TWILL, low, room=room)
+def shirt(s, tie=False, zone=INNER, low=.92, tuck=False):
+    """`tuck`: worn inside the trousers or the skirt, full above the belt and drawn in under it."""
+    low = .972 if tuck else low
+    room = lambda z: (.013 + (.006 * ease(1.12, 1.045, z) - .017 * ease(1.040, 1.004, z) if tuck else 0), .011 + (.006 * ease(1.12, 1.045, z) - .015 * ease(1.040, 1.004, z) if tuck else 0))
+    bodice(s, zone, SHIRTING, low, room=room)
     for side in SIDES:
-        sleeve(s, side, zone, TWILL, room=lambda x: .009)
-        cuff(s, side, zone, TWILL, .505, .545, .004, .003)
+        sleeve(s, side, zone, SHIRTING, room=lambda x: .009)
+        cuff(s, side, zone, SHIRTING, .505, .545, .004, .003)
     shirt_collar(s, zone)
-    placket(s, zone, TWILL, room, 1.31, low, wide=.022, out=.002)
-    buttons(s, TRIM, room, [z for z in (1.27, 1.19, 1.11, 1.03, .96) if z > low + .02], r=.0055, out=.004)
+    placket(s, zone, SHIRTING, room, 1.31, low, wide=.022, out=.002)
+    buttons(s, TRIM, room, [z for z in (1.27, 1.19, 1.11, 1.03, .96) if z > low + .03], r=.0055, out=.004)
     if tie:
         necktie(s, room)
 
@@ -36,8 +38,8 @@ def shirt(s, tie=False, zone=INNER, low=.92):
 def necktie(s, room):
     rows = []
     for z, w in ((1.318, .010), (1.296, .0125), (1.285, .008), (1.20, .015), (1.10, .021), (1.02, .024), (.990, .002)):
-        rows.append([on_torso(dx * w, z, room(z), o)[0] for dx, o in ((-1, .001), (-.6, .006), (0, .008), (.6, .006), (1, .001))])
-    s.loft(rows, ACCENT, TWILL, closed=False)
+        rows.append([on_torso(dx * w, z, room(z), o)[0] for dx, o in ((-1, .004), (-.6, .009), (0, .011), (.6, .009), (1, .004))])
+    s.loft(rows, ACCENT, SATIN, closed=False)
 
 
 def cardigan(s):
@@ -85,18 +87,16 @@ def hood_down(s, zone, fabric, fur=False):
             ring.append(Vector((cos(a) * r * 1.02, -.030 - sin(a) * r * .86 - .012 * sin(t * pi), 1.345 - .135 * t * (.25 + .75 * sin(a)) + .022 * sin(t * pi) * sin(a))))
         rings.append(ring)
     s.loft(rings, zone, fabric, closed=False)
-    s.loft([[Vector((p.x * .93, p.y * .93 + .004, p.z + .004)) for p in r] for r in rings], INNER if fur else zone, WOOL, closed=False, flip=True)
+    s.loft([[Vector((p.x * .93, p.y * .93 + .004, p.z + .004)) for p in r] for r in rings], INNER if fur else zone, BOA if fur else WOOL, closed=False, flip=True)
     if fur:
-        s.tube([p + Vector((0, 0, .004)) for p in rings[0]], [.017 + .004 * sin(i * 3.1) for i in range(20)], INNER, WOOL, sides=8)
+        s.tube([p + Vector((0, 0, .004)) for p in rings[0]], [.017 + .004 * sin(i * 3.1) for i in range(20)], INNER, BOA, sides=8)
 
 
 def long_coat(s, low=.46, belt=False, collar=True, inner=True):
     room = lambda z: (.026 + .004 * ease(1.2, 1., z), .024)
     if inner:
         shirt_collar(s)
-        necktie(s, lambda z: (.012, .011)) if inner == 'tie' else None
-        rows = [[on_torso(dx * lerp(.055, .012, k / 6), lerp(1.318, 1.09, k / 6), (.012, .011), .001)[0] for dx in (-1, -.5, 0, .5, 1)] for k in range(7)]
-        s.loft(rows, INNER, TWILL, closed=False)
+        shirt_front(s, room, 1.10, inner == 'tie')
     bodice(s, TOP, WOOL, .93, room=room)
     flared(s, TOP, WOOL, .945, low, .027, .040)
     for side in SIDES:
@@ -109,8 +109,15 @@ def long_coat(s, low=.46, belt=False, collar=True, inner=True):
     buttons(s, TRIM, room, [1.075, 1.005], r=.011)
     if belt:
         hem(s, TOP, WOOL, 1.015, 1.055, lambda z: (.032, .030), .005)
-        p, r, u, n = on_torso(.02, 1.035, (.034, .032), .010)
-        s.box(p, (.046, .052, .008), METAL, PLAIN, None, r, u, .2)
+        # The buckle is a bent wire with a tongue; the end of the belt runs on through a loop.
+        p, r, u, n = on_torso(.004, 1.035, (.034, .032), .012)
+        turn = [2 * pi * i / 32 for i in range(33)]
+        square = lambda a, w, h: r * (copysign(abs(cos(a)) ** .42, cos(a)) * w) + u * (copysign(abs(sin(a)) ** .42, sin(a)) * h)
+        s.tube([p + square(a, .023, .028) for a in turn], .0030, METAL, PLAIN, None, 8, (False, False))
+        s.tube([p + r * q + n * d for q, d in ((-.023, .001), (-.010, .0045), (.012, .0045), (.025, .0015))], .0022, METAL, PLAIN, None, 8)
+        for x in (.058, .066):
+            q, r2, u2, n2 = on_torso(x, 1.035, (.034, .032), .009)
+            s.box(q, (.007, .050, .006), TOP, WOOL, None, r2, u2, .5)
 
 
 def duffle_coat(s, low=.60):
@@ -132,35 +139,50 @@ def duffle_coat(s, low=.60):
         for p in (a, b):
             s.box(p, (.026, .026, .004), TRIM, LEATHER, None, r, u, .4)
         c = on_torso(0, z, room(z), .013)[0]
-        s.tube([c + r * d for d in (-.021, -.012, 0, .012, .021)], [.003, .0062, .0072, .0062, .003], METAL, LEATHER, sides=7)
+        s.tube([c + r * d for d in (-.021, -.012, 0, .012, .021)], [.003, .0062, .0072, .0062, .003], METAL, PLAIN, sides=12)
 
 
 def blouson(s, glow=True):
     """Neo Sapporo zip jacket: stand collar, raglan panels and a line of light."""
     room = lambda z: (.030, .029)
-    bodice(s, TOP, PLAIN, .89, room=room, wrinkle=.0055)
-    hem(s, TRIM, RIB, .868, .912, lambda z: (.025, .025), .005)
+    bodice(s, TOP, SATIN, .89, room=room, wrinkle=.0055)
+    hem(s, TRIM, RIB, .866, .914, lambda z: (.033, .033), .005)
     for side in SIDES:
-        sleeve(s, side, TRIM, PLAIN, room=lambda x: .021, wrinkle=.005)
+        sleeve(s, side, TRIM, SATIN, room=lambda x: .021, wrinkle=.005)
         cuff(s, side, TRIM, RIB, .500, .545, .008, .005)
         for x in (.20, .215) if glow else ():
             cy, cz, ry, rz = along(ARM, x)
             s.tube([(-side * x, cy + cos(a) * (ry + .024), cz + sin(a) * (rz + .024)) for a in (2 * pi * i / 18 for i in range(19))], .0022, GLOW, PLAIN, sides=5, caps=(False, False))
-        flap_pocket(s, TRIM, PLAIN, room, side * .085, .985, size=(.070, .014), slant=side * .9)
-    high_neck(s, TRIM, PLAIN, z0=1.300, z1=1.374, rx=.074, ry=.072, fold=False)
-    placket(s, TRIM, PLAIN, room, 1.32, .875, wide=.014, out=.005)
+        flap_pocket(s, TRIM, SATIN, room, side * .085, .985, size=(.070, .014), slant=side * .9)
+    high_neck(s, TRIM, SATIN, z0=1.300, z1=1.374, rx=.074, ry=.072, fold=False)
+    placket(s, TRIM, SATIN, room, 1.32, .875, wide=.014, out=.005)
     if glow:
         s.tube([on_torso(.012, lerp(1.31, .915, k / 14), room(1.), .004)[0] for k in range(15)], .0018, GLOW, PLAIN, sides=5)
+
+
+def shirt_front(s, room, low, tie=False, zone=INNER):
+    """What shows between the lapels: the shirt and the tie, laid on the closed front of the coat. Its edges run under the lapels."""
+    lie = lambda z: tuple(q + .0045 for q in room(z))
+    rows = []
+    for k in range(9):
+        z = lerp(1.322, low + .004, k / 8)
+        half = lerp(.050, .004, ((1.318 - z) / (1.318 - low)) ** .8 if z < 1.318 else 0) + .008 * (1 - (k / 8) ** 3)
+        rows.append([on_torso(q * half, z, lie(z), 0)[0] for q in (-1, -.6, -.2, .2, .6, 1)])
+    s.loft(rows, zone, SHIRTING, closed=False)
+    if tie:
+        rows = []
+        for z, w in ((1.322, .011), (1.300, .0135), (1.288, .0085), (1.21, .0140), (1.14, .0175), (low + .02, .0190), (low - .004, .0150)):
+            rows.append([on_torso(q * min(w, lerp(.050, .004, max(0, (1.318 - z) / (1.318 - low)) ** .8) + .010), z, lie(z), o)[0] for q, o in ((-1, .0005), (-.6, .004), (0, .005), (.6, .004), (1, .0005))])
+        s.loft(rows, ACCENT, SATIN, closed=False)
+    else:
+        buttons(s, zone, lie, [z for z in (1.265, 1.205, 1.145) if z > low + .03], r=.0048, out=.0015)
 
 
 def jacket(s, tie=True, zone=TOP, vest=False, double=False):
     """Tailored jacket over a shirt."""
     room = lambda z: (.021 + .010 * ease(1.02, .90, z), .019 + .012 * ease(1.02, .90, z))
     shirt_collar(s)
-    rows = [[on_torso(dx * lerp(.055, .010, k / 6), lerp(1.318, 1.06, k / 6), (.012, .011), .001)[0] for dx in (-1, -.5, 0, .5, 1)] for k in range(7)]
-    s.loft(rows, INNER, TWILL, closed=False)
-    if tie:
-        necktie(s, lambda z: (.012, .011))
+    shirt_front(s, room, 1.055, tie)
     bodice(s, zone, TWILL, .84, room=room)
     for side in SIDES:
         sleeve(s, side, zone, TWILL, reach=.528, room=lambda x: .013)
@@ -185,7 +207,7 @@ def apron(s, low=.52):
     s.loft(rows, ACCENT, TWILL, closed=False)
     rows = []
     for k in range(11):
-        z = lerp(.945, low, k / 10)
+        z = lerp(.968, low, k / 10)
         ring = []
         for c in range(17):
             a = pi / 2 + lerp(-1.45, 1.45, c / 16)
@@ -194,7 +216,7 @@ def apron(s, low=.52):
             ring.append(Vector((cos(a) * (w + q), (b + f) / 2 + sin(a) * ((f - b) / 2 + q), z)))
         rows.append(ring)
     s.loft(rows, ACCENT, TWILL, hang, closed=False)
-    hem(s, ACCENT, TWILL, .955, .980, lambda z: (.031, .027), .003)
+    hem(s, ACCENT, TWILL, .952, .984, lambda z: (.036, .036), .003)
     for side in SIDES:
         s.tube([on_torso(side * .066, 1.24, room(1.2), .003)[0], on_torso(side * .070, 1.29, room(1.2), .006)[0], Vector((side * .062, -.02, 1.335)), Vector((side * .03, -.075, 1.315))], .005, ACCENT, TWILL, sides=6)
     flap_pocket(s, ACCENT, TWILL, lambda z: (.040, .038), .0, .90, size=(.15, .010), patch=.10, w=hang)
@@ -444,10 +466,10 @@ def backpack(s, zone=ACCENT):
 
 def scarf_tie(s):
     """Small silk scarf of the department store's staff."""
-    s.tube([(cos(a) * .066, -.012 + sin(a) * .066, 1.335 - .010 * sin(a)) for a in (2 * pi * i / 22 for i in range(23))], .0125, ACCENT, PLAIN, lambda p: {BONES.index('Neck'): .5, BONES.index('UpperChest'): .5}, 8, (False, False))
+    s.tube([(cos(a) * .066, -.012 + sin(a) * .066, 1.335 - .010 * sin(a)) for a in (2 * pi * i / 22 for i in range(23))], .0125, ACCENT, SATIN, lambda p: {BONES.index('Neck'): .5, BONES.index('UpperChest'): .5}, 8, (False, False))
     for d in SIDES:
         a = on_torso(.030, 1.305, (.022, .022), .012)[0]
-        s.tube([a, a + Vector((d * .020 + .012, .010, .006)), a + Vector((d * .044 + .014, .006, -.018))], [.008, .015, .004], ACCENT, PLAIN, None, 7, squash=.45)
+        s.tube([a, a + Vector((d * .020 + .012, .010, .006)), a + Vector((d * .044 + .014, .006, -.018))], [.008, .015, .004], ACCENT, SATIN, None, 7, squash=.45)
 
 
 def brooch(s):
@@ -626,7 +648,7 @@ def cat_jacket(s):
         front = lambda xx, zz: on_torso(xx, zz, room(zz), .013)[0]
         string = [front(side * lerp(.036, .048, k / 5), lerp(1.300, 1.170, k / 5)) for k in range(6)]
         s.tube(string, .0032, TRIM, WOOL, None, 6)
-        ball(s, string[-1] + Vector((0, .006, -.015)), .018, INNER, WOOL, None, side)
+        ball(s, string[-1] + Vector((0, .006, -.015)), .018, INNER, BOA, None, side)
 
 
 def ears(s, base, up, forward, size=1.):
@@ -642,7 +664,7 @@ def ears(s, base, up, forward, size=1.):
         return [c + wide * (cos(a) * w * size) + front * (sin(a) * d * size) for a in (2 * pi * i / 20 for i in range(20))]
 
     s.loft([slice_(t, w, d) for t, w, d in ((-.10, .044, .022), (.18, .038, .019), (.46, .028, .015), (.72, .017, .010), (.92, .008, .006), (1.0, .002, .002))], TOP, WOOL, stay, caps=(False, True))
-    s.loft([slice_(t, w, .0022, d * size) for t, w, d in ((.12, .026, .0195), (.34, .021, .0170), (.58, .013, .0132), (.80, .002, .0092))], INNER, KNIT, stay, caps=(True, True))
+    s.loft([slice_(t, w, .0022, d * size) for t, w, d in ((.12, .026, .0195), (.34, .021, .0170), (.58, .013, .0132), (.80, .002, .0092))], INNER, BOA, stay, caps=(True, True))
 
 
 def cat_hood_up(s):
@@ -668,12 +690,12 @@ def cat_hood_up(s):
         return [[point(row, lerp(row[4], 2 * pi - row[4], i / n), less) for i in range(n + 1)] for row in rows]
 
     s.loft(shell(0.), TOP, WOOL, weight, closed=False)
-    s.loft(shell(.006), INNER, KNIT, weight, closed=False, flip=True)
+    s.loft(shell(.006), INNER, BOA, weight, closed=False, flip=True)
     opening = [r for r in rows if r[4]]
     under = [point(rows[2], lerp(-.30, .30, i / 6), .003) for i in range(7)]
     crown = [point(rows[11], lerp(.22, -.22, i / 4), .003) for i in range(5)]
     edge = under[3:] + [point(r, r[4], .003) for r in opening] + crown + [point(r, -r[4], .003) for r in opening][::-1] + under[:4]
-    s.tube(edge, .0105, TRIM, WOOL, weight, 10, (False, False))
+    s.tube(edge, .0105, TRIM, BOA, weight, 10, (False, False))
     for side in SIDES:
         ears(s, Vector((side * .074, -.008, 1.600)), Vector((side * .42, .04, .90)), Vector((0, 1, 0)), 1.08)
 
@@ -690,7 +712,7 @@ def cat_hood_down(s):
         inner = [back(half * u, z) + Vector((0, -.001, 0)) for u in (lerp(1, -1, i / n) for i in range(n + 1))]
         rows.append(outer + inner)
     s.loft(rows, TOP, WOOL, w, caps=(True, True))
-    s.tube([back(.078 * u, 1.338) + Vector((0, -.006, .002 * (1 - u * u))) for u in (lerp(-1, 1, i / 16) for i in range(17))], .0075, TRIM, WOOL, w, 10)
+    s.tube([back(.078 * u, 1.338) + Vector((0, -.006, .002 * (1 - u * u))) for u in (lerp(-1, 1, i / 16) for i in range(17))], .0075, TRIM, BOA, w, 10)
     for side in SIDES:
         base = back(side * .062, 1.232) + Vector((0, -.042, 0))
         ears_at = len(s.meta)
