@@ -83,7 +83,7 @@ class Hair:
         self.jig = lambda a: self.r.uniform(-a, a)
 
     # ------------------------------------------------ one lock
-    def ribbon(self, P, w, root=.35, peak=.40, lift=0., shade=1., arch=.15, zone='hair', tip=1., blunt=0., twist=0., N=None, bone=None, segs=None, across=None, rough=1.0, swing=1.0, wave=0., phase=0., curl=0., point=.72):
+    def ribbon(self, P, w, root=.35, peak=.40, lift=0., shade=1., arch=.15, zone='hair', tip=1., blunt=0., twist=0., N=None, bone=None, segs=None, across=None, rough=1.0, swing=1.0, wave=0., phase=0., curl=0., point=.72, full=1.55):
         """A lock along P (any number of points), w wide at its broadest, ending in a point. `wave` bends it sideways
         in an S from half way down, `curl` turns the last third in or out."""
         L = chord(P, 1.0)[-1]
@@ -110,7 +110,7 @@ class Hair:
         if twist:
             q = np.radians(twist) * t ** 1.5
             S, U = S * np.cos(q)[:, None] + U * np.sin(q)[:, None], U * np.cos(q)[:, None] - S * np.sin(q)[:, None]
-        wide = np.where(t < peak, lerp(root, 1, np.sin(np.clip(t / peak, 0, 1) * np.pi / 2)), np.clip(1 - np.clip((t - peak) / (1 - peak), 0, 1) ** 1.55, 0, 1) ** point)
+        wide = np.where(t < peak, lerp(root, 1, np.sin(np.clip(t / peak, 0, 1) * np.pi / 2)), np.clip(1 - np.clip((t - peak) / (1 - peak), 0, 1) ** full, 0, 1) ** point)
         wide = np.maximum(wide, blunt * smoothstep(peak - .05, peak, t)) * w / 2
         wide[-1] = max(wide[-1], .2)
         u = np.linspace(-1, 1, m)
@@ -244,7 +244,7 @@ class Hair:
             ph = lerp(88.5, ph1, t ** .9)
             P = f.base(a, ph)
             e, u = self.s.dome(P)
-            rows.append(P + u * (np.minimum(off + 3 * (1 - t), -e * .8)[:, None] * smoothstep(1.02, .85, t) + .3))
+            rows.append(P + u * (np.minimum(off + 3 * (1 - t), np.maximum(-e * .8, 0))[:, None] * smoothstep(1.02, .72, t) + .7))
         V = np.vstack([np.array(rows).reshape(-1, 3), np.array(rows)[0].mean(0)])
         F = np.vstack([tris(quads(nr, na, True)), [((i + 1) % na, i, nr * na) for i in range(na)]])
         N = normals(V, F)
@@ -263,9 +263,10 @@ class Hair:
             self.lock((start[0] + self.jig(14), start[1] + self.jig(16)), a, self.r.uniform(z0, z1), self.r.uniform(*w), lift=self.r.uniform(8, 13), flick=self.r.uniform(-4, 12), hook=self.jig(14), root=.6, out=(self.r.uniform(2, 7), self.r.uniform(0, 9)), **k)
 
     def build(self):
-        H = Part.join(self.parts)
-        H.V = clear(H.V)
-        return H
+        for p in self.parts:                                              # hair that lies on the skin goes into a collar, not round it
+            if any((p.W.get(b, 0) > 0).any() for b in ('HairL', 'HairR', 'HairB', 'Chest') if b in p.W):
+                p.V = clear(p.V)
+        return Part.join(self.parts)
 
 
 # ---------------------------------------------------- styles
@@ -354,7 +355,7 @@ def layers(h, p, a0, a1, n, z, w, lift=0., prof=(2, -6, 0, 6), step=26, shade=.9
 def beside_face(h, s, zs, zone='hair'):
     """Locks before the ear that follow the cheek and turn in under it, long and short, thick and thin."""
     for a, a2, z, w, l, hk, cu in zs:
-        h.lock((s * 6, -34), s * a, z, w, a2=s * a2, turn=1604, lift=l, prof=(1, -3, 1, 6), hook=-s * hk, curl=-cu, tuck=0., root=.45, peak=.40, point=.92, swing=.8, zone=zone)
+        h.lock((s * 6, -34) if zone == 'hair' else None, s * a, z, w, a2=s * a2, turn=1604 if zone == 'hair' else 1556, lift=l, prof=(1, -3, 1, 6), hook=-s * hk, curl=-cu, tuck=0., root=.45, peak=.40, point=.92, swing=.8, zone=zone)
 
 
 def comb(h, x=15, low=0.):
@@ -386,50 +387,88 @@ def natural(f, fine=2, seed=3, length=1262., inner='tips'):
     return h.build()
 
 
+def bangs(h, z=1555., low=6., n=8, a=46):
+    """A fringe cut level above the lashes: broad and narrow locks side by side, each closing in a short point of its own."""
+    for i in range(n):
+        b = lerp(-a, a, i / (n - 1))
+        w = (25, 19, 27, 21)[i % 4]
+        h.front((b * .24 + 2, -34 + 9 * (i % 2)), b, z - low * (abs(b) / a) ** 2 + (0, 3, -1.5, 1.5)[i % 4], w, off=5.0 + 1.5 * (i % 2), sweep=2.4 * np.sign(b) + h.jig(1.), turn=1626, lift=2.6 + .9 * (i % 2), arch=.18, root=.62, peak=.5, full=4.2, point=.78)
+    if h.fine:
+        for b in (-37, -12, 5, 29):
+            h.front((b * .24, -30), b, z - 7, 5, off=8.0, sweep=3 * np.sign(b), turn=1626, lift=4.6, arch=.25, peak=.55, point=.9)
+
+
+CUT = dict(full=5.0, peak=.45, root=.62, point=.70)
+
+
+def level(h, p, a0, a1, n, z, w, lift=0., prof=(3, 0, -4, 0), zone='hair', tuck=.1, curl=-6., tip=.5, shade=.97, turn=1588.):
+    """A length cut level: locks side by side that keep their width to the end and turn in under the jaw."""
+    for i in range(n):
+        a = (lerp(a0, a1, i / max(n - 1, 1)) + 180) % 360 - 180
+        st = None if zone != 'hair' else p(.30 + .7 * smoothstep(50, 150, abs(a)))
+        h.lock(st, a + h.jig(1.5), z + (0, 4, -2, 6, 1)[i % 5], w * (1.15, .8, 1.0, .7, 1.05)[i % 5], lift=lift + (0, 1.4, .5, 2.0, .9)[i % 5], prof=prof, tuck=tuck, zone=zone, shade=shade * (1.03 if i % 5 in (1, 3) else 1.), turn=turn, tip=tip, curl=curl, hook=4 * (-1) ** i, **CUT)
+
+
 def blunt(f, fine=2, seed=5, inner='tips'):
-    """A bob cut straight at the jaw, longer to the front, with a straight fringe."""
-    h = Hair(f, fine, seed, volume=.75, top=6, back=12, side=2)
-    h.cap(shade=.80)
+    """A bob cut level at the jaw, a little longer to the front, with a level fringe."""
+    h = Hair(f, fine, seed, volume=.72, top=8, back=13, side=2)
+    h.cap(shade=.80, back=1470)
     p = parting(3, 2)
-    k = dict(blunt=.80, point=.5, peak=.55, split=0, wave=0)
-    curtain(h, p, 62, 298, 9, 1433, 58, lift=-3, prof=(0, -6, -10, 0), zone=inner, tuck=.25, step=3, **k)
-    curtain(h, p, 58, 302, 11, 1446, 56, lift=1.6, prof=(6, 5, 0, 0), tuck=.05, step=3, curl=-6, **k)
+    level(h, p, 74, 286, 11, 1432, 46, lift=-3.5, prof=(0, -8, -14, 0), zone=inner, tuck=.32, turn=1560., tip=1.)
+    level(h, p, 60, 300, 15, 1441, 42, lift=.6, prof=(5, 1, -4, 0), tuck=.10)
+    level(h, p, 84, 276, 9, 1470, 44, lift=4.2, prof=(6, 2, -2, 0), tuck=.08, curl=-8)
     for s in (1, -1):
-        beside(h, s * 50, 1436, 36, lift=4.2, a2=s * 50, prof=(5, 4, 2, 0), start=(5, -28), blunt=.78)
-        beside(h, s * 45, 1492, 13, lift=6.0, start=(5, -30))
-    straight(h)
+        h.lock((s * 5, -30), s * 50, 1434, 31, a2=s * 48, turn=1604, lift=3.8, prof=(4, 2, 0, 0), tip=.5, curl=-3, **CUT)
+        h.lock((s * 5, -32), s * 45, 1462, 13, a2=s * 43, turn=1604, lift=5.6, prof=(3, 2, 0, 0), tip=.4, root=.5, peak=.5, point=.9)
+    bangs(h)
     return h.build()
+
+
+def nape(h, zs=1444., n=7, w=4.5):
+    """A few short strands below the hairline at the nape."""
+    for i in range(n):
+        a = lerp(134, 226, (i + .5) / n)
+        c, s = -np.cos(np.radians(a)), np.sin(np.radians(a))
+        z = np.linspace(1478, zs + 14 * abs(s) + (0, 7, 3)[i % 3], 12)
+        ph = np.zeros(12)
+        for _ in range(9):
+            P = h.face.base(ph * 0 + a, ph)
+            ph += (z - P[:, 2]) * .55
+        P = np.where((np.hypot(P[:, 0], P[:, 1] - 18) < 39)[:, None], np.stack([39 * s + 0 * z, 18 + 39 * c + 0 * z, z], -1), P)
+        P[:, 0] += 7 * smoothstep(.2, 1, np.linspace(0, 1, 12)) * (-1) ** i
+        o = A([s, c, 0.])
+        h.ribbon(P + o * 1.6, w * h.r.uniform(.8, 1.2), root=.8, peak=.3, point=.95, N=np.tile(o, (12, 1)), lift=.8, arch=.10, bone={'Head': 1.}, swing=0, shade=.9, tip=0)
 
 
 def short(f, fine=2, seed=8, inner='tips'):
-    """Short layers over the ears, close at the nape."""
-    h = Hair(f, fine, seed, volume=.75, top=9, back=12, side=3)
-    h.cap(shade=.80, back=1452)
-    p = parting(17, 4)
-    curtain(h, p, 100, 260, 7, 1436, 40, lift=-2, prof=(-4, -14, 0, 0), zone=inner, tuck=.65, step=9, split=1)
-    curtain(h, p, 72, 288, 9, 1478, 52, lift=2.0, prof=(6, -10, 0, 0), tuck=.35, step=16, curl=-7, tip=.45)
-    curtain(h, p, 84, 276, 8, 1530, 54, lift=5.6, prof=(6, -4, 0, 0), tuck=.2, step=18, curl=-8, shade=1.0, tip=.45)
+    """Short layers: points over the ears, close at the nape, a light fringe."""
+    h = Hair(f, fine, seed, volume=.72, top=12, back=15, side=4)
+    h.cap(shade=.80, back=1458)
+    nape(h, 1440, 9, 7)
+    p = parting(15, 4)
+    layers(h, p, 104, 256, 8, 1448, 34, lift=-2, prof=(-4, -14, 0, 0), zone=inner, tuck=.62, turn=1560., step=14)
+    layers(h, p, 70, 290, 12, 1470, 38, lift=1.4, prof=(6, -8, 0, 0), tuck=.42, step=20, curl=-7, tip=.4)
+    layers(h, p, 82, 278, 10, 1516, 42, lift=5.0, prof=(7, -2, 0, 0), tuck=.25, step=22, curl=-9, tip=.12)
     for s in (1, -1):
-        beside(h, s * 60, 1486, 32, lift=4.4, a2=s * 64, prof=(7, 0, 0, 0), start=(12, -20), curl=-5, tip=.4)
-        beside(h, s * 48, 1503, 22, lift=5.4, a2=s * 54, prof=(5, 0, 0, 0), start=(14, -30), tip=.3)
-    swept(h, low=2)
-    h.wisps(5, 90, 270, 1430, 1500)
+        beside_face(h, s, ((64, 62, 1466, 28, 3.0, 9, 6), (52, 49, 1484, 24, 4.6, 11, 6), (47, 44, 1500, 11, 6.2, 9, 4)))
+        h.front((s * 9 + 6, -30), s * 40, 1506 if s > 0 else 1500, 26, off=8.6, sweep=s * 17, turn=1632, lift=3.4, arch=.24, root=.6, peak=.42, point=.9)
+    comb(h)
     return h.build()
 
 
-def long(f, fine=2, seed=9, length=1120., inner='tips'):
-    """Straight hair to the waist, locks cut at the cheek, a straight fringe."""
-    h = Hair(f, fine, seed, **SLIM)
+def long(f, fine=2, seed=9, length=1108., inner='tips'):
+    """Straight hair to the waist, locks cut level at the cheek, a level fringe."""
+    h = Hair(f, fine, seed, volume=.66, top=9, back=12, side=2)
     h.cap(shade=.80)
     p = parting(3, 2)
-    curtain(h, p, 104, 256, 6, length - 10, 64, lift=-4, prof=(-5, -12, -8, 0), zone=inner, tuck=.36)
-    curtain(h, p, 96, 264, 8, length, 62, lift=.8, prof=(1, -7, -3, 4), tuck=.26, wave=2)
-    curtain(h, p, 112, 248, 6, length + 70, 58, lift=3.6, prof=(3, -6, -1, 6), tuck=.2, shade=1.0, wave=2)
+    layers(h, p, 98, 262, 9, length - 6, 56, lift=-4.5, prof=(-6, -16, -12, 0), zone=inner, tuck=.42, turn=1560.)
+    layers(h, p, 104, 256, 10, length, 58, lift=.6, prof=(2, -9, -6, 4), tuck=.30)
+    layers(h, p, 74, 286, 12, length + 70, 50, lift=3.0, prof=(4, -7, -2, 8), tuck=.24, tip=.8)
+    layers(h, p, 88, 272, 8, length + 200, 48, lift=6.0, prof=(5, -5, -1, 4), tuck=.22, curl=-5, tip=.12, shade=1.0)
     for s in (1, -1):
-        h.lock(p(.4), s * 80, length + 90, 52, lift=2.2, a2=s * 82, prof=(2, -4, 0, 6), tuck=.12, root=.6, peak=.6, point=.58, split=s * .7)
-        beside(h, s * 62, length + 150, 40, lift=2.6, start=(6, -20), split=s * .7)
-        beside(h, s * 50, 1470, 36, lift=5.2, prof=(5, 3, 0, 0), start=(5, -28), blunt=.8)
-    straight(h)
+        beside_face(h, s, ((66, 63, length + 170, 30, 2.6, 8, 3), (59, 57, length + 250, 13, 4.6, 8, 3)))
+        h.lock((s * 5, -28), s * 51, 1474, 33, a2=s * 48, turn=1604, lift=5.0, prof=(4, 3, 0, 0), tip=.5, curl=-2, **CUT)
+    bangs(h)
     return h.build()
 
 
@@ -444,8 +483,12 @@ def gathered(h, knot, starts, w, shade=.98):
         d = (np.sin((1 - t) * g) * d0 + np.sin(t * g) * d1) / max(np.sin(g), 1e-3)
         e, _ = h.s.dome(C + d)
         P = C + d * (1 - e)[:, None]
+        skin = h.face.base(*Head.ang(d))
+        close = smoothstep(.34, .0, t) * smoothstep(1514, 1492, a[2])         # low behind, it rises from the neck and not from the air
+        P = lerp(P, skin + d * 2.2, close)
+        P = P - d * 7. * smoothstep(.30, .0, t) * (a[2] > 1512)                 # the root comes out from between the others
         P = lerp(P, np.tile(k, (26, 1)), smoothstep(.80, 1, t) * .9)
-        h.ribbon(P, wd * w, root=.80, peak=.30, blunt=.42, arch=.16, shade=shade, bone={'Head': 1.}, swing=0, lift=1.2, tip=0)
+        h.ribbon(P, wd * w, root=.55 if a[2] < 1500 else .62, peak=.34, blunt=.42, arch=.12, shade=shade, bone={'Head': 1.}, swing=0, lift=1.2, tip=0)
 
 
 def tail(h, knot, away, length, n=8, spread=26., w=46, bone='HairB', inner='tips', reach=40., bow=.0):
@@ -462,10 +505,10 @@ def tail(h, knot, away, length, n=8, spread=26., w=46, bone='HairB', inner='tips
     for i in range(n):
         g = 2 * np.pi * (i + .5) / n
         o = S * np.sin(g) + U * np.cos(g) * .82
-        e = 1 - .16 * h.r.random() * (i % 2)
+        e = (1, .84, .93, .74)[i % 4]
         P = np.stack([np.interp(t * e, t, core[:, c]) for c in range(3)], -1) + o * full[:, None]
         low = np.cos(g) < -.35                                          # the coloured hair lies on the side towards the neck
-        h.ribbon(P, w * h.r.uniform(.92, 1.1), root=.42, peak=.42, point=.66, zone=inner if low else 'hair', N=unit(o + T * 0), wave=3, phase=i * 1.3, lift=0, arch=.24)
+        h.ribbon(P, w * h.r.uniform(.92, 1.1), root=.42, peak=.40, point=.84, zone=inner if low else 'hair', N=unit(o + T * 0), wave=3, phase=i * 1.3, lift=0, arch=.24)
         part = h.parts[-1]
         s = smoothstep(k[2] + 10, k[2] - length * .5, part.V[:, 2])
         part.W = {bone: s, 'Head': 1 - s}
@@ -488,37 +531,39 @@ def band(h, knot, away, r=13., zone='trim'):
 
 def pony(f, fine=2, seed=11, inner='tips'):
     """A high tail; the fringe swept, a lock before each ear."""
-    h = Hair(f, fine, seed, volume=.30, top=6, back=4)
-    h.cap(shade=.84, back=1474)
+    h = Hair(f, fine, seed, volume=.26, top=3, back=2)
+    h.cap(shade=.84, back=1457, side=1520, off=4.5)
     k = A([0, 82, 1640])
     gathered(h, k, [((a, z), 1) for a, z in ((62, 1590), (84, 1560), (106, 1530), (130, 1490), (155, 1470), (180, 1462), (-155, 1470), (-130, 1490), (-106, 1530), (-84, 1560), (-62, 1590))] + [((x, -30), 1) for x in (-34, -12, 10, 32)], 50)
     tail(h, k + [0, 6, 2], (0, 1, .55), 390, n=10, spread=33, w=44, inner=inner, reach=44)
     band(h, k + [0, 8, 2], (0, 1, .45), 15)
     for s, z in ((1, 1452), (-1, 1420)):
-        beside(h, s * 56, z, 22, lift=3.4, a2=s * 62, start=(14, -28), split=s * .7)
-    swept(h)
-    h.wisps(3, 150, 210, 1440, 1460, w=(1.6, 2.6))
+        beside_face(h, s, ((57, 54, z, 23, 3.4, 14, 5), (51, 47, z + 34, 11, 5.2, 12, 4)))
+        h.front((s * 9 + 6, -30), s * 42, 1512, 22, off=8.0, sweep=s * 16, turn=1632, lift=3.2, arch=.24, root=.6, peak=.42, point=.9)
+    comb(h)
+    nape(h)
     return h.build()
 
 
 def twin(f, fine=2, seed=12, inner='tips'):
     """Two low tails over the shoulders."""
-    h = Hair(f, fine, seed, volume=.40, top=6, back=5)
-    h.cap(shade=.84)
+    h = Hair(f, fine, seed, volume=.34, top=4, back=3)
+    h.cap(shade=.84, back=1457, off=4.5)
     for s in (1, -1):
         k = A([s * 70, 52, 1512])
-        gathered(h, k, [((s * a, z), 1) for a, z in ((66, 1590), (88, 1570))] + [((s * x, y), 1) for x, y in ((14, -30), (10, -6), (8, 18), (6, 40), (4, 60))] + [((s * 176, 1560), 1), ((s * 172, 1510), 1), ((s * 160, 1474), .8), ((s * 140, 1466), .7)], 48)
+        gathered(h, k, [((s * a, z), 1) for a, z in ((66, 1590), (88, 1570))] + [((s * x, y), 1) for x, y in ((14, -30), (10, -6), (8, 18), (6, 40), (4, 60))] + [((s * 178, z), .9) for z in (1640, 1606, 1572)] + [((s * 172, 1488), .7), ((s * 158, 1480), .6)], 46)
         tail(h, k + [s * 5, 0, -4], (s * .8, -.35, -.15), 330, n=8, spread=25, w=38, bone='HairL' if s > 0 else 'HairR', inner=inner, reach=26, bow=s * 8)
         band(h, k + [s * 7, 2, -5], (s * .8, .1, -.5), 12)
-        beside(h, s * 52, 1448, 24, lift=3.6, a2=s * 58, start=(6, -28), split=s * .7)
-    straight(h)
+        beside_face(h, s, ((55, 52, 1440, 22, 3.6, 12, 4), (49, 46, 1470, 10, 5.4, 10, 4)))
+    bangs(h)
+    nape(h)
     return h.build()
 
 
 def buns(f, fine=2, seed=13, inner='tips'):
     """Two buns high on the head, a swept fringe, long locks before the ears."""
-    h = Hair(f, fine, seed, volume=.30, top=6, back=4)
-    h.cap(shade=.84, back=1474)
+    h = Hair(f, fine, seed, volume=.26, top=3, back=2)
+    h.cap(shade=.84, back=1457, side=1520, off=4.5)
     for s in (1, -1):
         k = h.s.over((s * 50, 26))[0] + A([s * 8, 2, 6])
         gathered(h, k, [((s * a, z), 1) for a, z in ((62, 1590), (86, 1560), (110, 1524), (135, 1484), (158, 1470), (176, 1464))] + [((s * x, y), 1) for x, y in ((16, -32), (8, -8), (6, 20), (5, 46), (4, 66))], 48)
@@ -532,11 +577,12 @@ def buns(f, fine=2, seed=13, inner='tips'):
             rr = 27 * np.sqrt(np.clip(1 - (1.55 * t - .62) ** 2, .02, 1))
             P = k + (a * np.cos(g) + b * np.sin(g)) * rr + up * (4 + 40 * t)
             N = unit((a * np.cos(g) + b * np.sin(g)) * rr / 27 + up * (1.55 * t - .62))
-            h.ribbon(P, 26, root=.7, peak=.4, blunt=.5, arch=.2, N=N, bone={'Head': 1.}, swing=0, zone=inner if i % 4 == 2 else 'hair', tip=0)
-        beside(h, s * 54, 1400, 24, lift=3.6, a2=s * 60, start=(12, -28), split=s * .7)
-        beside(h, s * 60, 1350, 16, zone=inner, lift=1.0, a2=s * 64, start=(12, -24))
-    swept(h)
-    h.wisps(3, 150, 210, 1440, 1460, w=(1.6, 2.6))
+            h.ribbon(P, 26, root=.7, peak=.4, blunt=.5, arch=.2, N=N, segs=22 if fine == 2 else None, bone={'Head': 1.}, swing=0, zone=inner if i % 4 == 2 else 'hair', tip=0)
+        beside_face(h, s, ((57, 53, 1388, 24, 3.6, 15, 4), (51, 47, 1436, 11, 5.4, 13, 4)))
+        beside_face(h, s, ((61, 57, 1352, 14, 1.2, 12, 3),), zone=inner)
+        h.front((s * 9 + 6, -30), s * 42, 1512, 22, off=8.0, sweep=s * 16, turn=1632, lift=3.2, arch=.24, root=.6, peak=.42, point=.9)
+    comb(h)
+    nape(h)
     return h.build()
 
 

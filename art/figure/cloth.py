@@ -61,16 +61,24 @@ class Sheet:
     def emit(self, step):
         """The sheet at a level of detail, as a Part. Its shared normals must have been worked out before."""
         r, c = self.pick(step)
-        I = np.ix_(r, c % self.nc)
-        F = self.faces(r, c)
-        V, N = self.P[I].reshape(-1, 3), self.N[I].reshape(-1, 3)
-        n = len(V)
-        uv = np.zeros((n, 2)) if self.UV is None else self.UV[np.ix_(r, c if self.UV.shape[1] > self.nc else c % self.nc)].reshape(-1, 2)
-        C = paint(self.zone, self.kind, np.clip(self.shade[I], 0, 1).ravel(), self.edge, n)
-        for r0, r1, z, k in self.zones or []:
-            m = np.repeat((r >= r0) & (r <= r1), len(c))
-            C[m, 0], C[m, 2] = paint(z, k)[[0, 2]]
-        return Part(V, facing(V, F, N) if len(F) else F, N, uv, C, {k: w[I].ravel() for k, w in self.W.items()})
+        cut = sorted({q for z in self.zones or [] for q in z[:2] if 0 < q < self.nr - 1})
+        r = np.unique(np.r_[r, A(cut, int)]) if cut else r
+        out = []
+        # A row where the cloth changes belongs to both sides; one row for both would run through every colour between them.
+        for lo, hi in zip([0, *cut], [*cut, self.nr - 1]):
+            rr = r[(r >= lo) & (r <= hi)]
+            zone, kind = self.zone, self.kind
+            for r0, r1, z, k in self.zones or []:
+                if r0 <= lo and hi <= r1:
+                    zone, kind = z, k
+            I = np.ix_(rr, c % self.nc)
+            F = self.faces(rr, c)
+            V, N = self.P[I].reshape(-1, 3), self.N[I].reshape(-1, 3)
+            n = len(V)
+            uv = np.zeros((n, 2)) if self.UV is None else self.UV[np.ix_(rr, c if self.UV.shape[1] > self.nc else c % self.nc)].reshape(-1, 2)
+            C = paint(zone, kind, np.clip(self.shade[I], 0, 1).ravel(), self.edge, n)
+            out.append(Part(V, facing(V, F, N) if len(F) else F, N, uv, C, {k: w[I].ravel() for k, w in self.W.items()}))
+        return Part.join(out) if len(out) > 1 else out[0]
 
 
 def atlas(sheets, px=1024):
@@ -250,7 +258,7 @@ class Top:
     NC, HR0, HR1, HW = 96, 8, 32, 16                          # columns; rows of the armhole; half its width in columns
 
     def __init__(self, b, zone='top', kind='twill', hem_z=850., ease=((0, 6), (2, 8), (4, 12), (7, 16), (10, 14)), taper=.10, neck=.45, vee=0., flare=0., waves=(0, 0., 0.), loose=1.0, waist=0., seed=1,
-                 open_=None, sleeve=((0, 12), (.25, 12), (1, 12), (1.95, 10)), cuff=1.0, armhole=1.0, legs=.8, folds=None, sleeve_folds=None, thick=3.5, sleeves=True, puff=0., drop=0., edge=.85, back_neck=0., arm_zone=None, arm_kind=None, step_in=None, sleeve_end=1.96, skirt=0., only=None, seams=True, low=None):
+                 open_=None, sleeve=((0, 12), (.25, 12), (1, 12), (1.95, 10)), cuff=1.0, armhole=1.0, legs=.8, folds=None, sleeve_folds=None, thick=3.5, sleeves=True, puff=0., drop=0., edge=.85, back_neck=0., arm_zone=None, arm_kind=None, step_in=None, sleeve_end=1.96, skirt=0., only=None, seams=True, low=None, high=None, quilt=None, pleats=None):
         self.b, self.form, self.zone, self.kind, self.edge = b, Form(b), zone, kind, edge
         self.seams, self.thick = seams, thick
         k = b.k
@@ -303,6 +311,13 @@ class Top:
         H, _ = fold.folds(UU, VV, strokes, *mms)
         sh = np.ones(H.shape)
         R += H * k * .7
+        if quilt:                                                     # down in chambers: (height of one, how far it swells)
+            q_h, q_d = quilt
+            R += q_d * k * (np.abs(np.sin(np.pi * (z - end) / (q_h * k))) ** .55 - .35)[:, None] * smoothstep(1.2, 2.4, sm)[:, None]
+        if pleats:                                                    # knife pleats: (number, depth)
+            p_n, p_d = pleats
+            saw = np.mod(u * p_n, 1.)
+            R += p_d * k * (smoothstep(0, .72, saw) - smoothstep(.80, 1., saw) - .5)[None] * smoothstep(-30, 260 * k, below + np.maximum(0, (1010 * k - z)) * .8)[:, None]
         P = cen[:, None] + D * R[..., None] + np.stack([0 * P[..., 2], 0 * P[..., 2], P[..., 2]], -1)
         P[..., 2] -= below[:, None]
         if drop:
@@ -347,6 +362,8 @@ class Top:
                 W[q] = W[q] * (1 - ws - wa)
             W[sg + 'Shoulder'], W[sg + 'UpperArm'] = ws, wa
         hp, hs = hem(P, thick=thick, C=np.r_[0, cen[-1][1], P[-1, :, 2].mean()])
+        if high is not None:                                          # a skirt: nothing above the waistband
+            mask[P[..., 2].mean(1) > high * k] = False
         if low is not None:
             mask[P[..., 2].mean(1) < low * k] = False
         if only:                                                     # worn under something: what nobody sees is left out
@@ -368,6 +385,7 @@ class Top:
             self._edges(full, shade, W, len(hp), thick, zone, kind, edge, gap)
         if sleeves:
             for sg in ('Left', 'Right'):
+                self.quilt = quilt
                 self._sleeve(sg, sleeve, loose, seed, cuff, thick, puff, arm_zone or zone, arm_kind or kind, sleeve_folds, edge, sleeve_end)
 
     def _edges(self, full, shade, W, nh, thick, zone, kind, edge, gap):
@@ -382,8 +400,8 @@ class Top:
             sh = [shade[:len(E), col]]
             for j in range(1, 9):
                 a = j / 8
-                q = min(2 * a, 1) * np.pi
-                d2 = 9 * max(0, 2 * a - 1)
+                q = a * np.pi
+                d2 = 0 * a
                 rows.append(E - n * (thick * (1 - np.cos(q)) * .5 + d2 ** 2 / 150 + d2 * .10) - t * np.sin(q) * thick * .45 + t * d2)
                 sh.append(shade[:len(E), col] * lerp(.95, .30, smoothstep(.2, .8, a)))
             G = np.stack(rows, 1)
@@ -427,6 +445,10 @@ class Top:
         rf, ru = gaussian_filter1d(rf, 1.5, mode='nearest'), gaussian_filter1d(ru, 1.5, mode='nearest')
         if puff:
             rf, ru = rf * (1 + puff * np.sin(np.pi * np.clip((t - .1) / 1.85, 0, 1)) ** .6), ru * (1 + puff * np.sin(np.pi * np.clip((t - .1) / 1.85, 0, 1)) ** .6)
+        if self.quilt:
+            q_h, q_d = self.quilt
+            w_ = q_d * k * (np.abs(np.sin(np.pi * np.where(t < 1, t * L1, L1 + (t - 1) * L2) / (q_h * k))) ** .55 - .35) * smoothstep(.10, .35, t)
+            rf, ru = rf + w_, ru + w_
         # Cloth hangs below the arm.
         q = lerp(ang[None], even[None], smoothstep(.1, .75, t)[:, None])
         cen = J + ax * (np.minimum(t, 1) * L1 + np.maximum(t - 1, 0) * L2)[:, None]
@@ -676,6 +698,18 @@ class Top:
 
 
 from scipy.interpolate import PchipInterpolator
+
+
+def hood_down(t, zone=None, kind=None, lining='inner', size=1.0, stand=1.0):
+    """A hood that lies on the back: a deep bag behind, a soft roll round the front."""
+    back = lambda uu: smoothstep(.16, .42, np.minimum(uu, 1 - uu))
+    pr = [(-3, -8), (0, 14), (3, 26), (9, 34), (20, 36), (34, 28), (46, 6), (52, -26), (47, -58), (34, -84), (18, -98), (6, -104)]
+    s = t.collar(pr, zone, kind, n=64, neck=.35, rows=32, bend=lambda uu: (lerp(.42, 1.0, back(uu)) * size, lerp(.42, 1.0, back(uu)) * size * np.where(True, 1, 1), 0 * uu, lerp(6, 0, back(uu)) * stand),
+                 shade=lambda g, uu: np.broadcast_to(np.interp(g, [0, .10, .22, .30, .9, 1], [.35, .5, .8, 1, 1, .7]), (len(g), len(uu))))
+    s.zones = [(0, 9, lining, kind or t.kind)]
+    s.fold = [([(.40, .42), (.48, .62), (.58, .72)], 9, 4.0), ([(.62, .40), (.56, .55), (.44, .60)], -8, 3.6), ([(.30, .45), (.36, .66), (.46, .84)], 8, 3.4), ([(.70, .45), (.64, .66), (.54, .86)], -8, 3.4)], *(lambda e: (float(e[0][-1]), float(e[1][-1])))(s.extent()), \
+        np.repeat((np.arange(s.nc) / s.nc)[None], s.nr, 0), np.repeat(np.linspace(0, 1, s.nr)[:, None], s.nc, 1)
+    return s
 
 
 def b_neck(b, P):
