@@ -587,3 +587,4 @@ def buns(f, fine=2, seed=13, inner='tips'):
 
 
 STYLES = dict(natural=natural, blunt=blunt, short=short, long=long, pony=pony, twin=twin, buns=buns)
+CUTS = [n for n in STYLES if n != 'natural']       # what the barber can do for the visitor

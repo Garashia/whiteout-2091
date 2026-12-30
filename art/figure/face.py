@@ -317,7 +317,7 @@ class Face(Head):
         py, pz = pit
         ends = []
         for t, w, f, b, drop in ((.35, 36.4, 35, 36, 0), (.70, 37.6, 36, 38, 1), (1.0, 46, 41, 44, 7), (1.22, 82, 52, 60, 16), (1.45, 108, 60, 70, 34)):
-            z0 = lerp(1442.5, pz, t)
+            z0 = lerp(1451, pz, t)
             cy = lerp(16.5, py + 44 * width, min(t, 1.0)) + max(0, t - 1) * 26
             s, c = np.sin(a), np.cos(a)
             w, f, b = w * width, f * width, b * width
@@ -408,15 +408,15 @@ class Face(Head):
         mix('#c99a8e', .35 * smoothstep(1622, 1640, z - .10 * ax))
         if age:
             line = lambda d, w=.8: np.exp(-(d / w) ** 2)
-            nl = ax - np.interp(z, [1473, 1484, 1496, 1505], [22, 19.5, 15, 11])
-            mix('#cf9a8b', .65 * age * line(nl, .9) * smoothstep(1478, 1485, z) * smoothstep(1510, 1503, z) * f)
+            nl = ax - np.interp(z, [1480, 1490, 1500, 1508], [22, 19.5, 15, 11])
+            mix('#cf9a8b', .65 * age * line(nl, .9) * smoothstep(1485, 1491, z) * smoothstep(1512, 1506, z) * f)
             for zz, w in ((1596, 30), (1603, 34), (1610, 28)):
                 mix('#cf9d8e', .5 * age * line(z - zz - 1.4 * np.cos(x / 12), .8) * smoothstep(w, w - 14, ax) * f)
             for dz in (-5, 0, 5):
                 mix('#cf9d8e', .5 * age * line(z - (cz + dz * (ax - cx - 17) / 11 - 1), .55) * smoothstep(cx + 18, cx + 21, ax) * smoothstep(cx + 31, cx + 25, ax) * f)
             mix('#d2a08f', .55 * age * line(z - (cz - 16.5 + .010 * (ax - cx) ** 2), 1.0) * smoothstep(17, 9, np.abs(ax - cx)) * f)
         if stubble:
-            b = smoothstep(1492, 1484, z + .10 * (ax - 20)) * smoothstep(1445, 1455, z + 8) * smoothstep(-5, -30, y) * (1 - m)
+            b = smoothstep(1498, 1491, z + .10 * (ax - 20)) * smoothstep(1456, 1464, z + 8) * smoothstep(-5, -30, y) * (1 - m)
             b = np.maximum(b, bell(np.hypot(x / 15, (z - mz - 8) / 3.5), 0, 1, 4) * f)
             mix('#aeb2b8', stubble * gaussian_filter(b, size * .012))
         if freckles:
@@ -444,8 +444,8 @@ class Face(Head):
         e = 88 + 22 * smoothstep(1532, 1498, z)                                      # below the ear no shadow on the side of the cheek either: a dark triangle there makes it look hollow
         r = smoothstep(e, e - 34, np.abs(th)) * smoothstep(1650, 1612, z)
         r *= 1 - .92 * smoothstep(-2.5, 3.0, self.jaw_dist(y, z)) * smoothstep(1520, 1502, z)
-        c = smoothstep(1458, 1498, z) * smoothstep(1540, 1512, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y)
-        c = np.maximum(c, .45 * smoothstep(1439.5, 1448, z) * smoothstep(1471, 1457, z) * smoothstep(-20, -44, y))
+        c = smoothstep(1468, 1502, z) * smoothstep(1540, 1513, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y)
+        c = np.maximum(c, .45 * smoothstep(1452.5, 1460, z) * smoothstep(1479, 1467, z) * smoothstep(-20, -44, y))
         b = smoothstep(1573, 1594, z + 3.5 * np.sin(ax / 7.)) * smoothstep(76, 58, ax) * smoothstep(-10, -40, y)
         o = np.stack([gaussian_filter(q, size * .011, mode='nearest') for q in (r, c, b)], -1)[::-1].copy()
         o[:max(6, size // 40), size // 2 - 3:size // 2 + 3] = 0
@@ -465,4 +465,4 @@ class Face(Head):
         top = L + np.interp(np.abs(x), [0, 2.4, 4, 8, 12, 14.5], [2.6, 3.2, 3.0, 2.0, .8, .1]) * q.lips
         bot = L - np.interp(np.abs(x), [0, 3.5, 7, 10.5, 14.5], [4.6, 4.4, 3.5, 1.9, .1]) * q.lips
         return {'upper': uv(resample(self.up, 13)), 'lower': uv(resample(self.lo, 13)), 'lipTop': uv(np.stack([x * k, top], -1)), 'lipLow': uv(np.stack([x * k, bot], -1)), 'lipMid': uv(np.stack([x * k, L], -1)),
-                'cheek': uv([(45, 1509), (60, 1509), (45, 1498)]), 'brow': uv(resample(self.brow, 9)), 'nose': uv([(0, 1508), (0, 1537)])}
+                'cheek': uv([(44, 1511), (58, 1511), (44, 1501)]), 'brow': uv(resample(self.brow, 9)), 'nose': uv([(0, 1508), (0, 1537)])}

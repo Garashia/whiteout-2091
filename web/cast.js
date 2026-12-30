@@ -52,7 +52,7 @@ export const CAST = [
     talk(c) {
       const {purse} = c, wearing = purse.data.wearing;
       if (c.met === 1) return say('あ、来た来た! 遅いよー。', '今日はどうする? 市電で一周? それとも丸北で服でも見る?', 'わたしはもうちょっとここで友だち待ってるから、先に行っていいよ。');
-      if (wearing !== 'uniform' && !purse.data.flags['seen_' + wearing]) { purse.flag('seen_' + wearing); return say('えっ、待って。その服、丸北の? めちゃくちゃ似合ってる…!', 'いいなー。わたしも今度いっしょに選んでもらおうかな。'); }
+      if (wearing !== 'usual' && !purse.data.flags['seen_' + wearing]) { purse.flag('seen_' + wearing); return say('えっ、待って。その服、丸北の? めちゃくちゃ似合ってる…!', 'いいなー。わたしも今度いっしょに選んでもらおうかな。'); }
       if (Object.keys(purse.data.make).length && !purse.data.flags.seen_make) { purse.flag('seen_make'); return say('…ねえ、もしかしてメイクしてる? かわいい。すごくいい。', 'どこのカウンター? 白石さんのところ? やっぱり!'); }
       return cycle(c,
         [byseason(c, '寒すぎてスマホの電池が秒で減る…。コンポタ飲みたい。', '桜とライラック、どっち派? わたしはライラック。', '暑い日のハスカップソーダ、あれは反則。', '北大のイチョウ、まだ間に合うかな。')],

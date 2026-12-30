@@ -34,6 +34,11 @@ export function figureLight(T) {
   return shared;
 }
 
+/** Sun, hour and roof for everybody at once; stepping in from the snow the light changes over half a second. */
+export function figureWeather(T, {sun, night, indoor}, dt = 1) {
+  const l = figureLight(T); l.figSun.value.copy(sun); l.figNight.value = Number(night); l.figIndoor.value += (Number(indoor) - l.figIndoor.value) * Math.min(1, dt * 5);
+}
+
 /** GLSL shared by single figures and the crowd. `pal(zone)` must exist. */
 export const FIGURE_LIGHT = `
   precision highp sampler2DArray;
@@ -232,19 +237,69 @@ const PRESS = `uniform vec4 hat;
     return vec3(-q.x, q.z, q.y) * skull.w + skull.xyz;
   }
 `;
+// Coats and skirts give way to the legs inside them. Thighs and shins are seen as four rods; a point of loose cloth that would lie in one, or
+// that a leg has passed, is moved outwards (seen from the middle of the body) until it lies on it. No memory, no steps: the pose alone decides.
+// legsAt: hip, knee and ankle, left and right, in the figure as modelled, and which bone each is.
+const DRAPE = `
+  bool woven(int kind) { return kind < 10 || kind == 14 || kind > 15; }
+  float lineWidth(float a, int kind) { return woven(kind) ? fract(min(a, .998) * 2.) : a; }
+  #ifdef USE_SKINNING
+  uniform vec4 legsAt[6]; uniform float limb;
+  vec3 legJoint(int k) { return (bindMatrixInverse * getBoneMatrix(legsAt[k].w) * bindMatrix * vec4(legsAt[k].xyz, 1.)).xyz; }
+  vec3 clearOf(vec3 p, vec3 n, vec3 a, vec3 b, float ra, float rb, float under) {
+    vec3 u = b - a, w = p - a; float l = length(u); u /= l;
+    n = normalize(n + vec3(0., 1.1 * smoothstep(.45, .95, length(u.xz)) * smoothstep(-.3, .3, dot(n, u)), 0.));                          // over a raised thigh cloth lies, beside a hanging one it hangs
+    vec3 m = n - dot(n, u) * u; float mm = length(m); if (mm < .02) return p; m /= mm;
+    float t = dot(w, u) / l, r = mix(ra, rb, clamp(t, 0., 1.)) * limb - under;
+    float across = abs(dot(w, cross(u, m))), q = min(across, r), out_ = sqrt(r * r - q * q) - dot(w, m);
+    float k = (1. - smoothstep(r, r + .15, across)) * smoothstep(-.10, .04, t * l) * (1. - smoothstep(l - .01, l + .07, t * l)) * smoothstep(.02, .16, mm);
+    return p + m * clamp(out_, 0., .45) * k;
+  }
+  vec3 draped(vec3 p, vec3 rest) {
+    float top = legsAt[0].y, low = smoothstep(top + .02, top - .07, rest.y); if (low <= 0.) return p;
+    vec3 n = normalize(mat3(bindMatrixInverse) * mat3(getBoneMatrix(0.)) * vec3(rest.x, 0., rest.z - .014)), q = p;
+    float under = dot(normal, vec3(rest.x, 0., rest.z - .014)) < 0. ? .007 : 0.;                       // the lining stays below the cloth
+    for (int s = 0; s < 6; s += 3) {
+      vec3 hip = legJoint(s), knee = legJoint(s + 1); q = clearOf(q, n, hip, knee, .082, .070, under);
+      if (rest.y < legsAt[1].y + .16) q = clearOf(q, n, knee, legJoint(s + 2), .068, .054, under);
+    }
+    return mix(p, q, low);
+  }
+  #endif
+`;
+const DRAPED = `
+      #ifdef USE_SKINNING
+        if (seam.a >= .5 && woven(int(seam.b * 32.))) transformed = draped(transformed, position);
+      #endif`;
+/** Where `draped` finds the legs, read once from a skeleton. */
+export function legPlaces(T, skeleton) {
+  const m = new T.Matrix4();
+  return ['LeftUpperLeg', 'LeftLowerLeg', 'LeftFoot', 'RightUpperLeg', 'RightLowerLeg', 'RightFoot'].map(n => {
+    const k = skeleton.bones.findIndex(b => (b.userData.name ?? b.name) === n), v = new T.Vector4(); m.copy(skeleton.boneInverses[k]).invert(); return v.set(m.elements[12], m.elements[13], m.elements[14], k);
+  });
+}
 const VERTEX = 'attribute vec4 seam; varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR;\n' + TURN + PRESS;
 
-/** `subject`: the visitor, who gathers snow and writes the portrait's coverage. */
-export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0, 1, 1], folds = null} = {}) {
+/** What all the materials of one person have in common: where they look, how the head stands to the viewer, what presses the hair down. */
+export function figurePerson(T) {
+  const v = (...a) => ({value: new T.Vector4(...a)});
+  return {gaze: {value: new T.Vector3()}, turn: v(0, 1, 0, 0), skull: v(0, 0, 0, 0), hat: v(0, 0, 0, 0), legsAt: {value: Array.from({length: 6}, () => new T.Vector4())}, limb: {value: 1}, hairDepth: {value: figureLight(T).plain}, hairBox: v(0, 0, 1, 1), hairView: v(0, 0, 0, 0), hairAhead: {value: new T.Vector3()}};
+}
+/** Where each face stands in surfaces/skins.webp: the visitor's large on the left, four others beside it. */
+export const FACES = {young: [0, 0, .5, 1], elder: [.5, 0, .25, .5], man: [.75, 0, .25, .5], grandpa: [.5, .5, .25, .5], child: [.75, .5, .25, .5]};
+
+/** `subject`: the visitor, who gathers snow and writes the portrait's coverage. `person`: from figurePerson, when several pieces belong together. */
+export function figureMaterial(T, colours = {}, {subject = false, place = FACES.young, folds = null, person = figurePerson(T), skins = null} = {}) {
   const light = figureLight(T), palette = {value: ZONES.map(z => new T.Color(colours[z] ?? DEFAULT[z]))};
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
-  const own = m.userData = {palette: palette.value, folds: {value: folds ?? light.plain}, gaze: {value: new T.Vector3()}, turn: {value: new T.Vector4(0, 1, 0, 0)}, skull: {value: new T.Vector4()}, hat: {value: new T.Vector4()}, hairDepth: {value: light.plain}, hairBox: {value: new T.Vector4(0, 0, 1, 1)}, hairView: {value: new T.Vector4()}, hairAhead: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
+  const own = m.userData = {...person, palette: palette.value, folds: {value: folds ?? light.plain}, place: person.place ?? {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v4' + subject;
+  m.customProgramCacheKey = () => 'figure-v9' + subject;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
+    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, legsAt: own.legsAt, limb: own.limb, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, skins ? {skins} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;
-    s.vertexShader = VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));').replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));').replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `
+      #include <project_vertex>
       cC = gl_Position; cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz; cR = position;
       #ifdef USE_SKINNING
         cN = normalize(mat3(modelMatrix) * objectNormal);
@@ -261,12 +316,12 @@ export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0,
 }
 
 /** The drawn contour: the same mesh turned inside out and pushed outwards. Only worth it close to the camera. */
-export function figureContour(T, material) {
+export function figureContour(T, material, subject = false) {
   const m = new T.MeshBasicMaterial({side: T.BackSide});
-  m.customProgramCacheKey = () => 'contour-v3';
+  m.customProgramCacheKey = () => 'contour-v9' + subject;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, hat: material.userData.hat, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
-    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + TURN + PRESS + s.vertexShader.replace('#include <project_vertex>', `
+    Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, hat: material.userData.hat, legsAt: material.userData.legsAt, limb: material.userData.limb, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
+    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + TURN + PRESS + s.vertexShader.replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `
       float far = length((modelViewMatrix * vec4(transformed, 1.)).xyz); int kind = int(seam.b * 32.);
       cZ = seam.r; cK = seam.b;
       #ifdef USE_SKINNING
@@ -274,13 +329,13 @@ export function figureContour(T, material) {
       #else
         vec3 push = normal;
       #endif
-      transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? .75 : seam.a) * min(.00045 + far * .00036, .0030));
+      transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? .75 : lineWidth(seam.a, kind)) * min(.00045 + far * .00036, .0030));
       #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));');
     if (!/objectNormal/.test(s.vertexShader.split('skinnormal')[0])) s.vertexShader = s.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
     s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; uniform float figNight, figIndoor; varying float cZ, cK;\n` + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 ink = palette[int(cZ * 32.)]; int kind = int(cK * 32.);
       ink = kind == 10 ? ink * vec3(.60, .33, .30) : ink * ink * .6 + ink * .18;
-      diffuseColor.rgb = ink * mix(1., .72, figNight * (1. - figIndoor));`);
+      diffuseColor.rgb = ink * mix(1., .72, figNight * (1. - figIndoor));`).replace('#include <opaque_fragment>', '#include <opaque_fragment>' + (subject ? '\n gl_FragColor.a = 0.;' : ''));
   };
   return m;
 }
@@ -332,13 +387,18 @@ export function hairPicture(T, size = 256) {
   };
 }
 
-/** Undo the packing of art/figure/rig.py, once per mesh. */
+/** Undo the packing of art/figure/rig.py, once per mesh. Coarser lists of the same mesh keep sharing its points. */
+const opened = new WeakMap();
 export function unfold(T, mesh) {
   const g = mesh.geometry;
   if (g.attributes.seam) return g;
-  const {span} = mesh.userData, p = g.attributes.position, at = new Float32Array(p.count * 3);
-  for (let k = 0; k < p.count; k++) { at[k * 3] = p.getX(k) * span; at[k * 3 + 1] = p.getY(k) * span; at[k * 3 + 2] = p.getZ(k) * span; }
-  g.setAttribute('position', new T.BufferAttribute(at, 3));
+  const {span} = mesh.userData, p = g.attributes.position;
+  if (!opened.has(p)) {
+    const at = new Float32Array(p.count * 3);
+    for (let k = 0; k < p.count; k++) { at[k * 3] = p.getX(k) * span; at[k * 3 + 1] = p.getY(k) * span; at[k * 3 + 2] = p.getZ(k) * span; }
+    opened.set(p, new T.BufferAttribute(at, 3));
+  }
+  g.setAttribute('position', opened.get(p));
   g.setAttribute('seam', g.attributes.color); g.deleteAttribute('color');
   g.computeBoundingSphere(); g.boundingSphere.radius += .5;
   return g;

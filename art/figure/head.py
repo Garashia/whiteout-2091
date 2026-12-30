@@ -1,10 +1,10 @@
 """A head from level slices, so that its outline stays one calm line from every side.
 
-Every height has a front, a back, a width and the place where it is widest; smooth curves join them, and each slice
-is a rounded oval through those four. Below the ears a jaw line climbs from the chin to the lobe: in front of it the face
-keeps its width, behind it the surface falls away to the neck. That line, the highest point of the cheek between eye and
-nostril, and an oval middle instead of a ridge are what the making-of notes of Akane and Suiren found to be missing when a
-face looks right from the front and falls apart as it turns; `contour.py` measures all three.
+Every height has a front, a width, a roundness and the place where it is widest; smooth curves join them. The roundness is what
+makes a drawn face: at the forehead a slice is an oval, at the mouth it is nearer to a wide V with a soft tip. A lower face made of
+ovals looks right from the front and puffy as soon as it turns, because the half that is turned away has no cheek left to show.
+Two lines bound the face from half in front, where it is seen most: the line of the cheek, highest between eye and nostril, and the
+line of the jaw, which climbs from the chin to the lobe and behind which the surface falls away to the neck. `contour.py` measures both.
 
 Nose, lips and sockets are laid on top, and a grid is pulled onto the openings of eyes and mouth, one row of it running
 along the jaw line. Lids, jaw, corners of the mouth and brows are bones, so that one skeleton moves faces and bodies alike.
@@ -16,19 +16,19 @@ from .core import *
 
 C = A([0, 8., 1560.])
 EYE = A([39.4, 1538.5])         # middle of the left eye
-MZ, TIP, BROWZ = 1480.5, 1504.0, 1567.
-FOOT = 1441.5                    # the lowest point of the chin
-# One hand draws everybody in this town. Its rules, measured on models whose style we liked (see README): from the eyes to
-# the chin 1, to the nose .39, to the mouth .62; eyes large and wide apart; a round forehead that stands forward of the
-# eyes by a centimetre; full cheeks that run in one bow to a small round chin; a nose that is nothing but its tip.
-Z = [1441.5, 1442.7, 1444.6, 1447.6, 1452.4, 1459, 1467.5, 1477.5, 1489, 1502, 1516, 1532, 1550, 1570, 1590, 1606, 1621, 1635, 1648, 1658, 1665, 1669]
-# The lower half follows the outline of the model we steer by, a tenth slimmer: neither a wedge nor a ball. From the lobe to the chin it
-# runs almost straight, and only the last centimetre turns round.
-WIDTH = [0, 9.6, 15.4, 21.8, 28.6, 36.2, 44.0, 51.2, 57.8, 63.8, 69.0, 73.8, 77.8, 80.0, 80.4, 78.6, 74.2, 66.6, 54.6, 40.0, 24.6, 0]
-FRONT = [-53, -58.6, -62.6, -65.8, -68.4, -71.0, -73.8, -75.8, -77.0, -77.2, -76.8, -76.4, -77.6, -81.6, -84.6, -83.6, -78.6, -69.4, -54.0, -37.0, -19.0, 11]
-BACK = [51, 51.2, 51.4, 51.8, 52.6, 54.2, 57.0, 61.0, 66.0, 72.6, 80.0, 87.6, 95.0, 100.6, 102.6, 101.0, 95.6, 86.4, 72.4, 57.4, 41.0, 11]
-JAW = [(1441.5, -55), (1444.6, -50), (1447.6, -44.5), (1452.4, -38), (1459, -29), (1467.5, -18), (1477.5, -7), (1489, 4), (1502, 14.5), (1516, 23), (1532, 29), (1560, 34)]       # how far back the jaw line lies
-CORE = [(1423, 36.5), (1441, 37), (1458, 38.5), (1473, 41.5), (1487, 46.5), (1500, 54.5), (1513, 64), (1526, 71.4), (1536, 75)]                                       # half the width behind the jaw line: the neck, higher up the skull
+MZ, TIP, BROWZ = 1487.5, 1506.8, 1567.
+FOOT = 1454.5                    # the lowest point of the chin
+# One hand draws everybody in this town. Its rules, measured on a model whose style we steer by (see README), always from the middle of
+# the iris and never from the bone behind it: from the eyes to the chin 84 mm on a face 150 wide, to the nose .38 of that, to the mouth
+# .61; eyes large and wide apart; a round forehead that stands forward of the eyes by a centimetre; a nose that is nothing but its tip.
+Z = [1454.5, 1455.5, 1457.2, 1460, 1464, 1469, 1475, 1482, 1490, 1499, 1509, 1520, 1532, 1546, 1560, 1575, 1590, 1606, 1621, 1635, 1648, 1658, 1665, 1669]
+WIDTH = [0, 7.2, 12.2, 18.0, 25.0, 33.0, 41.2, 48.8, 55.4, 60.8, 65.2, 68.8, 72.0, 75.6, 78.6, 80.4, 80.6, 78.6, 74.2, 66.6, 54.6, 40.0, 24.6, 0]
+FRONT = [-58, -66.6, -69.2, -70.8, -71.8, -73.8, -76.4, -79.6, -82.4, -83.6, -82.6, -79.4, -76.2, -75.8, -78.4, -82.0, -84.6, -83.6, -78.6, -69.4, -54.0, -37.0, -19.0, 11]
+ROUND = [2.0, 2.0, 2.0, 1.95, 1.82, 1.70, 1.62, 1.58, 1.61, 1.72, 1.95, 2.26, 2.42, 2.46, 2.40, 2.38, 2.38, 2.36, 2.32, 2.28, 2.24, 2.24, 2.24, 2.24]        # 2 is an oval, below it the slice comes to a soft point in front, above it it is boxy
+WIDEST = [-51, -51, -50.5, -49.5, -47.5, -45, -43, -41, -37, -32, -22.5, -14.5, -10, -2, 5, 9, 9, 9, 9, 9, 9, 9, 9, 9]                                     # how far back
+BACK = [51, 51.2, 51.4, 51.8, 52.6, 54.2, 57.0, 60.6, 65.6, 72.0, 79.0, 85.6, 91.6, 96.4, 99.4, 101.6, 102.6, 101.0, 95.6, 86.4, 72.4, 57.4, 41.0, 11]
+JAW = [(1454.5, -57), (1457.2, -51.5), (1460, -46.5), (1464, -41), (1469, -35.5), (1475, -29.5), (1482, -22), (1490, -13), (1499, -2.5), (1509, 10), (1520, 21), (1532, 28), (1560, 34)]       # how far back the jaw line lies
+CORE = [(1436, 36.5), (1454, 37), (1468, 38.5), (1481, 41.5), (1493, 46.5), (1504, 54.0), (1515, 62.5), (1527, 69.5), (1537, 73.6)]                                       # half the width behind the jaw line: the neck, higher up the skull
 
 
 def even(points, soft=3.0, lo=1380., hi=1700.):
@@ -41,9 +41,9 @@ def even(points, soft=3.0, lo=1380., hi=1700.):
 
 
 DEFAULT = dict(
-    wide=1.0, jaw=1.0, jaw_low=0.0, chin=-1.5, chin_w=1.0, chin_out=0.0, cheek=0.0, brow_out=0.0, crown=0.0, deep=1.0, hollow=0.0, back=1.0,
+    wide=1.0, jaw=1.0, jaw_low=0.0, chin=0.0, chin_w=1.0, chin_out=0.0, cheek=0.0, brow_out=0.0, crown=0.0, deep=1.0, hollow=0.0, back=1.0,
     nose=.82, nose_w=1.0, nose_up=0.0, nose_z=0.0, bridge=1.0, hump=0.0, wings=0.0, lips=1.0, lip_w=14.0, mouth_z=0.0, smile=1.1,
-    eye_w=1.13, eye_h=1.10, eye_x=1.4, eye_z=0.0, eye_tilt=0.0, eye_round=0.0, lower=1.0, yaw=.66, ball=36., iris=12.8, iris_tall=1.22, crease=3.0, sag=0.0,
+    eye_w=1.13, eye_h=1.10, eye_x=.2, eye_z=0.0, eye_tilt=0.0, eye_round=0.0, lower=1.0, yaw=.66, ball=36., iris=13.3, iris_tall=1.19, crease=3.0, sag=0.0,
     brow_z=0.0, brow_w=1.0, brow_tilt=0.0, brow_len=1.0, brow_arch=1.0, brow_in=0.0, ear=1.0, age=0.0)
 
 # The opening of the eye, inner corner first: both corners near mid height, a broad flat top, a full lower half, boxy outside.
@@ -66,12 +66,12 @@ class Head:
         """Width, front, back and jaw line of every height for this person."""
         p, z = self.p, A(Z, float)
         W, Y, B = A(WIDTH, float), A(FRONT, float), A(BACK, float)
-        low = smoothstep(1532, 1470, z)
-        W *= p.wide * (1 + (p.jaw - 1) * low) * (1 + (p.chin_w - 1) * bell(z, 1450, 15))
-        W += p.jaw_low * bell(z, 1488, 15) + p.cheek * bell(z, 1510, 15) - p.hollow * bell(z, 1500, 14)
-        Y -= p.chin_out * bell(z, 1454, 11) + p.brow_out * bell(z, 1580, 12)
+        low = smoothstep(1532, 1478, z)
+        W *= p.wide * (1 + (p.jaw - 1) * low) * (1 + (p.chin_w - 1) * bell(z, 1462, 14))
+        W += p.jaw_low * bell(z, 1494, 13) + p.cheek * bell(z, 1513, 14) - p.hollow * bell(z, 1504, 13)
+        Y -= p.chin_out * bell(z, 1465, 9) + p.brow_out * bell(z, 1580, 12)
         B = 8 + (B - 8) * p.back
-        zz = z - p.chin * smoothstep(1497, 1451, z) + p.crown * smoothstep(1585, 1668, z)
+        zz = z - p.chin * smoothstep(1504, 1462, z) + p.crown * smoothstep(1585, 1668, z)
         self.z0, self.z1 = zz[0], zz[-1]
         # The two poles close like a ball: roots are smooth where the widths themselves are not.
         g = np.linspace(0, 1, 1601)
@@ -86,10 +86,11 @@ class Head:
         dome = lambda q: np.sqrt(np.clip(1 - np.clip((q - 1588) / (zz[-1] - 1588), 0, 1) ** 2, 1e-4, 1))
         mid, deep = soft((Y + B) / 2, 3.0), soft(np.r_[((B - Y) / 2)[:-1] / dome(zz[:-1]), (B - Y)[-2] / 2 / dome(zz[-2])], 2.6)
         self.front_at, self.back_at = (lambda q: mid(q) - deep(q) * dome(q)), (lambda q: mid(q) + deep(q) * dome(q))
+        self.round_at, self.widest_at = soft(A(ROUND), 3.0), soft(A(WIDEST, float), 3.0)
         dz = -p.chin
-        self.jaw_at = even([(a + dz * smoothstep(1497, 1451, a), b) for a, b in JAW])
+        self.jaw_at = even([(a + dz * smoothstep(1504, 1462, a), b) for a, b in JAW])
         self.core_at = even(CORE, 4.0)
-        self.over_at = even([(1441.5, 5.5), (1459, 7), (1477, 10), (1498, 14), (1516, 17), (1532, 18)])        # how soon the surface falls away behind the line
+        self.over_at = even([(1454.5, 5.5), (1468, 7), (1484, 10), (1502, 14), (1517, 17), (1532, 18)])        # how soon the surface falls away behind the line
 
     def jaw_dist(self, y, z):
         """Millimetres behind (and below) the jaw line."""
@@ -102,9 +103,7 @@ class Head:
         p = self.p
         w, f, b = self.wide_at(z), self.front_at(z), self.back_at(z)
         up = smoothstep(1505, 1545, z)                                                                     # 0 in the jaw, 1 in the skull
-        m = np.minimum(self.jaw_at(z), 9.0)
-        m = lerp(m, 9.0, smoothstep(1510, 1535, z))
-        n = lerp(2.02, 2.24, smoothstep(1500, 1560, z))
+        m, n = self.widest_at(z), self.round_at(z)
         u = np.clip((m - y) / np.maximum(m - f, 1e-3), 0, 1)
         face = w * np.where(y > f, (1 - u ** n), 0) ** (1 / n)
         # The skull, and further down the neck, behind and inside the jaw.
@@ -125,7 +124,7 @@ class Head:
         D = self.dir(T, F)
         def inside(r):
             P = C + D * r[..., None]
-            return (np.maximum(np.abs(P[..., 0]), .02) < self.half(P[..., 1], P[..., 2])) & (P[..., 2] > 1417)
+            return (np.maximum(np.abs(P[..., 0]), .02) < self.half(P[..., 1], P[..., 2])) & (P[..., 2] > 1430)
         # Outwards in steps to the first way out (under the jaw a ray could come in again through the neck), then halving.
         lo, on = np.full(T.shape, 24.), np.ones(T.shape, bool)
         for r in np.arange(24, 190, 2.):
@@ -147,7 +146,7 @@ class Head:
         self.line = lambda th: curve(t, gaussian_filter1d(f, 1.0, mode='nearest'), np.abs((np.asarray(th) + 180) % 360 - 180))
         a = np.radians(np.linspace(0, 360, 241)[:-1])
         s, c = np.sin(a), np.cos(a)
-        self.last = np.stack([37 * s, 16 - np.where(c > 0, 35.5, 35.5) * c, 1440.5 + 7.5 * c], -1)
+        self.last = np.stack([37 * s, 16 - np.where(c > 0, 35.5, 35.5) * c, 1449 + 7.5 * c], -1)
 
     @staticmethod
     def ang(d):
@@ -184,18 +183,18 @@ class Head:
         w = curve(kz, [6.5, 6.4, 5.4, 4.3, 4.4, 4.8, 5.4, 6.6, 8], nz) * q.nose_w
         o += h * np.exp(-(a / w) ** 1.45)
         o += (1.2 + 4.5 * q.wings) * q.nose * bell(a, 6.0 * q.nose_w, 3.4) * bell(nz, tip - 2.6, 3.4)
-        o -= 1.6 * bell(z, 1492.5, 4.5) * bell(a, 0, 5)
+        o += 4.6 * bell(z, 1495, 7) * bell(a, 0, 8.5)                        # what carries the upper lip
         # The mouth is a line. What swells above and below it is only just there.
         mz, k = MZ + q.mouth_z, q.lip_w / 14.5
         m = 1 - smoothstep(.5, 1.15, a / (14.5 * k))
-        o += (1.1 * bell(z, mz + 2.2, 2.4 * q.lips) + 1.0 * bell(z, mz - 3.0, 2.8 * q.lips)) * m * q.lips
+        o += (1.1 * bell(z, mz + 2.2, 2.4 * q.lips) + 2.4 * bell(z, mz - 3.6, 3.4 * q.lips)) * m * q.lips
         o -= .7 * bell(z, mz, .9) * (1 - smoothstep(.7, 1.2, a / (14.5 * k)))
         o -= 1.6 * bell(z, mz - 9.5, 4.0) * bell(a, 0, 11)
-        o += .7 * bell(z, 1459 - q.chin, 6) * bell(a, 0, 16)
+        o += .7 * bell(z, 1466 - q.chin, 5) * bell(a, 0, 16)
         # Cheek, the hollow of the socket, age.
-        o += 2.4 * bell(a, 42, 19) * bell(z, 1513, 19)                       # its highest point lies between eye and nostril, not beside the mouth
-        o += q.age * (1.0 * bell(a, 24, 5) * bell(z, 1494, 11) - 1.0 * bell(a - .42 * (1502 - z), 15.5, 2.6) * bell(z, 1491, 11) - 1.0 * bell(a, 36, 11) * bell(z, 1520, 4))
-        o += q.age * 2.2 * bell(a, 41, 11) * bell(z, 1476, 8)
+        o += .7 * bell(a, 42, 19) * bell(z, 1511, 17)                       # its highest point lies between eye and nostril, not beside the mouth
+        o += q.age * (1.0 * bell(a, 24, 5) * bell(z, 1500, 9) - 1.0 * bell(a - .42 * (1505 - z), 15.5, 2.6) * bell(z, 1497, 9) - 1.0 * bell(a, 36, 11) * bell(z, 1520, 4))
+        o += q.age * 2.2 * bell(a, 38, 11) * bell(z, 1482, 8)
         out = P.copy()
         n = unit(np.stack([x * .35, np.full_like(x, -82), 0 * x], -1))
         return out + n * (o * f)[..., None]
@@ -366,7 +365,7 @@ class Head:
         far = smoothstep(10, -12, z - (mz + (y + 80) * .20)) * smoothstep(14, -40, y)
         self.jaw = W['Jaw'] = np.clip(lerp(near, far, smoothstep(.8, 2.2, np.hypot(a / (self.p.lip_w * .85), (z - mz) / 9))), 0, 1)
         W['Jaw'][-2:] *= .35
-        W['Jaw'] = W['Jaw'] * smoothstep(1441.5, 1450.5, z)
+        W['Jaw'] = W['Jaw'] * smoothstep(1452, 1461, z)
         for s, n in ((1, 'MouthL'), (-1, 'MouthR')):
             W[n] = bell(np.hypot((x - s * self.p.lip_w) / 13, (z - mz - 1) / 12), 0, 1) * (y < -30) * .92
         for s, n in ((1, 'BrowL'), (-1, 'BrowR')):

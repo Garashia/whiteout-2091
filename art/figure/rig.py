@@ -146,8 +146,8 @@ def order(F, n):
     return first[F], o
 
 
-def write(path, figures, extras=None):
-    """figures: {name: (Rig, {mesh name: Part}, extras)}. One skin per figure, meshes named `figure:mesh`."""
+def write(path, figures, extras=None, wishes=None):
+    """figures: {name: (Rig, {mesh name: Part}, extras)}. One skin per figure, meshes named `figure_mesh`; `wishes`: {mesh name: what art/pack.mjs should make of it}."""
     views, acc, blob, nodes, meshes, skins, roots = [], [], bytearray(), [], [], [], []
 
     def put(a, comp, kind, norm=False, target=34962, bounds=False):
@@ -184,11 +184,11 @@ def write(path, figures, extras=None):
             at = {'POSITION': put(pad(row[:, :3], np.int16), 5122, 'VEC3', True, bounds=True), 'NORMAL': put(pad(row[:, 3:6], np.int8), 5120, 'VEC3', True),
                   'TEXCOORD_0': put(row[:, 6:8].astype(np.uint16), 5123, 'VEC2', True), 'COLOR_0': put(row[:, 8:12].astype(np.uint8), 5121, 'VEC4', True),
                   'JOINTS_0': put(row[:, 12:16].astype(np.uint8), 5121, 'VEC4'), 'WEIGHTS_0': put(row[:, 16:20].astype(np.uint8), 5121, 'VEC4', True)}
-            meshes.append({'name': f'{fig}:{name}', 'extras': {'span': span}, 'primitives': [{'attributes': at, 'material': 0, 'indices': put(F.astype(np.uint16).reshape(-1, 1), 5123, 'SCALAR', target=34963)}]})
-            nodes.append({'name': f'{fig}:{name}', 'mesh': len(meshes) - 1, 'skin': len(skins) - 1})
+            meshes.append({'name': f'{fig}_{name}', 'extras': {'span': span, **((wishes or {}).get(name) or {})}, 'primitives': [{'attributes': at, 'material': 0, 'indices': put(F.astype(np.uint16).reshape(-1, 1), 5123, 'SCALAR', target=34963)}]})
+            nodes.append({'name': f'{fig}_{name}', 'mesh': len(meshes) - 1, 'skin': len(skins) - 1})
             kids.append(len(nodes) - 1)
             total[0] += n; total[1] += len(F)
-        nodes.append({'name': 'figure:' + fig, 'children': kids, 'extras': ex or {}})
+        nodes.append({'name': 'figure_' + fig, 'children': kids, 'extras': ex or {}})
         roots.append(len(nodes) - 1)
     doc = {'asset': {'version': '2.0', 'generator': 'whiteout-2091 art/figure', 'extras': extras or {}}, 'scene': 0, 'scenes': [{'nodes': roots}], 'nodes': nodes, 'meshes': meshes, 'skins': skins,
            'materials': [{'name': 'figure', 'doubleSided': True}], 'accessors': acc, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}],

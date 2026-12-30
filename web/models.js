@@ -2,7 +2,7 @@
 // leaves the simple geometry in place and is reported in dataset.models.
 // Files wait in a short queue, so what stands in front of the visitor comes first.
 const statuses = {}, pending = new Map(), ready = new Set();
-const RANK = {shibu: 0, street: 0, architecture: 0, ground: 0, flora: 1, tram: 2, cars: 2, mountains: 3};
+const RANK = {hero: 0, street: 0, architecture: 0, ground: 0, flora: 1, tram: 2, cars: 2, mountains: 3};
 const LANES = 3, queue = [], pictures = {total: 0, done: 0};
 let module, busy = 0, reader;
 
@@ -27,9 +27,9 @@ export function loadModel(name, rank = RANK[name] ?? 2) {
   const model = new Promise((resolve, reject) => {
     job.start = async () => {
       try {
-        module ??= import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
-        const {GLTFLoader} = await module;
-        const model = await new GLTFLoader().loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href, e => { job.part = e.lengthComputable ? e.loaded / e.total : .5; });
+        module ??= Promise.all(['loaders/GLTFLoader.js', 'libs/meshopt_decoder.module.js'].map(f => import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/' + f)));
+        const [{GLTFLoader}, {MeshoptDecoder}] = await module;
+        const model = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href, e => { job.part = e.lengthComputable ? e.loaded / e.total : .5; });
         status(name, 'ready');
         for (const f of ready) f(name);
         resolve(model);

@@ -30,6 +30,7 @@ class Sheet:
         self.flip = flip
         self.fold = None                                             # (strokes, mm round, mm long, U, V): painted at the picture's own resolution
         self.marks, self.borders, self.stamps = [], [], []
+        self.loose = False                                           # hangs from the trunk and has to give way to the legs (web/figure.js)
         self.zones = None                                            # rows of another colour: [(row0, row1, zone, kind)]
 
     def extent(self):
@@ -76,9 +77,19 @@ class Sheet:
             V, N = self.P[I].reshape(-1, 3), self.N[I].reshape(-1, 3)
             n = len(V)
             uv = np.zeros((n, 2)) if self.UV is None else self.UV[np.ix_(rr, c if self.UV.shape[1] > self.nc else c % self.nc)].reshape(-1, 2)
-            C = paint(zone, kind, np.clip(self.shade[I], 0, 1).ravel(), self.edge, n)
+            # The fourth byte of cloth holds two things: the width of the ink line in one half of its range, and in which half, whether it hangs loose.
+            edge = self.edge / 2 + .5 * self.loose if KIND[kind] < 10 or KIND[kind] == 14 or KIND[kind] > 15 else self.edge
+            C = paint(zone, kind, np.clip(self.shade[I], 0, 1).ravel(), edge, n)
             out.append(Part(V, facing(V, F, N) if len(F) else F, N, uv, C, {k: w[I].ravel() for k, w in self.W.items()}))
         return Part.join(out) if len(out) > 1 else out[0]
+
+
+class Hung(list):
+    """The sheets of a coat, a shirt or a skirt."""
+
+    def append(self, s):
+        s.loose = True
+        super().append(s)
 
 
 def atlas(sheets, px=1024):
@@ -344,7 +355,7 @@ class Top:
         # Armholes.
         ncol = P.shape[1]
         mask = np.ones((len(P), ncol), bool)
-        self.sheets, self.arms = [], {}
+        self.sheets, self.arms = Hung(), {}
         c0 = nc // 4
         for sg, mid in (('Left', c0), ('Right', 3 * c0)):
             a, bb = mid - self.HW // 2, mid + self.HW // 2
