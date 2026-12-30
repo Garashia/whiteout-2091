@@ -89,7 +89,8 @@ export function createPeople(T, scene, {places = 22} = {}) {
     if (!figures.has(someone.figure)) return null;
     const p = body(someone.figure), s = someone.seed ?? Math.random(), {info} = p;
     p.material.recolour({skin: pick(SKIN, s * 3.1), hair: pick(info.hair ?? HAIR, s * 7.7), iris: pick(EYES, s * 5.3), shoe: 0x3a2a22, trim: 0x26272c, inner: 0xf1efe8, metal: 0xc9b06a, ...info.wear[(someone.wear ?? Math.floor(s * 97)) % info.wear.length], ...someone.colours});
-    Object.assign(p, {x: 0, y: 0, z: 0, yaw: 0, speed: 0, move: {seed: s * 60, time: s * 50, stride: 1.35, drop: .40, laden: info.laden}}, someone, {seed: s});
+    // A body is used again: nothing of the last person's part in life may stay on it.
+    Object.assign(p, {post: undefined, walker: false, hidden: false, talking: false, told: false, served: 0, greeted: 0, heading: undefined, ground: undefined, check: 0, left: 0, rest: 0, wait: 0, x: 0, y: 0, z: 0, yaw: 0, speed: 0, move: {seed: s * 60, time: s * 50, stride: 1.35, drop: .40, laden: info.laden}}, someone, {seed: s});
     p.root.scale.setScalar(info.size * (.97 + .06 * ((s * 13) % 1)));
     group.add(p.root); here.push(p);
     return p;
