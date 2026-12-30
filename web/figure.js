@@ -132,7 +132,7 @@ export const FIGURE_LIGHT = `
       vec2 hair = hairShade(look);
       float k = smoothstep(-.14, .26, key + map.r * .34) * smoothstep(.25, .95, shade);
       k *= 1. - .85 * max(hair.x, hairView.y > 0. ? 0. : map.b);
-      vec3 dark = ink * vec3(.82, .665, .690) * mix(vec3(1.), dim * 1.42, .36);
+      vec3 dark = ink * vec3(.845, .690, .680) * mix(vec3(1.), dim * 1.42, .36);
       vec3 col = mix(dark, ink * lit, k);
       float f = max(dot(n, look), 0.), turned = 1. - smoothstep(.10, .80, f);
       col *= mix(vec3(1.), vec3(1., .85, .83), map.g * turned * .85); col += (1. - col) * col * map.g * smoothstep(.55, 1., f) * .20;
@@ -160,7 +160,7 @@ export const FIGURE_LIGHT = `
       if (zone != 11) col = mix(col, pal(18) * mix(dim * 1.2, lit, k), ring * smoothstep(.70, .90, shade) * (.18 + .62 * k));
       float rim = pow(1. - fsat(dot(n, look)), 3.) * smoothstep(.35, .85, shade);
       col += mix(base, pal(18), .45) * vec3(1., .82, .66) * rim * .30 * (1. - figNight * .6);
-      return vec4(col + edge * mix(base, vec3(.6), .4) * .7, 0.);
+      return vec4(col + edge * mix(base, vec3(.6), .4) * .7 * smoothstep(.45, .9, shade), 0.);
     }
     if (kind == 12) {
       // The eye as it is painted in animation: nearly black above, glowing below, a ringed pupil, short strokes from the rim, a small round reflection at the side.
@@ -188,7 +188,9 @@ export const FIGURE_LIGHT = `
       vec2 s1 = abs(q - vec2(-.40, .32)) / vec2(.34, .40), s2 = abs(q - vec2(-.30, -.52)) / vec2(.17, .20); float w = aa * 5.;
       float spark = smoothstep(1. + w, 1. - w, sqrt(s1.x) + sqrt(s1.y)) + smoothstep(1. + w, 1. - w, length((q - vec2(-.40, .32)) / vec2(.15, .175)));
       spark += smoothstep(1. + w * 2., 1. - w * 2., sqrt(s2.x) + sqrt(s2.y)) + smoothstep(1. + w * 2., 1. - w * 2., length((q - vec2(.42, -.02)) / vec2(.25, .155)));
-      return vec4(mix(col, vec3(1.), min(1., spark)), 1.);
+      // From across the street the lights would wash the eye out: it is seen as one dark shape with a glimmer in it.
+      float small = smoothstep(.035, .16, aa); col = mix(col, mix(deep, glow, .22) * .85, .55 * small * smoothstep(1.05, .7, r));
+      return vec4(mix(col, vec3(1.), min(1., spark) * (1. - .88 * small)), 1.);
     }
     if (kind == 13) {   // Drawn lines: lashes, brows, folds. The ends of a stroke are warm; pale ones take the colour of the skin.
       vec3 dye = pal(zone) * mix(1.5, .55, shade);
@@ -303,7 +305,7 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   const own = m.userData = {...person, palette: palette.value, folds: {value: folds ?? light.plain}, place: person.place ?? {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v10' + subject;
+  m.customProgramCacheKey = () => 'figure-v12' + subject;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, legsAt: own.legsAt, limb: own.limb, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, skins ? {skins} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;

@@ -10,7 +10,7 @@ from . import cloth, hair, rig
 from .body import Build
 from .cloth import GRID as GRID_, Sheet, Top, Trousers, boots, hands, hood_down, orient
 from .core import *
-from .extras import HEAD, lathe, ring, scarf, specs, tote, tube
+from .extras import HEAD, lathe, ring, scarf, specs, tube
 from .face import Face
 from .hair import Hair, Scalp, band, bangs, beside_face, comb, gathered, layers, level, nape, parting
 from .wear import bow, cords, crew, fall, lap, legs_under, pockets, ribbed, rolled, shirt, skirt, stand, tights
@@ -204,8 +204,8 @@ def peak(face, z=1604., out=46., wide=62., drop=20., zone='accent', kind='wool',
     s = Scalp(face, .30, top=4, back=5)
     base = s.at(X[0] * wide, z - 4 * X[0] ** 2, 3.)
     d = unit(np.stack([X * .42, -np.ones(X.shape), 0 * X], -1))
-    P = base[None] + d * (out * Y * np.clip(1 - X ** 2, 0, 1) ** .55)[..., None]
-    P[..., 2] -= drop * Y ** 1.3 + 5 * X ** 2 * Y - 1.5
+    P = base[None] + d * (out * Y * np.clip(1 - X ** 2, 0, 1) ** .8)[..., None]
+    P[..., 2] -= drop * Y ** 1.3 * np.clip(1 - X ** 2, 0, 1) ** .7 - 1.5
     out_ = []
     for dz, sh in ((thick, lerp(.8, 1., Y)), (0, .42 + 0 * Y)):
         q = Sheet(P + [0, 0, dz], zone, kind, sh, False, HEAD, .9, least=4)
@@ -217,7 +217,7 @@ def peak(face, z=1604., out=46., wide=62., drop=20., zone='accent', kind='wool',
 
 def uniform_cap(face):
     """The peaked cap of the railway: a band, a wide plate leaning back, a shining peak, a badge."""
-    c, rows = crown(face, 1601, 1632, [(0, 4), (1, 3)], 'top', 'twill', bag=[(0, 0), (.55, 1), (.80, 17), (1, 19)], top=1668, lean=.15)
+    c, rows = crown(face, 1601, 1640, [(0, 4), (1, 4)], 'top', 'twill', bag=[(0, 0), (.50, 1), (.76, 17), (1, 19)], top=1686, lean=.15)
     c.zones = [(0, 9, 'trim', 'twill')]
     c.marks += [([(0, 9.4), (c.nc, 9.4)], 2.0, .8, 2), ([(0, 2.6), (c.nc, 2.6)], 1.6, .6, 1)]
     P = peak(face, 1602, 44, 58, 24, 'trim', 'leather')
@@ -306,23 +306,68 @@ def muffler(b, long=True, zone=None):
     return s
 
 
+def strap(t, side, zone, kind, wide=34., lift=6.):
+    """From the chest over the shoulder down to the bag: it lies on whatever the garment `t` is there. In planes across the shoulder a ray turns
+    round a point inside and stops at the outermost cloth."""
+    k = t.b.k
+    tri, pts, wts = [], [], []
+    for s in t.sheets:
+        F = s.faces(np.arange(s.nr), np.r_[np.arange(s.nc), s.nc] if s.wrap else np.arange(s.nc))
+        P = np.concatenate([s.P, s.P[:, :1]], 1) if s.wrap else s.P
+        tri.append(P.reshape(-1, 3)[F]); pts.append(s.P[::2, ::2].reshape(-1, 3)); wts += [{n: float(w[i, j]) for n, w in s.W.items()} for i in range(0, s.nr, 2) for j in range(0, s.nc, 2)]
+    tri, pts = np.concatenate(tri), np.concatenate(pts)
+    a = np.radians(np.linspace(-66, 246, 44))                             # 0 straight ahead, 90 up, 180 behind
+    ax, ay, az = t.b.J['UpperArm']
+    o = A([ay - 20 * k, az - 52 * k])
+    x0 = side * ax * np.interp(np.degrees(a), [-66, -40, 10, 60, 100, 180, 246], [1.0, .88, .81, .84, .81, .65, .67])
+    X = np.linspace(-.5, .5, 5)
+    G = np.zeros((len(a), 5, 3))
+    for j, u in enumerate(X):
+        for i in range(len(a)):
+            x = x0[i] + u * wide * k
+            near = tri[(tri[..., 0].min(1) <= x) & (tri[..., 0].max(1) >= x)]
+            d = A([-np.cos(a[i]), np.sin(a[i])])
+            best = 0.
+            for m, n in ((0, 1), (1, 2), (2, 0)):                         # every triangle cut by the plane is a segment between two of its edges
+                q0, q1 = near[:, m], near[:, n]
+                f = np.divide(x - q0[:, 0], q1[:, 0] - q0[:, 0], out=np.full(len(q0), np.nan), where=np.abs(q1[:, 0] - q0[:, 0]) > 1e-9)
+                c = (q0 + f[:, None] * (q1 - q0))[(f >= 0) & (f <= 1)][:, 1:] - o
+                side_ = np.abs(c[:, 0] * d[1] - c[:, 1] * d[0])
+                along = c @ d
+                ok = (side_ < 9 * k) & (along > 0)
+                best = max(best, float(along[ok].max(initial=0.)))
+            G[i, j] = [x, *(o + d * best)]
+    r = np.linalg.norm(G[..., 1:] - o, axis=-1)
+    from scipy.ndimage import gaussian_filter
+    r = np.maximum(gaussian_filter(r, (1.6, 1.)), r - 3 * k) + lift * k * A([.35, 1, 1, 1, .35]) * np.interp(np.arange(len(a)), [0, 3], [-1.2, 1])[:, None]
+    G[..., 1:] = o + np.stack([-np.cos(a), np.sin(a)], -1)[:, None] * r[..., None]
+    W = {}
+    for i in range(len(a)):
+        for j in range(5):
+            for n, w in wts[int(np.argmin(((pts - G[i, j]) ** 2).sum(-1)))].items():
+                W.setdefault(n, np.zeros(G.shape[:2]))[i, j] = w
+    N = np.stack([0 * r, -np.cos(a)[:, None] + 0 * r, np.sin(a)[:, None] + 0 * r], -1)
+    q = Sheet(G, zone, kind, np.broadcast_to(A([.7, 1, 1, 1, .7]), r.shape), False, W, .9, least=2)
+    q.borders += [('lr', 1.4, 2.0, .5, 1)]
+    return orient(q, N)
+
+
 def backpack(t, zone='bag', kind='nylon'):
     """Two straps over the shoulders of the garment `t` and a rounded bag between the shoulder blades."""
     k = t.b.k
     a = 2 * np.pi * np.arange(40) / 40
     rows, sh = [], []
-    y0 = float(t.P[np.argmin(np.abs(t.P[..., 2].mean(1) - 1200 * k)), :, 1].max()) / k - 6
+    high = t.b.J['UpperArm'][2] / k - 1342                                # a child's shoulders sit lower than its size says
+    y0 = float(t.P[np.argmin(np.abs(t.P[..., 2].mean(1) - (1200 + high) * k)), :, 1].max()) / k - 6
     e = lambda q, p: np.sign(q) * np.abs(q) ** p
     for d, g, s in ((0, .90, .5), (4, .98, .75), (24, 1.0, 1), (62, .98, 1), (88, .92, 1), (102, .78, .97), (108, .5, .95), (110, .05, .95)):
         x, z = e(np.cos(a), .55) * 128 * g, e(np.sin(a), .55) * 172 * g
-        rows.append(np.stack([x, y0 + d - 14 * np.maximum(z / 172, 0) ** 2 * (d / 100), 1178 + z], -1)); sh.append(s)
+        rows.append(np.stack([x, y0 + d - 14 * np.maximum(z / 172, 0) ** 2 * (d / 100), 1178 + high + z], -1)); sh.append(s)
     q = Sheet(A(rows) * k, zone, kind, A(sh)[:, None], True, {'Chest': 1.}, .9, least=4)
     q.marks.append(([(0, 3.2), (40, 3.2)], 2.0, .5, 1))
-    pocket = [np.stack([e(np.cos(a), .5) * 92 * g, 0 * a + y0 + d, 1100 + e(np.sin(a), .5) * 66 * g], -1) for d, g in ((90, 1.0), (116, .96), (124, .8), (126, .05))]
-    for s in (1, -1):
-        p = t.patch(s * 62, s * 96, 1350, 1110, lift=9, zone=zone, kind=kind, n=(20, 4), lines=False, shape=lambda X, Y, u, z, s=s: (u + s * 20 * Y ** 2, z))
-        p.borders += [('lr', 1.4, 2.0, .5, 1)]
-    return [q, Sheet(A(pocket) * k, 'accent', kind, 1., True, {'Chest': 1.}, .9, least=4)]
+    pocket = [np.stack([e(np.cos(a), .5) * 92 * g, 0 * a + y0 + d, 1100 + high + e(np.sin(a), .5) * 66 * g], -1) for d, g in ((90, 1.0), (116, .96), (124, .8), (126, .05))]
+    straps = [strap(t, s, zone, kind) for s in (1, -1)]
+    return [q, *straps, Sheet(A(pocket) * k, 'accent', kind, 1., True, {'Chest': 1.}, .9, least=4)]
 
 
 def coat_man(b):
@@ -422,7 +467,7 @@ def keeper(b, z='inner'):
 
 
 def campus(b):
-    """A cropped duffle jacket, a long pleated skirt, thick socks and laced boots, a canvas bag."""
+    """A cropped duffle jacket, a long pleated skirt, thick socks and laced boots, a rucksack."""
     k = shirt(b, 'accent', 'knit', 1220, neck=.4)
     rolled(k, 'accent', 46)
     c = Top(b, 'top', 'wool', 800, ease=((0, 9), (1.6, 9), (3, 14), (5, 20), (7, 30), (10, 30)), neck=.58, flare=.06, waves=(4, 6., .3), loose=1.1, seed=151, open_=((0, 30), (1.0, 20), (2.4, .5), (16, .5)), sleeve=((0, 13), (1, 15), (1.95, 18)), thick=5.)
@@ -433,7 +478,8 @@ def campus(b):
         c.line([(-16, z - 2), (6, z), (28, z + 2)], width=13, lift=19, zone='trim', kind='leather', shade=1., tube=True, n=8)
     pockets(c, 66, 172, 945, 850, slope=5, lift=7)
     s = skirt(b, 300, 'low', 'check', pleats=(22, 15.), flare=.22, band=None, top=900)
-    return k.sheets + c.sheets + s.sheets + tights(b, 'trim', 420) + boots(b, 100., heel=26, laces=True, lace_zone='accent', slim=.9) + tote(b)
+    pack = backpack(c)
+    return k.sheets + c.sheets + s.sheets + tights(b, 'trim', 420) + boots(b, 100., heel=26, laces=True, lace_zone='accent', slim=.9) + pack
 
 
 def shopper(b):
@@ -550,7 +596,7 @@ def summer_woman(b):
     for z in (1318, 1278, 1238, 1198, 1158, 1118):
         c.button(0, z, 5.5, 3, 'trim', 'leather')
     s = skirt(b, 260, 'low', 'cotton', flare=.30, waves=(8, 30., .1), top=1075, band='accent', legs=.75)
-    return forearms(b, 1.05) + c.sheets + s.sheets + tights(b, 'white', 380, 'cotton') + boots(b, 2., heel=16, chunky=1.0, slim=.45) + tote(b)
+    return forearms(b, 1.05) + c.sheets + s.sheets + tights(b, 'white', 380, 'cotton') + boots(b, 2., heel=16, chunky=1.0, slim=.45)
 
 
 def summer_youth(b):
@@ -573,7 +619,7 @@ def summer_student(b):
     c = Top(b, 'top', 'knit', 880, ease=((0, 9), (2, 11), (4, 17), (7, 20), (9, 18), (10, 13)), neck=.72, vee=1.5, loose=.9, seed=252, sleeves=False, thick=5.)
     ribbed(c, 44, 0)
     s = skirt(b, 360, 'low', 'cotton', flare=.30, waves=(7, 28., .3), top=930, band=None, legs=.75)
-    return forearms(b, 0.95) + k.sheets + c.sheets + s.sheets + tights(b, 'white', 180, 'rib') + bare_legs(b, 440) + boots(b, 2., heel=22, slim=.45) + tote(b)
+    return forearms(b, 0.95) + k.sheets + c.sheets + s.sheets + tights(b, 'white', 180, 'rib') + bare_legs(b, 440) + boots(b, 2., heel=22, slim=.45)
 
 
 def bare_legs(b, up):

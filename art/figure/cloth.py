@@ -804,7 +804,7 @@ class Trousers:
             up_k = smoothstep(crotch + 95 * k, crotch - 55 * k, z) * lerp(.55, 1, smoothstep(0, 60, P[..., 0]))
             lo = smoothstep(knee[2] + 55 * k, knee[2] - 55 * k, z)
             sp_ = smoothstep(b.J['Spine'][2] - 5, b.J['Spine'][2] + 90 * k, z)
-            sh *= 1 - .45 * np.exp(-((P[..., 2] - crotch + 30) / 85) ** 2) * np.exp(-(P[..., 0] / 45) ** 2)
+            sh *= 1 - .36 * np.exp(-((P[..., 2] - crotch + 30 * k) / (80 * k)) ** 2) * np.exp(-(P[..., 0] / (40 * k)) ** 2)
             hp, hs = hem(P, thick=thick)
             ext = lambda w: np.vstack([w, np.repeat(w[-1:], len(hp), 0)])
             W = {'Hips': ext((1 - up_k) * (1 - sp_)), 'Spine': ext((1 - up_k) * sp_), sg + 'UpperLeg': ext(up_k * (1 - lo)), sg + 'LowerLeg': ext(up_k * lo)}

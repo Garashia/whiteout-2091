@@ -1,8 +1,7 @@
 """Store the textures of a GLB as WebP (EXT_texture_webp) without touching the rest.
 
-Small and high-contrast maps, such as eyes, hair and the face, stay lossless.
-Cloth and skin above a megapixel are kept at quality 95 with a lossless alpha.
-Usage: python3 art/webp.py web/assets/shibu.glb     (Pillow)
+What was a JPEG becomes a WebP of the same look; drawings (PNG) stay lossless while they are small.
+Usage: python3 art/webp.py web/assets/NAME.glb …     (Pillow; before art/squeeze.mjs)
 """
 import io
 import json
@@ -26,7 +25,9 @@ def convert(path):
         raw = blob[start:start + view['byteLength']]
         if index in owned:
             picture, best = Image.open(io.BytesIO(raw)), io.BytesIO()
-            if picture.width * picture.height > 1 << 20:
+            if owned[index]['mimeType'] == 'image/jpeg':
+                picture.save(best, 'WEBP', quality=84, method=6, use_sharp_yuv=True)
+            elif picture.width * picture.height > 1 << 20:
                 picture.save(best, 'WEBP', quality=95, method=6, exact=True, use_sharp_yuv=True)
             else:
                 picture.save(best, 'WEBP', lossless=True, quality=100, method=6, exact=True)

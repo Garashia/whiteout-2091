@@ -39,7 +39,7 @@ assert.ok(DRINKS.length >= 8); assert.equal(BUS_LINES.length, 3);
 
 // Money: never below zero, walking earns, and an old purse opens with whatever it lacked.
 const kept = new Map([['whiteout2091.life', JSON.stringify({v: 1, money: 500})]]), purse = createPurse({getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v)});
-assert.equal(purse.data.money, 500); assert.equal(purse.data.wearing, 'uniform');
+assert.equal(purse.data.money, 500); assert.equal(purse.data.wearing, 'usual');
 assert.equal(purse.spend(800), false); assert.equal(purse.spend(500), true); assert.equal(purse.data.money, 0);
 assert.equal(purse.walk(499), 0); assert.equal(purse.walk(2), 200); assert.equal(purse.data.money, 200);
 purse.add('x', 2); purse.add('x', -2); assert.equal(purse.has('x'), false);
