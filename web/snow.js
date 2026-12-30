@@ -3,7 +3,7 @@
 const PRINTS = 12;
 
 // Snow on the visitor: how much lies there, the damp it leaves, and whether it is melting now.
-// The figure and its clothes (avatar.js, cloth.js) share these.
+// The figure and its clothes (figure.js) share these.
 export const figure = {lying: {value: 0}, wet: {value: 0}, melt: {value: 0}};
 /** GLSL. `rest` is a point in the figure's own metres, `up` how far the surface there faces the sky.
  * Snow gathers in soft drifts on the crown and shoulders, never as separate specks; indoors it thins

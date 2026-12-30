@@ -156,11 +156,11 @@ class Face(Head):
                 v, nn = V * [sg, 1, 1], N * [sg, 1, 1]
                 out.append(Part(v, facing(v, quads(m, k), nn), nn, None, paint(*color, edge=np.repeat(np.broadcast_to(warm, m), k), n=len(v)), {b: w, 'Head': 1 - w}))
         # The band: thin at the nose, soon thick, thickest over the outer half.
-        thick = lambda s: curve([0, .10, .26, .50, .80, 1.0], [.25, 2.3, 4.2, 5.3, 5.4, 4.4], s) * lash
+        thick = lambda s: curve([0, .10, .26, .50, .80, 1.0], [.25, 2.2, 4.3, 5.9, 5.8, 4.2], s) * lash
         lean = lambda s: unit(np.stack([lerp(-.45, .62, np.clip(s, 0, 1) ** 1.2), np.ones_like(s)], -1))
         cols, tops = [], []
         base = np.linspace(0, 1, {2: 19, 1: 11, 0: 5}[int(self.fine)])
-        pts = {2: ((.36, 72, 2.4), (.50, 64, 3.0), (.64, 56, 3.4), (.78, 47, 3.9), (.92, 38, 4.6)), 1: ((.50, 64, 3.0), (.70, 52, 3.8), (.90, 40, 4.6)), 0: ()}[int(self.fine)] if self.spikes else ()
+        pts = {2: ((.80, 44, 3.2), (.93, 33, 4.4)), 1: ((.90, 36, 4.2),), 0: ()}[int(self.fine)] if self.spikes else ()
         half = .042 if self.fine == 2 else .06
         for v in base:
             if all(abs(v - c) > half * 1.05 for c, *_ in pts):
@@ -183,34 +183,40 @@ class Face(Head):
         r = np.r_[cols, 1 + t]
         w = np.r_[w, np.full(len(t), wo)]
         n = len(r)
-        warm = .6 * smoothstep(.20, 0, r)
+        warm = .75 * smoothstep(.34, 0, r)
         add([under, lerp(under, tops, .5), tops], [1.1, 2.1, 1.0], w, ('ink', 'line', .55), warm)
         if self.fine:
             # A touch of colour above the outer half, behind the points.
-            s = np.r_[np.linspace(.40, 1, 9), 1.10, 1.22]
+            s = np.r_[np.linspace(.40, 1, 9), 1.06, 1.12]
             c = np.where(s[:, None] <= 1, at(s), e + unit(A([1.0, .34])) * ((s - 1) * 40 * lash)[:, None])
             h = thick(np.minimum(s, 1))
-            g = curve([.40, .62, .95, 1.10, 1.22], [.05, 1.0, 1.7, 1.3, .05], s) * lash
+            g = curve([.40, .62, .95, 1.06, 1.12], [.05, .8, 1.2, .7, .05], s) * lash
             up = lean(s)
             low_edge = c + up * (h * np.where(s <= 1, .85, .25))[:, None]
             add([low_edge, low_edge + up * (g + h * .15)[:, None]], [.8, .55], np.interp(s, r, w), ('liner', 'line', .5))
-            # The outer corner closes with a wedge, wide above, a point below.
-            k = np.linspace(0, 1, 5)
-            c = e + A([[.4, 1.4], [1.1, -.9], [.9, -3.2], [-.2, -5.4], [-1.9, -7.4]]) * lash
-            m = A([1.6, 1.3, .95, .5, .04]) * lash
-            add([c - np.stack([m, 0 * m], -1), c + np.stack([m, 0 * m], -1)], [1.0, 1.0], np.linspace(wo, 0, 5), ('ink', 'line', .52), .15 + .4 * k)
+            # The outer corner: the band wraps round it and runs down beside the white, thick above, a point below.
+            k = np.linspace(0, 1, 7)
+            c = e + A([[-.2, 1.6], [1.1, -.6], [1.5, -3.2], [1.0, -5.9], [-.2, -8.3], [-1.9, -10.4], [-3.4, -11.7]]) * lash
+            m = A([2.3, 2.2, 1.9, 1.5, 1.05, .6, .05]) * lash
+            add([c - np.stack([m, 0 * m], -1), c + np.stack([m, 0 * m], -1)], [1.0, 1.0], np.linspace(wo, 0, 7), ('ink', 'line', .52), .05 + .45 * k)
             c = U[0] + A([[1.4, .9], [-.4, -.1], [-2.0, -1.1]]) * lash
             m = A([.55, .4, .03]) * lash
-            add([c - np.stack([0 * m, m], -1), c + np.stack([0 * m, m], -1)], [.7, .7], wo * .3, ('ink', 'line', .46), .6)
-            # The lower lid: a breath of a line and five tufts that do not touch it.
-            s = np.linspace(.62, .99, 9)
-            t = curve([.62, .75, .90, .99], [.02, .10, .22, .20], s) * lash
-            add([low(s) - np.stack([0 * t, .3 + t], -1), low(s) + np.stack([0 * t, t - .3], -1)], [.45, .45], 0., ('ink', 'line', .30), .8)
+            add([c - np.stack([0 * m, m], -1), c + np.stack([0 * m, m], -1)], [.7, .7], wo * .3, ('ink', 'line', .40), .9)
+            # The lower lid: warm where it holds the eye, a dark tick at its outer end, nothing in between.
+            s = np.linspace(.66, .97, 9)
+            t = curve([.66, .78, .90, .97], [.03, .16, .42, .46], s) * lash
+            add([low(s) - np.stack([0 * t, .5 + t], -1), low(s) + np.stack([0 * t, t - .5], -1)], [.45, .45], 0., ('ink', 'line', .42), .55)
+            c = low(A([.97]))[0] + A([[0, -.5], [1.5, -1.0], [3.4, -2.3]]) * lash
+            t = A([.46, .42, .03]) * lash
+            add([c - np.stack([0 * t, t], -1), c + np.stack([0 * t, t], -1)], [.45, .45], 0., ('ink', 'line', .42), .5)
+            s = np.linspace(.14, .70, 13)
+            t = np.sin(np.linspace(.12, np.pi - .12, 13)) * .30 + .04
+            add([low(s) - np.stack([0 * t, .5 + t], -1), low(s) + np.stack([0 * t, t - .5], -1)], [.45, .45], 0., ('ink', 'line', .17), 1.)
             # The fold, clear of the band.
-            s = np.linspace(.08, .56, 11)
-            t = np.sin(np.linspace(.12, np.pi - .08, 11)) * .26 + .04
-            Q = at(s) + lean(s) * (thick(s) + q.crease * curve([.08, .25, .56], [.9, .9, .7], s))[:, None]
-            add([Q - np.stack([0 * t, t], -1), Q + np.stack([0 * t, t], -1)], [.45, .45], self.lid_weight(Q) * .30, ('ink', 'line', .22), .9)
+            s = np.linspace(.05, .80, 15)
+            t = np.sin(np.linspace(.10, np.pi - .10, 15)) * .38 + .04
+            Q = at(s) + lean(s) * (thick(s) + q.crease * curve([.05, .25, .56, .80], [.8, .9, .7, .42], s))[:, None]
+            add([Q - np.stack([0 * t, t], -1), Q + np.stack([0 * t, t], -1)], [.45, .45], self.lid_weight(Q) * .30, ('ink', 'line', .30), .9)
         return out
 
     def brows(self):
@@ -257,7 +263,7 @@ class Face(Head):
         x = np.repeat(L[:, 0], 2)
         j = np.repeat(np.interp(np.abs(L[:, 0]), [0, self.p.lip_w * .8, self.p.lip_w], [0, .06, .45]), 2)
         cl, cr = (bell(np.hypot((x - sg * self.p.lip_w) / 13, 0), 0, 1) * .92 for sg in (1, -1))
-        out.append(Part(V, facing(V, quads(m, 2), N), N, None, paint('lip', 'line', .62, 0, len(V)), self.bones({'Jaw': j, 'MouthL': cl, 'MouthR': cr})))
+        out.append(Part(V, facing(V, quads(m, 2), N), N, None, paint('lip', 'line', np.repeat(lerp(.42, .70, smoothstep(.35, .95, s)), 2), 0, len(V)), self.bones({'Jaw': j, 'MouthL': cl, 'MouthR': cr})))
         if self.fine:
             y0 = q[np.argmin(np.abs(q[:, 0])), 1]
             mz = MZ + self.p.mouth_z
@@ -380,9 +386,9 @@ class Face(Head):
         mix(warm, .12 * smoothstep(1.0, .70, np.hypot((ax - cx - 3) / 25, (z - cz) / 18.5)) * smoothstep(cz + 2, cz - 7, z) * f)
         mix(brown, .16 * bell(np.hypot((ax - cx - 17) / 8, (z - cz + 7 - .7 * (ax - cx - 17)) / 3.0), 0, 1) * f)
         ch = np.hypot((ax - 45) / 15.5, (z - 1507) / 9.5)
-        mix(rose, .30 * blush * smoothstep(1.15, .10, ch) * f)
+        mix(rose, .24 * blush * smoothstep(1.15, .10, ch) * f)
         hatch = np.abs(((ax * .86 + z * .50) / 3.3) % 1 - .5) * 2
-        mix('#d98a7c', .15 * blush * smoothstep(.30, .06, hatch) * smoothstep(1.0, .45, ch) * f)
+        mix('#d98a7c', .05 * blush * smoothstep(.30, .06, hatch) * smoothstep(1.0, .45, ch) * f)
         T += (.16 * blush * smoothstep(1.35, .85, np.hypot(ax - 36.5, z - 1518.5)) * f)[..., None]
         # The nose: a small wedge of shade on one side, a short dark stroke under the tip.
         nzv, tip = z - q.nose_z, TIP + q.nose_up
@@ -429,27 +435,69 @@ class Face(Head):
         T[-size // 32:] = 1                                              # and a plain strip for ears and neck
         return T
 
-    def lift(self, size=256):
-        """The map of the soft cheek, one for the whole town: r keeps shadow off the front of the face up to the jaw line,
-        g is the roundness of the cheek, b a plain fringe for faces that are too far away to look for their hair."""
+    def sweep(self, size=256, tall=.50, step=5.):
+        """At which turn of the light each point of the face falls into shadow, 0 (light from ahead) to 1 (from behind), for a light that goes
+        round to her left. Drawn faces have shadows with a shape: a short one beside the nose, then the far cheek, with a triangle of light left
+        under the eye. The shapes come from a rounded face with a nose that throws its shadow; between two turns the edges glide (distance fields)."""
+        from scipy.ndimage import distance_transform_edt, grey_dilation
+        out, size = size, 512
         U, Vv = np.meshgrid((np.arange(size) + .5) / size, (np.arange(size) + .5) / size)
+        th, ph = self.from_uv(U, Vv)
+        B = self.base(th, ph)
+        x, y, z = B[..., 0], B[..., 1], B[..., 2]
+        # The nose that throws the shadow is broader and plainer than the one that is drawn.
+        def nose(P):
+            q, a = P[..., 2], np.abs(P[..., 0])
+            h = curve([TIP - 13, TIP - 8, TIP - 1, TIP + 12, TIP + 30, TIP + 46], [0, 9, 19, 12.5, 5, 0], q) * np.exp(-(a / curve([TIP - 12, TIP, TIP + 30], [8., 8.5, 6.5], q)) ** 2)
+            return P + A([0, -1., 0]) * (h * smoothstep(-22, -52, P[..., 1]))[..., None]
+        P = nose(B)
+        # One rounded form, flat in front of the cheek so that a triangle of light stays there, and hardly turned down towards the jaw.
+        N = unit((B - [0, 14, 1536]) * [1.30, 1., .16])
+        bulge = bell(x, -34, 15) * bell(z, 1516, 13) * (y < -20)
+        N = unit(N + np.stack([.62 * bulge, 0 * x, 0 * x], -1))
+        T, F = np.meshgrid(np.linspace(-120, 120, 1500), np.linspace(-60, 60, 1100)); solid = nose(self.base(T, F)).reshape(-1, 3)
+        turns, dist = np.arange(0, 181, step), []
+        dark = np.zeros(x.shape, bool)
+        for t in turns:
+            r = np.radians(t); L = unit(A([np.sin(r), -np.cos(r), tall])); s1 = unit(np.cross(L, [0, 0, 1.])); s2 = np.cross(s1, L)
+            cell = lambda Q: (np.clip(((Q @ s1) + 130) / .8, 0, 324).astype(int), np.clip((((Q - HC) @ s2) + 130) / .8, 0, 324).astype(int))
+            depth = np.full((325, 325), -1e9); np.maximum.at(depth, cell(solid), solid @ L)
+            depth = np.where(depth < -1e8, grey_dilation(depth, 3), depth)
+            thrown = (depth[cell(P)] > P @ L + 3.4) & (y < -42) & (x > -52) & (x < 9) & (z > 1464 + .5 * np.maximum(-x - 6, 0))
+            dark |= (N @ L < .06) | thrown                                          # what the jaw hides from the light is told by the baked shade
+            m = gaussian_filter(dark.astype(float), size * .013, mode='nearest') > .5
+            far = lambda q: distance_transform_edt(q) if q.any() else np.zeros(q.shape)
+            dist.append(np.where(m, -far(m), far(~m)) if m.any() and not m.all() else np.full(m.shape, -99. if m.all() else 99.))
+        D = np.minimum.accumulate(np.stack(dist), 0)
+        k = np.argmax(D < 0, 0); never = ~(D < 0).any(0); k = np.where(k == 0, 1, k)
+        a, b = np.take_along_axis(D, k[None] - 1, 0)[0], np.take_along_axis(D, k[None], 0)[0]
+        t = (turns[k - 1] + step * np.clip(a / np.maximum(a - b, 1e-6), 0, 1)) / 180
+        t = np.where(never, 1., np.where(D[0] < 0, 0., t))
+        t = gaussian_filter(t, size * .008, mode='nearest')
+        return t.reshape(out, size // out, out, size // out).mean((1, 3))
+
+    @staticmethod
+    def from_uv(U, Vv):
         a = (U - .5) * 2
         g = np.linspace(0, 1, 600)
         th = np.sign(a) * np.interp(np.abs(a), curve([0, 72 / 180, 1], [0, .86, 1], g), g) * 180
         p = np.linspace(-90, 90, 900)
-        ph = np.interp(Vv, curve([-90, -70, 45, 90], [0, .08, .90, 1], p), p)
+        return th, np.interp(Vv, curve([-90, -70, 45, 90], [0, .08, .90, 1], p), p)
+
+    def lift(self, size=256):
+        """The map of the soft cheek, one for the whole town: r tells when a point falls into shadow as the light goes round (see `sweep`),
+        g is the roundness of the cheek, b a plain fringe for faces that are too far away to look for their hair."""
+        U, Vv = np.meshgrid((np.arange(size) + .5) / size, (np.arange(size) + .5) / size)
+        th, ph = self.from_uv(U, Vv)
         P = self.base(th, ph)
         x, y, z = P[..., 0], P[..., 1], P[..., 2]
         ax = np.abs(x)
-        e = 88 + 22 * smoothstep(1532, 1498, z)                                      # below the ear no shadow on the side of the cheek either: a dark triangle there makes it look hollow
-        r = smoothstep(e, e - 34, np.abs(th)) * smoothstep(1650, 1612, z)
-        r *= 1 - .92 * smoothstep(-2.5, 3.0, self.jaw_dist(y, z)) * smoothstep(1520, 1502, z)
         c = smoothstep(1468, 1502, z) * smoothstep(1540, 1513, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y)
         c = np.maximum(c, .45 * smoothstep(1452.5, 1460, z) * smoothstep(1479, 1467, z) * smoothstep(-20, -44, y))
         b = smoothstep(1573, 1594, z + 3.5 * np.sin(ax / 7.)) * smoothstep(76, 58, ax) * smoothstep(-10, -40, y)
-        o = np.stack([gaussian_filter(q, size * .011, mode='nearest') for q in (r, c, b)], -1)[::-1].copy()
-        o[:max(6, size // 40), size // 2 - 3:size // 2 + 3] = 0
-        o[-max(5, size // 50):] = 0                                                   # the row that ears, neck and hands read
+        o = np.stack([self.sweep(size), *(gaussian_filter(q, size * .011, mode='nearest') for q in (c, b))], -1)[::-1].copy()
+        o[:max(6, size // 40), size // 2 - 3:size // 2 + 3, 1:] = 0
+        o[-max(5, size // 50):, :, 1:] = 0                                            # the row that ears, neck and hands read
         return np.clip(o, 0, 1)
 
     def marks(self):

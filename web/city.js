@@ -1775,7 +1775,7 @@ export function start() {
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     if (share > 0) {
       const eyes = camera.position.clone(), gaze = camera.quaternion.clone();
-      // True spherical orbit camera around Shibu's upper chest/shoulder focus so pitching up/down always keeps Shibu framed!
+      // True spherical orbit camera round the visitor's shoulders: looking up or down always keeps the figure in the picture.
       const reach = Math.max(.4, dist), focusY = state.y + 1.38;
       const camHoriz = reach * Math.cos(orbitPitch);
       const rawCamY = focusY - reach * Math.sin(orbitPitch);
@@ -1830,7 +1830,7 @@ export function start() {
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld();
     sunNow.set(...tm.sunDir).normalize();
-    figureWeather(T, {sun: sunNow, night: timeIdx === 0, indoor: Boolean(locZone?.isIndoors || isUnderground || aboard || state.ridingTrain)}, wait);
+    figureWeather(T, {sun: sunNow, night: timeIdx === 0, indoor: Boolean(locZone?.isIndoors || isUnderground || aboard || state.ridingTrain), portrait}, wait);
     life?.draw(wait, light);
     signBoards.group.visible = expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee, away: Boolean(afar), open: lifeAsked});
     if (afar) afar.draw({x: state.x, y: state.y, z: state.z, time: simTime, night: timeIdx === 0, winter: seasonIdx === 0, season: seasonIdx, light, fog: scene.fog.color, fogDensity: scene.fog.density, sun: sunNow,

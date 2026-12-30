@@ -7,8 +7,8 @@ import {figure, FIGURE_SNOW} from './snow.js';
 export const ZONES = ['skin', 'hair', 'top', 'low', 'trim', 'shoe', 'accent', 'inner', 'metal', 'glow', 'iris', 'tips', 'bag', 'ink', 'white', 'lip', 'iris2', 'liner', 'gleam', 'mid'];
 const WEAVES = 14, SIDE = 256;
 // The shading of faces follows the making-of notes of the owner's own figures (Akane, Suiren): light a face as one rounded
-// form, keep patchy shadow off the cheek with a painted map, let the real hair throw its shadow, and correct the outline
-// by a few millimetres when the head turns. The code here is new; the lessons are theirs.
+// form, keep patchy shadow off the cheek with a painted map, let the real hair throw its shadow, and measure the outline
+// from many sides (art/figure/contour.py). The code here is new; the lessons are theirs.
 export const DEFAULT = {skin: 0xf3d3bf, hair: 0x2b2320, top: 0x33415c, low: 0x3f4148, trim: 0x26272c, shoe: 0x3a2a22, accent: 0x9a3a3a, inner: 0xf1efe8, metal: 0xc9b06a, glow: 0x55f0ff, iris: 0x7a4a2c, tips: 0x2b2320, bag: 0x5a4636, ink: 0x2a1c1e, white: 0xf6f2ee, lip: 0x7c2a2c, iris2: 0xe0b070, liner: 0xc98a7a, gleam: 0xd8cfd6, mid: 0x4a4048};
 
 let shared;
@@ -19,7 +19,7 @@ export function figureLight(T) {
   const one = (r, g, b, a) => { const t = new T.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
   const skin = one(255, 255, 255, 255), strands = one(150, 128, 128, 255);
   plain.needsUpdate = true;
-  shared = {weaves: {value: plain}, skins: {value: skin}, strands: {value: strands}, lifts: {value: one(0, 0, 0, 255)}, plain: one(255, 0, 0, 255), figSun: {value: new T.Vector3(.4, .8, .3)}, figNight: {value: 0}, figIndoor: {value: 0}};
+  shared = {weaves: {value: plain}, skins: {value: skin}, strands: {value: strands}, lifts: {value: one(0, 0, 0, 255)}, plain: one(255, 0, 0, 255), figSun: {value: new T.Vector3(.4, .8, .3)}, figNight: {value: 0}, figIndoor: {value: 0}, figGrade: {value: 0}};
   loadPicture('weaves', image => {
     const c = document.createElement('canvas'); c.width = SIDE; c.height = SIDE * WEAVES;
     const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(image, 0, 0);
@@ -35,16 +35,31 @@ export function figureLight(T) {
 }
 
 /** Sun, hour and roof for everybody at once; stepping in from the snow the light changes over half a second. */
-export function figureWeather(T, {sun, night, indoor}, dt = 1) {
-  const l = figureLight(T); l.figSun.value.copy(sun); l.figNight.value = Number(night); l.figIndoor.value += (Number(indoor) - l.figIndoor.value) * Math.min(1, dt * 5);
+export function figureWeather(T, {sun, night, indoor, portrait}, dt = 1) {
+  const l = figureLight(T); if (portrait !== undefined) l.figGrade.value = portrait ? .5 : 1; l.figSun.value.copy(sun); l.figNight.value = Number(night); l.figIndoor.value += (Number(indoor) - l.figIndoor.value) * Math.min(1, dt * 5);
 }
 
+/** The city's last pass is made for lamps on snow: it bends the brightest tones down and turns them yellow, which takes the life out of drawn
+ *  colours. Figures undo it beforehand, so that what the palette says is what the screen shows. figGrade: 0 no such pass, .5 the portrait's, 1 the street's. */
+const GRADE = `
+  uniform float figGrade;
+  vec3 figureGraded(vec3 c, float after) {
+    if (figGrade < .25) return c;
+    if (figGrade < .75) return c / .94;
+    c = pow(clamp(c, 0., .985), 1. / vec3(1.07, 1.06, 1.04));
+    c = max(mix(vec3(dot(c, vec3(.2126, .7152, .0722))), c, 1. / 1.06), 0.);
+    c = mix(c, .56 - .44 * log(max(1. - (c - .56) / .44, .02)), step(.56, c));
+    return c / (mix(.93, 1.12, figNight) * after);
+  }
+`;
 /** GLSL shared by single figures and the crowd. `pal(zone)` must exist. */
 export const FIGURE_LIGHT = `
   precision highp sampler2DArray;
   uniform sampler2DArray weaves; uniform sampler2D skins, strands, folds, lifts, hairDepth; uniform vec3 figSun, hairAhead; uniform vec4 skinPlace, hairBox, hairView; uniform vec3 gaze; uniform float figNight, figIndoor;
-  varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR;
+  varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR, cA;
   float fsat(float x) { return clamp(x, 0., 1.); }
+  // The edge between two drawn tones: as short as the screen allows, never a blur.
+  float cut(float a, float x) { float w = max(.022, fwidth(x) * .8); return smoothstep(a - w, a + w, x); }
   vec3 bent(vec3 n, vec3 m) {
     vec3 a = dFdx(cP), b = dFdy(cP); vec2 u = dFdx(cU), w = dFdy(cU);
     vec3 p = cross(b, n), q = cross(n, a), t = p * u.x + q * w.x, s = p * u.y + q * w.y;
@@ -68,6 +83,8 @@ export const FIGURE_LIGHT = `
     vec3 neon = mix(mix(vec3(.10, .78, 1.), vec3(.42, .36, 1.), turn), mix(vec3(1., .22, .62), vec3(1., .58, .24), turn), side);
     edge = f * mix(mix(vec3(.55, .60, .66) * fsat(.25 + key), neon * .95, figNight), vec3(.42, .39, .36), figIndoor);
   }
+  // A narrow band of light along the lit outline, with an edge of its own: the second light of a drawn figure.
+  float rimmed(vec3 n, vec3 look, float key) { return cut(.70, 1. - fsat(dot(n, look))) * smoothstep(-.10, .35, key) * mix(.55, .40, figNight); }
   // Hair in front of this point (one millimetre to nine centimetres), looked up in the small picture of nothing but hair.
   float hairOver(vec2 off, float d) {
     vec2 h = texture2D(hairDepth, (cC.xy / cC.w + off * hairView.zw - hairBox.xy) * hairBox.zw * .5 + .5).rg;
@@ -91,7 +108,7 @@ export const FIGURE_LIGHT = `
     vec4 skin = texture2D(skins, skinPlace.xy + clamp(cU, .004, .996) * skinPlace.zw);
     vec4 yarn = texture(weaves, vec3(cU * 20., float(kind < 10 ? kind : kind > 15 && kind < 20 ? kind - 6 : kind == 21 ? 1 : 0)));   // 2.4 m of cloth to one unit, 12 cm to one tile
     vec4 lock = texture2D(strands, cU);
-    vec4 fold = texture2D(folds, cU);
+    vec4 fold = texture2D(folds, cU); { vec2 w = clamp(fwidth(fold.gb) * .9, .06, .30); fold.gb = mix(fold.gb, vec2(.80, 1.) * smoothstep(vec2(.32, .36) - w, vec2(.32, .36) + w, fold.gb), 1. - smoothstep(2.5, 6., away)); }   // painted lines are cut to a firm edge
     vec3 lit, dim, edge; float key;
     if (kind < 10 || kind == 14 || kind > 15) {
       float near = 1. - smoothstep(3.5, 9., away);
@@ -110,9 +127,10 @@ export const FIGURE_LIGHT = `
       ink *= 1. + (yarn.r - .5) * (thick ? .50 : kind == 2 ? .20 : .16) + relief * (thick ? .55 : .35);
       if (kind == 21) ink = mix(ink, pal(7), smoothstep(.48, .52, abs(fract(cU.y * 2.4 / .052) - .5) * 2.));
       // One drawn shadow: what the form turns away and what a fold covers have the same tone and the same short edge. A fold inside the shadow is one tone darker.
-      float form = smoothstep(-.05, .11, key + .10 + (shade - 1.) * 1.1), k = min(form, smoothstep(.30, .96, fold.r));
+      float form = cut(-.07, key + (shade - 1.) * 1.1), k = min(form, cut(.62, fold.r));
       vec3 dark = ink * mix(ink, vec3(1.), .50) * vec3(.80, .735, .865) * mix(vec3(1.), dim * 1.42, .5);
-      vec3 col = mix(dark, ink * lit, k) * mix(.60, 1., smoothstep(.10, .85, shade)) * mix(1., mix(.86, 1., fold.r), 1. - form);
+      vec3 col = mix(dark, ink * lit, k) * mix(.60, 1., smoothstep(.10, .85, shade)) * mix(1., mix(.80, 1., cut(.55, fold.r)), 1. - form);
+      col *= mix(vec3(1.), vec3(1.10, .97, .99), 4. * form * (1. - form));                 // the edge itself glows a little
       col *= 1. - fold.g * .62;
       vec3 h = normalize(look + normalize(figSun + vec3(0., .35, 0.)));
       float nh = fsat(dot(n, h)), gloss = kind == 5 ? pow(nh, 26.) * .55 + pow(nh, 7.) * .13 : kind == 6 || kind == 4 ? pow(nh, 11.) * .22 : 0.;
@@ -121,76 +139,76 @@ export const FIGURE_LIGHT = `
       float fuzz = thick || kind == 2 ? .70 : .40;
       if (kind == 20) col = mix(col, col * .45, pow(1. - fsat(dot(n, look)), 1.6));   // tights are darker where one looks along them
       col += edge * mix(ink, vec3(.55), .35) * fuzz * smoothstep(.2, .8, shade);
+      col += (.10 + ink * .55) * lit * rimmed(n, look, key) * smoothstep(.35, .8, shade) * fold.r;
       if (zone == 9) col = pal(9) * mix(.95, 2.4, max(figNight * (1. - figIndoor), figIndoor * .3));
       return vec4(col, 0.);
     }
     figureLamps(n, look, lit, dim, edge, key);
     if (kind == 10) {
-      // Skin is painted first and lit second. The light sees one rounded form; the map keeps shadow off the front of the cheek (r),
-      // gives the cheek its bloom (g) and stands in for the fringe where the hair is not looked up (b).
-      vec3 ink = pal(0) * skin.rgb, map = texture2D(lifts, cU).rgb;
+      // Skin is painted first and lit second. Where the light stands round the head is one number; the map tells of every point at which number
+      // it falls into shadow (r), so the shadow of nose and cheek keeps its drawn shape and glides as the head turns. g: the bloom of the cheek,
+      // b: stands in for the fringe where the hair is not looked up.
+      vec3 ink = pal(0) * skin.rgb, K = figureKey(look); vec2 a = normalize(cA.xz + 1e-5), l = normalize(K.xz + 1e-5);
+      float turn = acos(clamp(dot(a, l), -1., 1.)) / 3.14159; vec3 map = texture2D(lifts, cU).rgb;
+      float when = texture2D(lifts, vec2(a.x * l.y - a.y * l.x < 0. ? 1. - cU.x : cU.x, cU.y)).r;
       vec2 hair = hairShade(look);
-      float k = smoothstep(-.14, .26, key + map.r * .34) * smoothstep(.25, .95, shade);
+      float k = mix(smoothstep(-.012, .012, when - turn), cut(.04, key), max(smoothstep(.93, .97, cU.y), smoothstep(.41, .45, abs(cU.x - .5)))) * smoothstep(.25, .95, shade);
       k *= 1. - .85 * max(hair.x, hairView.y > 0. ? 0. : map.b);
-      vec3 dark = ink * vec3(.845, .690, .680) * mix(vec3(1.), dim * 1.42, .36);
-      vec3 col = mix(dark, ink * lit, k);
+      vec3 dark = ink * vec3(.815, .670, .665) * mix(vec3(1.), dim * 1.42, .36);
+      vec3 col = mix(dark, ink * lit * vec3(1.03, 1.0, 1.015), k);
       float f = max(dot(n, look), 0.), turned = 1. - smoothstep(.10, .80, f);
       col *= mix(vec3(1.), vec3(1., .85, .83), map.g * turned * .85); col += (1. - col) * col * map.g * smoothstep(.55, 1., f) * .20;
-      col *= mix(vec3(1.), vec3(1.03, .925, .905), 4. * k * (1. - k) * .9);
+      col *= mix(vec3(1.), vec3(1.05, .86, .82), 4. * k * (1. - k));                          // blood shows where light runs out
       col *= mix(vec3(1.), vec3(.925, .850, .862), hair.y);
       return vec4(col + edge * vec3(.62, .50, .48) * .45, 1.);
     }
     if (kind == 11) {
-      // Bands of light run round the head at fixed heights, their edges cut to teeth by the strands: one bright, the others only a paler tone.
-      vec3 base = zone == 11 ? pal(11) : pal(1), pale = zone == 11 ? mix(pal(11), vec3(1.), .28) : pal(19);
-      float lie = lock.a, h = cU.y * 420. - look.y * 16. + (lie - .5) * 13., j = lock.g, soft = fwidth(h) + .5;   // every lock carries its band at a height of its own
-      float top = 74. + 5. * lock.g, low = 98. - 17. * lock.g;
-      float ring = smoothstep(top - soft, top + soft, h) * smoothstep(low + soft, low - soft, h) * (1. - lock.b) * smoothstep(.13, .17, lie) * smoothstep(.30, .92, dot(normalize(n.xz + 1e-4), normalize(look.xz)));
-      float two = 0.;
-      for (int q = 0; q < 4; q++) {
-        float c = 128. + 92. * float(q), a = c - 20. + 24. * j, b = c + 34. - 26. * fract(j * 2.9 + .17 * float(q));
-        two = max(two, smoothstep(a - soft, a + soft, h) * smoothstep(b + 9., b - 9., h));
-      }
-      float k = smoothstep(-.06, .12, key + .10 + (shade - 1.) * .9);
-      vec3 col = mix(base * (.88 + .20 * lock.r) * mix(1.16, .92, smoothstep(.0, 1., fsat(h / 300.))), pale, two * (.34 + .24 * lock.r));
-      col = mix(col, pal(11), .62 * smoothstep(.15, 1., cS.a) * (zone == 11 ? 0. : 1.));
-      col = mix(col, col * col * .55 + col * .22, lock.b * .75);
-      vec3 low2 = col * mix(col, vec3(1.), .42) * vec3(.80, .72, .90) * mix(vec3(1.), dim * 1.4, .5);
-      col = mix(low2, col * lit, k) * mix(.58, 1., smoothstep(.10, .92, shade));
-      if (zone != 11) col = mix(col, pal(18) * mix(dim * 1.2, lit, k), ring * smoothstep(.70, .90, shade) * (.18 + .62 * k));
-      float rim = pow(1. - fsat(dot(n, look)), 3.) * smoothstep(.35, .85, shade);
-      col += mix(base, pal(18), .45) * vec3(1., .82, .66) * rim * .30 * (1. - figNight * .6);
-      return vec4(col + edge * mix(base, vec3(.6), .4) * .7 * smoothstep(.45, .9, shade), 0.);
+      // A broad band of light lies round the crown and runs out downwards in strokes of different length, with a brighter heart in some of them. The
+      // shadow has short edges: two flat tones, the darker one also where a lock hangs over another.
+      vec3 base = zone == 11 ? pal(11) : pal(1), pale = zone == 11 ? mix(pal(11), vec3(1.), .30) : pal(19), shine = zone == 11 ? pale : pal(18);
+      float h = cU.y * 420. - look.y * 22., reach = lock.g, ahead = dot(normalize(n.xz + 1e-4), normalize(look.xz)), w = fwidth(h) * .8 + 1.2;
+      float face = smoothstep(-.10, .80, ahead), top = 62. + 16. * lock.r, low = 104. + 70. * reach * face;
+      float halo = smoothstep(top - 26., top + 12., h) * smoothstep(low + 16., low - 22., h) * smoothstep(-.30, .45, ahead), again = smoothstep(246., 276., h) * smoothstep(300. + 50. * reach, 280., h);
+      float ring = smoothstep(82. - w, 84. + w + 4., h) * smoothstep(96. + 30. * reach + w, 90. + 22. * reach - w, h) * smoothstep(.45, .62, reach) * smoothstep(.15, .55, ahead);
+      float k = cut(-.06, key + (shade - 1.) * .9), cover = smoothstep(.50, .64, shade);
+      vec3 col = base * mix(.90, 1.10, lock.r);
+      col = mix(col, pale, halo * mix(.42, .92, reach) + again * .22);
+      if (zone != 11) col = mix(col, pal(11) * mix(.92, 1.08, lock.r), .85 * cS.a);
+      col = mix(col, col * col * .55 + col * .22, lock.b * .70);
+      vec3 low2 = col * mix(col, vec3(1.), .46) * vec3(.80, .70, .88) * mix(vec3(1.), dim * 1.4, .5);
+      vec3 on = mix(col, shine, ring * .50);
+      col = mix(mix(low2, shine * dim, ring * .16), on * lit, k * cover) * mix(.66, 1., cover) * mix(.80, 1., smoothstep(.10, .95, shade));
+      col += mix(base, pal(18), .50) * lit * rimmed(n, look, key) * cover * .8;
+      return vec4(col + edge * mix(base, vec3(.6), .4) * .5 * smoothstep(.45, .9, shade), 0.);
     }
     if (kind == 12) {
-      // The eye as it is painted in animation: nearly black above, glowing below, a ringed pupil, short strokes from the rim, a small round reflection at the side.
-      vec2 p = (cU - .5) * 8., q = p - gaze.xy; float r = length(q), aa = fwidth(r) + .002, soft = max(aa, .03), a = atan(q.x, -q.y);
-      vec3 col = mix(vec3(1., .995, .99), vec3(.93, .88, .88), smoothstep(1.1, 2.0, abs(p.x)));
-      vec3 deep = pal(10), glow = pal(16);
-      float arch = .16 - .34 * q.x * q.x, below = smoothstep(arch + .05, arch - .05, q.y);
-      vec3 ball = mix(deep, mix(deep, glow, .34), smoothstep(.62, .30, length((q - vec2(0., .50)) / vec2(1.05, .62))) );
-      ball = mix(ball, deep * .62, smoothstep(.55, .95, q.y));
-      vec3 pool = mix(glow * .80, min(glow * 1.12 + .04, vec3(1.)), smoothstep(.05, -.62, q.y));
-      float strokes = smoothstep(.45, .75, .5 + .5 * sin(a * 21.)) * smoothstep(.62, .80, r) * smoothstep(.35, .9, abs(a)) * smoothstep(2.4, 1.7, abs(a));
-      pool = mix(pool, mix(deep, glow, .30), strokes * .75);
-      ball = mix(ball, pool, below * smoothstep(.90, .84, r));
-      ball = mix(ball, mix(glow, vec3(1.), .55), .8 * smoothstep(.045, .015, abs(q.y - arch)) * smoothstep(.72, .55, abs(q.x)) );
-      float pu = length((q - vec2(0., .04)) / vec2(1., 1.2));
-      ball = mix(ball, deep * .42, smoothstep(.27 + soft, .27 - soft, pu));
-      float rim = smoothstep(.86 - .05 * smoothstep(-.2, .7, q.y), .93, r);
-      ball = mix(ball, mix(deep * .55, mix(deep, glow, .35), smoothstep(-.55, -.95, q.y)), rim);
-      ball = mix(ball, min(pal(17) * .55 + .50, vec3(1.)), smoothstep(1. + aa * 7., 1. - aa * 7., length((q - vec2(.74, .10)) / vec2(.115, .13))));
-      col = mix(col, ball, smoothstep(1. + aa, 1. - aa, r));
-      col *= mix(vec3(1.), mix(vec3(.78, .70, .72), vec3(.62, .58, .66), smoothstep(1. + aa, 1. - aa, r)), smoothstep(.62, .40, shade));
-      col *= mix(vec3(1.), vec3(.76, .72, .78), .8 * hairShade(look).x);
+      // The eye as it is painted: nearly black above, where the lid throws its shadow, then full colour, then a pale bowl of light below; a firm dark
+      // outline; a pupil that sinks into the dark and is no target; one large oval light half over the dark, one small. Its outline is a trapezium
+      // with round corners, broad above, narrower and flat below.
+      vec2 p = (cU - .5) * 8., q = p - gaze.xy, t = abs(q / vec2(mix(.78, 1.03, smoothstep(-1., .25, q.y)), 1.)); t *= t * sqrt(t); float r = pow(t.x + t.y, .4), aa = fwidth(r) + .002;
+      vec3 deep = pal(10), glow = pal(16), bright = mix(glow, vec3(1.), .62);
+      float inside = smoothstep(1. + aa, 1. - aa, r), down = smoothstep(.46, -.62, q.y - .20 * q.x * q.x);
+      vec3 ball = mix(deep * .50, mix(deep, glow, .46), smoothstep(.02, .50, down));
+      ball = mix(ball, glow, smoothstep(.42, .80, down));
+      float ray = sin(atan(q.y - .1, q.x) * 31.) * .5 + .5;                                                                             // fine spokes where it is light
+      float bowl = smoothstep(.50, .74, length(q * vec2(1.04, .96)) + (ray - .5) * .05) * smoothstep(-.02, -.52, q.y + .22 * q.x * q.x);
+      ball *= 1. + (ray - .5) * .22 * smoothstep(.2, -.3, q.y) * smoothstep(.34, .55, r) * smoothstep(.12, .03, aa);
+      ball = mix(ball, bright, bowl * .88);
+      float pu = length((q - vec2(0., .02)) / vec2(1., 1.18));
+      ball = mix(ball, deep * .30, smoothstep(.41, .31, pu) * .94); ball = mix(ball, mix(deep, glow, .24), smoothstep(.20, .09, pu) * .70);
+      ball = mix(ball, deep * .34, smoothstep(.30 - aa, .30 + aa * 2.5, q.y - .13 * q.x * q.x) * .60);                                       // the lid's shadow, with an edge
+      float line = mix(.85, .72, smoothstep(-.7, .5, q.y)); ball = mix(ball, deep * .20, smoothstep(line, line + .10, r));
+      vec3 col = mix(vec3(.985, .965, .96), vec3(.97, .84, .81), smoothstep(1.20, 1.75, abs(p.x)));
+      col *= mix(vec3(1.), vec3(.735, .690, .730), cut(.42, 1. - shade));
+      col = mix(col, ball, inside);
+      col *= mix(vec3(1.), vec3(.80, .74, .79), .8 * hairShade(look).x);
       col *= mix(mix(vec3(1.), vec3(.84, .85, .97), figNight), vec3(1.), figIndoor);
-      // Lights: a four-pointed star, its small sister, and a soft drop on the other side.
-      vec2 s1 = abs(q - vec2(-.40, .32)) / vec2(.34, .40), s2 = abs(q - vec2(-.30, -.52)) / vec2(.17, .20); float w = aa * 5.;
-      float spark = smoothstep(1. + w, 1. - w, sqrt(s1.x) + sqrt(s1.y)) + smoothstep(1. + w, 1. - w, length((q - vec2(-.40, .32)) / vec2(.15, .175)));
-      spark += smoothstep(1. + w * 2., 1. - w * 2., sqrt(s2.x) + sqrt(s2.y)) + smoothstep(1. + w * 2., 1. - w * 2., length((q - vec2(.42, -.02)) / vec2(.25, .155)));
+      float w = aa * 4., spark = smoothstep(1. + w, 1. - w, length((q - vec2(-.37, .30)) * mat2(.985, .174, -.174, .985) / vec2(.285, .185)));
+      spark += .90 * smoothstep(1. + w * 1.6, 1. - w * 1.6, length((q - vec2(.42, -.17)) / vec2(.135, .110)));
+      col += glow * .34 * inside * smoothstep(.10, .0, abs(length(q - vec2(0., .06)) - .82)) * smoothstep(-.35, -.75, q.y);                                 // light held in the lower rim
       // From across the street the lights would wash the eye out: it is seen as one dark shape with a glimmer in it.
-      float small = smoothstep(.035, .16, aa); col = mix(col, mix(deep, glow, .22) * .85, .55 * small * smoothstep(1.05, .7, r));
-      return vec4(mix(col, vec3(1.), min(1., spark) * (1. - .88 * small)), 1.);
+      float small = smoothstep(.035, .16, aa); col = mix(col, mix(deep, glow, .28) * .85, .55 * small * smoothstep(1.05, .7, r));
+      return vec4(mix(col, vec3(.99, .985, 1.), min(1., spark) * (1. - .88 * small)), 1.);
     }
     if (kind == 13) {   // Drawn lines: lashes, brows, folds. The ends of a stroke are warm; pale ones take the colour of the skin.
       vec3 dye = pal(zone) * mix(1.5, .55, shade);
@@ -280,7 +298,7 @@ export function legPlaces(T, skeleton) {
     const k = skeleton.bones.findIndex(b => (b.userData.name ?? b.name) === n), v = new T.Vector4(); m.copy(skeleton.boneInverses[k]).invert(); return v.set(m.elements[12], m.elements[13], m.elements[14], k);
   });
 }
-const VERTEX = 'attribute vec4 seam; varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR;\n' + TURN + PRESS;
+const VERTEX = 'attribute vec4 seam; varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR, cA;\n' + TURN + PRESS;
 
 /** What all the materials of one person have in common: where they look, how the head stands to the viewer, what presses the hair down. */
 export function figurePerson(T) {
@@ -305,7 +323,7 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   const own = m.userData = {...person, palette: palette.value, folds: {value: folds ?? light.plain}, place: person.place ?? {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v12' + subject;
+  m.customProgramCacheKey = () => 'figure-v14' + subject;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, legsAt: own.legsAt, limb: own.limb, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, skins ? {skins} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;
@@ -313,15 +331,16 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
       #include <project_vertex>
       cC = gl_Position; cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz; cR = position;
       #ifdef USE_SKINNING
-        cN = normalize(mat3(modelMatrix) * objectNormal);
+        cN = normalize(mat3(modelMatrix) * objectNormal); cA = mat3(modelMatrix) * mat3(skinMatrix) * vec3(0., 0., -1.);
       #else
-        cN = normalize(mat3(modelMatrix) * normal);
+        cN = normalize(mat3(modelMatrix) * normal); cA = mat3(modelMatrix) * vec3(0., 0., -1.);
       #endif`);
-    s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; vec3 pal(int z) { return palette[z]; }\n` + FIGURE_LIGHT + (subject ? FIGURE_SNOW : '') + s.fragmentShader
+    s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; vec3 pal(int z) { return palette[z]; }\n` + FIGURE_LIGHT + GRADE + (subject ? FIGURE_SNOW : '') + s.fragmentShader
       .replace('#include <map_fragment>', `vec4 ink = figureColour();
       ${subject ? 'if (ink.a < .5 && int(cS.r * 32.) != 9) ink.rgb = figureSnow(ink.rgb, cR, normalize(cN).y, figNight * (1. - figIndoor));' : ''}
-      diffuseColor.rgb = ink.rgb;`)
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>' + (subject ? '\n gl_FragColor.a = 0.;' : ''));
+      float afar = ${subject ? '0.' : 'step(16., distance(cameraPosition, cP))'};
+      diffuseColor.rgb = figureGraded(ink.rgb, mix(.94, 1.10, afar));`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = afar;');   // alpha 0: a drawn figure, kept out of bloom, occlusion and the blending of frames; across the street people belong to the picture again
   };
   return m;
 }
@@ -329,12 +348,12 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
 /** The drawn contour: the same mesh turned inside out and pushed outwards. Only worth it close to the camera. */
 export function figureContour(T, material, subject = false) {
   const m = new T.MeshBasicMaterial({side: T.BackSide});
-  m.customProgramCacheKey = () => 'contour-v10' + subject;
+  m.customProgramCacheKey = () => 'contour-v11' + subject;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, hat: material.userData.hat, legsAt: material.userData.legsAt, limb: material.userData.limb, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
-    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + TURN + PRESS + s.vertexShader.replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `
+    Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, hat: material.userData.hat, legsAt: material.userData.legsAt, limb: material.userData.limb, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor, figGrade: shared.figGrade});
+    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK, cD;\n' + TURN + PRESS + s.vertexShader.replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `
       float far = length((modelViewMatrix * vec4(transformed, 1.)).xyz); int kind = int(seam.b * 32.);
-      cZ = seam.r; cK = seam.b;
+      cZ = seam.r; cK = seam.b; cD = far;
       #ifdef USE_SKINNING
         vec3 push = objectNormal;
       #else
@@ -343,10 +362,11 @@ export function figureContour(T, material, subject = false) {
       transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? .75 : lineWidth(seam.a, kind)) * min(.00045 + far * .00036, .0030));
       #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));');
     if (!/objectNormal/.test(s.vertexShader.split('skinnormal')[0])) s.vertexShader = s.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
-    s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; uniform float figNight, figIndoor; varying float cZ, cK;\n` + s.fragmentShader.replace('#include <map_fragment>', `
+    s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; uniform float figNight, figIndoor; varying float cZ, cK, cD;\n` + GRADE + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 ink = palette[int(cZ * 32.)]; int kind = int(cK * 32.);
       ink = kind == 10 ? ink * vec3(.60, .33, .30) : ink * ink * .6 + ink * .18;
-      diffuseColor.rgb = ink * mix(1., .72, figNight * (1. - figIndoor));`).replace('#include <opaque_fragment>', '#include <opaque_fragment>' + (subject ? '\n gl_FragColor.a = 0.;' : ''));
+      float afar = ${subject ? '0.' : 'step(16., cD)'};
+      diffuseColor.rgb = figureGraded(ink * mix(1., .72, figNight * (1. - figIndoor)), mix(.94, 1.10, afar));`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = afar;');
   };
   return m;
 }

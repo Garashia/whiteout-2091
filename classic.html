@@ -390,7 +390,7 @@ const module1 = (() => {
 const PRINTS = 12;
 
 // Snow on the visitor: how much lies there, the damp it leaves, and whether it is melting now.
-// The figure and its clothes (avatar.js, cloth.js) share these.
+// The figure and its clothes (figure.js) share these.
 const figure = {lying: {value: 0}, wet: {value: 0}, melt: {value: 0}};
 /** GLSL. `rest` is a point in the figure's own metres, `up` how far the surface there faces the sky.
  * Snow gathers in soft drifts on the crown and shoulders, never as separate specks; indoors it thins
@@ -405,7 +405,7 @@ const FIGURE_SNOW = `
   }
   vec3 figureSnow(vec3 colour, vec3 rest, float up, float night) {
     float near = 1. - smoothstep(.0018, .005, length(fwidth(rest)));
-    float rests = smoothstep(.40, .93, up) * smoothstep(1.21, 1.29, rest.y);
+    float rests = smoothstep(.40, .93, up) * smoothstep(1.28, 1.36, rest.y);
     if (rests <= 0. || snowLying + snowWet <= .001) return colour;
     float lumps = snowNoise(rest * 31.) * .68 + snowNoise(rest * 83.) * .32;
     float depth = rests * (.34 + 1.34 * lumps);

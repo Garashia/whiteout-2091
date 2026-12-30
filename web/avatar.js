@@ -5,7 +5,7 @@ import {FACES, figureMaterial, figureContour, figurePerson, figureLight, figureT
 import {loadPicture} from './models.js';
 
 /** Her own colours, and those of the clothes she arrives in. */
-export const SELF = Object.freeze({skin: 0xfbe3d6, hair: 0x4a3540, mid: 0x7c5866, gleam: 0xe9ccd6, tips: 0xa58ad6, iris: 0x173a48, iris2: 0x5fe0d2, liner: 0xc96a9a, ink: 0x2c1f28, lip: 0x8c3238, white: 0xf6f2ee});
+export const SELF = Object.freeze({skin: 0xffe4d6, hair: 0x5d3549, mid: 0x935f78, gleam: 0xffdbe4, tips: 0xa58ad6, iris: 0x173a48, iris2: 0x58cfc8, liner: 0x7a3a44, ink: 0x2c1f28, lip: 0x8c3238, white: 0xf6f2ee});
 export const USUAL = Object.freeze({top: 0xefe7dd, inner: 0x2f3552, low: 0x33364a, shoe: 0x2c2530, trim: 0x2b2f49, metal: 0xcfb27a, accent: 0x3f7f86});
 export const boneName = n => n[0].toLowerCase() + n.slice(1);
 

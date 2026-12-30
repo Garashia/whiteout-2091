@@ -27,7 +27,7 @@ from figure.face import Face
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS, SURF = ROOT / 'web/assets', ROOT / 'web/assets/surfaces'
 RAW = Path(os.environ.get('RAW') or tempfile.mkdtemp(prefix='figures-'))
-HERO = dict(fine=2, brow_w=.8)
+HERO = dict(fine=2, brow_w=.62, smile=1.7)
 
 
 def picture(im, path, quality=86):
@@ -90,7 +90,7 @@ def surfaces():
     f = Face(**HERO)
     weaves.write(SURF / 'weaves.webp')
     strands.strands(SURF / 'strands.webp')
-    picture(f.lift(), SURF / 'lifts.webp', 92)
+    Image.fromarray((f.lift() * 255 + .5).astype(np.uint8)).save(SURF / 'lifts.webp', lossless=True, quality=100, method=6)
     town.faces(SURF / 'skins.webp')
 
 

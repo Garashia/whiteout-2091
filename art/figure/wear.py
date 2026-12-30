@@ -35,8 +35,12 @@ def fall(t, stand=34., leaf=62., zone=None, kind=None, point=26., piping=0., bac
     front = lambda uu: smoothstep(.30, .02, np.minimum(uu, 1 - uu))
     pr = [(-3, -8), (1.5, stand * .35), (3, stand * .8), (6.5, stand), (11, stand * .97), (14 * out, stand * .72), (18 * out, stand - leaf * .55), (22 * out, stand - leaf * .92), (22.5 * out, stand - leaf), (19 * out, stand - leaf + 1)]
     pr = [(o - close * smoothstep(-8, stand, h), h) for o, h in pr]
-    s = t.collar(pr, zone, kind, n=64, neck=neck, rows=24, wrap=wrap, bend=lambda uu: (1 + .30 * front(uu), 1 + 0 * uu, point * .30 * front(uu), -point * .55 * front(uu)),
+    s = t.collar(pr, zone, kind, n=64, u=np.linspace(0, 1, 65) if close and not wrap else None, neck=neck, rows=24, wrap=wrap, bend=lambda uu: (1 + .30 * front(uu), 1 + 0 * uu, point * .30 * front(uu), -point * .55 * front(uu)),
                  shade=lambda g, uu: np.broadcast_to(np.interp(g, [0, .25, .42, .5, .95, 1], [.45, .62, .95, 1, 1, .7]), (len(g), len(uu))))
+    if close:                                                              # a shirt's: the ends meet at the throat and the points part below
+        g, uu, k = np.linspace(0, 1, s.nr)[:, None], np.linspace(0, 1, s.nc), t.b.k
+        way = np.where(uu < .5, 1, -1) * np.sign(s.P[-1, s.nc // 10, 0])
+        s.P[..., 0] += way * (np.interp(g, [0, .45, .55, 1], [2.4, 2.4, 5, 15]) * k - way * s.P[:, :1, 0]) * front(uu) ** 2
     s.borders += [('b', 3.2, 2.4, .8, 1), ('lr', 1.4, 2.4, .8, 1), ('b', 9, 1.3, .30, 1)]
     if piping:
         s.borders += [('b', 4 + piping / 2, piping, 1., 2), ('lr', 1 + piping / 2, piping, 1., 2)]

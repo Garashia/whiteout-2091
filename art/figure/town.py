@@ -12,7 +12,7 @@ from .cloth import GRID as GRID_, Sheet, Top, Trousers, boots, hands, hood_down,
 from .core import *
 from .extras import HEAD, lathe, ring, scarf, specs, tube
 from .face import Face
-from .hair import Hair, Scalp, band, bangs, beside_face, comb, gathered, layers, level, nape, parting
+from .hair import Hair, Scalp, band, bangs, framing, fringe, gathered, layers, nape, rooted
 from .wear import bow, cords, crew, fall, lap, legs_under, pockets, ribbed, rolled, shirt, skirt, stand, tights
 
 BODIES = dict(w=dict(sex='w'), m=dict(sex='m', tall=1745., head=.985), gm=dict(sex='m', tall=1640., head=1.0, stoop=20., belly=10., shoulder=.97), gw=dict(sex='w', tall=1500., head=1.05, stoop=22., waist=1.12, hips=1.06, bust=.8),
@@ -21,15 +21,15 @@ BODIES = dict(w=dict(sex='w'), m=dict(sex='m', tall=1745., head=.985), gm=dict(s
 
 # ---------------------------------------------------------------- faces
 # One hand draws them all: the same outline rules, other measures. Men: a longer lower face, narrower eyes under heavier brows, a nose with a bridge.
-GUY = dict(eye_h=.90, eye_w=1.08, iris=12.4, brow_z=-3.2, brow_w=1.7, brow_tilt=.10, nose=.84, nose_w=1.12, bridge=2.2, chin=2.2, chin_w=1.10, jaw=1.03, neck=1.15, lip_w=15.0, smile=.5, crease=2.6, lash=.72, spikes=0.)
+GUY = dict(eye_h=.86, eye_w=1.03, iris=11.8, brow_z=-3.2, brow_w=1.35, brow_tilt=.10, nose=.84, nose_w=1.12, bridge=2.2, chin=2.2, chin_w=1.16, jaw=1.06, neck=1.15, lip_w=14.0, smile=.5, crease=2.6, lash=.72, spikes=0.)
 HEADS = {
-    'girl': dict(brow_w=.8, eye_round=.0, eye_h=1.06, brow_z=.6),
-    'lady': dict(brow_w=.85, eye_h=.94, eye_w=1.15, iris=12.9, eye_tilt=2.0, brow_z=-1.0, brow_tilt=.06, chin=.8, lip_w=14.6, nose=.9),
+    'girl': dict(brow_w=.62, eye_h=1.05, brow_z=.6),
+    'lady': dict(brow_w=.66, eye_h=.95, eye_w=1.09, iris=12.3, eye_tilt=1.8, brow_z=-1.0, brow_tilt=.06, chin=.8, lip_w=13.2, nose=.88),
     'guy': GUY,
-    'gent': {**GUY, 'eye_h': .80, 'iris': 11.8, 'brow_w': 1.9, 'chin': 3.0, 'jaw': 1.05, 'nose': .92, 'nose_w': 1.2, 'bridge': 2.6, 'neck': 1.20, 'eye_tilt': -.6, 'smile': .3},
-    'granny': dict(eye_h=.74, eye_w=1.02, iris=11.8, brow_w=.8, brow_z=1.0, age=.8, sag=1.2, lash=.6, spikes=0., lip_w=13.6, smile=1.6, nose=.95, jaw=1.03),
-    'grandpa': {**GUY, 'eye_h': .66, 'eye_w': 1.0, 'iris': 11.2, 'brow_w': 2.3, 'brow_tilt': -.12, 'age': 1.0, 'sag': 1.4, 'smile': 1.2, 'nose': 1.0, 'nose_w': 1.3, 'bridge': 2.4, 'ear': 1.12, 'neck': 1.10},
-    'kid': dict(brow_w=.9, eye_h=1.14, eye_w=1.14, iris=13.9, nose=.7, chin=-2.0, wide=1.02, brow_z=2.0, lip_w=12.6, lash=.85, spikes=.6)}
+    'gent': {**GUY, 'eye_h': .78, 'iris': 11.3, 'brow_w': 1.5, 'chin': 3.0, 'jaw': 1.09, 'nose': .92, 'nose_w': 1.2, 'bridge': 2.6, 'neck': 1.20, 'eye_tilt': -.6, 'smile': .3},
+    'granny': dict(baby=.35, eye_h=.72, eye_w=.98, iris=11.2, brow_w=.7, brow_z=1.0, age=.8, sag=1.2, lash=.6, spikes=0., lip_w=12.8, smile=1.6, nose=.95, jaw=1.03),
+    'grandpa': {**GUY, 'eye_h': .64, 'eye_w': .96, 'iris': 10.8, 'brow_w': 2.0, 'brow_tilt': -.12, 'age': 1.0, 'sag': 1.4, 'smile': 1.2, 'nose': 1.0, 'nose_w': 1.3, 'bridge': 2.4, 'ear': 1.12, 'neck': 1.10},
+    'kid': dict(baby=1., brow_w=.8, eye_h=1.10, eye_w=1.10, iris=13.4, nose=.7, chin=-2.0, brow_z=2.0, lip_w=11.6, lash=.85, spikes=.6)}
 PAINT = {'elder': dict(age=.75, blush=.7, lip=.18, lips='#c9867c'), 'man': dict(male=.55, blush=.35, lip=.06), 'grandpa': dict(male=.7, age=1., blush=.45, lip=.05), 'child': dict(blush=1.45, lip=.10)}
 PLACES = {'elder': (1024, 0, 'granny'), 'man': (1536, 0, 'gent'), 'grandpa': (1024, 512, 'grandpa'), 'child': (1536, 512, 'kid')}
 
@@ -37,7 +37,7 @@ PLACES = {'elder': (1024, 0, 'granny'), 'man': (1536, 0, 'gent'), 'grandpa': (10
 def faces(path):
     """One picture with all skins: the visitor's large, the others half as big."""
     im = np.ones((1024, 2048, 3))
-    im[:, :1024] = Face(fine=2, brow_w=.8).picture(1024)
+    im[:, :1024] = Face(fine=2, brow_w=.62).picture(1024)
     for n, (x, y, h) in PLACES.items():
         im[y:y + 512, x:x + 512] = Face(fine=1, **HEADS[h]).picture(512, **PAINT[n])
     Image.fromarray((np.clip(im, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=92, method=6)
@@ -46,54 +46,39 @@ def faces(path):
 # ---------------------------------------------------------------- hair the visitor cannot ask for
 def mash(f, fine=1, seed=21, inner='hair'):
     """Men's: round and soft on top, a full fringe down to the brows, short at the neck."""
-    h = Hair(f, fine, seed, volume=.62, top=11, back=12, side=1)
-    h.cap(shade=.80, back=1462, side=1514)
+    h = Hair(f, fine, seed, volume=.62, top=12, back=12, side=0)
+    h.cap(shade=.72, back=1462, side=1514)
     nape(h, 1452, 9, 7)
-    p = parting(9, 3)
-    layers(h, p, 78, 282, 12, 1486, 36, lift=1.2, prof=(1, -8, 0, 0), tuck=.75, step=16, curl=-5, tip=.2)
-    layers(h, p, 62, 298, 13, 1522, 40, lift=4.2, prof=(4, -4, 0, 0), tuck=.35, step=18, curl=-7, tip=.1)
-    for s in (1, -1):
-        beside_face(h, s, ((66, 65, 1510, 22, 2.4, 5, 4), (56, 54, 1524, 18, 4.0, 6, 4)))
-    q = parting(8, 7, -40, -8)
-    for t, a, b, z, w, o in ((.05, 6, 0, 1562, 20, 5.0), (.25, 2, -11, 1558, 25, 6.4), (.45, -3, -21, 1561, 21, 5.0), (.65, -10, -32, 1553, 26, 6.8), (.88, -20, -46, 1546, 28, 7.6),
-                             (.15, 13, 14, 1560, 22, 5.2), (.42, 19, 27, 1556, 25, 6.4), (.78, 28, 42, 1548, 28, 7.2)):
-        h.front(q(t), a, z, w, off=o, sweep=b - a, turn=1630, lift=3.2, arch=.26, root=.55, peak=.45, point=.85)
-    for s in (1, -1):
-        h.front((s * 9 + 4, -30), s * 47, 1530, 25, off=7.4, sweep=s * 12, turn=1632, lift=3.2, arch=.24, root=.6, peak=.42, point=.9)
+    layers(h, 58, 302, 11, 1480, 20, sweep=8, curl=3, ends=1500, prof=(-2, -9, 0, 0), tuck=.80, turn=1604., seed=3)
+    layers(h, 54, 306, 9, 1522, 30, sweep=13, curl=7, prof=(3, -3, 0, 0), tuck=.38, turn=1640., start=rooted(9), lift=2.6)
+    fringe(h, 8, (-60, 60), [(17, 1532, -5), (13, 1548, -10), (20, 1541, -11), (11, 1556, -8), (17, 1549, -6), (13, 1558, 5), (19, 1546, 9), (12, 1554, 8), (18, 1530, 5)],
+           [1560, 1562, 1578, 1570, 1590, 1574, 1594, 1572, 1566, 1560], off=6.)
     return h.build()
 
 
-def sides(h, z=1488., n=11):
+def sides(h, z=1486., n=11):
     """Men's sides and back: short locks that lie close and point down and back."""
-    p = parting(12, 3)
     nape(h, 1450, 9, 7)
-    layers(h, p, 74, 286, n, z, 34, lift=.6, prof=(-3, -9, 0, 0), tuck=.82, step=14, curl=-2, tip=.2)
-    layers(h, p, 66, 294, n + 1, z + 40, 36, lift=2.8, prof=(1, -5, 0, 0), tuck=.45, step=16, curl=-4, tip=.1)
-    for s in (1, -1):
-        beside_face(h, s, ((69, 69, 1516, 17, 1.4, 3, 2), (62, 61, 1530, 15, 2.6, 4, 2)))
+    layers(h, 60, 300, n, z, 18, sweep=6, curl=2, ends=1500, prof=(-3, -9, 0, 0), tuck=.84, turn=1600., seed=3)
+    layers(h, 58, 302, n - 2, z + 42, 24, sweep=9, curl=4, prof=(0, -5, 0, 0), tuck=.50, turn=1640., start=rooted(12), lift=2.0)
 
 
 def part(f, fine=1, seed=22, inner='hair'):
     """Men's: parted at the side, combed up off the forehead and over; the temples clear."""
-    h = Hair(f, fine, seed, volume=.46, top=8, back=9, side=-1)
-    h.cap(shade=.80, back=1462, side=1514)
+    h = Hair(f, fine, seed, volume=.46, top=9, back=9, side=-2)
+    h.cap(shade=.76, back=1462, side=1514)
     sides(h)
-    for t, a, b, z, w, o in ((.0, 17, 24, 1590, 18, 7.0), (.25, 22, 38, 1580, 22, 7.6), (.6, 30, 52, 1560, 24, 6.4)):
-        h.front(parting(23, 22, -36, 0)(t), a, z, w, off=o, sweep=b - a, turn=1628, lift=3.2, arch=.26, root=.55, peak=.45, point=.86)
-    # The large side: every lock rises from the parting, stands over the hairline and sweeps back down to the temple.
-    for t, a, b, z, w, o in ((.0, 13, -13, 1589, 22, 11.0), (.2, 8, -27, 1581, 26, 12.0), (.42, 1, -39, 1571, 26, 10.6), (.66, -9, -50, 1558, 28, 9.4), (.92, -22, -60, 1541, 28, 7.6)):
-        h.front(parting(22, 20, -38, 2)(t), a, z, w, off=o, sweep=b - a, turn=1630, lift=4.6, arch=.30, root=.55, peak=.44, point=.86)
-    if fine:
-        h.front((20, -36), 11, 1571, 6, off=13., sweep=-17, turn=1630, lift=6.0, arch=.3, peak=.5, point=.9)
+    # From the parting every lock rises, stands over the hairline and sweeps back down to the temple.
+    fringe(h, 22, (-64, 64), [(19, 1536, -7), (15, 1556, -13), (22, 1562, -16), (13, 1578, -14), (17, 1584, -10), (12, 1590, 6), (16, 1576, 12), (14, 1552, 8)],
+           [1580, 1578, 1594, 1590, 1608, 1624, 1602, 1590, 1578], off=9.5, low=1560., spread=.20, close=1.5)
     return h.build()
 
 
 def grey(f, fine=1, seed=23, inner='hair'):
     """An old man's: thin, short, combed back from a high forehead."""
     h = Hair(f, fine, seed, volume=.12, top=2, back=3, side=-3)
-    h.cap(shade=.90, back=1462, side=1512, front=1636., temple=1566.)
+    h.cap(shade=.90, back=1462, side=1512, front=1627., temple=1562.)
     sides(h, 1492, 10)
-    p = parting(14, 6, -46, 20)
     for i, a in enumerate(np.linspace(-58, 58, 11)):
         st = h.s.at(a, 1630 - 16 * (abs(a) / 58) ** 2)[0]
         k = A([a * .55, 62 - .3 * abs(a), 1652 - .10 * abs(a)])
@@ -101,7 +86,7 @@ def grey(f, fine=1, seed=23, inner='hair'):
         t = np.linspace(0, 1, 22)[:, None]; g = np.arccos(np.clip(d0 @ d1, -1, 1))
         d = (np.sin((1 - t) * g) * d0 + np.sin(t * g) * d1) / np.sin(g)
         e, _ = h.s.dome(hair.C + d)
-        h.ribbon(hair.C + d * (1 - e)[:, None] + d * (3 * np.sin(np.pi * np.clip(t * 1.6, 0, 1)) - 5 * (1 - smoothstep(0, .15, t))), 24, root=.5, peak=.4, point=.8, arch=.16, bone={'Head': 1.}, swing=0, lift=1.6 + (i % 2), tip=0)
+        h.ribbon(hair.C + d * (1 - e)[:, None] + d * (3 * np.sin(np.pi * np.clip(t * 1.6, 0, 1)) - 5 * (1 - smoothstep(0, .15, t))), 27, root=.72, peak=.4, point=.8, arch=.16, bone={'Head': 1.}, swing=0, lift=1.6 + (i % 2), tip=0)
     # A moustache, brushed out to both sides: it covers the upper lip and moves with the corners of the mouth.
     for s in (1, -1):
         for z0, x1, z1, w in ((1500.5, 17.5, 1487.5, 9.5), (1498, 13.5, 1484.5, 8.5)):
@@ -114,19 +99,14 @@ def grey(f, fine=1, seed=23, inner='hair'):
 
 def perm(f, fine=1, seed=24, inner='hair'):
     """An old woman's: short, waved, brushed off the face, full at the back of the head."""
-    h = Hair(f, fine, seed, volume=.66, top=10, back=13, side=6)
-    h.cap(shade=.84, back=1462)
+    h = Hair(f, fine, seed, volume=.66, top=11, back=13, side=3)
+    h.cap(shade=.76, back=1462)
     nape(h, 1446, 9, 7)
-    p = parting(16, 5)
-    k = dict(tuck=.55, step=12, curl=-9, tip=.0)
-    layers(h, p, 82, 278, 11, 1466, 36, lift=1.0, prof=(4, -9, 0, 0), **k)
-    layers(h, p, 66, 294, 12, 1500, 38, lift=3.6, prof=(8, -4, 0, 0), **k)
-    layers(h, p, 74, 286, 10, 1542, 40, lift=6.4, prof=(8, 0, 0, 0), **k)
-    for a, a2, z, w, l, hk, cu in ((62, 66, 1492, 28, 3.6, -7, 8), (54, 61, 1520, 24, 5.4, -8, 8)):
-        for s in (1, -1):
-            h.lock((s * 8, -30), s * a, z, w, a2=s * a2, turn=1600, lift=l, prof=(6, 1, 0, 0), hook=-s * hk, curl=-cu, root=.5, peak=.45, point=.85, swing=0, wave=4, phase=1.)
-    for t, a, b, z, w, o in ((.0, 12, -8, 1590, 22, 9.0), (.25, 7, -24, 1580, 26, 10.6), (.5, 0, -38, 1568, 27, 9.6), (.8, -13, -52, 1548, 29, 8.4), (.1, 20, 34, 1586, 22, 8.6), (.45, 26, 50, 1566, 27, 8.4)):
-        h.front(parting(17, 15, -38, 0)(t), a, z, w, off=o, sweep=b - a, turn=1630, lift=4.6, arch=.30, root=.55, peak=.45, point=.84)
+    layers(h, 56, 304, 11, 1458, 20, sweep=11, curl=6, ends=1486, prof=(3, -9, 0, 0), tuck=.58, turn=1590., seed=3)
+    layers(h, 54, 306, 10, 1498, 26, sweep=-12, curl=9, prof=(7, -2, 0, 0), tuck=.45, turn=1612., lift=2.4)
+    layers(h, 60, 300, 8, 1542, 26, sweep=14, curl=10, prof=(8, 0, 0, 0), tuck=.40, turn=1642., start=rooted(16), lift=4.8, seed=5)
+    fringe(h, 16, (-62, 62), [(18, 1536, -8), (14, 1556, -15), (21, 1562, -17), (13, 1578, -13), (17, 1584, -10), (15, 1582, 11), (19, 1566, 14), (16, 1544, 8)],
+           [1578, 1576, 1594, 1586, 1606, 1622, 1602, 1588, 1576], off=9., low=1560., spread=.20, close=1.5)
     return h.build()
 
 
@@ -143,26 +123,21 @@ def chignon(f, fine=1, seed=25, inner='tips'):
         rr = 30 * np.sqrt(np.clip(1 - (1.55 * t - .62) ** 2, .02, 1))
         n = a * np.cos(g) + b * np.sin(g)
         h.ribbon(k + n * rr + out * (2 + 36 * t), 27, root=.7, peak=.4, blunt=.5, arch=.2, N=unit(n * rr / 30 + out * (1.55 * t - .62)), segs=14 if fine else None, bone={'Head': 1.}, swing=0, tip=0)
-    for s in (1, -1):
-        beside_face(h, s, ((58, 55, 1478, 15, 2.8, 9, 5), (52, 49, 1500, 8, 4.4, 8, 4)))
-    q = parting(17, 16, -40, -8)
-    for t, a, b, z, w, o in ((.1, 13, -6, 1570, 20, 5.6), (.3, 9, -20, 1562, 24, 7.0), (.5, 3, -33, 1554, 24, 6.2), (.75, -7, -45, 1537, 27, 7.4), (.95, -20, -54, 1514, 27, 7.8), (.1, 21, 30, 1572, 18, 5.4), (.4, 25, 42, 1552, 23, 6.8), (.75, 32, 52, 1526, 24, 7.4)):
-        h.front(q(t), a, z, w, off=o, sweep=b - a, turn=1628, lift=3.0, arch=.24, root=.58, peak=.40, point=.86)
+    framing(h, (1474, 1480), tip=0.)
+    fringe(h, 17, (-58, 58), [(21, 1504, -6), (17, 1536, -14), (24, 1546, -17), (13, 1566, -12), (15, 1572, -8), (14, 1560, 9), (20, 1536, 11), (16, 1514, 6)],
+           [1560, 1562, 1580, 1580, 1600, 1618, 1592, 1574, 1560], off=6.5, spread=.16)
     nape(h)
     return h.build()
 
 
 def mop(f, fine=1, seed=26, inner='hair'):
     """A child's: a round bowl that has been slept on."""
-    h = Hair(f, fine, seed, volume=.70, top=9, back=12, side=3)
-    h.cap(shade=.80, back=1462)
+    h = Hair(f, fine, seed, volume=.70, top=10, back=12, side=2)
+    h.cap(shade=.72, back=1462)
     nape(h, 1448, 9, 6)
-    p = parting(6, 3)
-    layers(h, p, 84, 276, 11, 1472, 38, lift=1.0, prof=(3, -6, 0, 0), tuck=.45, step=14, curl=-8, tip=.2)
-    layers(h, p, 64, 296, 12, 1500, 40, lift=3.6, prof=(6, -2, 0, 0), tuck=.25, step=18, curl=-7, tip=.1)
-    for s in (1, -1):
-        beside_face(h, s, ((62, 60, 1492, 26, 3.0, 8, 6), (53, 51, 1510, 18, 4.6, 9, 5)))
-    bangs(h, 1560, 5, 7, 44)
+    layers(h, 48, 312, 12, 1462, 24, sweep=9, curl=4, ends=1482, prof=(3, -7, 0, 0), tuck=.50, turn=1606., seed=3)
+    layers(h, 54, 306, 9, 1506, 30, sweep=14, curl=10, prof=(6, 0, 0, 0), tuck=.30, turn=1640., start=rooted(6), lift=3.0)
+    bangs(h, 1560, 5, 5, blunt=.12)
     h.lock((3, 26), 170, 1640, 12, turn=1652, lift=9, flick=16, hook=12, root=.7, peak=.4, point=.9, swing=0)
     return h.build()
 
@@ -292,11 +267,18 @@ def forearms(b, start):
     return out
 
 
-def tie(t, z0=1360., z1=1085., w=26., lift=5.):
-    """A necktie: the knot and the blade."""
-    p = t.patch(-w * .5, w * .5, z0 - 26, z1, lift=lift, zone='accent', kind='nylon', n=(12, 4), shape=lambda X, Y, u, z: (u * lerp(.62, 1.3, Y), z + 18 * np.abs(2 * X - 1) * smoothstep(.86, 1, Y)))
+def tie(t, collar, z1=1085., w=26., lift=5.):
+    """A necktie: the knot sits between the two points of the `collar`, the blade hangs from it."""
+    k = t.b.k
+    c = collar.P[int(np.argmax(collar.P[:, 0, 2]))]                        # where the collar turns over
+    z = float(c[0, 2]) / k - 1; y = float(min(c[0, 1], c[-1, 1])) / k
+    X, Y = np.meshgrid(np.linspace(-1, 1, 5), np.linspace(0, 1, 5))
+    G = np.stack([X * lerp(12.5, 7.5, Y), y - 4.0 + 7 * np.abs(X) ** 2.2 - 11 * Y ** .7, z - 27 * Y + 2.5 * np.abs(X) * (1 - Y)], -1) * k
+    q = Sheet(G, 'accent', 'nylon', np.broadcast_to(A([.72, .95, 1, .95, .72]), X.shape), False, {'Chest': .65, 'Neck': .35}, .9, least=4)
+    q.borders += [('lr', 1.2, 2.0, .6, 1)]
+    t.sheets.append(orient(q, np.broadcast_to(A([0, -1., 0]), G.shape)))
+    p = t.patch(-w * .5, w * .5, z - 22, z1, lift=lift, zone='accent', kind='nylon', n=(12, 4), shape=lambda X, Y, u, v: (u * lerp(.55, 1.3, Y), v + 18 * np.abs(2 * X - 1) * smoothstep(.86, 1, Y)))
     p.borders += [('lr', 1.2, 2.0, .6, 1)]
-    t.patch(-12, 12, z0, z0 - 28, lift=lift + 4, zone='accent', kind='nylon', n=(4, 4), shape=lambda X, Y, u, z: (u * lerp(1.0, .7, Y), z))
 
 
 def muffler(b, long=True, zone=None):
@@ -373,8 +355,7 @@ def backpack(t, zone='bag', kind='nylon'):
 def coat_man(b):
     """A chesterfield to the knee, open over a jacket and tie; pressed trousers, black shoes, a scarf left hanging."""
     k = shirt(b, 'inner', 'cotton', 1120, only=.12, neck=.32)
-    fall(k, 28, 46, 'inner', 'cotton', point=20, neck=.35, out=1.2, close=12.)
-    tie(k)
+    tie(k, fall(k, 28, 46, 'inner', 'cotton', point=20, neck=.35, out=1.2, close=12.))
     c = Top(b, 'top', 'wool', 560, ease=((0, 9), (1.6, 9), (3, 13), (5, 16), (7, 17), (8.5, 20), (10, 22)), neck=.66, flare=.08, waves=(4, 7., .3), loose=.9, waist=.25, skirt=.7, seed=102, legs=.6,
             open_=((0, 60), (.9, 50), (2.2, 40), (4.6, 26), (6.2, 4), (7.0, .5), (16, .5)), sleeve=((0, 11), (1, 12), (1.95, 13)), thick=4.)
     c.lapels(1110, 1352, 78)
@@ -424,8 +405,7 @@ def grandpa(b):
 def staff(b):
     """The railway's winter coat: two rows of buttons, piped collar and cuffs, a belt at the back; gloves of white cotton."""
     k = shirt(b, 'inner', 'cotton', 1240, only=.11, neck=.32)
-    fall(k, 26, 40, 'inner', 'cotton', point=16, neck=.35, out=1.1, close=12.)
-    tie(k, 1360, 1180)
+    tie(k, fall(k, 26, 40, 'inner', 'cotton', point=16, neck=.35, out=1.1, close=12.), 1180)
     c = Top(b, 'top', 'wool', 610, ease=((0, 9), (1.6, 9), (3, 12), (5, 14), (7, 12), (8.5, 17), (10, 20)), neck=.62, flare=.10, waves=(4, 7., .1), loose=.75, waist=.5, skirt=.7, seed=131, legs=.6,
             open_=((0, 58), (.9, 46), (2.0, 34), (3.6, 14), (4.6, .5), (16, .5)), sleeve=((0, 10), (1, 11), (1.95, 13)), thick=4.)
     c.lapels(1185, 1352, 76, piping=3.)
@@ -581,8 +561,7 @@ def rider(b):
 def summer_man(b):
     """A short-sleeved shirt and tie, light trousers, a jacket left at the office."""
     c = Top(b, 'inner', 'cotton', 905, ease=((0, 7), (2, 9), (4, 14), (7, 17), (9, 14), (10, 10)), neck=.45, loose=.9, waist=.4, seed=221, sleeve=((0, 13), (.5, 17), (.80, 21)), sleeve_end=.80, cuff=.6, thick=2.5)
-    fall(c, 28, 50, point=20, neck=.38, wrap=False, out=1.1, close=10.)
-    tie(c, 1358, 1075, 26, 5)
+    tie(c, fall(c, 28, 50, point=20, neck=.38, wrap=False, out=1.1, close=10.), 1075)
     c.patch(48, 112, 1240, 1160, lift=3, n=(6, 6))
     t = Trousers(b, 'low', 'twill', ease=((0, 4), (.5, 6), (1, 10), (1.6, 11), (2, 12)), loose=.7, stack=.5, hem_z=74., crease=5., top=1062.)
     tucked(c, t); c.belt(1046, 28, lift=9, zone='trim', kind='leather'); c.buckle(0, 1046, 30, 32, 12)

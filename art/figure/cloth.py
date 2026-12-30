@@ -417,7 +417,7 @@ class Top:
                 sh.append(shade[:len(E), col] * lerp(.95, .30, smoothstep(.2, .8, a)))
             G = np.stack(rows, 1)
             w = {q: np.repeat(v[:, [col]], 9, 1) for q, v in W.items()}
-            q = orient(Sheet(G, zone, kind, np.stack(sh, 1), False, w, edge), np.repeat(n[:, None], 9, 1), 0)
+            q = orient(Sheet(G, zone, kind, np.stack(sh, 1), False, w, edge), np.repeat(n[:, None], 9, 1), 0, int(np.argmax(gap[:len(E) - 1])))              # judged where the front is widest open: shut, it has no sides
             q.mask[gap[:len(E)] < 3] = False                              # where the front is shut nobody sees its edge
             self.sheets.append(q)
 
@@ -727,9 +727,9 @@ def b_neck(b, P):
     return smoothstep(b.J['Neck'][2] - 25, b.J['Neck'][2] + 45, P[..., 2])
 
 
-def orient(s, N, j=None):
-    """Make the faces of a sheet look the way of N, judged in the middle or at column j."""
-    i, j = max(s.nr // 2 - 1, 0), max(s.nc // 2 - 1, 0) if j is None else j
+def orient(s, N, j=None, i=None):
+    """Make the faces of a sheet look the way of N, judged in the middle or at column j and row i."""
+    i, j = max(s.nr // 2 - 1, 0) if i is None else i, max(s.nc // 2 - 1, 0) if j is None else j
     f = np.cross(s.P[i, j + 1] - s.P[i, j], s.P[i + 1, j] - s.P[i, j])
     s.flip = bool(f @ N[i, j] < 0)
     if s.wrap:
