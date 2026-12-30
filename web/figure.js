@@ -212,19 +212,39 @@ const TURN = `uniform vec4 turn, skull;
     return p + vec3(-d.x, d.z, d.y) * skull.w;
   }
 `;
-const VERTEX = 'attribute vec4 seam; varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR;\n' + TURN;
+// What is worn on the head or round the neck presses the hair down instead of being cut by it. hat.x: 1 a beret, 2 a hood drawn up;
+// hat.y: below this height (reference millimetres) the hair goes into the collar, hood or scarf; hat.z: but only what lies further back than this;
+// hat.w: how far a thick coat holds it off the back.
+const PRESS = `uniform vec4 hat;
+  vec3 pressed(vec3 p, int kind) {
+    if (kind != 11 || skull.w <= 0. || hat == vec4(0.)) return p;
+    vec3 q = (p - skull.xyz) / skull.w; q = vec3(-q.x, q.z, q.y);
+    if (hat.x > .5) {
+      bool up = hat.x > 1.5; vec3 c = up ? vec3(0., 22., 1562.) : vec3(0., 9., 1574.), r = up ? vec3(106., 96., 122.) : vec3(88., 100., 97.);
+      float over = up ? smoothstep(-52., -22., q.y) * smoothstep(1400., 1440., q.z) : smoothstep(-44., 9., q.z - (1597.5 - .195 * (q.y - 8.) + .15 * q.x)), l = length((q - c) / r);
+      q = mix(q, c + (q - c) / max(l, 1.), over);
+    }
+    if (hat.y > 0.) {
+      float k = smoothstep(hat.y, hat.y - 42., q.z) * smoothstep(hat.z, hat.z + 26., q.y); vec2 a = q.xy - vec2(0., 20.);
+      q.xy = mix(q.xy, vec2(0., 20.) + a * min(1., 46. / max(length(a), 1.)), k);
+    }
+    q.y += hat.w * smoothstep(1432., 1385., q.z) * smoothstep(20., 70., q.y);
+    return vec3(-q.x, q.z, q.y) * skull.w + skull.xyz;
+  }
+`;
+const VERTEX = 'attribute vec4 seam; varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR;\n' + TURN + PRESS;
 
 /** `subject`: the visitor, who gathers snow and writes the portrait's coverage. */
 export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0, 1, 1], folds = null} = {}) {
   const light = figureLight(T), palette = {value: ZONES.map(z => new T.Color(colours[z] ?? DEFAULT[z]))};
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
-  const own = m.userData = {palette: palette.value, folds: {value: folds ?? light.plain}, gaze: {value: new T.Vector3()}, turn: {value: new T.Vector4(0, 1, 0, 0)}, skull: {value: new T.Vector4()}, hairDepth: {value: light.plain}, hairBox: {value: new T.Vector4(0, 0, 1, 1)}, hairView: {value: new T.Vector4()}, hairAhead: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
+  const own = m.userData = {palette: palette.value, folds: {value: folds ?? light.plain}, gaze: {value: new T.Vector3()}, turn: {value: new T.Vector4(0, 1, 0, 0)}, skull: {value: new T.Vector4()}, hat: {value: new T.Vector4()}, hairDepth: {value: light.plain}, hairBox: {value: new T.Vector4(0, 0, 1, 1)}, hairView: {value: new T.Vector4()}, hairAhead: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v3' + subject;
+  m.customProgramCacheKey = () => 'figure-v4' + subject;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
+    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;
-    s.vertexShader = VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = turned(transformed, int(seam.b * 32.));').replace('#include <project_vertex>', `#include <project_vertex>
+    s.vertexShader = VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));').replace('#include <project_vertex>', `#include <project_vertex>
       cC = gl_Position; cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz; cR = position;
       #ifdef USE_SKINNING
         cN = normalize(mat3(modelMatrix) * objectNormal);
@@ -243,10 +263,10 @@ export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0,
 /** The drawn contour: the same mesh turned inside out and pushed outwards. Only worth it close to the camera. */
 export function figureContour(T, material) {
   const m = new T.MeshBasicMaterial({side: T.BackSide});
-  m.customProgramCacheKey = () => 'contour-v2';
+  m.customProgramCacheKey = () => 'contour-v3';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
-    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + TURN + s.vertexShader.replace('#include <project_vertex>', `
+    Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, hat: material.userData.hat, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
+    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + TURN + PRESS + s.vertexShader.replace('#include <project_vertex>', `
       float far = length((modelViewMatrix * vec4(transformed, 1.)).xyz); int kind = int(seam.b * 32.);
       cZ = seam.r; cK = seam.b;
       #ifdef USE_SKINNING
@@ -255,7 +275,7 @@ export function figureContour(T, material) {
         vec3 push = normal;
       #endif
       transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? .75 : seam.a) * min(.00045 + far * .00036, .0030));
-      #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = turned(transformed, int(seam.b * 32.));');
+      #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = pressed(turned(transformed, int(seam.b * 32.)), int(seam.b * 32.));');
     if (!/objectNormal/.test(s.vertexShader.split('skinnormal')[0])) s.vertexShader = s.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
     s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; uniform float figNight, figIndoor; varying float cZ, cK;\n` + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 ink = palette[int(cZ * 32.)]; int kind = int(cK * 32.);

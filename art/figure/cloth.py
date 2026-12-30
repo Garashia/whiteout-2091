@@ -473,7 +473,7 @@ class Top:
         # Rows in eights: rim + 48.
         ta = tt
         el = smoothstep(1 - .20, 1 + .20, ta)
-        wa = smoothstep(-.10, .20, ta)
+        wa = smoothstep(.0, .24, ta)                                     # the first ring is the rim of the trunk's hole and moves with it
         W0 = {q: v[ro, co] for q, v in self.W.items()}
         W = {q: (1 - wa)[:, None] * v[None] for q, v in W0.items()}
         W[sg + 'UpperArm'] = W.get(sg + 'UpperArm', 0) + (wa * (1 - el))[:, None] * np.ones(nc)

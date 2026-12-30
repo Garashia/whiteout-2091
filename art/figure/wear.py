@@ -155,9 +155,13 @@ def paw(cx, cy, r):
     return f
 
 
+def parka(b):
+    return Top(b, 'top', 'fleece', 770, ease=((0, 9), (2, 11), (4, 18), (7, 40), (10, 34)), neck=.50, loose=1.25, seed=12, sleeve=((0, 16), (.5, 22), (1, 24), (1.6, 30), (1.78, 28), (1.95, 12)), sleeve_end=2.14, cuff=1.3, thick=5., folds=fold.body(1.2, 12, 0))
+
+
 def nekopa(b):
     """The cat parka: wide, long in the sleeve, a pocket with a paw on it. Its hood is a piece of its own."""
-    c = Top(b, 'top', 'fleece', 770, ease=((0, 9), (2, 11), (4, 18), (7, 40), (10, 34)), neck=.50, loose=1.25, seed=12, sleeve=((0, 16), (.5, 22), (1, 24), (1.6, 30), (1.78, 28), (1.95, 12)), sleeve_end=2.14, cuff=1.3, thick=5., folds=fold.body(1.2, 12, 0))
+    c = parka(b)
     ribbed(c, 48, .10, 'trim')
     c.collar([(-2, -9), (4, 2), (7, 12), (3, 18), (-4, 12)], 'top', 'fleece', n=48, neck=.3)
     p = c.patch(-118, 118, 1015, 868, lift=7, n=(12, 16), shape=lambda X, Y, u, z: (u * lerp(.72, 1, smoothstep(.0, .55, Y)), z))
@@ -169,34 +173,6 @@ def nekopa(b):
         s.mask[:np.argmax(s.P[..., 2].mean(1) < 900)] = False
         s.zones = [(s.nr - GRID - 4, s.nr, 'trim', 'rib')]
     return c.sheets + q.sheets + boots(b, 50., heel=16, chunky=1.6, laces=True, lace_zone='white', slim=.9)
-
-
-def cat_hood(face, up=True):
-    """The parka's hood, drawn up over the head: a rounded cap of cloth with a soft edge and two ears. Given in the head's own millimetres."""
-    n, m = 33, 33
-    a = np.radians(np.linspace(-1, 1, m) * 180)
-    out = []
-    # Meridians from the front edge over the head to the nape: t runs round from the brow (0) to behind, columns run ear to ear.
-    th = np.linspace(-1, 1, m) * np.pi * .5
-    rows = []
-    for t in np.linspace(0, 1, n):
-        y0 = lerp(-70, 128, t ** 1.05)
-        w = 112 * np.sqrt(np.clip(1 - ((y0 - 14) / 150) ** 2, .02, 1)) * lerp(.96, 1.0, np.sin(np.pi * t))
-        top = 1570 + 138 * np.sqrt(np.clip(1 - ((y0 - 22) / 132) ** 2, 0, 1))
-        low = lerp(1418, 1392, t)
-        phi = np.linspace(-1, 1, m)
-        ang = phi * np.pi * .5
-        x = w * np.sign(phi) * np.abs(np.sin(ang)) ** .80
-        arch = np.clip(1 - np.abs(phi) ** 2.6, 0, 1)
-        z = lerp(low, top, arch ** .62)
-        x = x * lerp(.70, 1, smoothstep(1390, 1520, z))
-        rows.append(np.stack([x, np.full(m, y0) + 6 * np.abs(phi) ** 2 * (1 - t), z], -1))
-    G = A(rows)
-    G = np.stack([gaussian_filter1d(gaussian_filter1d(G[..., k], 1.4, axis=0, mode='nearest'), 1.0, axis=1, mode='nearest') for k in range(3)], -1)
-    return G
-
-
-from scipy.ndimage import gaussian_filter1d
 
 
 def duffle(b):
