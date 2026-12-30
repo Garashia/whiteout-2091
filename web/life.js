@@ -162,52 +162,97 @@ export function createLife(host) {
   // -- Talking ---------------------------------------------------------------------
   /** The middle of somebody's face as they are standing or sitting now: across, up from the floor, along. */
   const faceOf = p => { const v = new T.Vector3(); p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw; p.joints.head.getWorldPosition(v); return [v.x, v.y - p.y + .085 * p.root.scale.x * (p.info.head ?? 1), v.z]; };
+  /** Which way the face is turned now, by the head itself: a turned neck counts, and so does somebody who never turned round. */
+  const quat = new T.Quaternion(), ahead = new T.Vector3(), gaze = p => { p.joints.head.getWorldQuaternion(quat); ahead.set(0, 0, -1).applyQuaternion(quat); return Math.atan2(-ahead.x, -ahead.z); };
+  const near = a => Math.atan2(Math.sin(a), Math.cos(a)), toMe = p => Math.atan2(-(state.x - p.x), -(state.z - p.z));
+  let partner = null, facing = null;
+  /** Whoever is spoken to turns to the visitor, wherever they were looking: right round on their feet, by the neck on a seat. */
+  function turnRound(p, dt) {
+    const off = near(toMe(p) - p.yaw);
+    if (!p.move.sit) p.yaw += Math.max(-7 * dt, Math.min(7 * dt, off * Math.min(1, dt * 12)));
+    p.move.look = Math.max(-.95, Math.min(.95, near(toMe(p) - p.yaw)));
+  }
+  /** The camera waits until the face has come round. A slow phone gets there at once instead. */
+  async function turned(p) {
+    const left = () => p.move.sit ? (p.move.look ?? 0) - (p.move.turn ?? 0) : near(toMe(p) - p.yaw);
+    for (let k = 0; k < 18; k++) { await wait(.05); if (Math.abs(left()) < .45) return; }
+    if (!p.move.sit) p.yaw = toMe(p);
+  }
+  /**
+   * Square on to a face, through the visitor's own eyes. The view hangs on the head: `live`, before every
+   * picture, puts it before the face as it is turned now, aboard a moving tram too. Never behind it.
+   */
+  function closeUp(p, {far, fov, over = 0, tight = false}) {
+    const keep = {at: [0, 0, 0], w: .36, h: .46, exact: true}, view = {from: [0, 0, 0], to: [0, 0, 0], fov, own: true, keep}, at = [0, 0, 0], aside = new Set();
+    let yaw = null, r = far, done = false; // `done`: the words are over, the picture is still on its way back.
+    view.live = dt => {
+      if (!done && p.root.parent && (yaw === null || p.move.doing !== 'bow')) {
+        const [x, y, z] = faceOf(p), g = gaze(p), ease = yaw === null ? 1 : 1 - Math.exp(-4 * dt);
+        [x - p.x, y, z - p.z].forEach((v, k) => { at[k] += (v - at[k]) * ease; });
+        yaw = yaw === null ? g : yaw + near(g - yaw) * ease; const off = near(yaw - g); if (Math.abs(off) > .2) yaw = g + .2 * Math.sign(off);
+        const [fx, fz] = forward(yaw); let room = far; while (!tight && room > .7 && !isClear3D(p.x + at[0] + fx * room, p.y + over, p.z + at[2] + fz * room, .2)) room -= .1;
+        r += (room - r) * ease;
+      }
+      const x = p.x + at[0], z = p.z + at[2]; Object.assign(view, frame(x, p.y, z, yaw, {turn: 0, far: r, high: at[1] + .02, to: at[1] - .15, fov, tight: true})); keep.at = [x, p.y + at[1] - .02, z];
+      // Nobody else comes between: whoever stands in the line of sight is left out of the picture.
+      const [a, , b] = view.from, u = x - a, w = z - b, l = u * u + w * w;
+      for (const q of people.here) {
+        const t = Math.max(0, Math.min(1, ((q.x - a) * u + (q.z - b) * w) / l)), between = !done && q !== p && Math.abs(q.y - p.y) < 1.5 && t < .95 && Math.hypot(a + u * t - q.x, b + w * t - q.z) < .42;
+        if (between && !q.hidden) { q.hidden = true; aside.add(q); } else if (!between && aside.delete(q)) q.hidden = false;
+      }
+    };
+    view.live(0);
+    // From behind somebody on a seat the way to the face leads through the head: one cut there, one back.
+    const c = host.camera.position; if (Math.abs(near(Math.atan2(-(c.x - keep.at[0]), -(c.z - keep.at[2])) - yaw)) > 1.4) { view.cut = view.leap = true; host.cut(); }
+    view.end = () => { done = true; if (view.leap) host.cut(); for (const q of aside) q.hidden = false; aside.clear(); };
+    return view;
+  }
   function speak(p) {
     return run(async () => {
-      const q = p.post, who = q?.cast ?? null, c = env(), zone = queryLocationZone(p.x, p.y, p.z), key = placeKey({zone: zone?.id, district: districtName(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), town: away()?.id});
-      c.town = zone?.town;
-      face(p.x, p.z); p.talking = true;
-      // Where the face will be turned: a standing person turns right round, a seated one only the head.
-      const toward = Math.atan2(-(state.x - p.x), -(state.z - p.z)), off = Math.atan2(Math.sin(toward - p.yaw), Math.cos(toward - p.yaw)), before = p.move.act;
-      const yaw = p.move.sit ? p.yaw + Math.max(-.9, Math.min(.9, off)) : toward;
-      const back = [p.x - Math.sin(yaw) * 1.12, p.z - Math.cos(yaw) * 1.12];
-      if (!q?.counter && !p.move.sit && Math.hypot(p.x - state.x, p.z - state.z) < 1 && isClear3D(back[0], state.y, back[1], .3)) [state.x, state.z] = back;
-      // Square on to the face, through the visitor's own eyes. A seat has no room to step back into.
-      const [fx, head, fz] = faceOf(p), lens = p.move.sit ? {far: .95, fov: 36, tight: true} : {far: q?.counter ? 1.7 : 1.3, fov: 32, over: q?.counter ? .65 : 0};
-      shot = {...frame(fx, p.y, fz, yaw, {turn: 0, high: head + .02, to: head - .15, ...lens}), own: true, keep: {at: [fx, p.y + head - .02, fz], w: .36, h: .46}}; // The face stays clear of the words.
-      p.move.act = p.move.sit ? undefined : who?.greets ? 'clasp' : 'talk';
-      if (who) {
-        c.met = purse.meet(who.id);
-        if (c.met === 1) c.note(`${who.name}（${who.role}）と知り合った。`, '人');
-        let t = who.talk(c), k = await ui.talk({name: who.name, role: who.role, ...t});
-        while (t.after) { t = t.after(k); if (!t) break; foley.good(); k = await ui.talk({name: who.name, role: who.role, ...t}); }
-        if (t?.buy || c.met > 1 && who.shop) await trade(who.shop === 'stall' ? STALL : GOODS[who.trade], who.name, who.role, p);
-        for (const f of extras) await f.spoken?.(who, p, c);
-      } else if (q?.trade) {
-        const goods = GOODS[SPECIAL[q.shop] ?? q.trade], served = p.served = (p.served ?? 0) + 1;
-        const line = served === 1 && q.line ? q.line : clerkLine(q.trade, p.seed + served * .0131, c.season), greet = line.startsWith('いらっしゃい') || line.startsWith('らっしゃい') ? line : 'いらっしゃいませ。' + line;
-        // Every other time the shopkeeper has something to say about round here as well.
-        const other = extras.find(f => f.trade?.(q)), says = {name: q.name ?? '店員', role: q.shop ?? '', lines: [greet, ...(served % 2 ? [] : aboutPlace(p, c, key) ?? [])]};
-        if (other) { await ui.talk(says); await other.trade(q)(p); }
-        else if (!goods) await ui.talk(says);
-        else { const k = await ui.talk({...says, choices: ['買いものをする', 'バイトさせてください', 'また今度']}); if (k === 0) await trade(goods, q.shop, '', p); if (k === 1) await work(p, key, says.name, says.role, true); }
+      const before = p.move.act; partner = p; p.talking = true;
+      try { await converse(p); } finally { facing?.end(); partner = facing = null; p.talking = false; p.move.act = before; }
+    });
+  }
+  async function converse(p) {
+    const q = p.post, who = q?.cast ?? null, c = env(), zone = queryLocationZone(p.x, p.y, p.z), key = placeKey({zone: zone?.id, district: districtName(Math.floor(p.x / CELL), Math.floor(p.z / CELL)), town: away()?.id});
+    c.town = zone?.town;
+    face(p.x, p.z);
+    const toward = toMe(p), back = [p.x - Math.sin(toward) * 1.12, p.z - Math.cos(toward) * 1.12], aboard = Boolean(host.riding?.());
+    if (!q?.counter && !p.move.sit && !aboard && Math.hypot(p.x - state.x, p.z - state.z) < 1 && isClear3D(back[0], state.y, back[1], .3)) [state.x, state.z] = back;
+    p.move.act = p.move.sit ? undefined : who?.greets ? 'clasp' : 'talk';
+    await turned(p);
+    // A seat has no room to step back into.
+    shot = facing = closeUp(p, p.move.sit ? {far: .95, fov: 36, tight: true} : {far: q?.counter ? 1.7 : aboard ? 1.05 : 1.3, fov: 32, over: q?.counter ? .65 : 0, tight: aboard});
+    if (who) {
+      c.met = purse.meet(who.id);
+      if (c.met === 1) c.note(`${who.name}（${who.role}）と知り合った。`, '人');
+      let t = who.talk(c), k = await ui.talk({name: who.name, role: who.role, ...t});
+      while (t.after) { t = t.after(k); if (!t) break; foley.good(); k = await ui.talk({name: who.name, role: who.role, ...t}); }
+      if (t?.buy || c.met > 1 && who.shop) await trade(who.shop === 'stall' ? STALL : GOODS[who.trade], who.name, who.role, p);
+      for (const f of extras) await f.spoken?.(who, p, c);
+    } else if (q?.trade) {
+      const goods = GOODS[SPECIAL[q.shop] ?? q.trade], served = p.served = (p.served ?? 0) + 1;
+      const line = served === 1 && q.line ? q.line : clerkLine(q.trade, p.seed + served * .0131, c.season), greet = line.startsWith('いらっしゃい') || line.startsWith('らっしゃい') ? line : 'いらっしゃいませ。' + line;
+      // Every other time the shopkeeper has something to say about round here as well.
+      const other = extras.find(f => f.trade?.(q)), says = {name: q.name ?? '店員', role: q.shop ?? '', lines: [greet, ...(served % 2 ? [] : aboutPlace(p, c, key) ?? [])]};
+      if (other) { await ui.talk(says); await other.trade(q)(p); }
+      else if (!goods) await ui.talk(says);
+      else { const k = await ui.talk({...says, choices: ['買いものをする', 'バイトさせてください', 'また今度']}); if (k === 0) await trade(goods, q.shop, '', p); if (k === 1) await work(p, key, says.name, says.role, true); }
+    } else {
+      if (q?.lines) { // Staff with words of their own: the welcome first, then talk of the place.
+        await ui.talk({name: q.name ?? '街の人', lines: p.told ? aboutPlace(p, c, key) ?? q.lines : q.lines}); p.told = !p.told;
       } else {
-        if (q?.lines) { // Staff with words of their own: the welcome first, then talk of the place.
-          await ui.talk({name: q.name ?? '街の人', lines: p.told ? aboutPlace(p, c, key) ?? q.lines : q.lines}); p.told = !p.told;
-        } else {
-          const t = smallTalk(p, c), said = () => lately(p, c, key, q?.line);
-          if (!t.choices) await ui.talk({name: t.name, lines: [t.hello, ...said()]});
-          else {
-            const first = await ui.talk({name: t.name, lines: [t.hello], choices: t.choices});
-            if (first === 0) await ui.talk({name: t.name, lines: [direction()]});
-            if (first === 1) await ui.talk({name: t.name, lines: aboutPlace(p, c, key) ?? said()});
-            if (first === 2) await ui.talk({name: t.name, lines: said()});
-            if (first === 3) await work(p, key, t.name, '');
-          }
+        const t = smallTalk(p, c), said = () => lately(p, c, key, q?.line);
+        if (!t.choices) await ui.talk({name: t.name, lines: [t.hello, ...said()]});
+        else {
+          const first = await ui.talk({name: t.name, lines: [t.hello], choices: t.choices});
+          if (first === 0) await ui.talk({name: t.name, lines: [direction()]});
+          if (first === 1) await ui.talk({name: t.name, lines: aboutPlace(p, c, key) ?? said()});
+          if (first === 2) await ui.talk({name: t.name, lines: said()});
+          if (first === 3) await work(p, key, t.name, '');
         }
       }
-      p.talking = false; p.move.act = before;
-    });
+    }
   }
   /** A day's work without any work in it: yes, darkness, wages. */
   async function work(p, key, name, role, shop = false) {
@@ -347,6 +392,7 @@ export function createLife(host) {
       if ((look -= dt) < 0 && !busy && !ui.busy) { look = .12; target = seek(); }
       if (busy || ui.busy) target = null;
       for (const f of extras) f.update?.(dt, e);
+      if (partner) turnRound(partner, dt);
     },
     draw(dt, light) {
       const mode = busy > 0 || ui.busy; if (mode !== staged) { staged = mode; document.body.toggleAttribute('data-scene', mode); }

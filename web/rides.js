@@ -210,13 +210,16 @@ export function createRides(life, host) {
       const near = service.buses.reduce((m, b) => Math.min(m, Math.hypot(b.x - state.x, b.z - state.z)), 99), b = on ? on.c : service.buses.find(q => Math.hypot(q.x - state.x, q.z - state.z) <= near + .01), v = b?.speed ?? 0;
       motor(on ? .035 + v * .004 : near < 30 ? .05 * (1 - near / 30) : 0, 90 + v * 22); hum(on ? v * .0012 : 0, 420 + v * 60);
       if (!on) return;
+      // With the vehicle, step by step: whoever looks at them before the next picture finds them where they are.
+      const h = heading(on.c); for (const {p, s} of company) { [p.x, p.z] = world(on.c, s.u, s.v); p.y = on.layout.floor(s.u); const want = h - HALF + s.turn;
+        if (!s.stand) p.yaw = want; else if (!p.talking) p.yaw += Math.atan2(Math.sin(want - p.yaw), Math.cos(want - p.yaw)) * Math.min(1, dt * 6); // Back to the strap after a word.
+      }
       const c = on.c, here = stopName(c), next = nextName(c), key = here ? 'at ' + here : 'to ' + next.name;
       if (key !== spoken) {
         const first = spoken === ''; spoken = key;
         if (here) { if (!first) { foley.door(); ui.voice(`${here}です。${on.kind === 'bus' ? 'ご乗車ありがとうございました。' : 'お足もとにご注意ください。'}`, '自動放送'); } requested = false; }
         else { foley.chime(); ui.voice(`次は、${next.name}、${next.name}です。${next.tip ?? ''}`, '自動放送', 7000); }
       }
-      void dt;
     },
     draw(dt, e) {
       if (!ready) return;
@@ -234,7 +237,6 @@ export function createRides(life, host) {
         for (const m of saloon.doors) { const [, s, , r] = m.userData.group; m.position.x = (Number(s) ? -1 : 1) === side ? (Number(r) ? 1 : -1) * k * .60 : 0; m.position.z = m.position.x ? -side * .03 : 0; }
         const n = nextName(on.c), key = on.c.stop ? on.c.stop.name : '次は ' + n.name; if (saloon.shown !== key + requested) { saloon.shown = key + requested; for (const p of saloon.boards) p.show('', key, requested && !on.c.stop ? 'つぎ とまります' : ''); }
       }
-      const h = heading(on.c); for (const {p, s} of company) { [p.x, p.z] = world(on.c, s.u, s.v); p.y = on.layout.floor(s.u); p.yaw = h - HALF + s.turn; }
       void dt; void camera;
     }
   });

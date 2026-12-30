@@ -69,4 +69,4 @@
 
 ## 確かめ方
 
-`tests/*.mjs` を Node で実行します。暮らしに関わるのは `tests/life.mjs`、遠出は `tests/journey.mjs` です。画面の検証は `tests/scene.mjs` と `tests/steady.mjs`（点滅の検出）で行います。`tests/test_face_spec.py` は、以前の人物モデルとともに削除された `face_spec` を読むため動きません。
+`tests/*.mjs` を Node で実行します。暮らしに関わるのは `tests/life.mjs`、遠出は `tests/journey.mjs` です。画面の検証は `tests/scene.mjs` と `tests/steady.mjs`（点滅の検出）、`tests/face.mjs`（どの向きから話しかけても、相手の顔が正面に映ること）で行います。`tests/test_face_spec.py` は、以前の人物モデルとともに削除された `face_spec` を読むため動きません。

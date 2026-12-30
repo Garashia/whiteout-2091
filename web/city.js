@@ -956,7 +956,7 @@ export function start() {
     framing.k = clamp(framing.k + (free ? wait : -wait) / .25, 0, 1);
     if (free) {
       // `at` may follow somebody who is still sitting down.
-      framing.aim.set(...(typeof keep.at === 'function' ? keep.at() : keep.at)); framing.at.lerp(framing.aim, framing.of === shot ? .12 : 1); framing.of = shot;
+      framing.aim.set(...(typeof keep.at === 'function' ? keep.at() : keep.at)); framing.at.lerp(framing.aim, framing.of === shot && !keep.exact ? .12 : 1); framing.of = shot;
       const d = Math.max(.3, scenes.a.distanceTo(framing.at)), fit = Math.max(keep.h * .55 / d * H / (free.b - free.t), keep.w * .55 / d * H / (free.r - free.l));
       framing.fov = clamp(2 * Math.atan(fit) * 180 / Math.PI, plain, Math.max(plain, 74));
       const t = Math.tan(framing.fov * Math.PI / 360), x = (free.l + free.r) / W - 1, y = 1 - (free.t + free.b) / H;
@@ -1736,11 +1736,11 @@ export function start() {
     }
     // A chosen view, as in a film: beside the vending machine, across a counter.
     const shot = portrait ? null : life?.shot ?? null;
-    if (shot) scenes.last = shot;
+    if (shot) scenes.last = shot; else if (scenes.last?.leap) scenes.k = 0;
     scenes.k = clamp(scenes.k + (shot ? wait : -wait) / .42, 0, 1);
     if (scenes.k > 0 && scenes.last) {
       const k = scenes.k * scenes.k * (3 - 2 * scenes.k), v = scenes.last;
-      scenes.a.set(...v.from); scenes.b.set(...v.to);
+      v.live?.(wait); scenes.a.set(...v.from); scenes.b.set(...v.to);
       if (!shot || v.cut !== true) { scenes.from.lerpVectors(camera.position, scenes.a, k); } else { scenes.k = 1; scenes.from.copy(scenes.a); }
       scenes.quat.setFromRotationMatrix(scenes.gaze.lookAt(scenes.a, scenes.b, camera.up));
       let lens = v.fov * Math.max(1, .8 / camera.aspect);

@@ -52,8 +52,8 @@ export function createCrowd({people, world}) {
 
   function walk(p, dt, state) {
     const dx = state.x - p.x, dz = state.z - p.z, gap = Math.hypot(dx, dz), level = Math.abs(state.y - p.y) < 1.5;
-    p.move.look = level && gap < 4.2 && p.talking !== true ? near(Math.atan2(-dx, -dz) - p.yaw) * (Math.abs(near(Math.atan2(-dx, -dz) - p.yaw)) < 1.6) : 0;
-    if (p.talking) { p.speed += (0 - p.speed) * Math.min(1, dt * 6); return; }
+    if (p.talking) { p.speed += (0 - p.speed) * Math.min(1, dt * 6); return; } // life.js turns whoever is spoken to.
+    p.move.look = level && gap < 4.2 ? near(Math.atan2(-dx, -dz) - p.yaw) * (Math.abs(near(Math.atan2(-dx, -dz) - p.yaw)) < 1.6) : 0;
     if (p.rest > 0) { p.rest -= dt; p.speed += (0 - p.speed) * Math.min(1, dt * 6); if (p.rest <= 0) { p.move.act = undefined; } return; }
     if (p.left <= 0) {
       if (turn > 0) return;
@@ -98,15 +98,16 @@ export function createCrowd({people, world}) {
     }
   }
   function stand(p, dt, state, time) {
+    if (p.talking) return;
     const q = p.post, dx = state.x - p.x, dz = state.z - p.z, gap = Math.hypot(dx, dz), toward = Math.atan2(-dx, -dz), level = Math.abs(state.y - p.y) < 1.4;
-    const looks = level && gap < 5.5, face = p.talking ? toward : q.yaw;
-    if (!q.sit) p.yaw += near(face - p.yaw) * Math.min(1, dt * 5);
+    const looks = level && gap < 5.5;
+    if (!q.sit) p.yaw += near(q.yaw - p.yaw) * Math.min(1, dt * 5);
     const off = near(toward - p.yaw);
     p.move.look = looks && Math.abs(off) < 1.7 ? off : .35 * Math.sin(time * .23 + p.seed * 40);
     // A clerk greets whoever walks up, once per visit.
-    if (q.greets && !p.talking) {
+    if (q.greets) {
       if (level && gap < 2.8) { if (!p.greeted) { p.greeted = time; p.move.act = 'bow'; } else if (time - p.greeted > 2.1) p.move.act = 'clasp'; } else if (gap > 7) { p.greeted = 0; p.move.act = q.act; }
-    } else if (!p.talking && q.turns) p.move.act = q.turns[Math.floor(time / 9 + p.seed * 7) % q.turns.length] || undefined;
+    } else if (q.turns) p.move.act = q.turns[Math.floor(time / 9 + p.seed * 7) % q.turns.length] || undefined;
   }
 
   return {
