@@ -42,33 +42,28 @@ python3 art/goods_sheet.py OUT WORN
 
 Clothes, accessories and haircuts are photographs of the visitor wearing them in the game (`WORN/duffle.0.png`, `WORN/cut_long.png`). Leave the second folder out to make the other sheets only. [keyart.py](keyart.py) finishes the pictures for the loading screen, [frost.py](frost.py) draws the frost in the corners of the panels.
 
-## Making people
+## VRoid
 
-[figures.py](figures.py) builds the visitor, eleven outfits, seven haircuts, the small things and the townspeople (seven heads, eleven heads of hair, eighteen sets of clothes) straight from numbers, without Blender.
+[Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1) by pixiv Inc. is CC0. See the official notice about VRoid Hub terms for VRM use. Download the [source VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) and run `python3 art/shibu.py Sendagaya_Shibu.vrm` from the repository root. The game GLB retains the skeleton, base colour textures and blink. [webp.py](webp.py) stores the textures as WebP: lossless for small, detailed maps such as eyes and hair, quality 95 for the large cloth and skin maps. [avatar.js](../web/avatar.js) controls motion and snow.
+
+## Clothes, townspeople and cloth
+
+[wardrobe.py](wardrobe.py) sews ten outfits and five small things for the visitor, [people.py](people.py) twelve townspeople and six more for the warm season. [clothes.py](clothes.py) holds the patterns and [tailor.py](tailor.py) the tools: every garment is laid round the VRoid body and takes its joints from there.
 
 ```sh
-pip install numpy scipy pillow
+python3 art/fabrics.py fabrics                       # sixteen cloths, one sheet; needs numpy, scipy, pillow
+uv run --with bpy python art/wardrobe.py             # also people.py, and people.py light
 npm install --no-save meshoptimizer@1.3.0
-python3 art/figures.py                    # everything, about a minute on four cores; or name hero worn cuts extras surfaces town
+for f in wardrobe people people-light; do node art/pack.mjs web/assets/$f.glb web/assets/$f.glb; done
 ```
 
-[figure/](figure/) holds the workshop: `body.py` and `rig.py` (joints, a tailor's dummy, 52 bones with the same names and order in everybody), `head.py` and `face.py` (outline, lids, lashes, mouth, the map of shadows), `hair.py` and `strands.py`, `cloth.py`, `wear.py` and `weaves.py` (garments and yarn), `town.py` and `extras.py`.
+The models carry no colour. Four bytes per vertex name a colour zone, the cloth, the baked shade and a second shade; [cloth.js](../web/cloth.js) brings the wearer's colours and the finish.
 
-The models carry no colour. Four bytes per vertex name a colour zone, the baked shade, the kind of surface and the width of the ink line; [figure.js](../web/figure.js) brings the wearer's colours, so 36 pieces make hundreds of different people ([people.js](../web/people.js)).
-
-House rules for the drawing, so that the whole town looks as if one hand had drawn it:
-
-- The outline of a face is measured from the front, three quarters and the side. From cheek to chin it runs almost straight; only the tip is rounded.
-- Shadows on a face come from a map that says at which turn of the light each point goes dark, and from the real hair in front of it. Two tones, a short edge.
-- Iris and opening are trapeziums with soft corners: nearly black above, colour in the middle, a pale crescent below, one large light and one small one.
-- Hair is one sheet on top and comes apart only below. Broad locks are long, narrow ones short, no two gaps alike, and each layer throws its shadow on the next.
-- Tied hair does not hang from the crown: it is one sheet laid out in rays round the knot (`combed`), so that strokes, grooves and light all run to the tie; sideburns and a few strands at the nape break the edge against the skin.
-- A mouth opens downwards: the lower lip hangs in a round bow, the corners hardly move, of the teeth a narrow strip is seen. What is said picks the expression, and the lips move for as long as it takes to say it.
-- The city's last pass is tuned for snow and lamps. Figures undo it beforehand, so the colours in the palette are the colours on the screen.
-
-Look at every new head from the front, three quarters, side, back and above, and check for the usual failures: locks that run from the crown one by one (carved wood, a bamboo blind), equal widths and gaps, a helmet, banana tips and string, a single layer without shadow, a hard ring of light, patchy or blurred shadow, eyes like targets. Programs and generative models add their own: clothes made of boxes and hair that sits on the head like a hat, Western faces with small eyes, symmetry and equal detail everywhere, a good front and a broken back, light baked into the colour, stiff open hands, gestures with nothing in the hand, cups that stop short of the lips, praise for their own work, and swinging to the other extreme when corrected. Measure, and compare side by side.
-
-The approach follows the making-of notes of the repository owner's own figures, [Akane](https://github.com/Garashia/akane-character-3d) and [Suiren](https://github.com/Garashia/suiren-character-3d); no shape, picture or code was copied. The [Japanese page](README.ja.md#調べた資料) lists the talks, articles and papers.
+- **Weave.** [fabrics.py](fabrics.py) draws knit, wool, twill, denim, nylon, leather, rib, boa, shirting, satin and Aran cables thread by thread: slope, shade and wear in the four channels of `web/assets/surfaces/fabrics.webp`. The shader needs no tangents; it finds the directions of the cloth from the picture itself. The VRoid uniform gets its threads the same way, over the original pictures.
+- **Finish.** Wool glows at the edge, denim shows its white weft where it is worn, satin has a long soft light, leather and nylon a tight one.
+- **Fur.** Knits, wool and boa stand up in five to ten thin shells, drawn in one call. Only the visitor and people within five metres have them, and the light quality setting leaves them out for townspeople.
+- **Cloth in motion.** [drape.js](../web/drape.js) hangs a net of points round the hips of every skirt and coat and moves it sixty times a second; legs push it away and wind and turns swing it. A hem never rises above the height the pattern allows. In a dash the cloth gives in length instead. Hair hangs on springs of its own.
+- **Distance.** Every townsperson comes in three models of about 12,000, 3,600 and 1,100 triangles on the same points.
 
 ## Rebuild the Blender sets
 
@@ -84,7 +79,7 @@ bash art/build.sh
 
 [build.sh](build.sh) runs the generators in a temporary directory, reopens each packed Blender document and checks the GLB headers, meshes and embedded images. It writes the `.blend` and `.glb` files to `build/art/`. For a different destination, use `bash art/build.sh /path/to/output`. Existing files of the same names in that directory are replaced.
 
-The build reads the Python sources. Save any manual Blender edits separately. `figures.py` writes packed models; run [webp.py](webp.py) and then [squeeze.mjs](squeeze.mjs) over the other GLBs before checking them in. To update the checked-in files after reviewing the default build, run the following from the repository root.
+The build reads the Python sources. Save any manual Blender edits separately. Run [webp.py](webp.py) and then [squeeze.mjs](squeeze.mjs) over a GLB before checking it in: the first turns its pictures into WebP, the second packs its geometry. To update the checked-in files after reviewing the default build, run the following from the repository root.
 
 ```sh
 cp build/art/{architecture,street,tram}.blend art/editable/
@@ -92,7 +87,7 @@ cp build/art/{architecture,street,tram}.glb web/assets/
 python3 -m http.server 8080
 ```
 
-Open [localhost:8080](http://localhost:8080/), reload and check the station, winter trees, streetcars and people in both views. In the browser console, `JSON.parse(document.body.dataset.models)` shows each model's load status. A failed request can leave simplified geometry or missing decorations.
+Open [localhost:8080](http://localhost:8080/), reload and check the station, winter trees, streetcars and avatar in both views. In the browser console, `JSON.parse(document.body.dataset.models)` shows each model's load status. A failed request can leave simplified geometry or missing decorations.
 
 ## Editing conventions
 

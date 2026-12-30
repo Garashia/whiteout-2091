@@ -390,7 +390,7 @@ const module1 = (() => {
 const PRINTS = 12;
 
 // Snow on the visitor: how much lies there, the damp it leaves, and whether it is melting now.
-// The figure and its clothes (figure.js) share these.
+// The figure and its clothes (avatar.js, cloth.js) share these.
 const figure = {lying: {value: 0}, wet: {value: 0}, melt: {value: 0}};
 /** GLSL. `rest` is a point in the figure's own metres, `up` how far the surface there faces the sky.
  * Snow gathers in soft drifts on the crown and shoulders, never as separate specks; indoors it thins
@@ -405,7 +405,7 @@ const FIGURE_SNOW = `
   }
   vec3 figureSnow(vec3 colour, vec3 rest, float up, float night) {
     float near = 1. - smoothstep(.0018, .005, length(fwidth(rest)));
-    float rests = smoothstep(.40, .93, up) * smoothstep(1.28, 1.36, rest.y);
+    float rests = smoothstep(.40, .93, up) * smoothstep(1.21, 1.29, rest.y);
     if (rests <= 0. || snowLying + snowWet <= .001) return colour;
     float lumps = snowNoise(rest * 31.) * .68 + snowNoise(rest * 83.) * .32;
     float depth = rests * (.34 + 1.34 * lumps);
@@ -618,7 +618,7 @@ const module3 = (() => {
 // leaves the simple geometry in place and is reported in dataset.models.
 // Files wait in a short queue, so what stands in front of the visitor comes first.
 const statuses = {}, pending = new Map(), ready = new Set();
-const RANK = {hero: 0, street: 0, architecture: 0, ground: 0, flora: 1, tram: 2, cars: 2, mountains: 3};
+const RANK = {shibu: 0, street: 0, architecture: 0, ground: 0, flora: 1, tram: 2, cars: 2, mountains: 3};
 const LANES = 3, queue = [], pictures = {total: 0, done: 0};
 let module, busy = 0, reader;
 
@@ -661,8 +661,11 @@ function loadModel(name, rank = RANK[name] ?? 2) {
   queueMicrotask(next);
   return model;
 }
-/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. */
-function loadPicture(name, arrived) {
+/** Resolves when nothing that stands in front of the visitor is still on its way. */
+const calm = async () => { do await new Promise(done => setTimeout(done, 250)); while (!statuses.shibu || [...pending].some(([name, {job}]) => job.rank < 2 && statuses[name] === 'loading')); };
+/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. `later`: only when the city stands, and nobody waits for it. */
+function loadPicture(name, arrived, later) {
+  if (later) { calm().then(() => loadPicture(name, arrived)); return; }
   pictures.total++;
   reader ??= import('three').then(T => new T.ImageLoader().setCrossOrigin('anonymous'));
   reader.then(r => r.loadAsync(new URL('./assets/surfaces/' + name + '.webp', import.meta.url).href)).then(arrived)

@@ -45,8 +45,11 @@ export function loadModel(name, rank = RANK[name] ?? 2) {
   queueMicrotask(next);
   return model;
 }
-/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. */
-export function loadPicture(name, arrived) {
+/** Resolves when nothing that stands in front of the visitor is still on its way. */
+const calm = async () => { do await new Promise(done => setTimeout(done, 250)); while (!statuses.shibu || [...pending].some(([name, {job}]) => job.rank < 2 && statuses[name] === 'loading')); };
+/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. `later`: only when the city stands, and nobody waits for it. */
+export function loadPicture(name, arrived, later) {
+  if (later) { calm().then(() => loadPicture(name, arrived)); return; }
   pictures.total++;
   reader ??= import('three').then(T => new T.ImageLoader().setCrossOrigin('anonymous'));
   reader.then(r => r.loadAsync(new URL('./assets/surfaces/' + name + '.webp', import.meta.url).href)).then(arrived)

@@ -138,24 +138,31 @@ near(car.max[1], 3.35, .25);
 near(car.max[2] - car.min[2], 2.55, .2);
 assert(car.mesh.primitives.some(p => tram.doc.materials[p.material].name === 'RouteLight'));
 
-// Everybody hangs on the same fifty-two bones in the same order: clothes, heads and hair can change bodies.
-const figures = name => { const file = readFileSync(new URL('../web/assets/' + name + '.glb', import.meta.url)); assert.equal(file.readUInt32LE(8), file.length); return JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12))); };
-const bonesOf = (doc, skin) => skin.joints.map(k => doc.nodes[k].name.replace(/[.:].*$/, '')), hero = figures('hero'), order = bonesOf(hero, hero.skins[0]), {FIGURES} = await import('../web/people.js');
-assert.equal(order.length, 52);
-for (const bone of ['Hips', 'Spine', 'Head', 'Jaw', 'LidL', 'LidR', 'Eyes', 'HairB', ...['Left', 'Right'].flatMap(side => ['UpperArm', 'LowerArm', 'Hand', 'UpperLeg', 'LowerLeg', 'Foot'].map(part => side + part))]) assert(order.includes(bone), bone);
-for (const part of ['head', 'hair', 'dress']) assert(hero.meshes.some(m => m.name === 'hero_' + part), part);
-const worn = new Map(), pieces = new Set();
-for (const name of ['people', 'people-light']) {
-  const doc = figures(name);
-  for (const skin of doc.skins) assert.deepEqual(bonesOf(doc, skin), order, name);
-  for (const m of doc.meshes) { pieces.add(m.name); for (const p of m.primitives) assert(doc.accessors[p.attributes.POSITION].count < 5200, m.name); }
-  for (const n of doc.nodes) if (n.extras?.skull) worn.set((n.extras.name ?? n.name).replace('figure_', ''), n.extras);
+// The visitor: VRoid's own file, never repacked.
+const file = readFileSync(new URL('../web/assets/shibu.glb', import.meta.url));
+assert.equal(file.readUInt32LE(8), file.length);
+const doc = JSON.parse(file.subarray(20,20+file.readUInt32LE(12)));
+assert.equal(doc.asset.extras.license,'CC0');
+const bones = new Set(doc.nodes.map(n=>n.extras?.humanBone));
+for (const bone of ['hips','spine','head']) assert(bones.has(bone));
+for (const side of ['left','right']) {
+  for (const part of ['UpperArm','LowerArm','UpperLeg','LowerLeg','Foot']) assert(bones.has(side+part));
 }
-for (const [id, f] of Object.entries(FIGURES)) {
-  assert.equal(worn.get(f.dress)?.seat.length, 4, id);
-  for (const piece of [f.dress + '_dress', ...f.heads.map(h => 'look_head-' + h), ...f.hairs.map(h => 'look_hair-' + h)]) for (const level of ['', '_1', '_2']) assert(pieces.has(piece + level), id + ': ' + piece + level);
+assert(doc.images.every(image=>doc.bufferViews[image.bufferView]));
+const face = doc.meshes.find(m=>m.extras?.targetNames?.[0]==='Blink');
+assert(face.primitives.every(p=>p.targets.length===1 && doc.accessors[p.targets[0].POSITION]));
+
+// Clothes and townspeople are sewn on her body: every joint they ask for is one of hers.
+const hers = new Set(doc.nodes.map(n => n.name)), {FIGURES} = await import('../web/people.js'), sewn = new Map();
+for (const name of ['wardrobe', 'people', 'people-light']) {
+  const file = readFileSync(new URL('../web/assets/' + name + '.glb', import.meta.url)); assert.equal(file.readUInt32LE(8), file.length); const doc = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)));
+  for (const skin of doc.skins) for (const k of skin.joints) assert(hers.has(doc.nodes[k].name), name + ': ' + doc.nodes[k].name);
+  for (const m of doc.meshes) for (const p of m.primitives) sewn.set(m.name, {points: doc.accessors[p.attributes.POSITION].count, triangles: doc.accessors[p.indices].count / 3, at: name + p.attributes.POSITION});
 }
-console.log('City assets, ' + worn.size + ' sets of clothes and one skeleton for everybody passed.');
+// Whoever is further away uses fewer triangles between the very same points.
+for (const id of Object.keys(FIGURES)) { const [near, mid, far] = ['', '_1', '_2'].map(q => sewn.get(id + q)); assert(near && mid && far, id); assert(near.points < 65536 && mid.triangles < near.triangles * .45 && far.triangles < 1300, id); assert.equal(mid.points, near.points); }
+const cloth = readFileSync(new URL('../web/assets/surfaces/fabrics.webp', import.meta.url)); assert.equal(cloth.toString('latin1', 8, 12), 'WEBP'); assert(cloth.length < 1.2e6, 'the sheet of cloths grew to ' + cloth.length);
+console.log('City assets, VRoid skeleton, textures and blink, ' + sewn.size + ' sewn models passed.');
 
 // Trees and cars line up side by side in their Blender documents. The loader has
 // to drop that layout, or every change of detail moves a tree by up to 44 metres.

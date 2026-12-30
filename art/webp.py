@@ -1,6 +1,7 @@
 """Store the textures of a GLB as WebP (EXT_texture_webp) without touching the rest.
 
-What was a JPEG becomes a WebP of the same look; drawings (PNG) stay lossless while they are small.
+What was a JPEG becomes a WebP of the same look. Drawings (PNG), such as eyes, hair and the face, stay lossless;
+above a megapixel (cloth and skin) they are kept at quality 95 with a lossless alpha.
 Usage: python3 art/webp.py web/assets/NAME.glb …     (Pillow; before art/squeeze.mjs)
 """
 import io

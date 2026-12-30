@@ -42,73 +42,28 @@ python3 art/goods_sheet.py 出力先 着た姿の写真の置き場
 
 服・小物・髪型の札は、ゲームの中で実際に着た姿を撮った写真です（`服の番号.png`、髪型は `cut_番号.png`）。2つめの引数を省くと、それ以外の札だけを作り直します。読み込み画面の絵は街で撮った写真を [keyart.py](keyart.py) で仕上げたもの、パネルの隅の霜は [frost.py](frost.py) が描いたものです。
 
-## 人をつくる
+## VRoid
 
-主人公、着替え11着、髪型7つ、小物、街の人（頭7、髪11、服18）は、Blender を使わず [figures.py](figures.py) が数値から直接組み立てます。
+[β Ver AvatarSample_1（Sendagaya Shibu）](https://vroid.pixiv.help/hc/ja/articles/360012381793) はピクシブの CC0 モデルです。[元の VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) を取得したら、リポジトリ直下で `python3 art/shibu.py Sendagaya_Shibu.vrm` を実行します。VRM の利用については公式ページの VRoid Hub 利用規約に関する注記をご確認ください。ゲーム用の GLB には骨格、基本色テクスチャ、まばたきを残しています。テクスチャは [webp.py](webp.py) で WebP に変換します。目や髪などの細かい画像は無劣化、大きな服と肌の画像は品質95です。動作と雪の表現は [avatar.js](../web/avatar.js) で制御します。
+
+## 服・街の人・布
+
+主人公の着替え10着と小物5つは [wardrobe.py](wardrobe.py)、街の人12人と暖かい季節の6人は [people.py](people.py) が縫います。型紙は [clothes.py](clothes.py)、縫う道具は [tailor.py](tailor.py) です。どの服も VRoid の体に沿わせ、骨の重みもそこから取ります。
 
 ```sh
-pip install numpy scipy pillow
+python3 art/fabrics.py fabrics                       # 16種の布を1枚に描く。numpy, scipy, pillow を使用
+uv run --with bpy python art/wardrobe.py             # people.py と people.py light も同じ
 npm install --no-save meshoptimizer@1.3.0
-python3 art/figures.py                    # 全部（4コアで約1分）。hero worn cuts extras surfaces town を付けると一部だけ
+for f in wardrobe people people-light; do node art/pack.mjs web/assets/$f.glb web/assets/$f.glb; done
 ```
 
-| [figure/](figure/) の中 | 役目 |
-| --- | --- |
-| `body.py` `rig.py` | 関節の位置、仕立て用の胴、52本の骨。どの人も骨の名前と順番が同じ |
-| `head.py` `face.py` | 顔の輪郭、まぶた・まつげ・口、頬紅の絵、光の回り込みで影の形を決める「影の地図」 |
-| `hair.py` `strands.py` | 髪。つむじから1枚で流れ、下だけが房に割れる |
-| `cloth.py` `wear.py` `weaves.py` | 服を縫う道具、主人公の服、織り目 |
-| `town.py` `extras.py` | 街の人、ベレー帽やヘッドホン |
+色はモデルに入れません。1頂点4バイトに、色の区画、布の種類、焼いた影、もう1つの陰りだけを持たせます。色と仕上げは [cloth.js](../web/cloth.js) が着る人ごとに塗ります。
 
-色はモデルに入れず、1頂点4バイトに「色の区画・焼いた影・素材・線の太さ」だけを持たせます。[figure.js](../web/figure.js) が持ち主ごとの色を塗るので、36個の部品から何百人もの違う人が出せます（[people.js](../web/people.js)）。
-
-### 絵柄の決まりごと
-
-街全体を1人の描き手が描いたように見せるため、全員が同じ決まりを通ります。
-
-- **顔**: 正面、斜め、横の3つで輪郭を測って合わせます。頬からあご先はほぼ直線、先端だけを小さく丸めます。[contour.py](figure/contour.py) が11方向から見た輪郭のへこみとうねりを数字で出すので、首を振っても線が崩れないかを確かめられます。
-- **影**: 顔の影は法線で決めず、光が何度回り込んだらその点が影に入るかを描いた1枚の地図で決めます。前髪の影は、髪だけを写した小さな奥行きの絵から落とします。境目は短く、日なたと日かげの2色だけです。
-- **目**: 虹彩も目の開きも、丸ではなく角の取れた台形です。上はほぼ黒、中ほどに色、下に明るい三日月。瞳は暗い側に沈め、光は大1つと小1つを両目の同じ場所に置きます。
-- **髪**: 上は1枚の面、下だけが割れます。広い房は長く、細い房は短く、すき間は大小まちまち。前髪は3〜9房。上の層が下の層に影を落とします。
-- **結った髪**: 頭頂から垂らさず、結び目を中心にした放射状の1枚で作ります（`combed`）。毛流れも溝もツヤも結び目へ集まり、もみあげと襟足の後れ毛が肌との境目をほどきます。
-- **口**: 下唇だけが丸い弓形に下がり、口角はほとんど動きません。歯は上に細く見せるだけ。せりふの言葉から笑顔・困り顔・おどろき・きりっとした顔を選び、言い終わるまで口が動きます（[life.js](../web/life.js) の `speaks`）。
-- **色**: 街の仕上げの処理は雪と街灯に合わせてあり、白を抑えて黄色くします。人の色はその分を先に打ち消すので、決めた色がそのまま画面に出ます。
-
-### やってはいけない形
-
-新しい髪型や顔を足すときは、正面・斜め・横・後ろ・真上の5方向を描いて、次に当てはまらないかを見ます。
-
-| 避けること | どう見えるか | このゲームでの対策 |
-| --- | --- | --- |
-| 房を1本ずつ頭頂から垂らす | 彫刻刀で彫った木、すだれ | `layer` が1枚の面を途中から割る |
-| 同じ幅・同じ間隔 | 作り物 | 幅の並び `WIDE` と割れる高さ `OPEN` は隣どうしが必ず違う |
-| 頭より一回り大きい球のまま | ヘルメット | 耳の下で首に寄せ、肩でまた開く |
-| 丸い毛先、細長い房 | バナナ、ひも | 毛先は曲がった刃。細い房は短くする |
-| 層が1枚、影がない | プラスチック | 2〜3層にして、上の層の影を焼く |
-| 強すぎる光の輪 | ペンキのたれ | 幅の広い弱い帯に、短い芯だけを足す |
-| まだらな顔の影、ぼけた境目 | 汚れ | 影の地図と短い境目 |
-| 的のような瞳、平らな虹彩 | 死んだ目 | 上を暗く、光は2つだけ |
-
-プログラムや生成AIに人を作らせると、上に加えて決まった失敗が出ます。
-
-- 箱と筒を組んだだけの服と腕になる。髪は帽子のように頭に載る。
-- 何も言わないと欧米風の顔に寄り、目が縮んで白目が増える。
-- 左右対称で、どこも同じ細かさ、色も同じ量になる。主役の形と色を決め、ほかは引く。
-- 正面だけが整い、斜めと後ろが崩れる。
-- 陰影が色の絵に焼き付き、光が動いても影が動かない。
-- 手が開いたまま固まり、指が同じ角度で並ぶ。小指へ向かって少しずつ深く曲げ、指を寄せ、手の甲を少し前へ向ける。
-- しぐさだけで物がない。スマートフォンを見る人には端末を、掃く人にはほうきを持たせ（[held.js](../web/held.js)）、飲み口と箸の先は唇の骨から逆算する（[pose.js](../web/pose.js)）。
-- 作った本人が「良くできた」と言う。画像を見る自己採点は当てにならないので、寸法を測り、資料と並べて見る。
-- 注意されると反対側へ振り切れる。とがったあごを直すと、むくんだ顔になる。直す量は測って決める。
-
-### 調べた資料
-
-作り方の考え方は、このリポジトリの持ち主による [あかね 3D](https://github.com/Garashia/akane-character-3d) と [睡蓮 / Suiren 3D](https://github.com/Garashia/suiren-character-3d) の制作記録から学びました。形、絵、コードはどちらからも写していません。
-
-- 輪郭と影: [ギルティギアシリーズのアニメ調キャラモデリングTIPS](https://www.docswell.com/s/ASW_Academy/5D2VY6-GG-Modeling)、[ゲームメーカーズの講演記事](https://gamemakers.jp/article/2025_05_15_102922/)、[知乎: 二次元の顔の影](https://zhuanlan.zhihu.com/p/646243678)、[対称性を使った顔の補正の論文](https://doi.org/10.3390/sym11050664)
-- 髪: [アニメの髪を1本ずつの制御点で表す研究 CHARM](https://arxiv.org/abs/2509.21114)、[フィギュアの髪の彫り方](https://crafters.hrysbasics.com/figure-hair-sculpting)、[ゼノブレイド3の髪の光](https://gamemakers.jp/article/2023_03_22_33475/)、[学園アイドルマスターの陰影](https://cgworld.jp/article/202410-cedec-imas.html)
-- 目: [CLIP STUDIO TIPS 2674](https://tips.clip-studio.com/ja-jp/articles/2674)、[同 10248](https://tips.clip-studio.com/ja-jp/articles/10248)
-- 失敗例: [トゥーンの色が濁る理由](https://note.com/chlora/n/nf71feed6b567)、[3DCodeBench（コードで3Dを作るAIの評価）](https://arxiv.org/html/2606.01057v1)、[AIでイラストを3D化したら似なかった](https://fixit.co.jp/insights/ai-character-3d-generation-failure/)、[Claudeでアニメ調キャラを作った記録](https://saka2jp.vercel.app/tech-blog/claude-builds-anime-3d-character/)、[AIの3Dモデルの髪と布](https://assethub.io/zh/blog/ai-3d-hair-cloth-thin-geometry)
+- **織り目**: ニット、ウール、綾織り、デニム、ナイロン、革、リブ、ボア、シャツ地、サテン、縄編みを [fabrics.py](fabrics.py) が糸1本ずつ描きます。`web/assets/surfaces/fabrics.webp` の4色に、傾き・影・すれを入れます。布の向きは画像そのものから求めるので、接線のデータは要りません。VRoid の制服にも、元の絵の上から同じ糸を重ねます。
+- **光り方**: ウールは縁がほのかに光り、デニムはすれた所に白いよこ糸が出ます。サテンは長くやわらかい光、革とナイロンは締まった光です。
+- **毛足**: ニット、ウール、ボアは、5〜10枚の薄い層を1回の描画で重ねて毛を立てます。付くのは主人公と5 m以内の人だけで、画質「軽い」では街の人の分を省きます。
+- **布の動き**: スカートとコートの裾は、[drape.js](../web/drape.js) が腰から吊った網として毎秒60回計算します。脚が当たれば押し出され、風や向き直りで揺れます。裾は型紙ごとに決めた高さより上がりません。全力で走るときは、その分だけ布が縦に伸びます。髪は房ごとのばねで揺れます。
+- **距離**: 街の人は、約12,000・3,600・1,100三角形の3段階です。点は3つとも共有します。
 
 ## まとめて生成する
 
@@ -124,7 +79,7 @@ bash art/build.sh
 
 [build.sh](build.sh) は一時ディレクトリでモデルを生成し、Blender ファイルを開き直して画像の内蔵状態を確認します。GLB のヘッダー、メッシュ、埋め込み画像も検査します。出力先は `build/art/` です。別の場所へ出力するには `bash art/build.sh /path/to/output` を実行します。出力先の同名ファイルは上書きされます。
 
-生成元は Python スクリプトです。Blender で手作業の変更を加えた場合は別途保存してください。既定の出力先で生成した内容を確認してから、次の手順でリポジトリ内のファイルを更新できます。人のモデルは `figures.py` が最初から圧縮して書き出します。ほかの GLB は、リポジトリに入れる前に [webp.py](webp.py) と [squeeze.mjs](squeeze.mjs) を順に通してください。
+生成元は Python スクリプトです。Blender で手作業の変更を加えた場合は別途保存してください。GLB をリポジトリに入れる前に、[webp.py](webp.py) で画像を WebP に、[squeeze.mjs](squeeze.mjs) で形を圧縮します。既定の出力先で生成した内容を確認してから、次の手順でリポジトリ内のファイルを更新できます。
 
 ```sh
 cp build/art/{architecture,street,tram}.blend art/editable/
@@ -132,7 +87,7 @@ cp build/art/{architecture,street,tram}.glb web/assets/
 python3 -m http.server 8080
 ```
 
-[localhost:8080](http://localhost:8080/) を開いて再読み込みし、駅前、冬の並木、路面電車、人を一人称と三人称で確認します。ブラウザのコンソールで `JSON.parse(document.body.dataset.models)` を実行すると、各モデルの読み込み状態が分かります。失敗した場合は簡易形状になったり、一部の装飾が省略されたりします。
+[localhost:8080](http://localhost:8080/) を開いて再読み込みし、駅前、冬の並木、路面電車、アバターを一人称と三人称で確認します。ブラウザのコンソールで `JSON.parse(document.body.dataset.models)` を実行すると、各モデルの読み込み状態が分かります。失敗した場合は簡易形状になったり、一部の装飾が省略されたりします。
 
 ## 編集時の注意点
 

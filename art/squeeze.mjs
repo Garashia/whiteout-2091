@@ -10,12 +10,14 @@ const {MeshoptEncoder: E} = await import(pathToFileURL(at + 'meshopt_encoder.js'
 await E.ready; await D.ready;
 const TYPES = {5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array}, WIDE = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16};
 /** Bits kept of a floating-point number: places, directions, places in a picture. */
-const BITS = {POSITION: 20, NORMAL: 10, TEXCOORD_0: 16, TEXCOORD_1: 16};
+const BITS = {POSITION: 20, NORMAL: 12, TEXCOORD_0: 16, TEXCOORD_1: 16};
 
 function squeeze(path) {
   const file = readFileSync(path), n = file.readUInt32LE(12), doc = JSON.parse(file.subarray(20, 20 + n).toString()), bin = file.subarray(28 + n);
   if (doc.extensionsUsed?.includes('EXT_meshopt_compression')) return;
-  if (doc.animations || doc.meshes.some(m => m.primitives.some(p => p.targets || p.indices === undefined))) throw new Error(path + ': not for this tool');
+  if (doc.animations || doc.meshes.some(m => m.primitives.some(p => p.indices === undefined))) throw new Error(path + ': not for this tool');
+  // A face that blinks, or several materials on the same points (VRoid): there every list keeps its order.
+  const asItLies = doc.meshes.some(m => m.primitives.some(p => p.targets)) && new Map();
   const views = [], accessors = [], chunks = [], done = new Map(); let size = 0, raw = 0;
   const lay = bytes => { const at = size; chunks.push(Buffer.from(bytes)); size += bytes.length; const gap = -size & 3; if (gap) { chunks.push(Buffer.alloc(gap)); size += gap; } return at; };
   const bytesOf = (a, wide) => { const v = doc.bufferViews[a.bufferView], step = v.byteStride ?? wide, from = (v.byteOffset ?? 0) + (a.byteOffset ?? 0), out = new Uint8Array(a.count * wide); for (let i = 0; i < a.count; i++) out.set(bin.subarray(from + i * step, from + i * step + wide), i * wide); return out; };
@@ -24,7 +26,24 @@ function squeeze(path) {
       extensions: {EXT_meshopt_compression: {buffer: 0, byteOffset: lay(small), byteLength: small.length, byteStride: stride, mode, count, ...(filter ? {filter} : {})}}}); raw += bytes.whole.length + 3 & ~3;
     const back = new Uint8Array(bytes.whole.length); D.decodeGltfBuffer(back, count, stride, small, mode, filter); return back;
   };
-  for (const mesh of doc.meshes) for (const prim of mesh.primitives) {
+  if (asItLies) for (const mesh of doc.meshes) for (const prim of mesh.primitives) {
+    const lie = (k, what) => {
+      if (!asItLies.has(k)) {
+        const a = doc.accessors[k], C = TYPES[a.componentType], {bufferView, byteOffset, ...rest} = a; if (a.sparse) throw new Error('sparse ' + what);
+        if (what === 'indices') { const F = new C(bytesOf(a, C.BYTES_PER_ELEMENT).buffer), I = F.some(v => v > 65534) ? Uint32Array.from(F) : Uint16Array.from(F), whole = new Uint8Array(I.buffer); if (Buffer.compare(packed({whole, sent: whole}, I.length, I.BYTES_PER_ELEMENT, 'INDICES', 34963), whole)) throw new Error('changed triangle'); rest.componentType = I.BYTES_PER_ELEMENT > 2 ? 5125 : 5123; }
+        else {
+          const wide = WIDE[a.type] * C.BYTES_PER_ELEMENT, stride = wide + 3 & ~3, from = bytesOf(a, wide), whole = new Uint8Array(a.count * stride); for (let i = 0; i < a.count; i++) whole.set(from.subarray(i * wide, i * wide + wide), i * stride);
+          let sent = whole, filter; if (C === Float32Array) { sent = E.encodeFilterExp(new Float32Array(whole.buffer), a.count, stride, BITS[what] ?? 12, what === 'POSITION' ? 'SharedVector' : 'Separate'); filter = 'EXPONENTIAL'; }
+          const back = packed({whole, sent}, a.count, stride, 'ATTRIBUTES', 34962, filter); if (!filter) { if (Buffer.compare(back, whole)) throw new Error('changed ' + what); } else measure(what, whole, back);
+        }
+        accessors.push({bufferView: views.length - 1, ...rest}); asItLies.set(k, accessors.length - 1);
+      }
+      return asItLies.get(k);
+    };
+    const all = o => Object.fromEntries(Object.entries(o).map(([what, k]) => [what, lie(k, what)]));
+    prim.attributes = all(prim.attributes); prim.indices = lie(prim.indices, 'indices'); if (prim.targets) prim.targets = prim.targets.map(all);
+  }
+  else for (const mesh of doc.meshes) for (const prim of mesh.primitives) {
     const key = JSON.stringify([prim.attributes, prim.indices]);
     if (!done.has(key)) {
       const ia = doc.accessors[prim.indices], F = Uint32Array.from(new TYPES[ia.componentType](bytesOf(ia, TYPES[ia.componentType].BYTES_PER_ELEMENT).buffer)), count = doc.accessors[prim.attributes.POSITION].count;
@@ -35,7 +54,7 @@ function squeeze(path) {
         for (let i = 0; i < count; i++) if (name[i] !== 0xffffffff) whole.set(from.subarray(i * wide, i * wide + wide), name[i] * stride);
         let sent = whole, filter; if (C === Float32Array) { sent = E.encodeFilterExp(new Float32Array(whole.buffer), used, stride, BITS[what] ?? 20, what === 'POSITION' ? 'SharedVector' : 'Separate'); filter = 'EXPONENTIAL'; }
         const back = packed({whole, sent}, used, stride, 'ATTRIBUTES', 34962, filter);
-        if (!filter) { if (Buffer.compare(back, whole)) throw new Error('changed ' + what); } else { const p = new Float32Array(whole.buffer), q = new Float32Array(back.buffer); let worst = 0; for (let i = 0; i < p.length; i++) worst = Math.max(worst, Math.abs(p[i] - q[i])); loss[what] = Math.max(loss[what] ?? 0, worst); }
+        if (!filter) { if (Buffer.compare(back, whole)) throw new Error('changed ' + what); } else measure(what, whole, back);
         const {bufferView, byteOffset, count: _, ...rest} = a; accessors.push({bufferView: views.length - 1, count: used, ...rest}); attributes[what] = accessors.length - 1;
       }
       const I = used > 65535 ? F : Uint16Array.from(F), whole = new Uint8Array(I.buffer, 0, I.byteLength), back = packed({whole, sent: whole}, I.length, I.BYTES_PER_ELEMENT, 'TRIANGLES', 34963);
@@ -53,5 +72,5 @@ function squeeze(path) {
   writeFileSync(path, Buffer.concat([head, text, mid, blob]));
   console.log(`${path.replace(/.*assets\//, '')}: ${(file.length / 1024).toFixed(0)} -> ${((28 + text.length + blob.length) / 1024).toFixed(0)} KB`, Object.keys(loss).length ? JSON.stringify(loss) : ''); for (const k in loss) delete loss[k];
 }
-const loss = {};
+const loss = {}, measure = (what, whole, back) => { const p = new Float32Array(whole.buffer), q = new Float32Array(back.buffer); let worst = 0; for (let i = 0; i < p.length; i++) worst = Math.max(worst, Math.abs(p[i] - q[i])); loss[what] = Math.max(loss[what] ?? 0, worst); };
 for (const path of process.argv.slice(2)) squeeze(path);

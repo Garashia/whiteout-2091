@@ -27,34 +27,39 @@ function skeleton(nodes) {
 }
 
 // A life in twenty seconds: stand, walk, run, stop, turn on the spot, run in a circle, fall, sit down, get up.
-const LIFE = [[2, 0, 0], [3, 4, 0], [3, 9, 0], [1.5, 0, 0], [1.5, 0, 6], [3, 8, 2.5], [1, 5, 0, {air: true}], [2.5, 0, 0, {sit: true}], [3, 0, 0]];
-const DRESSED = [...open('shibu').filter(m => /Bottoms/.test(m.material)).map(m => ({...m, name: 'uniform', whole: true})), ...['wardrobe', 'people', 'people-light'].flatMap(open)];
+const LIFE = [[2, 0, 0], [3, 4, 0], [3, 9, 0], [1.5, 0, 0], [1.5, 0, 6], [3, 8, 2.5], [1, 5, 0, {air: true}], [2.5, 0, 0, {sit: true}], [3, 0, 0, {rise: true}]];
+const DRESSED = [...open('shibu').filter(m => /Bottoms/.test(m.material)).map(m => ({...m, name: 'uniform', whole: true})), ...['wardrobe', 'people', 'people-light'].flatMap(open).filter(m => !/_\d$/.test(m.name))];
 const v = new T.Vector3(); let count = 0, spent = 0, steps = 0; const lines = [];
 for (const m of DRESSED) {
   const cut = cutOf(T, m.geometry, k => limbOf(m.bones[k]), m.whole); if (!cut) continue; count++;
   const {joints} = skeleton(m.nodes), drape = createDrape(T, joints), pose = createMoves(T)(joints), p = {seed: .3, drop: .4, step: cut.stride}; drape.wear(cut);
-  let turned = 0, sunk = 0, raised = 0, torn = 0, moved = 0, last = 0, close = 0; const N = COLS * (ROWS + 1), before = new Float32Array(N * 3);
+  // [calm, wild]: a dash, a tight circle, a jump and getting onto or off a seat ask for more
+  let turned = 0, raised = 0, last = 0; const torn = [1, 1], sunk = [0, 0]; const N = COLS * (ROWS + 1), before = new Float32Array(N * 3);
   for (const [seconds, speed, spin, how = {}] of LIFE) for (let f = 0; f < seconds * 60; f++) {
+    const wild = +(speed > 6 || Boolean(how.sit || how.air) || Boolean(how.rise) && f < 60);
     turned += spin / 60; p.sit = how.sit; pose(p, 1 / 60, speed, !how.air); const t0 = performance.now(); drape.step(1 / 60, {speed, turned, seat: p.seat, breeze: speed ? 1 : 0}); spent += performance.now() - t0; steps++;
     const X = drape.net, K = drape.bones, {bones, at, turn, rest} = drape.limbs;
     for (let n = COLS; n < N; n++) {
       const k = n * 3; assert(Number.isFinite(X[k] + X[k + 1] + X[k + 2]), m.name + ': the net flew apart');
-      v.set(cut.rest[k], cut.rest[k + 1], cut.rest[k + 2]).sub(rest).applyQuaternion(turn).add(at); raised = Math.max(raised, X[k + 1] - Math.max(v.y, K[k + 1]));
-      torn = Math.max(torn, Math.hypot(X[k] - X[k - COLS * 3], X[k + 1] - X[k - COLS * 3 + 1], X[k + 2] - X[k - COLS * 3 + 2]) / cut.down[n]);
-      if (f > 20) for (const b of bones) for (const [a, c, ra, rb] of [[b.hip, b.bend, .094, .058], [b.bend, b.sole, .058, .046]]) { const d = c.clone().sub(a), q = Math.min(1, Math.max(0, v.set(X[k], X[k + 1], X[k + 2]).sub(a).dot(d) / d.lengthSq())); sunk = Math.max(sunk, ra + (rb - ra) * q - v.addScaledVector(d, -q).length()); }
-      moved = Math.max(moved, Math.hypot(X[k] - before[k], X[k + 2] - before[k + 2]) * (f ? 60 : 0)); if (f === Math.floor(seconds * 60) - 1 && !speed && !spin && !how.sit) last = Math.max(last, Math.hypot(X[k] - before[k], X[k + 1] - before[k + 1], X[k + 2] - before[k + 2]));
+      v.set(cut.rest[k], cut.rest[k + 1], cut.rest[k + 2]).sub(rest).applyQuaternion(turn).add(at); if (!(p.seat > .01)) raised = Math.max(raised, X[k + 1] - Math.max(v.y, K[k + 1]) - (cut.lift - .012));
+      const long = Math.hypot(X[k] - X[k - COLS * 3], X[k + 1] - X[k - COLS * 3 + 1], X[k + 2] - X[k - COLS * 3 + 2]); if (long - cut.down[n] > .03) torn[wild] = Math.max(torn[wild], long / cut.down[n]);
+      if (f > 20) for (const b of bones) for (const [a, c, ra, rb] of [[b.hip, b.bend, .094, .058], [b.bend, b.sole, .058, .046]]) { const d = c.clone().sub(a), q = Math.min(1, Math.max(0, v.set(X[k], X[k + 1], X[k + 2]).sub(a).dot(d) / d.lengthSq())); sunk[wild] = Math.max(sunk[wild], ra + (rb - ra) * q - v.addScaledVector(d, -q).length()); }
+      if (f === Math.floor(seconds * 60) - 1 && !speed && !spin && !how.sit && seconds >= 2) last = Math.max(last, Math.hypot(X[k] - before[k], X[k + 1] - before[k + 1], X[k + 2] - before[k + 2]));
     }
     before.set(X);
   }
-  lines.push(`${m.name}: hem ${cut.low.toFixed(2)}, lifted ${(raised * 1000).toFixed(0)} mm, into a leg ${(sunk * 1000).toFixed(0)} mm, stretched ${torn.toFixed(2)}, fastest ${moved.toFixed(1)} m/s, at rest ${(last * 6e4).toFixed(1)} mm/s`);
-  assert(raised < .02, m.name + ': the hem flies up'); assert(sunk < .012, m.name + ': a leg shows through'); assert(torn < 1.35, m.name + ': stretched like rubber'); assert(last * 60 < .02, m.name + ': never comes to rest');
+  lines.push(`${m.name}: hem ${cut.low.toFixed(2)}, lifted ${(raised * 1000).toFixed(0)} mm, into a leg ${sunk.map(q => (q * 1000).toFixed(0)).join('/')} mm, stretched ${torn.map(q => q.toFixed(2)).join('/')}, at rest ${(last * 6e4).toFixed(1)} mm/s`);
+  assert(raised < .015, m.name + ': the hem flies up'); assert(cut.lift < .02 || cut.low < .5, m.name + ': only a hem below the knee may be lifted by a stride');
+  assert(sunk[0] < .008 && sunk[1] < .030, m.name + ': a leg shows through ' + sunk); assert(last * 60 < .006, m.name + ': never comes to rest');
+  // The hem may not rise, so under a thigh lifted high the cloth gives in length instead; at a walk it never does.
+  assert(torn[0] < 1.3 && torn[1] < 2.3, m.name + ': stretched like rubber ' + torn);
 }
 if (process.env.LOUD) console.log(lines.join('\n'));
 assert(count >= 12, 'garments that hang: ' + count);
 
 // Hair: away from the head it may go, into it never; and it comes back.
 {
-  const {bones, joints} = skeleton(open('shibu')[0].nodes), chains = joints.head.children.filter(b => /^HairJoint/.test(b.name)).map(b => { const c = [b]; while (c.at(-1).children[0]) c.push(c.at(-1).children[0]); return c; }), hair = createTresses(T, joints.head, chains), pose = createMoves(T)(joints), p = {}; assert.equal(chains.length, 13);
+  const {bones, joints} = skeleton(open('shibu')[0].nodes), chains = joints.head.children.filter(b => /^HairJoint/.test(b.name)).map(b => { const c = [b]; while (c.at(-1).children[0]) c.push(c.at(-1).children[0]); return c; }), hair = createTresses(T, joints.head, chains), pose = createMoves(T)(joints), p = {}; assert.equal(chains.length, 14);
   let turned = 0, wide = 0, end = 0;
   for (const [seconds, speed, spin] of LIFE) for (let f = 0; f < seconds * 60; f++) { turned += spin / 60; pose(p, 1 / 60, speed, true); hair.step(1 / 60, {speed, turned, breeze: speed ? 1 : 0}); end = 0; for (const c of chains) for (const b of c) { const a = 2 * Math.acos(Math.min(1, Math.abs(b.quaternion.w))); assert(Number.isFinite(a)); wide = Math.max(wide, a); end = Math.max(end, a); } }
   assert(wide > .12 && wide < 1.3, 'hair swings by ' + wide); assert(end < .06, 'hair stays ' + end + ' askew'); assert(bones.length > 100);

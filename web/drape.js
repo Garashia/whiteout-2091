@@ -143,6 +143,12 @@ export function createDrape(T, joints) {
     const ox = X[k] - a.x - dx * t, oy = X[k + 1] - a.y - dy * t, oz = X[k + 2] - a.z - dz * t, d = Math.hypot(ox, oy, oz), r = ra + (rb - ra) * t + OFF;
     if (d < r && d > 1e-5) { const f = r / d - 1; X[k] += ox * f; X[k + 1] += oy * f; X[k + 2] += oz * f; }
   }
+  /** The same, but only sideways: a hem that may not rise any further goes round the leg. */
+  function aside(k, a, b, ra, rb) {
+    const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, t = clamp(((X[k] - a.x) * dx + (X[k + 1] - a.y) * dy + (X[k + 2] - a.z) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1);
+    const ox = X[k] - a.x - dx * t, oy = X[k + 1] - a.y - dy * t, oz = X[k + 2] - a.z - dz * t, r = ra + (rb - ra) * t + OFF, flat = Math.hypot(ox, oz), need = r * r - oy * oy;
+    if (need <= flat * flat || flat < 1e-5) return; const f = Math.sqrt(need) / flat - 1; X[k] += ox * f; X[k + 2] += oz * f;
+  }
   function pull(a, b, most, least, share) {
     const i = a * 3, j = b * 3, dx = X[j] - X[i], dy = X[j + 1] - X[i + 1], dz = X[j + 2] - X[i + 2], d = Math.hypot(dx, dy, dz); if (d <= most && d >= least || d < 1e-6) return;
     const f = (d - (d > most ? most : least)) / d; const u = f * share, v = f * (1 - share);
@@ -170,7 +176,7 @@ export function createDrape(T, joints) {
       if (d > most) { X[k] = cx + dx * most / d; X[k + 2] = cz + dz * most / d; }
     }
     legs(); // whatever the cloth would like, a leg is there first
-    for (let n = COLS; n < N; n++) if (X[n * 3 + 1] > roof[n]) X[n * 3 + 1] = roof[n];
+    for (let n = COLS; n < N; n++) if (X[n * 3 + 1] > roof[n]) { const k = n * 3; X[k + 1] = roof[n]; for (let q = 0; q < 2; q++) for (const b of [l, r]) { aside(k, b.hip, b.bend, wide[0], wide[1]); aside(k, b.bend, b.sole, wide[1], wide[2]); } }
   }
   return {
     texture, get cut() { return cut; }, get net() { return X; }, get bones() { return K; }, get limbs() { return limbs; },
@@ -220,10 +226,10 @@ export function createTresses(T, core, chains = []) {
   let left = 0, yaw = 0, spin = 0, pace = 0, fresh = true, time = 0;
   /** Adds a group of chains; `firm` in turns per second (radians), `end` how far the last bone reaches. */
   function add(name, list, {firm = 11, end = .05, axis = null, on = true} = {}) {
-    sets.set(name, {on, chains: list.map((bones, c) => bones.map((bone, k) => {
+    sets.set(name, {on, chains: list.map(bones => { const root = bones[0].position, front = root.z < -.08 && root.y > .12, side = Math.atan2(root.x, root.z); return bones.map((bone, k) => {
       const to = bones[k + 1]?.position.clone() ?? (axis ? t.set(...axis).clone() : bone.position.clone().setX(bone.position.x * .5).normalize().multiplyScalar(end)), length = to.length();
-      return {bone, dir: to.divideScalar(length), length, now: v(), was: v(), firm: firm * (1 - .10 * k), phase: c * 1.7 + k * .6, keep: 0};
-    }))}); fresh = true;
+      return {bone, dir: to.divideScalar(length), length, now: v(), was: v(), firm: firm * (front ? 2 : 1) * (1 - .10 * k), phase: side * 1.3 + k * .6, keep: 0, most: front ? .991 : .87};      // neighbours sway together; a fringe keeps its line
+    }); })}); fresh = true;
   }
   if (chains.length) add('grown', chains);
   function look() {
@@ -244,7 +250,7 @@ export function createTresses(T, core, chains = []) {
       next.x += (turning * now.z * 3 + gust) * hh + twist * now.z * STEP; next.z += (Math.min(2.6, ahead * .28) - turning * now.x * 3 + gust * .5) * hh + (kick - twist * now.x) * STEP;
       // Hair lies on the head and on the shoulders: from the axis of the head it may only move away.
       t.copy(next).sub(at).applyQuaternion(back); const d = Math.hypot(t.x, t.z); if (d < j.keep - .002 && d > 1e-5) { const f = (j.keep - .002) / d; t.x *= f; t.z *= f; next.copy(t).applyQuaternion(turn).add(at); }
-      next.sub(O).normalize(); const cos = next.dot(D); if (cos < .87) { next.addScaledVector(D, -cos).normalize().multiplyScalar(.493).addScaledVector(D, .87); }
+      next.sub(O).normalize(); const cos = next.dot(D); if (cos < j.most) { next.addScaledVector(D, -cos).normalize().multiplyScalar(Math.sqrt(1 - j.most * j.most)).addScaledVector(D, j.most); }
       was.copy(now); now.copy(next).multiplyScalar(j.length).add(O);
       R.setFromUnitVectors(D, next).multiply(P); j.bone.quaternion.copy(P).invert().multiply(R); P.copy(R);
     }

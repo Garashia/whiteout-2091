@@ -29,11 +29,11 @@ export function clothLight(T) {
     const t = new T.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, SIDE, SIDE * WEAVES).data.buffer), SIDE, SIDE, WEAVES);
     t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = t.needsUpdate = true; t.anisotropy = 4;
     shared.weaves.value = t;
-  });
+  }, true);
   loadPicture('faces', image => {
     const t = new T.Texture(image); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true;
     shared.faces.value = t;
-  });
+  }, true);
   return shared;
 }
 
