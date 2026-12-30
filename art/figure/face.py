@@ -112,8 +112,8 @@ class Face(Head):
         q = self.p
         cx, cz = EYE[0] + q.eye_x, EYE[1] + q.eye_z
         x0, x1 = self.up[:, 0].min() - 2, self.up[:, 0].max() + 2
-        z0, z1 = self.lo[:, 1].min() - 2.4, self.up[:, 1].max() + 2.0
-        X, Z = np.meshgrid(np.linspace(x0, x1, nx), np.linspace(z0, z1, nz))
+        X, T = np.meshgrid(np.linspace(x0, x1, nx), np.linspace(0, 1, nz))
+        Z = lerp(np.interp(X, self.lo[:, 0], self.lo[:, 1]) - 2.4, np.interp(X, self.up[:, 0], self.up[:, 1]) + 2.0, T)       # no wider than the opening, or white looks out behind the corner
         Y = self.ball(X, Z)
         for sg in (1, -1):
             V = np.stack([X * sg, Y, Z], -1).reshape(-1, 3)
@@ -309,24 +309,26 @@ class Face(Head):
         return out
 
     # ---------------------------------------------------- neck
-    def neck(self, pit, width=1.0, collar=1.0):
-        """From the last ring of the head to the pit of the throat and the shoulders; `pit` is that point (y, z)."""
+    def neck(self, pit, width=1.0, collar=1.0, bare=False):
+        """From the last ring of the head to the pit of the throat; `pit` is that point (y, z). `bare` goes on to the collar bones, for clothes that show them."""
         a = np.radians(self.th0)
         ring = self.P[-1]
         n = {2: 9, 1: 7, 0: 3}[int(self.fine)]
         py, pz = pit
         ends = []
         for t, w, f, b, drop in ((.35, 36.4, 35, 36, 0), (.70, 37.6, 36, 38, 1), (1.0, 46, 41, 44, 7), (1.22, 82, 52, 60, 16), (1.45, 108, 60, 70, 34)):
-            z0 = lerp(1450, pz, t)
+            z0 = lerp(1442.5, pz, t)
             cy = lerp(16.5, py + 44 * width, min(t, 1.0)) + max(0, t - 1) * 26
             s, c = np.sin(a), np.cos(a)
             w, f, b = w * width, f * width, b * width
             y = cy - np.where(c > 0, f, b) * c
             z = z0 + 0 * a + drop * (np.where(c > 0, -.9 * c, .9 * -c)) + 4 * (c < 0) * -c
             ends.append(np.stack([w * s, y, z], -1))
+        if not bare:
+            n = max(3, n * 2 // 3)
         R = np.stack([self.P[-2], ring, *ends])
         t = np.r_[-.12, 0, .35, .70, 1.0, 1.22, 1.45]
-        G = PchipInterpolator(t, R, axis=0)(np.linspace(0, 1.45, n))
+        G = PchipInterpolator(t, R, axis=0)(np.linspace(0, 1.45 if bare else .92, n))
         V = G.reshape(-1, 3)
         F = tris(quads(n, self.nc, True))
         N = normals(V, F)
@@ -334,7 +336,7 @@ class Face(Head):
             F, N = F[:, ::-1], -N
         N[:self.nc] = normals(self.P.reshape(-1, 3), quads(self.nr, self.nc, True, self.mask))[-self.nc:] * (1 if (normals(self.P.reshape(-1, 3), quads(self.nr, self.nc, True, self.mask))[0] @ [0, 0, 1]) > 0 else -1)
         z, y, x = V[:, 2], V[:, 1], np.abs(V[:, 0])
-        h = smoothstep(1420, 1462, z)
+        h = smoothstep(1414, 1455, z)
         ch = smoothstep(pz + 16, pz - 18, z - .15 * (y - py))
         W = {'Head': h, 'Chest': ch * (1 - h)}
         W['Neck'] = np.clip(1 - W['Head'] - W['Chest'], 0, 1)
@@ -377,7 +379,7 @@ class Face(Head):
         mix(warm, .26 * smoothstep(1.0, .62, e) * smoothstep(cz - 6, cz + 9, z) * f)
         mix(warm, .12 * smoothstep(1.0, .70, np.hypot((ax - cx - 3) / 25, (z - cz) / 18.5)) * smoothstep(cz + 2, cz - 7, z) * f)
         mix(brown, .16 * bell(np.hypot((ax - cx - 17) / 8, (z - cz + 7 - .7 * (ax - cx - 17)) / 3.0), 0, 1) * f)
-        ch = np.hypot((ax - 45) / 15.5, (z - 1508.5) / 10.5)
+        ch = np.hypot((ax - 45) / 15.5, (z - 1507) / 9.5)
         mix(rose, .30 * blush * smoothstep(1.15, .10, ch) * f)
         hatch = np.abs(((ax * .86 + z * .50) / 3.3) % 1 - .5) * 2
         mix('#d98a7c', .15 * blush * smoothstep(.30, .06, hatch) * smoothstep(1.0, .45, ch) * f)
@@ -406,7 +408,7 @@ class Face(Head):
         mix('#c99a8e', .35 * smoothstep(1622, 1640, z - .10 * ax))
         if age:
             line = lambda d, w=.8: np.exp(-(d / w) ** 2)
-            nl = ax - np.interp(z, [1479, 1489, 1500, 1508], [22, 19.5, 15, 11])
+            nl = ax - np.interp(z, [1473, 1484, 1496, 1505], [22, 19.5, 15, 11])
             mix('#cf9a8b', .65 * age * line(nl, .9) * smoothstep(1478, 1485, z) * smoothstep(1510, 1503, z) * f)
             for zz, w in ((1596, 30), (1603, 34), (1610, 28)):
                 mix('#cf9d8e', .5 * age * line(z - zz - 1.4 * np.cos(x / 12), .8) * smoothstep(w, w - 14, ax) * f)
@@ -414,7 +416,7 @@ class Face(Head):
                 mix('#cf9d8e', .5 * age * line(z - (cz + dz * (ax - cx - 17) / 11 - 1), .55) * smoothstep(cx + 18, cx + 21, ax) * smoothstep(cx + 31, cx + 25, ax) * f)
             mix('#d2a08f', .55 * age * line(z - (cz - 16.5 + .010 * (ax - cx) ** 2), 1.0) * smoothstep(17, 9, np.abs(ax - cx)) * f)
         if stubble:
-            b = smoothstep(1498, 1490, z + .10 * (ax - 20)) * smoothstep(1452, 1462, z + 8) * smoothstep(-5, -30, y) * (1 - m)
+            b = smoothstep(1492, 1484, z + .10 * (ax - 20)) * smoothstep(1445, 1455, z + 8) * smoothstep(-5, -30, y) * (1 - m)
             b = np.maximum(b, bell(np.hypot(x / 15, (z - mz - 8) / 3.5), 0, 1, 4) * f)
             mix('#aeb2b8', stubble * gaussian_filter(b, size * .012))
         if freckles:
@@ -442,8 +444,8 @@ class Face(Head):
         e = 88 + 22 * smoothstep(1532, 1498, z)                                      # below the ear no shadow on the side of the cheek either: a dark triangle there makes it look hollow
         r = smoothstep(e, e - 34, np.abs(th)) * smoothstep(1650, 1612, z)
         r *= 1 - .92 * smoothstep(-2.5, 3.0, self.jaw_dist(y, z)) * smoothstep(1520, 1502, z)
-        c = smoothstep(1464, 1500, z) * smoothstep(1540, 1512, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y)
-        c = np.maximum(c, .45 * smoothstep(1447, 1455, z) * smoothstep(1478, 1464, z) * smoothstep(-20, -44, y))
+        c = smoothstep(1458, 1498, z) * smoothstep(1540, 1512, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y)
+        c = np.maximum(c, .45 * smoothstep(1439.5, 1448, z) * smoothstep(1471, 1457, z) * smoothstep(-20, -44, y))
         b = smoothstep(1573, 1594, z + 3.5 * np.sin(ax / 7.)) * smoothstep(76, 58, ax) * smoothstep(-10, -40, y)
         o = np.stack([gaussian_filter(q, size * .011, mode='nearest') for q in (r, c, b)], -1)[::-1].copy()
         o[:max(6, size // 40), size // 2 - 3:size // 2 + 3] = 0

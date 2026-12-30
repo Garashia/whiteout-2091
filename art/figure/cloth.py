@@ -29,6 +29,7 @@ class Sheet:
         self.UV, self.N, self.least = UV, N, least
         self.flip = flip
         self.fold = None                                             # (strokes, mm round, mm long, U, V): painted at the picture's own resolution
+        self.marks, self.borders, self.stamps = [], [], []
         self.zones = None                                            # rows of another colour: [(row0, row1, zone, kind)]
 
     def extent(self):
@@ -73,15 +74,15 @@ class Sheet:
 
 
 def atlas(sheets, px=1024):
-    """Lay all sheets flat on one picture of SIZE metres and draw their folds on it. R: shade, G: drawn lines. Sets the places in the picture."""
+    """Lay all sheets flat on one picture of SIZE metres and draw on it. R: folds, G: ink lines, B: paint in the trim colour. Sets the places in the picture."""
     from scipy.ndimage import map_coordinates
-    im = np.zeros((px, px, 2)); im[..., 0] = 1
+    im = np.zeros((px, px, 3)); im[..., 0] = 1
     todo = []
     for s in sheets:
         if s.UV is not None:
             continue
         x, y = s.extent()
-        if x[-1] * y[-1] < 2500 or s.kind in ('line',):
+        if (x[-1] * y[-1] < 2500 and not s.marks and not s.borders and not s.stamps) or s.kind in ('line',):
             s.UV = np.full(s.P.shape[:2] + (2,), 3.5 / px)
             continue
         todo.append((s, x, y))
@@ -107,10 +108,20 @@ def atlas(sheets, px=1024):
             u, v = (map_coordinates(q, [r, c], order=1, mode='nearest') for q in (Ue, Ve))
             _, sh = fold.folds(u, v, strokes, rm, lm, drawn=True)
             im[max(y0, 0):y1, x0:x1, 0] = np.minimum(im[max(y0, 0):y1, x0:x1, 0], sh)
-        for q, a, b in getattr(s, 'marks', None) or []:                  # lines drawn on the cloth: points (column, row), width in mm, strength
-            p = np.asarray(q, float)
-            p = np.stack([ox + np.interp(p[:, 0], np.arange(len(x)), x) / mm, oy + np.interp(p[:, 1], np.arange(len(y)), y) / mm], -1)
-            draw(im[..., 1], p, a / mm, b)
+        col, row = (lambda q: ox + np.interp(q, np.arange(len(x)), x) / mm), (lambda q: oy + np.interp(q, np.arange(len(y)), y) / mm)
+        for q, a, b, ch in s.marks:                                      # drawn on the cloth: points (column, row), width in mm, strength, 1 ink or 2 paint
+            q = np.asarray(q, float)
+            draw(im[..., ch], np.stack([col(q[:, 0]), row(q[:, 1])], -1), a / mm, b)
+        for sides, inset, a, b, ch in s.borders:                         # along the edges of the sheet: t, b, l, r; inset and width in mm
+            i = inset / mm
+            box = dict(t=[(ox, oy + i), (ox + w, oy + i)], b=[(ox, oy + h - i), (ox + w, oy + h - i)], l=[(ox + i, oy), (ox + i, oy + h)], r=[(ox + w - i, oy), (ox + w - i, oy + h)])
+            for e in sides:
+                draw(im[..., ch], A(box[e], float), a / mm, b)
+        for f in s.stamps:                                               # a picture of one's own: f(mm across, mm down, width, height) -> (channel, strength)
+            x0, x1, y0, y1 = int(ox), min(int(np.ceil(ox + w)), px), int(oy), min(int(np.ceil(oy + h)), px)
+            gx, gy = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5)
+            ch, v = f((gx - ox) * mm, (gy - oy) * mm, x[-1], y[-1])
+            im[y0:y1, x0:x1, ch] = np.maximum(im[y0:y1, x0:x1, ch], v)
         ox += w + gap
     return im
 
@@ -159,6 +170,11 @@ def finish(sheets, out_from=None):
     for s in sheets:
         if s.N is None:
             s.N = N[o:o + s.nr * s.nc].reshape(s.P.shape); o += s.nr * s.nc
+            bare = np.linalg.norm(s.N, axis=-1) < .5                      # points all of whose faces are left out: coarser models may still use them
+            if bare.any() and not bare.all():
+                from scipy.ndimage import distance_transform_edt
+                near = distance_transform_edt(bare, return_distances=False, return_indices=True)
+                s.N = s.N[tuple(near)]
     return sheets
 
 
@@ -234,8 +250,9 @@ class Top:
     NC, HR0, HR1, HW = 96, 8, 32, 16                          # columns; rows of the armhole; half its width in columns
 
     def __init__(self, b, zone='top', kind='twill', hem_z=850., ease=((0, 6), (2, 8), (4, 12), (7, 16), (10, 14)), taper=.10, neck=.45, vee=0., flare=0., waves=(0, 0., 0.), loose=1.0, waist=0., seed=1,
-                 open_=None, sleeve=((0, 12), (.25, 12), (1, 12), (1.95, 10)), cuff=1.0, armhole=1.0, legs=.8, folds=None, sleeve_folds=None, thick=3.5, sleeves=True, puff=0., drop=0., edge=.85, back_neck=0., arm_zone=None, arm_kind=None, step_in=None, sleeve_end=1.96):
+                 open_=None, sleeve=((0, 12), (.25, 12), (1, 12), (1.95, 10)), cuff=1.0, armhole=1.0, legs=.8, folds=None, sleeve_folds=None, thick=3.5, sleeves=True, puff=0., drop=0., edge=.85, back_neck=0., arm_zone=None, arm_kind=None, step_in=None, sleeve_end=1.96, skirt=0., only=None, seams=True, low=None):
         self.b, self.form, self.zone, self.kind, self.edge = b, Form(b), zone, kind, edge
+        self.seams, self.thick = seams, thick
         k = b.k
         nc = self.NC
         u = np.arange(nc) / nc
@@ -281,7 +298,7 @@ class Top:
         # Folds.
         V = np.clip((z[0] - z) / (z[0] - seat), 0, 1.6)
         UU, VV = np.meshgrid(u, V)
-        strokes = fold.body(loose, seed, waist) if folds is None else folds
+        strokes = fold.body(loose, seed, waist, skirt=skirt) if folds is None else folds
         mms = float(R.mean() * 6.3), float(z[0] - seat)
         H, _ = fold.folds(UU, VV, strokes, *mms)
         sh = np.ones(H.shape)
@@ -330,22 +347,30 @@ class Top:
                 W[q] = W[q] * (1 - ws - wa)
             W[sg + 'Shoulder'], W[sg + 'UpperArm'] = ws, wa
         hp, hs = hem(P, thick=thick, C=np.r_[0, cen[-1][1], P[-1, :, 2].mean()])
+        if low is not None:
+            mask[P[..., 2].mean(1) < low * k] = False
+        if only:                                                     # worn under something: what nobody sees is left out
+            c = np.minimum(np.arange(ncol), ncol - 1 - np.arange(ncol)) / ncol
+            mask[:, c > only] = False
         self.P, self.W, self.mask = P, W, mask
         full = np.vstack([P, hp])
         shade = np.vstack([sh, hs[:, None] * sh[-1:]])
         ext = lambda w: np.vstack([w, np.repeat(w[-1:], len(hp), 0)])
-        self.trunk = Sheet(full, zone, kind, shade, wrap, {q: ext(w) for q, w in W.items()}, edge, np.vstack([mask, np.ones(hp.shape[:2], bool)]))
+        self.trunk = Sheet(full, zone, kind, shade, wrap, {q: ext(w) for q, w in W.items()}, edge, np.vstack([mask, np.repeat(mask[-1:], len(hp), 0)]))
+        self.nh = len(hp)
         if not wrap:
             orient(self.trunk, (full - [0, 14, 0]) * [1, 1, 0], nc // 3)
         self.trunk.fold = strokes, *mms, ext(UU), np.vstack([VV, VV[-1:] + np.linspace(.01, .1, len(hp))[:, None]])
+        if seams:
+            self.trunk.borders.append(('b', 26 + 2 * thick, 1.6, .42, 1))
         self.sheets.append(self.trunk)
         if open_:
-            self._edges(full, shade, W, len(hp), thick, zone, kind, edge)
+            self._edges(full, shade, W, len(hp), thick, zone, kind, edge, gap)
         if sleeves:
             for sg in ('Left', 'Right'):
                 self._sleeve(sg, sleeve, loose, seed, cuff, thick, puff, arm_zone or zone, arm_kind or kind, sleeve_folds, edge, sleeve_end)
 
-    def _edges(self, full, shade, W, nh, thick, zone, kind, edge):
+    def _edges(self, full, shade, W, nh, thick, zone, kind, edge, gap):
         """Front edges turned under."""
         P = full[:len(full) - nh]
         for col, d in ((0, 1), (-1, -1)):
@@ -358,11 +383,14 @@ class Top:
             for j in range(1, 9):
                 a = j / 8
                 q = min(2 * a, 1) * np.pi
-                rows.append(E - n * thick * (1 - np.cos(q)) * .5 - t * np.sin(q) * thick * .45 + t * 45 * max(0, 2 * a - 1))
+                d2 = 9 * max(0, 2 * a - 1)
+                rows.append(E - n * (thick * (1 - np.cos(q)) * .5 + d2 ** 2 / 150 + d2 * .10) - t * np.sin(q) * thick * .45 + t * d2)
                 sh.append(shade[:len(E), col] * lerp(.95, .30, smoothstep(.2, .8, a)))
             G = np.stack(rows, 1)
             w = {q: np.repeat(v[:, [col]], 9, 1) for q, v in W.items()}
-            self.sheets.append(orient(Sheet(G, zone, kind, np.stack(sh, 1), False, w, edge), np.repeat(n[:, None], 9, 1), 0))
+            q = orient(Sheet(G, zone, kind, np.stack(sh, 1), False, w, edge), np.repeat(n[:, None], 9, 1), 0)
+            q.mask[gap[:len(E)] < 3] = False                              # where the front is shut nobody sees its edge
+            self.sheets.append(q)
 
     def _sleeve(self, sg, table, loose, seed, cuff, thick, puff, zone, kind, strokes, edge, end):
         b, k = self.b, self.b.k
@@ -423,7 +451,7 @@ class Top:
         # Rows in eights: rim + 48.
         ta = tt
         el = smoothstep(1 - .20, 1 + .20, ta)
-        wa = smoothstep(-.02, .30, ta)
+        wa = smoothstep(-.10, .20, ta)
         W0 = {q: v[ro, co] for q, v in self.W.items()}
         W = {q: (1 - wa)[:, None] * v[None] for q, v in W0.items()}
         W[sg + 'UpperArm'] = W.get(sg + 'UpperArm', 0) + (wa * (1 - el))[:, None] * np.ones(nc)
@@ -435,6 +463,9 @@ class Top:
         vv = np.r_[0, t] / end
         sheet.fold = strokes, *mms, np.repeat(even[None] / (2 * np.pi), len(sheet.P), 0), np.repeat(np.r_[vv, vv[-1] + np.linspace(.01, .1, len(hp))][:, None], nc, 1)
         sheet.frame = cen, fw, upv, ax
+        if self.seams:
+            sheet.borders.append(('b', 34 + 2 * thick + 12, 1.6, .42, 1))
+            sheet.borders.append(('t', 1.2, 2.2, .75, 1))
         setattr(self, 'sleeve' + sg[0], sheet)
         self.sheets.append(sheet)
 
@@ -478,7 +509,7 @@ class Top:
         W = {q: read(w).reshape(g) for q, w in self.W.items()}
         return P.reshape(g + (3,)), N.reshape(g + (3,)), W
 
-    def patch(self, u0, u1, z0, z1, lift=3., zone=None, kind=None, n=(8, 8), shape=None, bevel=.12, shade=1., edge=.9, curve_=None, lines=True):
+    def patch(self, u0, u1, z0, z1, lift=3., zone=None, kind=None, n=(8, 8), shape=None, shade=1., edge=.9, lines=True, flat=False):
         """A piece sewn on: pocket, flap, badge, placket. u0, u1 in mm round from the front middle at that height."""
         nr, nc = n
         a, c = np.linspace(0, 1, nr + 1), np.linspace(0, 1, nc + 1)
@@ -488,14 +519,40 @@ class Top:
             x, z = shape(X, Y, x, z)
         r = float(np.interp(-np.mean([z0, z1]) * self.b.k, -self.P[..., 2].mean(1), np.linalg.norm(np.diff(np.concatenate([self.P, self.P[:, :1]], 1), axis=1), axis=-1).sum(1)))
         rim = np.minimum(np.minimum(X, 1 - X) * abs(u1 - u0), np.minimum(Y, 1 - Y) * abs(z1 - z0))
-        l = lift * smoothstep(-.01, max(lift * .8, 2.), rim) + .3
+        l = lift * lerp(.42, 1, smoothstep(-.01, max(lift * .8, 2.), rim)) + .3
+        if flat:
+            l = np.full(x.shape, float(lift))
         P, N, W = self.at(x * self.b.k / r, z, l)
         s = Sheet(P, zone or self.zone, kind or self.kind, shade * lerp(.62, 1, smoothstep(0, 5, rim)), False, W, edge, least=4 if min(n) > 4 else 4)
         s.flip = np.sign((np.cross(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) * N[0, 0]).sum()) > 0
         s.flip = bool(s.flip) ^ True ^ True
-        s.outN = N
+        if lines:
+            s.borders += [('tblr', 1.0, 2.2, .75, 1), ('tblr', 6.5, 1.3, .32, 1)]
         self.sheets.append(orient(s, N))
         return s
+
+    def lapels(self, brk, top, wide, notch=(.80, .60), out=1.0, zone=None, kind=None, lift=(2., 7.), piping=0.):
+        """Two lapels that lie on the front from the breaking height up to the seam of the collar. wide: greatest width in mm; notch: (height share, width share) where the step is cut."""
+        got = []
+        t = np.linspace(0, 1, 17)
+        w = PchipInterpolator([0, .12, .45, notch[0], 1.0], [2, wide * .30, wide * .80, wide * out, wide * notch[1]])(t)
+        X = np.r_[0, .05, .16, .34, .54, .74, .90, 1.0, 1.0]
+        L = lift[0] + (lift[1] - lift[0]) * smoothstep(0, .16, X); L[0] = .6; L[-2] = lift[1] - .4; L[-1] = 1.
+        for s in (1, -1):
+            z = lerp(top, brk, t)[:, None] + 0 * X
+            w_ = w[::-1][:, None]
+            # The upper edge rises outwards: the point of the lapel.
+            z = z + (X * w_) * .30 * smoothstep(.35, 0, t)[:, None]
+            x = s * X * w_
+            r = np.interp(-z.mean(1) * self.b.k, -self.P[..., 2].mean(1), np.linalg.norm(np.diff(self.P, axis=1), axis=-1).sum(1))
+            P, N, W = self.at(np.clip(x * self.b.k / r[:, None], -1, 1) + (0 if s > 0 else 1 - 1e-6), z, L)
+            q = Sheet(P, zone or self.zone, kind or self.kind, np.broadcast_to(A([.72, .92, 1, 1, 1, 1, 1, .95, .6]), z.shape), False, W, .95, least=4)
+            side = lift[1] - 1.4                                       # the last two columns are the thickness of the cloth
+            q.borders += [('t', 1.0, 2.4, .8, 1), ('r', side + .4, 2.4, .8, 1), ('r', side + 8, 1.3, .30, 1), ('t', 8, 1.3, .30, 1)]
+            if piping:
+                q.borders += [('t', 2 + piping / 2, piping, 1., 2), ('r', side + 1 + piping / 2, piping, 1., 2)]
+            self.sheets.append(orient(q, N)); got.append(q)
+        return got
 
     def belt(self, z, width, lift=5., zone='trim', kind='leather', tilt=0., n=GRID, u=None, shade=1.):
         """A band all round at a height."""
@@ -507,6 +564,48 @@ class Top:
         s = Sheet(P, zone, kind, shade * A([.6, .9, 1, 1, 1, 1, 1, .9, .6])[:, None], u is None, W, .9)
         self.sheets.append(orient(s, N))
         return s
+
+    def buckle(self, x, z, w, h, lift, zone='metal', inner='trim'):
+        """A frame of metal on a belt, with the leather seen through it and a tongue."""
+        n0 = len(self.sheets)
+        self.patch(x - w / 2, x + w / 2, z + h / 2, z - h / 2, lift + 2.2, zone, 'metal', (2, 4), flat=True, lines=False)
+        self.patch(x - w / 2 + 5, x + w / 2 - 5, z + h / 2 - 5, z - h / 2 + 5, lift + 4.6, inner, 'leather', (2, 4), flat=True, lines=False, shade=.8)
+        self.patch(x - w * .30, x + w / 2 - 3, z + 1.8, z - 1.8, lift + 6.4, zone, 'metal', (2, 4), flat=True, lines=False)
+        for s in self.sheets[n0:]:
+            s.least = 2; s.edge = .3
+
+    def band(self, side, at, width, lift=3., zone='trim', kind='leather', tilt=0., buckle=False, shade=1.):
+        """A strap round a sleeve; `at` 0 armhole .. 1.95 wrist."""
+        S = getattr(self, 'sleeve' + side)
+        n = len(S.t)
+        r = lambda t: np.interp(t, S.t, np.arange(n))
+        L = np.linalg.norm(S.P[n - 1].mean(0) - S.P[n - 9].mean(0)) / (S.t[-1] - S.t[-9])                    # mm to one unit of t
+        rows, sh = [], []
+        for p, l, q in ((-1, .1, .6), (-1, 1, .9), (0, 1.1, 1), (1, 1, .9), (1, .1, .6)):
+            i = r(at + p * width / 2 / L); a = int(min(np.floor(i), n - 2)); f = i - a
+            R = S.P[a] * (1 - f) + S.P[a + 1] * f
+            ax = unit(S.P[min(a + 1, n - 1)].mean(0) - S.P[max(a - 1, 0)].mean(0))
+            o = R - R.mean(0); o = unit(o - (o @ ax)[:, None] * ax)
+            rows.append(R + o * lift * l); sh.append(q * shade)
+        i = int(round(r(at)))
+        W = {q: np.broadcast_to(v[i], (5, S.nc)) for q, v in S.W.items()}
+        s = Sheet(A(rows), zone, kind, A(sh)[:, None], True, W, .8)
+        self.sheets.append(s)
+        if buckle:
+            c = np.arange(5, 12)
+            G = A([lerp(R[c].mean(0), R[c], 1.0) + (R[c] - R.mean(0)) * .05 for R in (rows[1], rows[3])])
+            d = unit(G[1] - G[0]) * 2.5
+            q = Sheet(np.stack([G[0] - d, G[1] + d]), 'metal', 'metal', 1., False, {k: v[:2, c] for k, v in W.items()}, .4, least=2)
+            self.sheets.append(orient(q, np.broadcast_to(unit(G.mean(0) - A(rows).mean((0, 1))), q.P.shape)))
+        return s
+
+    def piping(self, wide=4., hem=True, cuffs=True):
+        """A line of the trim colour along hem and cuffs."""
+        d = self.thick
+        if hem:
+            self.trunk.borders.append(('b', 26 + d + wide, wide, 1., 2))
+        for q in 'LR' if cuffs and hasattr(self, 'sleeveL') else '':
+            getattr(self, 'sleeve' + q).borders.append(('b', 34 + d + wide, wide, 1., 2))
 
     def line(self, pts, width=1.2, lift=.8, zone='ink', kind='line', shade=.35, n=24, tube=False, edge=0.):
         """A seam, zip or cord along points (mm round from the front middle, height)."""
@@ -532,7 +631,7 @@ class Top:
         X, Z = x + rho * np.cos(a), z + rho * np.sin(a)
         P, N, W = self.at(X * self.b.k / circ, Z, A([0, .8, 1, .72, .72])[:, None] * lift + .5)
         s = Sheet(P, zone, kind, A([.6, .9, 1, .8, .85])[:, None], True, W, .5)
-        s.least = 2
+        s.least = 1
         s.N = unit(N + unit(np.stack([np.cos(a), 0 * a, np.sin(a)], -1))[None] * A([1, .8, .3, -.2, 0])[:, None, None])
         self.sheets.append(s)
         return s
@@ -564,11 +663,14 @@ class Top:
         else:
             ko = ku = 1.; do = du = 0.
         g = np.linspace(0, 1, m + 1)[:, None]
+        ow = np.broadcast_to(out, (m + 1,) + out.shape)
         G = L[None] + out[None] * ((pr[:, :1] * ko + do * g) * k)[..., None] + A([0, 0, 1.]) * ((pr[:, 1:] * ku + du * g) * k)[..., None]
         z = G[..., 2]
         nk = b_neck(self.b, G) * neck
         w = {'Chest': 1 - nk, 'Neck': nk} if W is None else W
         s = Sheet(G, zone or self.zone, kind or self.kind, 1. if shade is None else (shade(g, uu) if callable(shade) else shade), self.trunk.wrap if wrap is None else wrap, w, edge)
+        if not s.wrap:
+            orient(s, ow)
         self.sheets.append(s)
         return s
 
@@ -687,16 +789,17 @@ class Trousers:
             self.sheets.append(q)
 
 
-def boots(b, shaft=170., zone='shoe', kind='leather', sole='trim', heel=26., toe=1.0, thick=1.0, laces=True, chunky=1.0, cuff_zone=None, long=1.0, slim=1.0):
-    """A pair of boots or shoes. shaft: height of the upper edge above the ankle joint; low shoes have none (negative)."""
+def boots(b, shaft=170., zone='shoe', kind='leather', sole='trim', heel=26., toe=1.0, laces=False, chunky=1.0, lace_zone='inner', long=1.0, slim=1.0, strap=0, platform=0., cuff=None):
+    """A pair of boots or shoes. shaft: height of the upper edge above the ankle joint; low shoes have none (negative). The foot stands on the heel; between heel and ball the sole leaves the ground."""
     out = []
     k = b.k * (.86 if b.sex == 'w' else .98)                          # everything about a shoe is measured in its own size
     F = b.J['Foot']
+    front = 11. + 4 * chunky + platform
+    ground = lambda y: front + heel * smoothstep(-84, 22, y)              # top of the sole
     for sg, s in (('Left', 1), ('Right', -1)):
         # Rings fan from the toe over the instep up the leg: (y, z) of the middle, tilt, half width, half height above and below.
-        base = 14.
-        R = [(-178 * long, 26, 0, 3, 3, 9), (-174 * long, 28, 0, 20, 14, 13), (-160 * long, 30, 0, 33, 23 * toe, 16), (-138 * long, 31, 0, 41, 30 * toe, 17), (-108, 33, 0, 45, 36, 19), (-74, 36, 4, 44, 44, 22), (-42, 40, 12, 40, 56, 27),
-             (-14, 48, 26, 37, 64, 40), (6, 60, 44, 36, 62, 58), (18, 78, 64, 36, 56, 62), (22, 100, 80, 36, 50, 52), (22, 126, 90, 36, 47, 47)]
+        R = [(-180 * long, 20, 0, 2, 2, 6), (-177 * long, 22, 0, 15, 10, 12), (-165 * long, 25, 0, 27, 18 * toe, 16), (-142 * long, 28, 0, 37, 25 * toe, 19), (-108, 31, 0, 42, 32, 22), (-74, 35, 4, 41, 41, 26), (-42, 40, 12, 37, 52, 31),
+             (-14, 48, 26, 34, 58, 40), (6, 60, 44, 32, 56, 56), (18, 78, 64, 31, 50, 58), (22, 100, 80, 30, 45, 46), (22, 126, 90, 30, 42, 42)]
         top = 84 + shaft
         for z in np.linspace(150, top, max(2, int(round((top - 150) / 34)) + 1)) if top > 150 else []:
             t = 1 + (476 - z) / 392
@@ -721,19 +824,14 @@ def boots(b, shaft=170., zone='shoe', kind='leather', sole='trim', heel=26., toe
             p[:, 0] += 5 * smoothstep(-60, -150, y) * -1 + 3.5 * smoothstep(-60, -170, y) * (X < 0) * -1
             G.append(p)
         G = A(G)
-        G[..., 2] = np.maximum(G[..., 2], base + heel * smoothstep(-70, 10, G[..., 1]) * 0 + 6)
-        G[..., :2] = (G[..., :2] - [0, 0]) * [1, 1]
+        # Pressed onto the sloping sole.
+        gz, low = ground(G[..., 1]), 7.
+        G[..., 2] = np.where(G[..., 2] < 118, gz + np.maximum(G[..., 2] - low, 0) * (118 - gz) / (118 - low), G[..., 2])
+        z0, y0 = G[..., 2].copy(), G[..., 1].copy()
         G = G * k + A([F[0], 0, 0])
-        lift = (heel - 12) * k
-        ankle = smoothstep(-70 * k, 30 * k, G[..., 1])
-        G[..., 2] += 8 * k + lift * .55
         z = G[..., 2]
-        shade = np.ones(G.shape[:2])
-        shade *= 1 - .35 * smoothstep(34 * k, 16 * k, z - 10)
-        # Creases across the instep and round the ankle.
-        yy = G[..., 1] / k
-        shade *= 1 - .22 * np.exp(-((yy + 52 + 14 * np.abs(np.sin(a))) / 5) ** 2) * (np.cos(a) > .1) - .18 * np.exp(-((yy + 66 + 12 * np.abs(np.sin(a))) / 4) ** 2) * (np.cos(a) > .1)
-        hp, hs = hem(G, thick=5 * thick, depth=30)
+        shade = np.ones(G.shape[:2]) * (1 - .30 * smoothstep(16, 2, z0 - ground(y0)))
+        hp, hs = hem(G, thick=5 * slim, depth=30)
         full = np.vstack([G, hp])
         shade = np.vstack([shade, np.repeat(hs[:, None], nc, 1)])
         f = np.clip(smoothstep((84 + 60) * k, (84 + 5) * k, full[..., 2]) + smoothstep(-20 * k, -60 * k, full[..., 1]), 0, 1)
@@ -743,42 +841,65 @@ def boots(b, shaft=170., zone='shoe', kind='leather', sole='trim', heel=26., toe
         if s < 0:
             full = full * m
         sh = Sheet(full, zone, kind, shade, True, W, .9)
+        # Creases where the ankle bends, a seam round the toe cap and one round the edge.
+        at = lambda yy: float(np.interp(yy, Q[:, 0], np.arange(len(Q)))) if yy < 20 else float(np.argmin(np.abs(Q[:, 1] - yy)))
+        L, mms = sh.extent()
+        U, V = np.meshgrid(np.arange(nc) / nc, np.arange(len(full)) / (len(full) - 1.))
+        r = lambda q: q / (len(full) - 1.)
+        a1, a2 = r(at(-30)), r(np.argmin(np.abs(Q[:, 1] - 122)))
+        sh.fold = [([(-.20, a1), (.0, a1 + .012), (.19, a1 - .004)], 7, 3.6), ([(.23, a2 - .02), (.06, a2 + .010), (-.12, a2)], 7, 3.8), ([(-.24, a2 + .05), (-.05, a2 + .075), (.10, a2 + .06)], 6, 3.0)], float(L[-1]), float(mms[-1]), U, V
+        c0 = at(-120 * long)
+        sh.marks.append(([(0, c0), (4, c0 - .5), (8, c0 - 2.2)], 1.6, .5, 1)); sh.marks.append(([(32, c0), (28, c0 - .5), (24, c0 - 2.2)], 1.6, .5, 1))
+        sh.borders.append(('b', 34 + 5 * slim + 6, 1.6, .5, 1))
         sh.G = G
         out.append(sh)
-        # Sole and heel: an outline, three bands high.
-        o = spline(A([(0, -186 * long), (24, -176 * long), (42, -146 * long), (47, -106), (41, -58), (33, -10), (35, 34), (24, 62), (0, 70), (-24, 62), (-34, 34), (-31, -10), (-38, -58), (-47, -106), (-44, -150 * long), (-28, -180 * long)]), 48, closed=True, power=1) * (1 + .03 * chunky)
-        rows = []
-        H = 20 * chunky + 8
-        for h, g in ((H + 3, .93), (H, 1.0), (H - 3, 1.03), (H * .55, 1.02), (3, 1.03), (0, .97), (0, .6), (0, 0)):
-            y = o[:, 1]
-            hh = h + (heel - 12) * .55 * 0
-            rows.append(np.stack([o[:, 0] * g, y * g + (1 - g) * -58, np.full(len(o), hh)], -1))
-        rows.append(rows[-1] * [1, 1, 1])
+        # Sole: an outline whose lower edge leaves the ground under the arch, and a heel.
+        o = spline(A([(0, -186 * long), (19, -178 * long), (36, -150 * long), (43.5, -108), (38, -60), (29.5, -14), (29, 12), (30.5, 34), (22, 60), (0, 67), (-22, 60), (-29.5, 34), (-28, 12), (-28, -14), (-35, -60), (-43.5, -108), (-40, -152 * long), (-23, -181 * long)]), 48, closed=True, power=1) * [1 + .05 * (chunky - 1), 1 + .02 * chunky]
+        y = o[:, 1]
+        gy = ground(y)
+        under = np.where(y < 0, lerp(0, gy - 7, smoothstep(-74, -58, y)), lerp(gy - 7, 0, smoothstep(13, 17, y)))
+        under = np.where((y > -74) & (y < 17), under, 0) if heel > 12 else 0 * y
+        slimmer = 1 - (.12 if heel > 30 else .04) * smoothstep(0, 16, y)                       # the heel narrows downwards
+        rows = [np.stack([o[:, 0] * g, y * lerp(1, g, .5), hh], -1) for hh, g in ((gy + 5, .90), (gy + 3, .97), (gy, 1.0), (lerp(gy, under, .45), 1.0), (lerp(gy, under, .9), slimmer), (under, slimmer * .985), (under, slimmer * .8), (under, slimmer * .4), (under, 0 * y))]
         S = A(rows) * k + A([F[0] - 3 * k, 0, 0])
-        # A heel: the arch is lifted off the ground.
-        arch = np.exp(-((S[..., 1] / k + 24) / 22) ** 2)
-        S[..., 2] += arch * (heel * .55) * k * smoothstep(12 * k, 0, S[..., 2])
         if s < 0:
             S = S * m
         tw = smoothstep(-52 * k, -92 * k, S[..., 1])
-        q = Sheet(S, sole, 'leather', A([.8, 1, 1, .8, .7, .4, .3, .3, .3])[:, None], True, {sg + 'Foot': 1 - tw, sg + 'Toes': tw}, .7)
-        out.append(q)
+        out.append(Sheet(S, sole, 'leather', A([.8, 1, 1, .9, .8, .5, .3, .3, .3])[:, None], True, {sg + 'Foot': 1 - tw, sg + 'Toes': tw}, .7, UV=np.full(S.shape[:2] + (2,), 3.5 / 2048)))
+        near = lambda zz: int(np.argmin(np.abs(Q[:, 1] - zz) + 1e3 * (Q[:, 2] < 60)))
+        for j in range(strap):                                                # bands round the ankle with a buckle outside
+            r0 = near(118 + 52 * j)
+            B, c = G[r0] * m, (G[r0] * m).mean(0)
+            Bo = unit((B - c) * [1, 1, 0])
+            pr = A([(1, -8), (4.5, -7), (4.5, 7), (1, 8)]) * k
+            P = B[None] + Bo[None] * pr[:, :1, None] + A([0, 0, 1.]) * pr[:, 1:, None]
+            ww = {q: np.broadcast_to(v[r0], P.shape[:2]) for q, v in W.items()}
+            out.append(Sheet(P, 'trim', 'leather', A([.6, 1, 1, .6])[:, None], True, ww, .8, UV=np.full(P.shape[:2] + (2,), 3.5 / 2048), least=4))
+            cc = np.arange(6, 11)
+            pr = A([(4, -10), (7, -9), (7, 9), (4, 10)]) * k
+            P = B[None, cc] + Bo[None, cc] * pr[:, :1, None] + A([0, 0, 1.]) * pr[:, 1:, None]
+            q = Sheet(P, 'metal', 'metal', 1., False, {q_: np.broadcast_to(v[r0, cc], P.shape[:2]) for q_, v in W.items()}, .6, UV=np.full(P.shape[:2] + (2,), 3.5 / 2048), least=2)
+            out.append(orient(q, np.broadcast_to(Bo[cc], P.shape)))
+        if cuff:                                                              # fur or knit turned over the edge
+            B, c = G[-1] * m, (G[-1] * m).mean(0)
+            Bo = unit((B - c) * [1, 1, 0])
+            pr = A([(-3, 4), (3, 9), (9, 4), (11, -10), (9, -26), (2, -32), (-1, -30), (-1, -20), (-1, 0)]) * k
+            P = B[None] + Bo[None] * pr[:, :1, None] + A([0, 0, 1.]) * pr[:, 1:, None]
+            out.append(Sheet(P, *cuff, A([.6, .95, 1, 1, .95, .6, .5, .5, .5])[:, None], True, {sg + 'LowerLeg': np.ones(P.shape[:2])}, .9))
         if laces:
             # Laces zigzag over the instep.
-            rowsz = [r for r in range(len(G)) if -80 * k < G[r, 0, 1] < 40 * k and G[r, 0, 2] < min(top, 260) * k + 20]
-            for j, r in enumerate(rowsz[2::2][:9]):
+            rowsz = [r_ for r_ in range(len(G)) if -80 * k < G[r_, 0, 1] < 40 * k and G[r_, 0, 2] < min(top, 260) * k + 20]
+            for j, r_ in enumerate(rowsz[2::2][:9]):
                 w = np.linspace(-1, 1, 9)
                 c = np.mod(np.round(w * 4).astype(int), nc)
-                p = G[r, c] + unit(np.cross(np.gradient(G[:, c], axis=0)[r], np.gradient(G[r, c], axis=0))) * 0
-                out_ = unit(p - G[r].mean(0))
+                p = G[r_, c]
+                out_ = unit(p - G[r_].mean(0))
                 pr = [(-1, 0), (0, 1), (1, 0)]
-                t = unit(np.gradient(G[:, 0], axis=0)[r])
-                L = np.stack([p + out_ * (2.2 + 2.2 * h) * k + t * (g * 2.4 * k) for g, h in pr], 0)
-                if s < 0:
-                    L = L * m
-                ww = {q_: np.broadcast_to(v[r, c], L.shape[:2]) for q_, v in W.items()}
-                q = Sheet(L, 'inner' if cuff_zone is None else cuff_zone, 'cotton', 1., False, ww, .3, least=2)
-                out.append(orient(q, np.broadcast_to(out_ * (m if s < 0 else 1), L.shape)))
+                t = unit(np.gradient(G[:, 0], axis=0)[r_])
+                L = np.stack([p + out_ * (2.2 + 2.2 * h) * k + t * (g * 2.4 * k) for g, h in pr], 0) * m
+                ww = {q_: np.broadcast_to(v[r_, c], L.shape[:2]) for q_, v in W.items()}
+                q = Sheet(L, lace_zone, 'cotton', 1., False, ww, .3, least=2)
+                out.append(orient(q, np.broadcast_to(out_ * m, L.shape)))
     return out
 
 

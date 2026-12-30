@@ -91,19 +91,23 @@ export const FIGURE_LIGHT = `
     if (kind < 10 || kind == 14 || kind > 15) {
       float near = 1. - smoothstep(3.5, 9., away);
       bool thick = kind == 1 || kind == 8 || (kind > 15 && kind != 20);
-      if (near > 0.) { vec3 m = vec3((yarn.gb - .5) * (thick ? 1.5 : .6) * near, 1.); n = bent(n, normalize(m)); }
       figureLamps(n, look, lit, dim, edge, key);
-      shade *= fold.r;
+      float relief = 0.;
+      if (near > 0.) { vec3 m = vec3((yarn.gb - .5) * (thick ? 1.5 : .6) * near, 1.); relief = dot(bent(n, normalize(m)) - n, figureKey(look)); }
       vec3 ink = pal(zone);
+      if (!gl_FrontFacing && zone == 2) ink = pal(6);   // coats and hoods are lined in another colour
       if (kind == 9) {   // A woven check over the twill.
         vec2 g = abs(fract(cU * 18.46) - .5) * 2.;
         vec2 broad = smoothstep(.52, .56, g), fine = smoothstep(.06, .03, abs(g - .22));
         ink = mix(ink, ink * .42, (broad.x + broad.y) * .42); ink = mix(ink, pal(7), (fine.x + fine.y) * .30);
       }
-      ink *= 1. + (yarn.r - .5) * (thick || kind == 2 ? .60 : .24);
+      ink = mix(ink, pal(4), fold.b);   // piping, prints and stripes are painted in the picture
+      ink *= 1. + (yarn.r - .5) * (thick ? .50 : kind == 2 ? .20 : .16) + relief * (thick ? .55 : .35);
       if (kind == 21) ink = mix(ink, pal(7), smoothstep(.48, .52, abs(fract(cU.y * 2.4 / .052) - .5) * 2.));
-      float k = smoothstep(-.06, .14, key + .10 + (shade - 1.) * 1.25);   // drawn like the skin: a light side, a dark side, a short way between them
-      vec3 col = ink * mix(dim, lit, k) * mix(.50, 1., smoothstep(.10, .92, shade));
+      // One drawn shadow: what the form turns away and what a fold covers have the same tone and the same short edge. A fold inside the shadow is one tone darker.
+      float form = smoothstep(-.05, .11, key + .10 + (shade - 1.) * 1.1), k = min(form, smoothstep(.30, .96, fold.r));
+      vec3 dark = ink * mix(ink, vec3(1.), .50) * vec3(.80, .735, .865) * mix(vec3(1.), dim * 1.42, .5);
+      vec3 col = mix(dark, ink * lit, k) * mix(.60, 1., smoothstep(.10, .85, shade)) * mix(1., mix(.86, 1., fold.r), 1. - form);
       col *= 1. - fold.g * .62;
       vec3 h = normalize(look + normalize(figSun + vec3(0., .35, 0.)));
       float nh = fsat(dot(n, h)), gloss = kind == 5 ? pow(nh, 26.) * .55 + pow(nh, 7.) * .13 : kind == 6 || kind == 4 ? pow(nh, 11.) * .22 : 0.;
@@ -197,14 +201,14 @@ const TURN = `uniform vec4 turn, skull;
   vec3 turned(vec3 p, int kind) {
     if (skull.w <= 0. || kind < 10 || kind == 11 || kind == 14 || kind > 15) return p;
     vec3 q = (p - skull.xyz) / skull.w; float x = -q.x, y = q.z, z = q.y, a = abs(x), f = x * turn.y, front = fall(-12., 18., y);
-    if (z < 1430.) return p;
-    float c = -5.2 * hill(z, 1456., z > 1456. ? 17. : 30.) * smoothstep(-12., 14., f) * fall(56., 74., a) * front;
+    if (z < 1422.) return p;
+    float c = -5.2 * hill(z, 1449., z > 1449. ? 17. : 30.) * smoothstep(-12., 14., f) * fall(56., 74., a) * front;
     float e = 4.6 * hill(z, 1541., 19.), wide = e * smoothstep(20., 52., f) * fall(64., 82., f) * front, near = .40 * e * smoothstep(5., 18., f) * fall(24., 48., f) * front;
-    float m = 2.6 * hill(z, 1487., 10.) * fall(14., 36., a) * front;
+    float m = 2.6 * hill(z, 1481., 10.) * fall(14., 36., a) * front;
     vec3 d = vec3(turn.y * (.72 * c - near - m), -.69 * c - wide - .55 * near - m * f / 25., 0.) * turn.x;
-    d.y -= 1.9 * turn.z * hill(z, 1454., 9.5) * hill(a, 0., 17.) * fall(-45., -20., y);
-    d.x += sign(x) * 3.0 * turn.w * hill(z, 1476., 15.) * smoothstep(10., 34., a) * front;
-    d.z += 2.2 * turn.w * hill(z, 1448., 11.) * hill(a, 0., 24.) * fall(-30., 10., y);
+    d.y -= 1.9 * turn.z * hill(z, 1446.5, 9.5) * hill(a, 0., 17.) * fall(-45., -20., y);
+    d.x += sign(x) * 3.0 * turn.w * hill(z, 1469., 15.) * smoothstep(10., 34., a) * front;
+    d.z += 2.2 * turn.w * hill(z, 1440.5, 11.) * hill(a, 0., 24.) * fall(-30., 10., y);
     return p + vec3(-d.x, d.z, d.y) * skull.w;
   }
 `;
@@ -216,7 +220,7 @@ export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0,
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   const own = m.userData = {palette: palette.value, folds: {value: folds ?? light.plain}, gaze: {value: new T.Vector3()}, turn: {value: new T.Vector4(0, 1, 0, 0)}, skull: {value: new T.Vector4()}, hairDepth: {value: light.plain}, hairBox: {value: new T.Vector4(0, 0, 1, 1)}, hairView: {value: new T.Vector4()}, hairAhead: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v2' + subject;
+  m.customProgramCacheKey = () => 'figure-v3' + subject;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;

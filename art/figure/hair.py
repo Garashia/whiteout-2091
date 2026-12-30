@@ -263,10 +263,28 @@ class Hair:
             self.lock((start[0] + self.jig(14), start[1] + self.jig(16)), a, self.r.uniform(z0, z1), self.r.uniform(*w), lift=self.r.uniform(8, 13), flick=self.r.uniform(-4, 12), hook=self.jig(14), root=.6, out=(self.r.uniform(2, 7), self.r.uniform(0, 9)), **k)
 
     def build(self):
-        return Part.join(self.parts)
+        H = Part.join(self.parts)
+        H.V = clear(H.V)
+        return H
 
 
 # ---------------------------------------------------- styles
+def clear(V):
+    """Hair hangs over a collar and rests on the shoulders, never inside them: below the jaw no point may stand closer to the neck than a coat does."""
+    x, y, z = V[:, 0], V[:, 1] - 22., V[:, 2]
+    r, a = np.hypot(x, y), np.arctan2(x, -y)                              # 0 = in front
+    c = np.cos(a)
+    H = [1290, 1335, 1365, 1385, 1405, 1430, 1475, 1510, 1525]
+    side = curve(H, [172, 154, 126, 102, 92, 84, 74, 52, 0], z)
+    front = curve(H, [122, 104, 88, 80, 76, 70, 50, 20, 0], z)
+    back = curve(H, [120, 116, 110, 104, 98, 90, 78, 50, 0], z)
+    ry = np.where(c > 0, front, back)
+    m = 1 / np.sqrt((np.sin(a) / np.maximum(side, 1)) ** 2 + (c / np.maximum(ry, 1)) ** 2)
+    out = np.clip((m + 14 - r) * .62, 0, 44)                                # layers keep their order
+    k = (r + out) / np.maximum(r, 1)
+    return np.stack([x * k, y * k + 22, z], -1)
+
+
 def parting(x0, x1=None, y0=-42, y1=52):
     """Places along a parting from the forehead to the whorl."""
     x1 = x0 * .4 if x1 is None else x1
@@ -362,7 +380,7 @@ def natural(f, fine=2, seed=3, length=1262., inner='tips'):
     layers(h, p, 70, 290, 12, length + 74, 46, lift=2.6, prof=(5, -7, -3, 8), tuck=.24, curl=-6, tip=.7)
     layers(h, p, 84, 276, 9, length + 186, 46, lift=5.6, prof=(6, -5, -2, 0), tuck=.22, curl=-9, shade=1.0, tip=.12)
     for s in (1, -1):
-        beside_face(h, s, ((66, 63, 1392, 32, 3.0, 16, 4), (55, 52, 1434, 28, 4.6, 19, 6), (61, 59, 1348, 13, 5.6, 14, 2), (49, 47, 1464, 11, 6.4, 15, 6)))
+        beside_face(h, s, ((64, 60, 1386, 32, 3.0, 16, 4), (52, 47, 1428, 27, 4.6, 19, 7), (58, 55, 1346, 13, 5.6, 14, 2), (46, 42, 1458, 11, 6.4, 15, 6)))
         h.front((s * 9 + 6, -30), s * 40, 1500 if s > 0 else 1494, 26, off=8.6, sweep=s * 17, turn=1632, lift=3.4, arch=.24, root=.6, peak=.42, point=.9)          # fills the temple between fringe and side
     comb(h)
     return h.build()

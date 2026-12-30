@@ -14,14 +14,14 @@ from .core import *
 from . import head as H
 
 TURNS = (0, 8, 15, 22, 30, 38, 45, 52, 60, 75, 90)
-LOW, HIGH = 1457., 1532.                         # from the tip of the chin to below the eye
+LOW, HIGH = 1450., 1532.                         # from the tip of the chin to below the eye
 
 
 def cloud(surf, th=(-180, 180, 481), ph=(-80, 25, 316)):
     return surf(*np.meshgrid(np.linspace(*th), np.linspace(*ph)))
 
 
-def outline(X, az, z0=1452., z1=1600., step=.75, face=None):
+def outline(X, az, z0=1445., z1=1600., step=.75, face=None):
     """Heights, and how far the far side of the face reaches at each, seen by a camera turned az towards her left."""
     a = np.radians(az)
     s = -(X[..., 0] * np.cos(a) + X[..., 1] * np.sin(a))          # to the far side: her right cheek, which is where the face meets the sky
