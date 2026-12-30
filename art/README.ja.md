@@ -52,8 +52,8 @@ python3 art/goods_sheet.py 出力先 着た姿の写真の置き場
 
 ```sh
 python3 art/fabrics.py fabrics                       # 16種の布を1枚に描く。numpy, scipy, pillow を使用
+npm install --no-save meshoptimizer@1.3.0            # 圧縮した VRoid の体を Blender 用に開き、できた服を圧縮する
 uv run --with bpy python art/wardrobe.py             # people.py と people.py light も同じ
-npm install --no-save meshoptimizer@1.3.0
 for f in wardrobe people people-light; do node art/pack.mjs web/assets/$f.glb web/assets/$f.glb; done
 ```
 

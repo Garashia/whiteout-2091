@@ -52,8 +52,8 @@ Clothes, accessories and haircuts are photographs of the visitor wearing them in
 
 ```sh
 python3 art/fabrics.py fabrics                       # sixteen cloths, one sheet; needs numpy, scipy, pillow
+npm install --no-save meshoptimizer@1.3.0            # Node opens the packed VRoid body for Blender and packs the result
 uv run --with bpy python art/wardrobe.py             # also people.py, and people.py light
-npm install --no-save meshoptimizer@1.3.0
 for f in wardrobe people people-light; do node art/pack.mjs web/assets/$f.glb web/assets/$f.glb; done
 ```
 

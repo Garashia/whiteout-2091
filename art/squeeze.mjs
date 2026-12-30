@@ -1,6 +1,7 @@
 // Packs a finished GLB without changing it: points in the order the graphics chip reads them, then EXT_meshopt_compression.
 // Whole numbers come back exactly; what is kept as floating point (three old files) comes back to a hundredth of a millimetre.
 //   npm install --no-save meshoptimizer@1.3.0 ; node art/squeeze.mjs web/assets/NAME.glb …      in place; files packed before are left alone
+//   node art/squeeze.mjs --open web/assets/NAME.glb OUT.glb                                       the way back, for Blender, which cannot read packed files
 import {readFileSync, writeFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {pathToFileURL} from 'node:url';
@@ -67,10 +68,24 @@ function squeeze(path) {
   for (const i of doc.images ?? []) { const v = doc.bufferViews[i.bufferView], at = lay(bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength)); views.push({buffer: 0, byteOffset: at, byteLength: v.byteLength}); i.bufferView = views.length - 1; }
   const need = ['EXT_meshopt_compression'];
   Object.assign(doc, {accessors, bufferViews: views, buffers: [{byteLength: size}, {byteLength: raw, extensions: {EXT_meshopt_compression: {fallback: true}}}], extensionsUsed: [...new Set([...(doc.extensionsUsed ?? []), ...need])], extensionsRequired: [...new Set([...(doc.extensionsRequired ?? []), ...need])]});
-  let text = Buffer.from(JSON.stringify(doc)); text = Buffer.concat([text, Buffer.alloc(-text.length & 3, 32)]); const blob = Buffer.concat(chunks), head = Buffer.alloc(20), mid = Buffer.alloc(8);
-  head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + blob.length, 8); head.writeUInt32LE(text.length, 12); head.write('JSON', 16); mid.writeUInt32LE(blob.length, 0); mid.write('BIN\0', 4);
-  writeFileSync(path, Buffer.concat([head, text, mid, blob]));
-  console.log(`${path.replace(/.*assets\//, '')}: ${(file.length / 1024).toFixed(0)} -> ${((28 + text.length + blob.length) / 1024).toFixed(0)} KB`, Object.keys(loss).length ? JSON.stringify(loss) : ''); for (const k in loss) delete loss[k];
+  const now = save(path, doc, chunks);
+  console.log(`${path.replace(/.*assets\//, '')}: ${(file.length / 1024).toFixed(0)} -> ${(now / 1024).toFixed(0)} KB`, Object.keys(loss).length ? JSON.stringify(loss) : ''); for (const k in loss) delete loss[k];
 }
 const loss = {}, measure = (what, whole, back) => { const p = new Float32Array(whole.buffer), q = new Float32Array(back.buffer); let worst = 0; for (let i = 0; i < p.length; i++) worst = Math.max(worst, Math.abs(p[i] - q[i])); loss[what] = Math.max(loss[what] ?? 0, worst); };
-for (const path of process.argv.slice(2)) squeeze(path);
+function open(path, to) {
+  const file = readFileSync(path), n = file.readUInt32LE(12), doc = JSON.parse(file.subarray(20, 20 + n).toString()), bin = file.subarray(28 + n), chunks = []; let size = 0;
+  for (const v of doc.bufferViews) {
+    const z = v.extensions?.EXT_meshopt_compression, from = z ?? v; let bytes = bin.subarray(from.byteOffset ?? 0, (from.byteOffset ?? 0) + from.byteLength);
+    if (z) { const out = new Uint8Array(z.count * z.byteStride); D.decodeGltfBuffer(out, z.count, z.byteStride, new Uint8Array(bytes), z.mode, z.filter); bytes = out; delete v.extensions; }
+    Object.assign(v, {buffer: 0, byteOffset: size, byteLength: bytes.length}); chunks.push(Buffer.from(bytes)); size += bytes.length; const gap = -size & 3; if (gap) { chunks.push(Buffer.alloc(gap)); size += gap; }
+  }
+  doc.buffers = [{byteLength: size}]; for (const k of ['extensionsUsed', 'extensionsRequired']) if (doc[k]) { doc[k] = doc[k].filter(q => q !== 'EXT_meshopt_compression'); if (!doc[k].length) delete doc[k]; }
+  save(to, doc, chunks);
+}
+function save(to, doc, chunks) {
+  let text = Buffer.from(JSON.stringify(doc)); text = Buffer.concat([text, Buffer.alloc(-text.length & 3, 32)]); const blob = Buffer.concat(chunks), head = Buffer.alloc(20), mid = Buffer.alloc(8);
+  head.write('glTF', 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + text.length + blob.length, 8); head.writeUInt32LE(text.length, 12); head.write('JSON', 16); mid.writeUInt32LE(blob.length, 0); mid.write('BIN\0', 4);
+  writeFileSync(to, Buffer.concat([head, text, mid, blob])); return 28 + text.length + blob.length;
+}
+const files = process.argv.slice(2);
+if (files[0] === '--open') open(files[1], files[2]); else for (const path of files) squeeze(path);

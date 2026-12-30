@@ -53,7 +53,7 @@ export const FINISH = `
     if (weave == ${WOOL} || KNITTED(weave)) {   // Loose hair on the yarn catches light at the edges.
       add = (ink * .85 + .05) * pow(edge, 2.6) * .85; ink *= .94 + .12 * fold.r;
     } else if (weave == ${DENIM}) {   // Blue thread over white. It has gone pale where it is sat, knelt and leaned upon.
-      float white = smoothstep(.52, .30, yarn.r); ink = mix(ink, ink * .45 + vec3(.40, .44, .48), white * .30);
+      float white = smoothstep(.52, .30, yarn.r); ink = mix(ink, ink * .45 + vec3(.40, .44, .48), white * .19);
       ink = mix(ink, ink * .80 + vec3(.13, .15, .18), smoothstep(.25, .85, fold.r) * .30 + worn * .75); add = ink * pow(edge, 3.) * .3;
     } else if (weave == ${LEATHER}) {
       float b = max(0., dot(n, half_)), sharp = pow(b, 90.), wide = pow(b, 14.), up = reflect(-look, n).y;
@@ -75,7 +75,7 @@ export function clothMaterial(T, colours = {}, {subject = false, net = null, fur
   const m = new T.MeshBasicMaterial({side: fur ? T.FrontSide : T.DoubleSide});
   m.userData.palette = palette.value; m.userData.net = net;
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'cloth-v6' + subject + Boolean(net) + fur;
+  m.customProgramCacheKey = () => 'cloth-v7' + subject + Boolean(net) + fur;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, clothLight(T), {palette}, fur ? {stir} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     s.vertexShader = 'attribute vec4 seam; varying vec4 cS; varying vec2 cU; varying vec3 cN, cP, cR;\n' + (fur ? 'attribute float shell; uniform vec2 stir; varying float cH;\n' : '') + s.vertexShader

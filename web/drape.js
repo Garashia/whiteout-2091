@@ -90,7 +90,8 @@ export function cutOf(T, geometry, part, whole = false) {
   const dist = (a, b) => Math.hypot(rest[a * 3] - rest[b * 3], rest[a * 3 + 1] - rest[b * 3 + 1], rest[a * 3 + 2] - rest[b * 3 + 2]), down = new Float32Array(N), across = new Float32Array(N), away = new Float32Array(N);
   for (let n = 0; n < N; n++) { if (n >= COLS) down[n] = dist(n, n - COLS); across[n] = dist(n, n - n % COLS + (n + 1) % COLS); away[n] = Math.hypot(rest[n * 3], rest[n * 3 + 2]); }
   // A long skirt opens over a stride (its folds give), and holds the stride back a little.
-  const long = ease(.62, .30, low); return geometry.userData.cut = {rest, weights, down, across, away, low, loose: 1.05 + .17 * long, stride: 1 - .24 * long, lift: .012 + .07 * ease(.50, .30, low), points: mine.length};
+  // Boots go with it, and between two points of the net the cloth cuts the corner: the legs count as a little thicker.
+  const long = ease(.62, .30, low); return geometry.userData.cut = {rest, weights, down, across, away, low, loose: 1.05 + .17 * long, stride: 1 - .24 * long, lift: .012 + .07 * ease(.50, .30, low), boot: .008 * long, points: mine.length};
 }
 
 /** Turns and places of hips and legs in the figure's own space. */
@@ -155,7 +156,7 @@ export function createDrape(T, joints) {
     X[i] += dx * u; X[i + 1] += dy * u; X[i + 2] += dz * u; X[j] -= dx * v; X[j + 1] -= dy * v; X[j + 2] -= dz * v;
   }
   function tick(ahead, turning, kick, twist, breeze) {
-    const {down, across, away, loose} = cut, hh = STEP * STEP, [l, r] = limbs.bones, wide = [legAt(TOP), legAt(.50), legAt(.10)]; time += STEP;
+    const {down, across, away, loose} = cut, hh = STEP * STEP, [l, r] = limbs.bones, wide = [legAt(TOP), legAt(.50) + cut.boot, legAt(.10) + cut.boot * 1.5]; time += STEP;
     const legs = () => { for (let n = COLS; n < N; n++) for (const b of [l, r]) { leave(n * 3, b.hip, b.bend, wide[0], wide[1]); leave(n * 3, b.bend, b.sole, wide[1], wide[2]); } };
     // Walking air presses the front and lets the back float; a gust runs round the hem.
     const gust = breeze * (.55 + .45 * Math.sin(time * .61) * Math.sin(time * .37 + 1.7));

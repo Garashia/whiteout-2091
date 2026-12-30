@@ -12,6 +12,8 @@ Vertex colour is data for web/people.js, not paint:
 from math import cos, sin, pi, radians, copysign, sqrt, hypot, exp
 from pathlib import Path
 from random import Random
+import subprocess
+import tempfile
 import bpy
 import bmesh
 from mathutils import Vector, Matrix, noise
@@ -62,12 +64,22 @@ def ease(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def body_file():
+    """The visitor's file. The game's copy is packed, which Blender cannot read: art/squeeze.mjs opens it first."""
+    path = root / 'web/assets/shibu.glb'
+    if b'EXT_meshopt_compression' not in path.read_bytes()[:200000]:
+        return path
+    plain = Path(tempfile.mkdtemp()) / 'shibu.glb'
+    subprocess.run(['node', str(root / 'art/squeeze.mjs'), '--open', str(path), str(plain)], check=True)
+    return plain
+
+
 class Figure:
     """The CC0 visitor: skeleton, face, hands, and weights to copy."""
 
     def __init__(self):
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=str(root / 'web/assets/shibu.glb'))
+        bpy.ops.import_scene.gltf(filepath=str(body_file()))
         self.arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
         self.body, self.face = bpy.data.objects['Body'], bpy.data.objects['Face']
         self.images = {i.name: i for i in bpy.data.images}

@@ -106,7 +106,7 @@ def long_coat(s, low=.46, belt=False, collar=True, inner=True):
     if collar:
         lapels(s, TOP, WOOL, room)
     placket(s, TOP, WOOL, room, 1.105, .93)
-    buttons(s, TRIM, room, [1.075, 1.005], r=.011)
+    buttons(s, TRIM, room, [1.080, .985] if belt else [1.075, 1.005], r=.011)
     if belt:
         hem(s, TOP, WOOL, 1.015, 1.055, lambda z: (.032, .030), .005)
         # The buckle is a bent wire with a tongue; the end of the belt runs on through a loop.
@@ -164,9 +164,9 @@ def shirt_front(s, room, low, tie=False, zone=INNER):
     """What shows between the lapels: the shirt and the tie, laid on the closed front of the coat. Its edges run under the lapels."""
     lie = lambda z: tuple(q + .0045 for q in room(z))
     rows = []
-    for k in range(9):
-        z = lerp(1.322, low + .004, k / 8)
-        half = lerp(.050, .004, ((1.318 - z) / (1.318 - low)) ** .8 if z < 1.318 else 0) + .008 * (1 - (k / 8) ** 3)
+    for k in range(10):
+        z = lerp(1.322, low + .004, (k - 1) / 8) if k else 1.344
+        half = lerp(.050, .004, ((1.318 - z) / (1.318 - low)) ** .8 if z < 1.318 else 0) + .008 * (1 - (max(0, k - 1) / 8) ** 3)
         rows.append([on_torso(q * half, z, lie(z), 0)[0] for q in (-1, -.6, -.2, .2, .6, 1)])
     s.loft(rows, zone, SHIRTING, closed=False)
     if tie:
@@ -230,8 +230,8 @@ def pleated_skirt(s, low=.34, fabric=CHECK, pleats=24, spread=.100, depth=.016):
 
 
 def long_skirt(s, low=.24, fabric=WOOL, spread=.085):
-    flared(s, LOW, fabric, .990, low, .004, spread, wrinkle=.007, rows=18)
-    hem(s, LOW, TWILL, .965, 1.005, lambda z: (.006, .005), .004)
+    flared(s, LOW, fabric, .990, low, .012, spread, wrinkle=.007, rows=18)
+    hem(s, LOW, TWILL, .965, 1.005, lambda z: (.015, .014), .004)
     tights(s)
 
 

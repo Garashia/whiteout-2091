@@ -33,6 +33,7 @@ const thin = (F, [place, rest], aim, error, flags, weights) => S.simplifyWithAtt
 
 export function pack(from, to) {
   const file = readFileSync(from), n = file.readUInt32LE(12), doc = JSON.parse(file.subarray(20, 20 + n).toString()), bin = file.subarray(28 + n);
+  if (doc.extensionsUsed?.includes('EXT_meshopt_compression')) throw new Error(from + ': packed before; sew it again first');
   const views = [], accessors = [], chunks = []; let size = 0, raw = 0;
   const store = (bytes, count, stride, mode, target) => {
     const packed = mode && count ? E.encodeGltfBuffer(bytes, count, stride, mode) : bytes, v = {buffer: 0, byteOffset: size, byteLength: packed.length};
