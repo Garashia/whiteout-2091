@@ -14,6 +14,8 @@ export const STYLES = Object.freeze([
 ]);
 
 const KNOTS = 16;
+/** Weights of long hair by height alone: head, then the four bones down the back (MANE in avatar.js). */
+const HANG = [1.47, 1.41, 1.345, 1.275, 1.21];
 // Metres in the model's own space. The head as modelled: how far it reaches from its axis (z = AXIS)
 // at each height, straight back and 30, 60 and 90 degrees round from there.
 const AXIS = .008, HEAD = [[1.37, .03, .028, .027, .026], [1.39, .054, .049, .046, .044], [1.40, .064, .059, .057, .057], [1.41, .073, .069, .068, .065],
@@ -139,23 +141,41 @@ export function createHairdo(T, body) {
     if (locks) return locks;
     return locks = hair.map(mesh => {
       const from = mesh.geometry, to = new T.BufferGeometry();
-      for (const [name, attribute] of Object.entries(from.attributes)) to.setAttribute(name, name === 'position' ? attribute.clone() : attribute);
+      for (const [name, attribute] of Object.entries(from.attributes)) to.setAttribute(name, name === 'position' || name.startsWith('skin') ? attribute.clone() : attribute);
       to.setIndex(from.index); mesh.geometry = to;
       const cap = /HairBack/.test(mesh.material.name), lock = readLock(from);
-      return {mesh, geometry: to, rest: from.attributes.position, cap, ...lock};
+      return {mesh, geometry: to, rest: from.attributes.position, bones: [from.attributes.skinIndex, from.attributes.skinWeight], cap, ...lock};
     });
   }
 
   // -- Locks of our own ------------------------------------------------------------
-  function pin(geometry, material) {
+  /** `swing`: the line a bunch hangs along, tie to tip. It gets bones of its own on springs (drape.js); uv.y says how far down a point is. */
+  function pin(geometry, material, swing) {
+    if (Array.isArray(swing)) return hang(geometry, material, swing);
     const n = geometry.attributes.position.count, bone = Math.max(0, like.skeleton.bones.indexOf(body.joints.head));
     const index = new Uint16Array(n * 4), weight = new Float32Array(n * 4);
     for (let k = 0; k < n; k++) { index[k * 4] = bone; weight[k * 4] = 1; }
-    geometry.setAttribute('skinIndex', new T.BufferAttribute(index, 4)); geometry.setAttribute('skinWeight', new T.BufferAttribute(weight, 4));
+    geometry.setAttribute('skinIndex', new T.BufferAttribute(index, 4)); geometry.setAttribute('skinWeight', new T.BufferAttribute(weight, 4)); if (swing === 'mane') loosen(geometry);
     const mesh = new T.SkinnedMesh(geometry, material);
     mesh.position.copy(like.position); mesh.quaternion.copy(like.quaternion); mesh.scale.copy(like.scale);
     mesh.frustumCulled = false; mesh.layers.mask = like.layers.mask; mesh.name = 'Hair made at the barber’s';
     like.parent.add(mesh); mesh.bind(like.skeleton, like.bindMatrix); pieces.push(mesh); return mesh;
+  }
+  /** Lets hair hang from the bones down the back. */
+  function loosen(geometry) {
+    const {position: p, skinIndex: index, skinWeight: weight} = geometry.attributes, bones = like.skeleton.bones, on = [body.joints.head, ...body.mane].map(b => bones.indexOf(b));
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i); let k = 0; while (k < 3 && y < HANG[k + 1]) k++; const f = smooth(HANG[k], HANG[k + 1], y); index.setXYZW(i, on[k], on[k + 1], 0, 0); weight.setXYZW(i, 1 - f, f, 0, 0); }
+    index.needsUpdate = weight.needsUpdate = true;
+  }
+  function hang(geometry, material, line) {
+    const {head} = body.joints, root = Math.max(0, like.skeleton.bones.indexOf(head)), from = new T.Vector3().setFromMatrixPosition(like.skeleton.boneInverses[root]).negate(), bones = [head], inverses = [like.skeleton.boneInverses[root]], points = line.map(p => new T.Vector3(...p));
+    points.slice(0, -1).forEach((p, k) => { const b = new T.Bone(); b.name = 'Tail ' + k; b.position.copy(p).sub(k ? points[k - 1] : from); bones.at(-1).add(b); bones.push(b); inverses.push(new T.Matrix4().makeTranslation(-p.x, -p.y, -p.z)); });
+    const n = geometry.attributes.position.count, uv = geometry.attributes.uv, index = new Uint16Array(n * 4), weight = new Float32Array(n * 4), last = bones.length - 1;
+    for (let k = 0; k < n; k++) { const t = Math.max(0, (uv.getY(k) - .06) / .92) * last, at = Math.min(last - 1, Math.floor(t)), f = smooth(0, 1, t - at); index.set([at, at + 1, 0, 0], k * 4); weight.set([1 - f, f, 0, 0], k * 4); }
+    geometry.setAttribute('skinIndex', new T.BufferAttribute(index, 4)); geometry.setAttribute('skinWeight', new T.BufferAttribute(weight, 4));
+    const mesh = new T.SkinnedMesh(geometry, material); mesh.position.copy(like.position); mesh.quaternion.copy(like.quaternion); mesh.scale.copy(like.scale);
+    mesh.frustumCulled = false; mesh.layers.mask = like.layers.mask; mesh.name = 'Bunch of hair'; like.parent.add(mesh); mesh.bind(new T.Skeleton(bones, inverses), like.bindMatrix); mesh.userData.first = bones[1];
+    const end = points.at(-1).clone().sub(points.at(-2)); body.tresses?.add('bunch ' + pieces.length, [bones.slice(1)], {firm: 8, axis: end.toArray()}); mesh.userData.chain = 'bunch ' + pieces.length; pieces.push(mesh); return mesh;
   }
   /** Locks as closed, tapering tubes of lens section; `path(t)` gives a point, `flat(t)` which way is thin. */
   function strands(list) {
@@ -262,7 +282,7 @@ export function createHairdo(T, body) {
     const c = r ? at.map((v, n) => v - dir.getComponent(n) * r * .72) : at.map((v, n) => v + dir.getComponent(n) * .012);
     ring.translate(...c); return ring;
   }
-  function clear() { for (const m of pieces) { m.removeFromParent(); m.geometry.dispose(); } pieces = []; }
+  function clear() { for (const m of pieces) { m.removeFromParent(); m.geometry.dispose(); if (m.userData.first) { m.userData.first.removeFromParent(); m.skeleton.dispose(); body.tresses?.drop(m.userData.chain); } } pieces = []; }
 
   /** Shapes the hair into `style`. Under a hood or a hat what would stick out is put away. */
   function set(style = 'natural', {hooded = false, hat = false, drape = DRAPE} = {}) {
@@ -283,13 +303,19 @@ export function createHairdo(T, body) {
         for (const q of points) position.setXYZ(q.i, ...(move ? move(q) : q.p));
         if (!move) for (const q of points) position.setXYZ(q.i, rest.getX(q.i), rest.getY(q.i), rest.getZ(q.i));
         position.needsUpdate = true;
+        if (shape.grow?.[group] && !cap) loosen(geometry); else if (lock.loose) { geometry.attributes.skinIndex.copy(lock.bones[0]).needsUpdate = true; geometry.attributes.skinWeight.copy(lock.bones[1]).needsUpdate = true; } lock.loose = Boolean(shape.grow?.[group]);
       }
-      if (shape.fall) pin(fall(shape.fall), like.material);
+      body.tresses?.hold('grown', !shape.ties && !shape.crop); body.tresses?.hold('mane', Boolean(shape.grow)); // Combed up to a tie, or cut short, the locks lie still.
+      if (shape.fall) pin(fall(shape.fall), like.material, 'mane');
       if (shape.crop) pin(crop(shape.crop), like.material);
       if (shape.ties) pin(drawn(shape.ties), like.material);
       (shape.ties ?? []).forEach((tie, k) => {
         if (tie.bun) for (const g of bun(tie, k * 41)) pin(g, like.material).userData.bun = true;
-        else pin(tail(tie, k * 41), like.material);
+        else {
+          const o = unit(tie.out), P = [tie.at, [0, 1, 2].map(n => tie.at[n] + o[n] * .058 + (n === 1 ? .012 : 0)), [0, 1, 2].map(n => n === 1 ? tie.at[1] - tie.length * .52 : tie.at[n] + o[n] * .082), [0, 1, 2].map(n => n === 1 ? tie.at[1] - tie.length : tie.at[n] + o[n] * .050)];
+          const mid = t => { const s = 1 - t; return [0, 1, 2].map(n => s * s * s * P[0][n] + 3 * s * s * t * P[1][n] + 3 * s * t * t * P[2][n] + t * t * t * P[3][n]); };
+          pin(tail(tie, k * 41), like.material, [0, .25, .5, .75, 1].map(mid));
+        }
         pin(band(tie), clip?.material ?? like.material).userData.bun = Boolean(tie.bun);
       });
       body.again?.(); // What is drawn takes up the new shape.

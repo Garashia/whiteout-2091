@@ -46,6 +46,25 @@ python3 art/goods_sheet.py 出力先 着た姿の写真の置き場
 
 [β Ver AvatarSample_1（Sendagaya Shibu）](https://vroid.pixiv.help/hc/ja/articles/360012381793) はピクシブの CC0 モデルです。[元の VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) を取得したら、リポジトリ直下で `python3 art/shibu.py Sendagaya_Shibu.vrm` を実行します。VRM の利用については公式ページの VRoid Hub 利用規約に関する注記をご確認ください。ゲーム用の GLB には骨格、基本色テクスチャ、まばたきを残しています。テクスチャは [webp.py](webp.py) で WebP に変換します。目や髪などの細かい画像は無劣化、大きな服と肌の画像は品質95です。動作と雪の表現は [avatar.js](../web/avatar.js) で制御します。
 
+## 服・街の人・布
+
+主人公の着替え10着と小物5つは [wardrobe.py](wardrobe.py)、街の人12人と暖かい季節の6人は [people.py](people.py) が縫います。型紙は [clothes.py](clothes.py)、縫う道具は [tailor.py](tailor.py) です。どの服も VRoid の体に沿わせ、骨の重みもそこから取ります。
+
+```sh
+python3 art/fabrics.py fabrics                       # 16種の布を1枚に描く。numpy, scipy, pillow を使用
+npm install --no-save meshoptimizer@1.3.0            # 圧縮した VRoid の体を Blender 用に開き、できた服を圧縮する
+uv run --with bpy python art/wardrobe.py             # people.py と people.py light も同じ
+for f in wardrobe people people-light; do node art/pack.mjs web/assets/$f.glb web/assets/$f.glb; done
+```
+
+色はモデルに入れません。1頂点4バイトに、色の区画、布の種類、焼いた影、もう1つの陰りだけを持たせます。色と仕上げは [cloth.js](../web/cloth.js) が着る人ごとに塗ります。
+
+- **織り目**: ニット、ウール、綾織り、デニム、ナイロン、革、リブ、ボア、シャツ地、サテン、縄編みを [fabrics.py](fabrics.py) が糸1本ずつ描きます。`web/assets/surfaces/fabrics.webp` の4色に、傾き・影・すれを入れます。布の向きは画像そのものから求めるので、接線のデータは要りません。VRoid の制服にも、元の絵の上から同じ糸を重ねます。
+- **光り方**: ウールは縁がほのかに光り、デニムはすれた所に白いよこ糸が出ます。サテンは長くやわらかい光、革とナイロンは締まった光です。
+- **毛足**: ニット、ウール、ボアは、5〜10枚の薄い層を1回の描画で重ねて毛を立てます。付くのは主人公と5 m以内の人だけで、画質「軽い」では街の人の分を省きます。
+- **布の動き**: スカートとコートの裾は、[drape.js](../web/drape.js) が腰から吊った網として毎秒60回計算します。脚が当たれば押し出され、風や向き直りで揺れます。裾は型紙ごとに決めた高さより上がりません。全力で走るときは、その分だけ布が縦に伸びます。髪は房ごとのばねで揺れます。
+- **距離**: 街の人は、約12,000・3,600・1,100三角形の3段階です。点は3つとも共有します。
+
 ## まとめて生成する
 
 Linux での生成には Bash、glTF エクスポーター付きの Blender 4.3、Python 3 を使います。システムの Python と Blender の Python の両方に Pillow と NumPy が必要です。文字には Noto Sans CJK Bold、Noto Serif CJK Bold、DejaVu Sans を使用します。既定のフォントパスは Debian の `fonts-noto-cjk` と `fonts-dejavu-core` に合わせています。Blender にパスが通っていない場合は、環境変数 `BLENDER` に実行ファイルのパスを設定してください。
@@ -60,7 +79,7 @@ bash art/build.sh
 
 [build.sh](build.sh) は一時ディレクトリでモデルを生成し、Blender ファイルを開き直して画像の内蔵状態を確認します。GLB のヘッダー、メッシュ、埋め込み画像も検査します。出力先は `build/art/` です。別の場所へ出力するには `bash art/build.sh /path/to/output` を実行します。出力先の同名ファイルは上書きされます。
 
-生成元は Python スクリプトです。Blender で手作業の変更を加えた場合は別途保存してください。既定の出力先で生成した内容を確認してから、次の手順でリポジトリ内のファイルを更新できます。
+生成元は Python スクリプトです。Blender で手作業の変更を加えた場合は別途保存してください。GLB をリポジトリに入れる前に、[webp.py](webp.py) で画像を WebP に、[squeeze.mjs](squeeze.mjs) で形を圧縮します。既定の出力先で生成した内容を確認してから、次の手順でリポジトリ内のファイルを更新できます。
 
 ```sh
 cp build/art/{architecture,street,tram}.blend art/editable/

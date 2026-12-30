@@ -12,6 +12,8 @@ Vertex colour is data for web/people.js, not paint:
 from math import cos, sin, pi, radians, copysign, sqrt, hypot, exp
 from pathlib import Path
 from random import Random
+import subprocess
+import tempfile
 import bpy
 import bmesh
 from mathutils import Vector, Matrix, noise
@@ -23,7 +25,8 @@ BONES = ['Hips', 'Spine', 'Chest', 'UpperChest', 'Neck', 'Head'] + [s + b for s 
          ('_Shoulder', '_UpperArm', '_LowerArm', '_Hand', '_UpperLeg', '_LowerLeg', '_Foot', '_ToeBase')]
 # Colour zones and fabrics by name.
 SKIN, HAIR, TOP, LOW, TRIM, SHOE, ACCENT, INNER, METAL, GLOW, FACE = range(11)
-PLAIN, KNIT, WOOL, TWILL, DENIM, DOWN, LEATHER, STRANDS, RIB, CHECK = range(10)
+PLAIN, KNIT, WOOL, TWILL, DENIM, DOWN, LEATHER, STRANDS, RIB, CHECK, BOA, SHIRTING, SATIN = range(13)      # as in art/fabrics.py
+ARAN = 15
 
 
 def full(b):
@@ -61,12 +64,22 @@ def ease(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def body_file():
+    """The visitor's file. The game's copy is packed, which Blender cannot read: art/squeeze.mjs opens it first."""
+    path = root / 'web/assets/shibu.glb'
+    if b'EXT_meshopt_compression' not in path.read_bytes()[:200000]:
+        return path
+    plain = Path(tempfile.mkdtemp()) / 'shibu.glb'
+    subprocess.run(['node', str(root / 'art/squeeze.mjs'), '--open', str(path), str(plain)], check=True)
+    return plain
+
+
 class Figure:
     """The CC0 visitor: skeleton, face, hands, and weights to copy."""
 
     def __init__(self):
         bpy.ops.wm.read_factory_settings(use_empty=True)
-        bpy.ops.import_scene.gltf(filepath=str(root / 'web/assets/shibu.glb'))
+        bpy.ops.import_scene.gltf(filepath=str(body_file()))
         self.arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE')
         self.body, self.face = bpy.data.objects['Body'], bpy.data.objects['Face']
         self.images = {i.name: i for i in bpy.data.images}
@@ -167,12 +180,24 @@ class Suit:
                 u += (Vector(ring[i % n]) - Vector(ring[i - 1])).length
                 us.append(u)
             made.append(([self.vert(p, zone(k, i) if callable(zone) else zone, fabric, w(Vector(p)) if w else None) for i, p in enumerate(ring)], us, v0))
+        # Round the body the cloth is measured from the front, so that any mismatch meets at the back. A piece of even width is knitted
+        # with the same number of stitches all the way up: its pattern then closes without a seam. A flared one is cut to measure.
+        half, long = 0, [us[-1] for _, us, _ in made]
+        if closed and n >= 10 and min(long) > .12:
+            half, mean = n // 2, sum(long) / len(long)
+            if max(long) < min(long) * 1.45:
+                share = [sum(us[i] / us[-1] for _, us, _ in made) / len(made) for i in range(n + 1)]
+                wide = max(1, round(mean / .12)) * .12
+                made = [(row, [q * wide for q in share], v) for row, _, v in made]
         for (a, ua, va), (b, ub, vb) in zip(made, made[1:]):
             for i in range(n if closed else n - 1):
                 j = (i + 1) % n
                 vs, uv = [a[i], a[j], b[j], b[i]], [(ua[i], va), (ua[i + 1], va), (ub[i + 1], vb), (ub[i], vb)]
                 if uvs:
                     uv = [uvs(i / n, va), uvs((i + 1) / n, va), uvs((i + 1) / n, vb), uvs(i / n, vb)]
+                elif half:
+                    ba, bb = (2.4 - ua[-1], 2.4 - ub[-1]) if i >= half else (2.4, 2.4)
+                    uv = [(uv[0][0] + ba, va), (uv[1][0] + ba, va), (uv[2][0] + bb, vb), (uv[3][0] + bb, vb)]
                 self.quad(vs[::-1] if flip else vs, uv[::-1] if flip else uv)
         for on, (row, us, v) in zip(caps, (made[0], made[-1])):
             if on:
@@ -257,8 +282,9 @@ class Suit:
             d = Vector([rnd.uniform(-1, 1) for _ in range(3)])
             if .1 < d.length < 1:
                 dirs.append(d.normalized())
+        hidden = set()
         for v, m in zip(self.bm.verts, self.meta):
-            seen = total = 0.
+            seen = total = close = 0.
             o = v.co + v.normal * .004
             for d in dirs:
                 k = d.dot(v.normal)
@@ -269,7 +295,21 @@ class Suit:
                 hits = [t.ray_cast(o, d, reach)[3] for t in trees]
                 near = min((h for h in hits if h is not None), default=None)
                 seen += k if near is None else k * (near / reach) ** 1.3 * .8
+                close += k if near is not None and near < .030 else 0
             m[3] = max(.16, min(1, seen / max(total, 1e-6)))
+            if close > total * .55:
+                hidden.add(v.index)
+        # A point under a pocket or a button band is dark, but nobody sees it: what would be seen is its darkness bleeding out from under the
+        # edge. It takes the light of its nearest neighbours in the open.
+        for _ in range(3):
+            lit = {}
+            for k in hidden:
+                near = [self.meta[e.other_vert(self.bm.verts[k]).index][3] for e in self.bm.verts[k].link_edges if e.other_vert(self.bm.verts[k]).index not in hidden]
+                if near:
+                    lit[k] = sum(near) / len(near) * .86
+            for k, q in lit.items():
+                self.meta[k][3] = q
+                hidden.discard(k)
 
     def mesh(self, name, armature, crease=58):
         self.settle()
@@ -429,7 +469,7 @@ def high_neck(s, zone, fabric, z0=1.305, z1=1.375, rx=.058, ry=.058, fold=True):
     s.loft(rings, zone, fabric)
 
 
-def shirt_collar(s, zone=INNER, fabric=TWILL, room=0.):
+def shirt_collar(s, zone=INNER, fabric=SHIRTING, room=0.):
     """Stand and two points, folded over."""
     n = 26
     rows = []
@@ -483,10 +523,10 @@ def buttons(s, zone, room, zs, x=0., r=.0085, w=None, out=.006, four=True):
     for z in zs:
         p, right, up, n = on_torso(x, z, room(z), out)
         rings = []
-        m = 12 if s.q >= 1 else 7
-        for d, q in ((-.002, 1), (.0012, 1), (.0024, .86), (.0014, .62), (.0014, .01))[:5 if s.q >= 1 else 3]:
+        m = 18 if s.q >= .8 else 7
+        for d, q in ((-.002, 1), (.0012, 1), (.0024, .86), (.0014, .62), (.0014, .01))[:5 if s.q >= .8 else 3]:
             rings.append([p + n * d + (right * cos(2 * pi * i / m) + up * sin(2 * pi * i / m)) * r * q for i in range(m)])
-        s.loft(rings, zone, PLAIN, w, caps=(False, s.q < 1))
+        s.loft(rings, zone, PLAIN, w, caps=(False, s.q < .8))
 
 
 def flap_pocket(s, zone, fabric, room, x, z, size=(.075, .030), slant=0., w=None, patch=None):
@@ -574,7 +614,7 @@ def trousers(s, zone, fabric, room=lambda z: .010, low=.075, belt=True, wrinkle=
     if belt:
         hem(s, zone, fabric, .955, 1.005, lambda z: (.010, .008), .004)
         for x in (-.10, -.05, .05, .10):
-            p, r, u, nn = on_torso(x, .98, (.010, .008), .007)
+            p, r, u, nn = on_torso(x, .98, (.010, .008), -.001)
             s.box(p, (.009, .056, .004), zone, fabric, None, r, u)
         buttons(s, METAL, lambda z: (.010, .008), [.98], r=.0075, out=.007)
 
@@ -638,7 +678,7 @@ def shoe(s, side, zone=SHOE, fabric=LEATHER, top=.085, sole=.022, sole_zone=TRIM
             z, ring = shaft, []
             lx = lx if side > 0 else -lx
             ring = [(lx + cos(2 * pi * i / 18) * (rx + .026), ly + sin(2 * pi * i / 18) * (ry + .026), z + .004 * sin(i * 2.4)) for i in range(19)]
-            s.tube(ring, [.013 + .0035 * sin(i * 3.9) for i in range(19)], INNER, WOOL, leg, 8, (False, False))
+            s.tube(ring, [.013 + .0035 * sin(i * 3.9) for i in range(19)], INNER, BOA, leg, 8, (False, False))
 
 
 # -- Head: hair, hats and the face --------------------------------------------

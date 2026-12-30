@@ -76,7 +76,7 @@ PEOPLE = [office_man, young_man, grandpa, staff, shopkeeper, student, shopper, c
 
 
 def summer_man(s, f):
-    shirt(s, tie=True); slacks(s); laced(s); bag(s, 1, 'case')
+    shirt(s, tuck=True, tie=True); slacks(s); laced(s); bag(s, 1, 'case')
     head_and_hands(s, f, eye=(.96, .74), jaw=.010, width=1.05, brow=1.3, brow_lift=-.004); hair_short(s); glasses(s); broad(s)
 
 
@@ -86,22 +86,22 @@ def summer_woman(s, f):
 
 
 def summer_youth(s, f):
-    shirt(s, zone=TOP); jeans(s); sneakers(s); backpack(s)
+    shirt(s, tuck=True, zone=TOP); jeans(s); sneakers(s); backpack(s)
     head_and_hands(s, f, eye=(.97, .80), jaw=.007, width=1.03, brow=1.2, brow_lift=-.003); hair_short(s, part=-.35); cap(s, ACCENT, badge=False); broad(s)
 
 
 def summer_student(s, f):
-    shirt(s, tie=True); pleated_skirt(s, low=.36, fabric=CHECK, pleats=20, spread=.060, depth=.012); loafers(s); bag(s, 1, 'case')
+    shirt(s, tuck=True, tie=True); pleated_skirt(s, low=.36, fabric=CHECK, pleats=20, spread=.060, depth=.012); loafers(s); bag(s, 1, 'case')
     head_and_hands(s, f); hair_bob(s, length=.05)
 
 
 def summer_child(s, f):
-    shirt(s, zone=TOP); jeans(s); sneakers(s); backpack(s)
+    shirt(s, tuck=True, zone=TOP); jeans(s); sneakers(s); backpack(s)
     head_and_hands(s, f, eye=(1.02, 1.04)); hair_crop(s); cap(s, ACCENT, badge=False)
 
 
 def summer_elder(s, f):
-    shirt(s, zone=TOP); trousers(s, LOW, WOOL, room=lambda z: .011); sneakers(s)
+    shirt(s, tuck=True, zone=TOP); trousers(s, LOW, WOOL, room=lambda z: .011); sneakers(s)
     head_and_hands(s, f, eye=(.94, .52), jaw=.010, width=1.06, brow=1.5, brow_lift=-.006); hair_crop(s); cap(s, ACCENT, soft=True); beard(s); broad(s)
 
 
@@ -121,7 +121,7 @@ def build(people, name):
     for old in keep:
         bpy.data.objects.remove(bpy.data.objects[old])
     from skin import export
-    export(name, root / f'art/editable/{name}.blend')
+    export(name, root / f'art/editable/{name}.blend', lods=(3600, 1100))
 
 
 if __name__ == '__main__':

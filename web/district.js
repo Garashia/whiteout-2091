@@ -2,7 +2,7 @@ import {installTramInterior} from './tram-cabin.js';
 import {snowSurface} from './snow.js';
 // Blender libraries. All placements use the game's right-handed, metre-scale frame.
 import {CELL, STYLE, ZONE, getCell} from './map.js';
-import {CHIKAHO_HOLES} from './interiors.js';
+import {CHIKAHO_HOLES, slopeAt} from './interiors.js';
 import {steady} from './split.js';
 import {createAvatar} from './avatar.js';
 import {inCanal} from './ground.js';
@@ -47,7 +47,7 @@ function warn(name,error) {
   warnings.add(name);
 }
 
-export function installDistrict(T,scene,player,trams,snow) {
+export function installDistrict(T,scene,player,trams,snow,lists) {
   // A missing optional loader or an individual failed transfer keeps the game playable.
   const load=loadModel, status=modelStatus;
   const animate=createAvatar(T,player,load,snow,status);
@@ -76,7 +76,7 @@ export function installDistrict(T,scene,player,trams,snow) {
   const shadowGeometry=new T.PlaneGeometry().rotateX(-HALF);
   const shadowMaterial=new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowMap),transparent:true,depthWrite:false});
   const contact=new T.Mesh(shadowGeometry,shadowMaterial);
-  contact.scale.set(1.7,1,1.22);scene.add(contact);
+  contact.scale.set(1.7,1,1.22);scene.add(contact);const lie=[0,0],upright=new T.Vector3(0,1,0),slant=new T.Vector3();
   const shadows=new T.InstancedMesh(shadowGeometry,shadowMaterial,192);
   shadows.count=0;shadows.name='Contact shadows';scene.add(shadows);
   batches.set('Shadow',shadows);
@@ -106,7 +106,7 @@ export function installDistrict(T,scene,player,trams,snow) {
     if(!winterTrees)return;
     winterTrees.visible=winterTrees.count>0;
     winterTrees.instanceMatrix.needsUpdate=true;
-    winterTrees.computeBoundingSphere();
+    winterTrees.computeBoundingSphere();lists?.keep(winterTrees);
   }
   const clock=new T.Group();
   clock.position.set(...clockAt);
@@ -279,6 +279,7 @@ export function installDistrict(T,scene,player,trams,snow) {
       if(!b.visible)continue;
       b.instanceMatrix.needsUpdate=true;
       b.computeBoundingSphere();
+      lists?.keep(b);
     }
   }
   function blocks(x,y,z,r=.43){
@@ -300,7 +301,7 @@ export function installDistrict(T,scene,player,trams,snow) {
       hands[1].rotation.z=-Math.PI*minutes/30;
     }
     contact.visible=player.visible && Math.abs(state.y)>.06 && Math.abs(state.vy)<.05;
-    contact.position.set(x,y+.038,z);
+    contact.position.set(x,y+.038,z);const [rise,run]=slopeAt(x,z,y,lie);contact.quaternion.setFromUnitVectors(upright,slant.set(-rise,1,-run).normalize());
     for(const train of trams) {
       const shade=train.userData.shadow;
       shade.position.set(train.position.x,.017,train.position.z);

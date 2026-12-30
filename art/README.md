@@ -46,6 +46,25 @@ Clothes, accessories and haircuts are photographs of the visitor wearing them in
 
 [Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1) by pixiv Inc. is CC0. See the official notice about VRoid Hub terms for VRM use. Download the [source VRM](https://github.com/madjin/vrm-samples/blob/e16eb187100149a315ad92c3c9968f1d5baa6c7d/vroid/beta/Sendagaya_Shibu.vrm) and run `python3 art/shibu.py Sendagaya_Shibu.vrm` from the repository root. The game GLB retains the skeleton, base colour textures and blink. [webp.py](webp.py) stores the textures as WebP: lossless for small, detailed maps such as eyes and hair, quality 95 for the large cloth and skin maps. [avatar.js](../web/avatar.js) controls motion and snow.
 
+## Clothes, townspeople and cloth
+
+[wardrobe.py](wardrobe.py) sews ten outfits and five small things for the visitor, [people.py](people.py) twelve townspeople and six more for the warm season. [clothes.py](clothes.py) holds the patterns and [tailor.py](tailor.py) the tools: every garment is laid round the VRoid body and takes its joints from there.
+
+```sh
+python3 art/fabrics.py fabrics                       # sixteen cloths, one sheet; needs numpy, scipy, pillow
+npm install --no-save meshoptimizer@1.3.0            # Node opens the packed VRoid body for Blender and packs the result
+uv run --with bpy python art/wardrobe.py             # also people.py, and people.py light
+for f in wardrobe people people-light; do node art/pack.mjs web/assets/$f.glb web/assets/$f.glb; done
+```
+
+The models carry no colour. Four bytes per vertex name a colour zone, the cloth, the baked shade and a second shade; [cloth.js](../web/cloth.js) brings the wearer's colours and the finish.
+
+- **Weave.** [fabrics.py](fabrics.py) draws knit, wool, twill, denim, nylon, leather, rib, boa, shirting, satin and Aran cables thread by thread: slope, shade and wear in the four channels of `web/assets/surfaces/fabrics.webp`. The shader needs no tangents; it finds the directions of the cloth from the picture itself. The VRoid uniform gets its threads the same way, over the original pictures.
+- **Finish.** Wool glows at the edge, denim shows its white weft where it is worn, satin has a long soft light, leather and nylon a tight one.
+- **Fur.** Knits, wool and boa stand up in five to ten thin shells, drawn in one call. Only the visitor and people within five metres have them, and the light quality setting leaves them out for townspeople.
+- **Cloth in motion.** [drape.js](../web/drape.js) hangs a net of points round the hips of every skirt and coat and moves it sixty times a second; legs push it away and wind and turns swing it. A hem never rises above the height the pattern allows. In a dash the cloth gives in length instead. Hair hangs on springs of its own.
+- **Distance.** Every townsperson comes in three models of about 12,000, 3,600 and 1,100 triangles on the same points.
+
 ## Rebuild the Blender sets
 
 The Linux build uses Bash, Blender 4.3 with the glTF exporter, and Python 3. Install Pillow and NumPy for both system Python and Blender's Python. The lettering uses Noto Sans CJK Bold, Noto Serif CJK Bold and DejaVu Sans. The default paths follow Debian's `fonts-noto-cjk` and `fonts-dejavu-core` packages. Set `BLENDER` to the executable path if Blender is outside your PATH.
@@ -60,7 +79,7 @@ bash art/build.sh
 
 [build.sh](build.sh) runs the generators in a temporary directory, reopens each packed Blender document and checks the GLB headers, meshes and embedded images. It writes the `.blend` and `.glb` files to `build/art/`. For a different destination, use `bash art/build.sh /path/to/output`. Existing files of the same names in that directory are replaced.
 
-The build reads the Python sources. Save any manual Blender edits separately. To update the checked-in files after reviewing the default build, run the following from the repository root.
+The build reads the Python sources. Save any manual Blender edits separately. Run [webp.py](webp.py) and then [squeeze.mjs](squeeze.mjs) over a GLB before checking it in: the first turns its pictures into WebP, the second packs its geometry. To update the checked-in files after reviewing the default build, run the following from the repository root.
 
 ```sh
 cp build/art/{architecture,street,tram}.blend art/editable/

@@ -12,23 +12,25 @@ SIDES = (-1, 1)
 def knit(s, aran=False, loose=0.):
     room = lambda z: (.017 + loose + .015 * ease(1.05, .93, z), .015 + loose + .014 * ease(1.05, .93, z))
     cable = (lambda z, u: .0035 * max(0, sin(u * 2 * pi * 11)) * (.6 + .4 * sin(z * 190 + 3 * sin(u * 2 * pi * 11)))) if aran else None
-    bodice(s, TOP, KNIT, .90, room=room, wrinkle=.005, puff=cable, n=66 if aran else 44, rows=28 if aran else 20)
+    bodice(s, TOP, ARAN if aran else KNIT, .90, room=room, wrinkle=.005, puff=cable, n=66 if aran else 44, rows=28 if aran else 20)
     hem(s, TOP, RIB, .880, .930, lambda z: (.030 + loose, .027 + loose), .006)
     for side in SIDES:
-        sleeve(s, side, TOP, KNIT, room=lambda x: .012 + loose + .009 * ease(.3, .48, x), puff=(lambda x, u: .003 * max(0, sin(u * 2 * pi * 5))) if aran else None)
+        sleeve(s, side, TOP, ARAN if aran else KNIT, room=lambda x: .012 + loose + .009 * ease(.3, .48, x), puff=(lambda x, u: .003 * max(0, sin(u * 2 * pi * 5))) if aran else None)
         cuff(s, side, TOP, RIB, .490, .545, .006, .005)
     high_neck(s, TOP, RIB, fold=aran)
 
 
-def shirt(s, tie=False, zone=INNER, low=.92):
-    room = lambda z: (.013, .011)
-    bodice(s, zone, TWILL, low, room=room)
+def shirt(s, tie=False, zone=INNER, low=.92, tuck=False):
+    """`tuck`: worn inside the trousers or the skirt, full above the belt and drawn in under it."""
+    low = .972 if tuck else low
+    room = lambda z: (.013 + (.006 * ease(1.12, 1.045, z) - .017 * ease(1.040, 1.004, z) if tuck else 0), .011 + (.006 * ease(1.12, 1.045, z) - .015 * ease(1.040, 1.004, z) if tuck else 0))
+    bodice(s, zone, SHIRTING, low, room=room)
     for side in SIDES:
-        sleeve(s, side, zone, TWILL, room=lambda x: .009)
-        cuff(s, side, zone, TWILL, .505, .545, .004, .003)
+        sleeve(s, side, zone, SHIRTING, room=lambda x: .009)
+        cuff(s, side, zone, SHIRTING, .505, .545, .004, .003)
     shirt_collar(s, zone)
-    placket(s, zone, TWILL, room, 1.31, low, wide=.022, out=.002)
-    buttons(s, TRIM, room, [z for z in (1.27, 1.19, 1.11, 1.03, .96) if z > low + .02], r=.0055, out=.004)
+    placket(s, zone, SHIRTING, room, 1.31, low, wide=.022, out=.002)
+    buttons(s, TRIM, room, [z for z in (1.27, 1.19, 1.11, 1.03, .96) if z > low + .03], r=.0055, out=.004)
     if tie:
         necktie(s, room)
 
@@ -36,8 +38,8 @@ def shirt(s, tie=False, zone=INNER, low=.92):
 def necktie(s, room):
     rows = []
     for z, w in ((1.318, .010), (1.296, .0125), (1.285, .008), (1.20, .015), (1.10, .021), (1.02, .024), (.990, .002)):
-        rows.append([on_torso(dx * w, z, room(z), o)[0] for dx, o in ((-1, .001), (-.6, .006), (0, .008), (.6, .006), (1, .001))])
-    s.loft(rows, ACCENT, TWILL, closed=False)
+        rows.append([on_torso(dx * w, z, room(z), o)[0] for dx, o in ((-1, .004), (-.6, .009), (0, .011), (.6, .009), (1, .004))])
+    s.loft(rows, ACCENT, SATIN, closed=False)
 
 
 def cardigan(s):
@@ -85,18 +87,16 @@ def hood_down(s, zone, fabric, fur=False):
             ring.append(Vector((cos(a) * r * 1.02, -.030 - sin(a) * r * .86 - .012 * sin(t * pi), 1.345 - .135 * t * (.25 + .75 * sin(a)) + .022 * sin(t * pi) * sin(a))))
         rings.append(ring)
     s.loft(rings, zone, fabric, closed=False)
-    s.loft([[Vector((p.x * .93, p.y * .93 + .004, p.z + .004)) for p in r] for r in rings], INNER if fur else zone, WOOL, closed=False, flip=True)
+    s.loft([[Vector((p.x * .93, p.y * .93 + .004, p.z + .004)) for p in r] for r in rings], INNER if fur else zone, BOA if fur else WOOL, closed=False, flip=True)
     if fur:
-        s.tube([p + Vector((0, 0, .004)) for p in rings[0]], [.017 + .004 * sin(i * 3.1) for i in range(20)], INNER, WOOL, sides=8)
+        s.tube([p + Vector((0, 0, .004)) for p in rings[0]], [.017 + .004 * sin(i * 3.1) for i in range(20)], INNER, BOA, sides=8)
 
 
 def long_coat(s, low=.46, belt=False, collar=True, inner=True):
     room = lambda z: (.026 + .004 * ease(1.2, 1., z), .024)
     if inner:
         shirt_collar(s)
-        necktie(s, lambda z: (.012, .011)) if inner == 'tie' else None
-        rows = [[on_torso(dx * lerp(.055, .012, k / 6), lerp(1.318, 1.09, k / 6), (.012, .011), .001)[0] for dx in (-1, -.5, 0, .5, 1)] for k in range(7)]
-        s.loft(rows, INNER, TWILL, closed=False)
+        shirt_front(s, room, 1.10, inner == 'tie')
     bodice(s, TOP, WOOL, .93, room=room)
     flared(s, TOP, WOOL, .945, low, .027, .040)
     for side in SIDES:
@@ -106,11 +106,18 @@ def long_coat(s, low=.46, belt=False, collar=True, inner=True):
     if collar:
         lapels(s, TOP, WOOL, room)
     placket(s, TOP, WOOL, room, 1.105, .93)
-    buttons(s, TRIM, room, [1.075, 1.005], r=.011)
+    buttons(s, TRIM, room, [1.080, .985] if belt else [1.075, 1.005], r=.011)
     if belt:
         hem(s, TOP, WOOL, 1.015, 1.055, lambda z: (.032, .030), .005)
-        p, r, u, n = on_torso(.02, 1.035, (.034, .032), .010)
-        s.box(p, (.046, .052, .008), METAL, PLAIN, None, r, u, .2)
+        # The buckle is a bent wire with a tongue; the end of the belt runs on through a loop.
+        p, r, u, n = on_torso(.004, 1.035, (.034, .032), .012)
+        turn = [2 * pi * i / 32 for i in range(33)]
+        square = lambda a, w, h: r * (copysign(abs(cos(a)) ** .42, cos(a)) * w) + u * (copysign(abs(sin(a)) ** .42, sin(a)) * h)
+        s.tube([p + square(a, .023, .028) for a in turn], .0030, METAL, PLAIN, None, 8, (False, False))
+        s.tube([p + r * q + n * d for q, d in ((-.023, .001), (-.010, .0045), (.012, .0045), (.025, .0015))], .0022, METAL, PLAIN, None, 8)
+        for x in (.058, .066):
+            q, r2, u2, n2 = on_torso(x, 1.035, (.034, .032), .009)
+            s.box(q, (.007, .050, .006), TOP, WOOL, None, r2, u2, .5)
 
 
 def duffle_coat(s, low=.60):
@@ -132,35 +139,50 @@ def duffle_coat(s, low=.60):
         for p in (a, b):
             s.box(p, (.026, .026, .004), TRIM, LEATHER, None, r, u, .4)
         c = on_torso(0, z, room(z), .013)[0]
-        s.tube([c + r * d for d in (-.021, -.012, 0, .012, .021)], [.003, .0062, .0072, .0062, .003], METAL, LEATHER, sides=7)
+        s.tube([c + r * d for d in (-.021, -.012, 0, .012, .021)], [.003, .0062, .0072, .0062, .003], METAL, PLAIN, sides=12)
 
 
 def blouson(s, glow=True):
     """Neo Sapporo zip jacket: stand collar, raglan panels and a line of light."""
     room = lambda z: (.030, .029)
-    bodice(s, TOP, PLAIN, .89, room=room, wrinkle=.0055)
-    hem(s, TRIM, RIB, .868, .912, lambda z: (.025, .025), .005)
+    bodice(s, TOP, SATIN, .89, room=room, wrinkle=.0055)
+    hem(s, TRIM, RIB, .866, .914, lambda z: (.033, .033), .005)
     for side in SIDES:
-        sleeve(s, side, TRIM, PLAIN, room=lambda x: .021, wrinkle=.005)
+        sleeve(s, side, TRIM, SATIN, room=lambda x: .021, wrinkle=.005)
         cuff(s, side, TRIM, RIB, .500, .545, .008, .005)
         for x in (.20, .215) if glow else ():
             cy, cz, ry, rz = along(ARM, x)
             s.tube([(-side * x, cy + cos(a) * (ry + .024), cz + sin(a) * (rz + .024)) for a in (2 * pi * i / 18 for i in range(19))], .0022, GLOW, PLAIN, sides=5, caps=(False, False))
-        flap_pocket(s, TRIM, PLAIN, room, side * .085, .985, size=(.070, .014), slant=side * .9)
-    high_neck(s, TRIM, PLAIN, z0=1.300, z1=1.374, rx=.074, ry=.072, fold=False)
-    placket(s, TRIM, PLAIN, room, 1.32, .875, wide=.014, out=.005)
+        flap_pocket(s, TRIM, SATIN, room, side * .085, .985, size=(.070, .014), slant=side * .9)
+    high_neck(s, TRIM, SATIN, z0=1.300, z1=1.374, rx=.074, ry=.072, fold=False)
+    placket(s, TRIM, SATIN, room, 1.32, .875, wide=.014, out=.005)
     if glow:
         s.tube([on_torso(.012, lerp(1.31, .915, k / 14), room(1.), .004)[0] for k in range(15)], .0018, GLOW, PLAIN, sides=5)
+
+
+def shirt_front(s, room, low, tie=False, zone=INNER):
+    """What shows between the lapels: the shirt and the tie, laid on the closed front of the coat. Its edges run under the lapels."""
+    lie = lambda z: tuple(q + .0045 for q in room(z))
+    rows = []
+    for k in range(10):
+        z = lerp(1.322, low + .004, (k - 1) / 8) if k else 1.344
+        half = lerp(.050, .004, ((1.318 - z) / (1.318 - low)) ** .8 if z < 1.318 else 0) + .008 * (1 - (max(0, k - 1) / 8) ** 3)
+        rows.append([on_torso(q * half, z, lie(z), 0)[0] for q in (-1, -.6, -.2, .2, .6, 1)])
+    s.loft(rows, zone, SHIRTING, closed=False)
+    if tie:
+        rows = []
+        for z, w in ((1.322, .011), (1.300, .0135), (1.288, .0085), (1.21, .0140), (1.14, .0175), (low + .02, .0190), (low - .004, .0150)):
+            rows.append([on_torso(q * min(w, lerp(.050, .004, max(0, (1.318 - z) / (1.318 - low)) ** .8) + .010), z, lie(z), o)[0] for q, o in ((-1, .0005), (-.6, .004), (0, .005), (.6, .004), (1, .0005))])
+        s.loft(rows, ACCENT, SATIN, closed=False)
+    else:
+        buttons(s, zone, lie, [z for z in (1.265, 1.205, 1.145) if z > low + .03], r=.0048, out=.0015)
 
 
 def jacket(s, tie=True, zone=TOP, vest=False, double=False):
     """Tailored jacket over a shirt."""
     room = lambda z: (.021 + .010 * ease(1.02, .90, z), .019 + .012 * ease(1.02, .90, z))
     shirt_collar(s)
-    rows = [[on_torso(dx * lerp(.055, .010, k / 6), lerp(1.318, 1.06, k / 6), (.012, .011), .001)[0] for dx in (-1, -.5, 0, .5, 1)] for k in range(7)]
-    s.loft(rows, INNER, TWILL, closed=False)
-    if tie:
-        necktie(s, lambda z: (.012, .011))
+    shirt_front(s, room, 1.055, tie)
     bodice(s, zone, TWILL, .84, room=room)
     for side in SIDES:
         sleeve(s, side, zone, TWILL, reach=.528, room=lambda x: .013)
@@ -185,7 +207,7 @@ def apron(s, low=.52):
     s.loft(rows, ACCENT, TWILL, closed=False)
     rows = []
     for k in range(11):
-        z = lerp(.945, low, k / 10)
+        z = lerp(.968, low, k / 10)
         ring = []
         for c in range(17):
             a = pi / 2 + lerp(-1.45, 1.45, c / 16)
@@ -194,7 +216,7 @@ def apron(s, low=.52):
             ring.append(Vector((cos(a) * (w + q), (b + f) / 2 + sin(a) * ((f - b) / 2 + q), z)))
         rows.append(ring)
     s.loft(rows, ACCENT, TWILL, hang, closed=False)
-    hem(s, ACCENT, TWILL, .955, .980, lambda z: (.031, .027), .003)
+    hem(s, ACCENT, TWILL, .952, .984, lambda z: (.036, .036), .003)
     for side in SIDES:
         s.tube([on_torso(side * .066, 1.24, room(1.2), .003)[0], on_torso(side * .070, 1.29, room(1.2), .006)[0], Vector((side * .062, -.02, 1.335)), Vector((side * .03, -.075, 1.315))], .005, ACCENT, TWILL, sides=6)
     flap_pocket(s, ACCENT, TWILL, lambda z: (.040, .038), .0, .90, size=(.15, .010), patch=.10, w=hang)
@@ -208,8 +230,8 @@ def pleated_skirt(s, low=.34, fabric=CHECK, pleats=24, spread=.100, depth=.016):
 
 
 def long_skirt(s, low=.24, fabric=WOOL, spread=.085):
-    flared(s, LOW, fabric, .990, low, .004, spread, wrinkle=.007, rows=18)
-    hem(s, LOW, TWILL, .965, 1.005, lambda z: (.006, .005), .004)
+    flared(s, LOW, fabric, .990, low, .012, spread, wrinkle=.007, rows=18)
+    hem(s, LOW, TWILL, .965, 1.005, lambda z: (.015, .014), .004)
     tights(s)
 
 
@@ -294,13 +316,93 @@ def beanie(s, pompom=True, zone=ACCENT):
             s.tube([c, c + d * .018, c + d * .033], [.010, .011, .003], INNER, WOOL, stay, 5)
 
 
-def beret(s):
-    c = Vector((.012, -.022, 1.585))
-    rings = []
-    for r, z in ((.094, -.030), (.100, -.018), (.132, -.004), (.138, .010), (.118, .030), (.070, .042), (.012, .045)):
-        rings.append([c + Vector((cos(a) * r, sin(a) * r * .98, z + .10 * cos(a) * r - .16 * sin(a) * r * .6)) for a in (2 * pi * i / 30 for i in range(30))])
-    s.loft(rings, ACCENT, WOOL, stay, caps=(False, True))
-    s.tube([c + Vector((0, 0, .043)), c + Vector((.003, 0, .060))], .003, ACCENT, WOOL, stay, 6)
+def hair_reach(figure, rows, n):
+    """How far the hair of the CC0 visitor stands out from the axis of the head, by height and azimuth (0 ahead, positive to her left)."""
+    trees = []
+    for o in bpy.data.objects:
+        if o.type == 'MESH' and any('HAIR' in m.name.upper() for m in o.data.materials if m):
+            keep = {k for k, m in enumerate(o.data.materials) if m and 'HAIR' in m.name.upper() and 'HAIR_02' not in m.name.upper()}
+            faces = [p.vertices[:] for p in o.data.polygons if p.material_index in keep]
+            trees.append(BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], faces))
+    out = []
+    for z in rows:
+        row = []
+        for i in range(n):
+            a = 2 * pi * i / n
+            d, best = Vector((-sin(a), cos(a), 0)), .02
+            for t in trees:
+                hit = t.ray_cast(Vector((0, -.008, z)) + d * .4, -d, .4)[0]
+                if hit:
+                    best = max(best, (hit - Vector((0, -.008, z))).length)
+            row.append(best)
+        for _ in range(3):      # Single locks do not dent the wool.
+            row = [max(row[i], (row[i - 1] + 2 * row[i] + row[(i + 1) % n]) / 4) for i in range(n)]
+        out.append(row)
+    return out
+
+
+def beret(s, n=72):
+    """Knitted as a hand would: a ribbed band, a round of gathers, a bag of soft wool far too wide for the head, and a crown drawn together into
+    a stalk. The band sits level with the top of the fringe and dips to her right; the bag stands up a little over her left temple and sinks over
+    the band on the right and behind. Nothing in it is flat or round, which is what made the first one look like a plate."""
+    levels = [1.500 + .004 * k for k in range(27)]
+    reach = hair_reach(s.f, levels, n)
+    rnd = Random(5)
+    c = Vector((0, -.008, 0))
+    turn = lambda i: 2 * pi * i / n
+    away = lambda a, b: abs((a * 180 / pi - b + 180) % 360 - 180)
+
+    def on(i, z, off):          # A point standing `off` outside the hair.
+        k = max(0, min(len(levels) - 1.001, (z - levels[0]) / .004))
+        a, b = reach[int(k)][i], reach[int(k) + 1][i]
+        return c + Vector((-sin(turn(i)), cos(turn(i)), 0)) * (a + (b - a) * (k % 1) + off) + Vector((0, 0, z))
+    low = [1.5630 + .0075 * cos(turn(i)) + .0085 * sin(turn(i)) for i in range(n)]
+    rib = [.0007 * cos(turn(i) * 36) for i in range(n)]
+    band = [[on(i, low[i] + dz, off + (rib[i] if k > 1 else 0)) for i in range(n)] for k, (dz, off) in enumerate(((.006, -.003), (.001, .001), (-.001, .0045), (.003, .0072), (.009, .0078), (.0155, .0068), (.0205, .0050)))]
+    s.loft(band, ACCENT, RIB, stay)
+    base = band[-1]
+    droop = [exp(-(away(turn(i), 236) / 80) ** 2) for i in range(n)]       # The side it falls to: right and behind.
+    lean = [exp(-(away(turn(i), 42) / 58) ** 2) for i in range(n)]         # Over the left temple it stands up instead.
+    top = Vector((.015, -.030, 1.6560))
+    ph, x = [], 0.
+    for i in range(n):
+        x += rnd.uniform(.6, 1.4)
+        ph.append(x)
+    ph = [p / x * 2 * pi for p in ph]
+    columns = []
+    for i in range(n):
+        b, d, e = base[i], droop[i], lean[i]
+        r = Vector((-sin(turn(i)), cos(turn(i)), 0))
+        out, sink = .015 + .031 * d + .006 * e, -.008 + .034 * d - .004 * e
+        up = lambda v: Vector((0, 0, v))
+        rim = b.z + .034 - sink * .48
+        inner = lambda q, lift: (b + r * out * .5).lerp(top, q) * 1 + up(lerp(rim, top.z, q) + lift - lerp(b.z, top.z, q))
+        ctl = [b, b + r * out * .62 + up(.001 - sink * .55), b + r * out + up(.014 - sink * .70), b + r * out * .86 + up(.034 - sink * .48 + .006 * e),
+               inner(.34, .013 + .004 * e - .003 * d), inner(.64, .010 - .002 * d), inner(.89, .0015), top + r * .004 - up(.002)]
+        column = []
+        for k in range(1, 27):
+            t = k / 26 * (len(ctl) - 1)
+            m = min(len(ctl) - 2, int(t))
+            p0, p1, p2, p3, u = ctl[max(0, m - 1)], ctl[m], ctl[m + 1], ctl[min(len(ctl) - 1, m + 2)], t - m
+            column.append(.5 * ((2 * p1) + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (3 * p1 - p0 - 3 * p2 + p3) * u ** 3))
+        columns.append(column)
+    hump = lambda t, m, w: exp(-((t - m) / w) ** 2)
+    rings = [base]
+    for k in range(26):
+        t, ring = (k + 1) / 26, []
+        for i in range(n):
+            p = columns[i][k]
+            u = (columns[(i + 1) % n][k] - columns[i - 1][k]).normalized()
+            v = (columns[i][min(25, k + 1)] - (columns[i][k - 1] if k else base[i])).normalized()
+            q = v.cross(u).normalized()
+            if q.dot(p - Vector((0, -.02, 1.585))) < 0:
+                q = -q
+            fold = .0017 * cos(ph[i] * 23) * hump(t, .11, .11) + (.25 + .95 * droop[i]) * .0045 * cos(ph[i] * 8 + 1.1 + 1.2 * t) * hump(t, .34, .20) \
+                + .0026 * cos(ph[i] * 5 + 4 - 1.5 * t) * hump(t, .45, .24) + .0016 * cos(turn(i) * 12 + t * 2.6) * hump(t, .86, .10)
+            ring.append(p + q * fold)
+        rings.append(ring)
+    s.loft(rings, ACCENT, KNIT, stay, caps=(False, True))
+    s.tube([top - Vector((0, 0, .003)), top + Vector((.0005, 0, .005)), top + Vector((.002, -.001, .010)), top + Vector((.004, -.001, .014))], [.0046, .0037, .0033, .0024], ACCENT, KNIT, stay, 8)
 
 
 def cap(s, zone=TOP, band=TRIM, badge=True, soft=False):
@@ -364,10 +466,10 @@ def backpack(s, zone=ACCENT):
 
 def scarf_tie(s):
     """Small silk scarf of the department store's staff."""
-    s.tube([(cos(a) * .066, -.012 + sin(a) * .066, 1.335 - .010 * sin(a)) for a in (2 * pi * i / 22 for i in range(23))], .0125, ACCENT, PLAIN, lambda p: {BONES.index('Neck'): .5, BONES.index('UpperChest'): .5}, 8, (False, False))
+    s.tube([(cos(a) * .066, -.012 + sin(a) * .066, 1.335 - .010 * sin(a)) for a in (2 * pi * i / 22 for i in range(23))], .0125, ACCENT, SATIN, lambda p: {BONES.index('Neck'): .5, BONES.index('UpperChest'): .5}, 8, (False, False))
     for d in SIDES:
         a = on_torso(.030, 1.305, (.022, .022), .012)[0]
-        s.tube([a, a + Vector((d * .020 + .012, .010, .006)), a + Vector((d * .044 + .014, .006, -.018))], [.008, .015, .004], ACCENT, PLAIN, None, 7, squash=.45)
+        s.tube([a, a + Vector((d * .020 + .012, .010, .006)), a + Vector((d * .044 + .014, .006, -.018))], [.008, .015, .004], ACCENT, SATIN, None, 7, squash=.45)
 
 
 def brooch(s):
@@ -546,7 +648,7 @@ def cat_jacket(s):
         front = lambda xx, zz: on_torso(xx, zz, room(zz), .013)[0]
         string = [front(side * lerp(.036, .048, k / 5), lerp(1.300, 1.170, k / 5)) for k in range(6)]
         s.tube(string, .0032, TRIM, WOOL, None, 6)
-        ball(s, string[-1] + Vector((0, .006, -.015)), .018, INNER, WOOL, None, side)
+        ball(s, string[-1] + Vector((0, .006, -.015)), .018, INNER, BOA, None, side)
 
 
 def ears(s, base, up, forward, size=1.):
@@ -562,7 +664,7 @@ def ears(s, base, up, forward, size=1.):
         return [c + wide * (cos(a) * w * size) + front * (sin(a) * d * size) for a in (2 * pi * i / 20 for i in range(20))]
 
     s.loft([slice_(t, w, d) for t, w, d in ((-.10, .044, .022), (.18, .038, .019), (.46, .028, .015), (.72, .017, .010), (.92, .008, .006), (1.0, .002, .002))], TOP, WOOL, stay, caps=(False, True))
-    s.loft([slice_(t, w, .0022, d * size) for t, w, d in ((.12, .026, .0195), (.34, .021, .0170), (.58, .013, .0132), (.80, .002, .0092))], INNER, KNIT, stay, caps=(True, True))
+    s.loft([slice_(t, w, .0022, d * size) for t, w, d in ((.12, .026, .0195), (.34, .021, .0170), (.58, .013, .0132), (.80, .002, .0092))], INNER, BOA, stay, caps=(True, True))
 
 
 def cat_hood_up(s):
@@ -588,12 +690,12 @@ def cat_hood_up(s):
         return [[point(row, lerp(row[4], 2 * pi - row[4], i / n), less) for i in range(n + 1)] for row in rows]
 
     s.loft(shell(0.), TOP, WOOL, weight, closed=False)
-    s.loft(shell(.006), INNER, KNIT, weight, closed=False, flip=True)
+    s.loft(shell(.006), INNER, BOA, weight, closed=False, flip=True)
     opening = [r for r in rows if r[4]]
     under = [point(rows[2], lerp(-.30, .30, i / 6), .003) for i in range(7)]
     crown = [point(rows[11], lerp(.22, -.22, i / 4), .003) for i in range(5)]
     edge = under[3:] + [point(r, r[4], .003) for r in opening] + crown + [point(r, -r[4], .003) for r in opening][::-1] + under[:4]
-    s.tube(edge, .0105, TRIM, WOOL, weight, 10, (False, False))
+    s.tube(edge, .0105, TRIM, BOA, weight, 10, (False, False))
     for side in SIDES:
         ears(s, Vector((side * .074, -.008, 1.600)), Vector((side * .42, .04, .90)), Vector((0, 1, 0)), 1.08)
 
@@ -610,7 +712,7 @@ def cat_hood_down(s):
         inner = [back(half * u, z) + Vector((0, -.001, 0)) for u in (lerp(1, -1, i / n) for i in range(n + 1))]
         rows.append(outer + inner)
     s.loft(rows, TOP, WOOL, w, caps=(True, True))
-    s.tube([back(.078 * u, 1.338) + Vector((0, -.006, .002 * (1 - u * u))) for u in (lerp(-1, 1, i / 16) for i in range(17))], .0075, TRIM, WOOL, w, 10)
+    s.tube([back(.078 * u, 1.338) + Vector((0, -.006, .002 * (1 - u * u))) for u in (lerp(-1, 1, i / 16) for i in range(17))], .0075, TRIM, BOA, w, 10)
     for side in SIDES:
         base = back(side * .062, 1.232) + Vector((0, -.042, 0))
         ears_at = len(s.meta)

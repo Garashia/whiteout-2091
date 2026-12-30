@@ -19,7 +19,8 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work"/{art/editable,web/assets/surfaces}
 cp "$art"/*.py "$work/art/"
 # People and clothes are sewn on the visitor's own body, and the vehicles bring folders of their own.
-cp "$art/../web/assets/shibu.glb" "$work/web/assets/"
+# The game's copy is packed; squeeze.mjs opens it (npm install --no-save meshoptimizer@1.3.0).
+node "$art/squeeze.mjs" --open "$art/../web/assets/shibu.glb" "$work/web/assets/shibu.glb"
 mkdir -p "$work"/{art/editable,web/assets}/vehicles
 run_blender() {
   "$blender" --background --factory-startup --disable-autoexec --python-exit-code 1 "$@"

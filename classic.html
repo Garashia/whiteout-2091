@@ -643,9 +643,9 @@ function loadModel(name, rank = RANK[name] ?? 2) {
   const model = new Promise((resolve, reject) => {
     job.start = async () => {
       try {
-        module ??= import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
-        const {GLTFLoader} = await module;
-        const model = await new GLTFLoader().loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href, e => { job.part = e.lengthComputable ? e.loaded / e.total : .5; });
+        module ??= Promise.all(['loaders/GLTFLoader.js', 'libs/meshopt_decoder.module.js'].map(f => import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/' + f)));
+        const [{GLTFLoader}, {MeshoptDecoder}] = await module;
+        const model = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href, e => { job.part = e.lengthComputable ? e.loaded / e.total : .5; });
         status(name, 'ready');
         for (const f of ready) f(name);
         resolve(model);
@@ -661,8 +661,11 @@ function loadModel(name, rank = RANK[name] ?? 2) {
   queueMicrotask(next);
   return model;
 }
-/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. */
-function loadPicture(name, arrived) {
+/** Resolves when nothing that stands in front of the visitor is still on its way. */
+const calm = async () => { do await new Promise(done => setTimeout(done, 250)); while (!statuses.shibu || [...pending].some(([name, {job}]) => job.rank < 2 && statuses[name] === 'loading')); };
+/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. `later`: only when the city stands, and nobody waits for it. */
+function loadPicture(name, arrived, later) {
+  if (later) { calm().then(() => loadPicture(name, arrived)); return; }
   pictures.total++;
   reader ??= import('three').then(T => new T.ImageLoader().setCrossOrigin('anonymous'));
   reader.then(r => r.loadAsync(new URL('./assets/surfaces/' + name + '.webp', import.meta.url).href)).then(arrived)
@@ -10748,6 +10751,12 @@ function queryLocationZone(x, y, z) {
   return null;
 }
 
+/** How steep the ground is under somebody in a town: rise per metre along x and z. The city itself is level, and a step is not a slope. */
+function slopeAt(x, z, y, out) {
+  out[0] = out[1] = 0; if (!elsewhere) return out;
+  const r = .3, a = elsewhere.floor(x + r, z, y) - elsewhere.floor(x - r, z, y), b = elsewhere.floor(x, z + r, y) - elsewhere.floor(x, z - r, y);
+  if (Math.abs(a) < .5) out[0] = a / r / 2; if (Math.abs(b) < .5) out[1] = b / r / 2; return out;
+}
 function supportY(x, z, currentY) {
   if (elsewhere) return elsewhere.floor(x, z, currentY);
   const ow = getOpenWorld();
@@ -10928,7 +10937,7 @@ function isClearHorizontal(x, y, z, r = 0.4) {
   return isClear3D(x, y, z, r);
 }
 
-return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, setAway, queryLocationZone, supportY, BODY, isClear3D, roomAt, stepOpenWorldPlayer, isClearHorizontal};
+return {CHIKAHO_HOLES, CHIKAHO_HOLE_RECTS, LIFTS, OPEN_INTERIOR_SPOTS, CUTAWAY_ZONES, getOpenWorld, rebuildOpenWorld, findNearbyLift, setAway, queryLocationZone, slopeAt, supportY, BODY, isClear3D, roomAt, stepOpenWorldPlayer, isClearHorizontal};
 })();
 // game.js
 const module44 = (() => {

@@ -97,7 +97,7 @@ export function createMoves(T) {
       neck.rotation.set(0, p.turn * .45, 0); head.rotation.set(.08 * run + .025 * Math.sin(time * 2), -.06 * step + p.turn * .55, 0);
       for (const l of limbs) {
         const {sign, arm, elbow, thigh, knee, foot, hand} = l, swing = sign * step, lift = Math.max(0, sign * Math.cos(p.phase)) * move * (1 - air);
-        thigh.rotation.set((swing * (.45 + .26 * run) + lift * .22 + air * (.37 + .24 * sign)) * (1 - seat) + seat * 1.50, 0, seat * -l.out * -.05);
+        thigh.rotation.set((swing * (.45 + .26 * run) * (p.step ?? 1) + lift * .22 + air * (.37 + .24 * sign)) * (1 - seat) + seat * 1.50, 0, seat * -l.out * -.05);
         knee.rotation.set((-lift * (.65 + .55 * run) - air * .72) * (1 - seat) - seat * 1.42, 0, 0);
         foot.rotation.set(-.32 * thigh.rotation.x * (1 - seat) - .5 * knee.rotation.x * (1 - seat) - seat * .06, 0, 0);
         arm.rotation.set(-swing * .44 - .12, 0, sign * (1.39 - .46 * air - (p.wide ?? 0)));   // `wide`: room for a bulky coat. elbow.rotation.set(0, -sign * (.16 + .48 * move), 0); hand.rotation.set(0, 0, 0);

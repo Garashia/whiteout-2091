@@ -27,9 +27,9 @@ export function loadModel(name, rank = RANK[name] ?? 2) {
   const model = new Promise((resolve, reject) => {
     job.start = async () => {
       try {
-        module ??= import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js');
-        const {GLTFLoader} = await module;
-        const model = await new GLTFLoader().loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href, e => { job.part = e.lengthComputable ? e.loaded / e.total : .5; });
+        module ??= Promise.all(['loaders/GLTFLoader.js', 'libs/meshopt_decoder.module.js'].map(f => import('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/' + f)));
+        const [{GLTFLoader}, {MeshoptDecoder}] = await module;
+        const model = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('./assets/' + name + '.glb', import.meta.url).href, e => { job.part = e.lengthComputable ? e.loaded / e.total : .5; });
         status(name, 'ready');
         for (const f of ready) f(name);
         resolve(model);
@@ -45,8 +45,11 @@ export function loadModel(name, rank = RANK[name] ?? 2) {
   queueMicrotask(next);
   return model;
 }
-/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. */
-export function loadPicture(name, arrived) {
+/** Resolves when nothing that stands in front of the visitor is still on its way. */
+const calm = async () => { do await new Promise(done => setTimeout(done, 250)); while (!statuses.shibu || [...pending].some(([name, {job}]) => job.rank < 2 && statuses[name] === 'loading')); };
+/** An image for a finish. `arrived` gets the picture; a failed one keeps its stand-in. `later`: only when the city stands, and nobody waits for it. */
+export function loadPicture(name, arrived, later) {
+  if (later) { calm().then(() => loadPicture(name, arrived)); return; }
   pictures.total++;
   reader ??= import('three').then(T => new T.ImageLoader().setCrossOrigin('anonymous'));
   reader.then(r => r.loadAsync(new URL('./assets/surfaces/' + name + '.webp', import.meta.url).href)).then(arrived)

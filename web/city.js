@@ -4,6 +4,7 @@ import {facadeMaterial, skinOf} from './facade.js';
 import {dressBuilding, dressCell, createSigns, createCars, signageLevel, mix as mixHex} from './dress.js';
 import {createFlora} from './flora.js';
 import {createGrass} from './grass.js';
+import {createLists, createView} from './view.js';
 import {groundCut, inCanal} from './ground.js';
 import {underSouthRoof} from './south.js';
 import {createTramLoop,tramRailsGLSL} from './tram-loop.js';
@@ -390,10 +391,11 @@ export function start() {
     snowSurface(m.material,snow,{mixed:true});
   }
   for(const m of [pitchedRoofs,domes,wedges])snowSurface(m.material,snow);
+  const view = createView(), lists = createLists(T, view);
   const flora = createFlora(T,scene,snow);
   const signs = createSigns(T,scene);
-  const cars = createCars(T,scene,m=>snowSurface(m,snow));
-  let exterior = true;
+  const cars = createCars(T,scene,m=>snowSurface(m,snow),lists);
+  let exterior = true, reflected = false;
 
   function put(m, x, y, z, w, h, d, col, rx = 0, ry = 0, rz = 0) {
     if (m.count >= m.instanceMatrix.count) return;
@@ -481,8 +483,8 @@ export function start() {
     if (afar) {
       // Out of town only the trees come from here; the place itself was built on arrival.
       for (const m of [blocks, trim, pitchedRoofs, domes, holoRings, wedges]) m.count = 0;
-      district.startTrees(); signs.start(false); cars.start(); flora.start(SEASONS[seasonIdx], seasonIdx, timeIdx === 0);
-      for (const t of afar.trees) { const d = Math.hypot(t.x - state.x, t.z - state.z); if (d < (light ? 420 : 900)) flora.add(t, light ? d * 1.8 : d); }
+      district.startTrees(); signs.start(false); cars.start(); flora.start(SEASONS[seasonIdx], seasonIdx, timeIdx === 0, light);
+      for (const t of afar.trees) { const d = Math.hypot(t.x - state.x, t.z - state.z); if (d < (light ? 420 : 900)) flora.add(t); }
       for (const c of afar.cars) cars.add(c, Math.hypot(c.x - state.x, c.z - state.z) < 150);
       flora.end(); district.endTrees(); signs.end(); cars.end(); sunlight.refresh();
       return;
@@ -509,7 +511,7 @@ export function start() {
       car: cars.add
     };
     district.startTrees();
-    flora.start(season, seasonIdx, isNight);
+    flora.start(season, seasonIdx, isNight, light);
     signs.start(isNight);
     cars.start();
     exterior = true;
@@ -536,7 +538,7 @@ export function start() {
         const distance = Math.hypot(tr.x - pwx, tr.z - pwz);
         // The Blender tree carries its own bulbs; use it closest to the player.
         if (isWinter && tr.led && tr.deciduous && !tr.species && distance < (light ? 135 : 208) && district.addTree(tr)) continue;
-        flora.add(tr, light ? distance * 1.8 : distance);
+        flora.add(tr);
       }
     }
 
@@ -568,7 +570,7 @@ export function start() {
     }
     for (const tr of openWorld.trees) {
       const distance = Math.hypot(tr.x - pwx, tr.z - pwz);
-      if (distance < maxDist + 120) flora.add({...tr, s: tr.s * .5, deciduous: true}, distance);
+      if (distance < maxDist + 120) flora.add({...tr, s: tr.s * .5, deciduous: true});
     }
 
     district.endTrees();
@@ -695,7 +697,7 @@ export function start() {
   part(0.48, 0.30, 0.34, 0, 0.82, 0, 0x244277);
   const legs = [-1, 1].map(s => part(0.18, 0.68, 0.22, s * 0.12, 0.34, 0, 0x1d2347));
 
-  const district = installDistrict(T, scene, player, trams, snow);
+  const district = installDistrict(T, scene, player, trams, snow, lists);
   const blocked=(x,y,z,r=.43)=>tramLoop.blocks(x,y,z,r)||district.blocks(x,y,z,r)||(life?.rides?.blocks(x,y,z,r)??false);
 
   // Two HDR pictures alternate, so wet streets can mirror the previous one.
@@ -1774,7 +1776,7 @@ export function start() {
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
     if (share > 0) {
       const eyes = camera.position.clone(), gaze = camera.quaternion.clone();
-      // True spherical orbit camera around Shibu's upper chest/shoulder focus so pitching up/down always keeps Shibu framed!
+      // True spherical orbit camera round the visitor's shoulders: looking up or down always keeps the figure in the picture.
       const reach = Math.max(.4, dist), focusY = state.y + 1.38;
       const camHoriz = reach * Math.cos(orbitPitch);
       const rawCamY = focusY - reach * Math.sin(orbitPitch);
@@ -1837,8 +1839,10 @@ export function start() {
     terminal.draw(getOpenWorld().terminal,state,light);
     district.draw(state,light,seasonIdx===0,timeIdx===0,simTime);
     sky.update(camera, state, simTime, isUnderground, Boolean(afar));
-    lawn(seasonIdx, simTime, !afar && !light && !isUnderground && camera.position.y < 30);
     sunlight.update(state, isUnderground || !!locZone?.isIndoors && !locZone.glazed && state.y < 90, light, now / 1000, timeIdx === 0 && !afar);
+    // While the sun draws its shadows, or a mirror its picture, whatever stands behind the viewer counts as well.
+    view.look(camera, renderer.shadowMap.needsUpdate || reflected);
+    flora.draw(view); lists.draw(); lawn(seasonIdx, simTime, !afar && !light && !isUnderground && camera.position.y < 30, view);
 
     debugInspector.update({x: state.x, y: state.y, z: state.z, yaw}, simTime);
 
@@ -1886,7 +1890,7 @@ export function start() {
       fx.img.value = target.texture; steadyPicture.reset(); mirrored.multiplyScalar(0);
       drawPortrait();
     } else {
-      mirrors.draw(camera, {light});
+      reflected = Boolean(mirrors.draw(camera, {light}));
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       steadyPicture.render(renderer, target, back, light); fx.img.value = steadyPicture.texture;

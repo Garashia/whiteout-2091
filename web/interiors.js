@@ -356,6 +356,12 @@ export function queryLocationZone(x, y, z) {
   return null;
 }
 
+/** How steep the ground is under somebody in a town: rise per metre along x and z. The city itself is level, and a step is not a slope. */
+export function slopeAt(x, z, y, out) {
+  out[0] = out[1] = 0; if (!elsewhere) return out;
+  const r = .3, a = elsewhere.floor(x + r, z, y) - elsewhere.floor(x - r, z, y), b = elsewhere.floor(x, z + r, y) - elsewhere.floor(x, z - r, y);
+  if (Math.abs(a) < .5) out[0] = a / r / 2; if (Math.abs(b) < .5) out[1] = b / r / 2; return out;
+}
 export function supportY(x, z, currentY) {
   if (elsewhere) return elsewhere.floor(x, z, currentY);
   const ow = getOpenWorld();

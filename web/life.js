@@ -15,7 +15,7 @@ import {CELL, PLACES, ZONE, getCell, districtName} from './map.js';
 import {furnitureOf} from './kerbs.js';
 import {TRAM_STOPS} from './tram-loop.js';
 import {inCanal, groundCut} from './ground.js';
-import {getOpenWorld, isClear3D, supportY, queryLocationZone, OPEN_INTERIOR_SPOTS} from './interiors.js';
+import {getOpenWorld, isClear3D, slopeAt, supportY, queryLocationZone, OPEN_INTERIOR_SPOTS} from './interiors.js';
 
 const near = a => Math.atan2(Math.sin(a), Math.cos(a)), HALF = Math.PI / 2;
 const nearestLine = v => Math.abs(v - Math.round(v / CELL) * CELL);
@@ -399,6 +399,7 @@ export function createLife(host) {
       else crowd.update(dt, state, camera, {...e, indoor, want: away()?.want ?? (e.light ? 7 : indoor ? 15 : e.night ? 13 : 16), key: [e.night, e.season, away()?.id ?? 'city', Math.round(state.y / 4)].join()}, time);
       if (!busy) crowd.push(state);
       // Winter breath.
+      act.breeze = indoor || host.riding?.() || state.y < -1.8 ? 0 : 1;
       if (e.season === 0 && !indoor && (breath -= dt) < 0) { breath = 3.6 + Math.random(); puff(.05, .28); }
       if ((look -= dt) < 0 && !busy && !ui.busy) { look = .12; target = seek(); }
       if (busy || ui.busy) target = null;
@@ -408,7 +409,7 @@ export function createLife(host) {
     draw(dt, light) {
       const mode = busy > 0 || ui.busy; if (mode !== staged) { staged = mode; document.body.toggleAttribute('data-scene', mode); }
       const e = host.env(), indoor = away() ? false : Boolean(queryLocationZone(state.x, state.y, state.z)?.isIndoors) || state.y < -1.8;
-      people.draw(dt, camera, {sun: host.sun, night: e.night, indoor, light});
+      people.draw(dt, camera, {sun: host.sun, night: e.night, indoor, light, slope: slopeAt});
       for (const f of extras) f.draw?.(dt, e);
     }
   };
