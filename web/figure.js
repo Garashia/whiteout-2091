@@ -250,7 +250,8 @@ const PRESS = `uniform vec4 hat;
     if (hat.x > .5) {
       bool cap = hat.x > 2.5, up = hat.x > 1.5 && !cap; vec3 c = up ? vec3(0., 22., 1562.) : vec3(0., 9., 1574.), r = up ? vec3(106., 96., 122.) : cap ? vec3(82., 95., 96.) : vec3(88., 100., 97.);
       float over = up ? smoothstep(-52., -22., q.y) * smoothstep(1400., 1440., q.z) : cap ? smoothstep(-34., 4., q.z - (1597. - .17 * (q.y + 80.))) : smoothstep(-44., 9., q.z - (1597.5 - .195 * (q.y - 8.) + .15 * q.x)), l = length((q - c) / r);
-      q = mix(q, c + (q - c) / max(l, 1.), over);
+      float hold = up || cap ? 1. : 1. + .045 * smoothstep(30., -40., q.y);                       // over the brow the skull itself is wider than the oval: hair must not sink into it
+      q = mix(q, c + (q - c) * hold / max(l, hold), over);
     }
     if (hat.y > 0.) {
       float k = smoothstep(hat.y, hat.y - 42., q.z) * smoothstep(hat.z, hat.z + 26., q.y); vec2 a = q.xy - vec2(0., 20.);

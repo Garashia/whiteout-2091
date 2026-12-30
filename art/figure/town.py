@@ -12,7 +12,7 @@ from .cloth import GRID as GRID_, Sheet, Top, Trousers, boots, hands, hood_down,
 from .core import *
 from .extras import HEAD, lathe, ring, scarf, specs, tube
 from .face import Face
-from .hair import Hair, Scalp, band, bangs, framing, fringe, gathered, layers, nape, rooted
+from .hair import Hair, Scalp, band, bangs, framing, fringe, layers, nape, rooted, combed, glossy, wisps
 from .wear import bow, cords, crew, fall, lap, legs_under, pockets, ribbed, rolled, shirt, skirt, stand, tights
 
 BODIES = dict(w=dict(sex='w'), m=dict(sex='m', tall=1745., head=.985), gm=dict(sex='m', tall=1640., head=1.0, stoop=20., belly=10., shoulder=.97), gw=dict(sex='w', tall=1500., head=1.05, stoop=22., waist=1.12, hips=1.06, bust=.8),
@@ -112,10 +112,9 @@ def perm(f, fine=1, seed=24, inner='hair'):
 
 def chignon(f, fine=1, seed=25, inner='tips'):
     """Combed back into a low knot, the fringe swept to one side: behind a counter."""
-    h = Hair(f, fine, seed, volume=.28, top=5, back=2)
-    h.cap(shade=.84, back=1457, side=1520, off=4.5)
-    k = A([0, 96, 1512])
-    gathered(h, k, [((a, z), 1) for a, z in ((60, 1592), (80, 1566), (100, 1536), (124, 1500), (150, 1474), (-150, 1474), (-124, 1500), (-100, 1536), (-80, 1566), (-60, 1592))] + [((x, y), 1) for x, y in ((-30, -20), (-10, -30), (14, -30), (32, -20), (-16, 20), (12, 22))], 50)
+    h = Hair(f, fine, seed, volume=.42, top=6, back=6)
+    k = A([0, 100, 1520])
+    combed(h, k); wisps(h)
     out = unit(A([0, 1., -.12])); a = A([1., 0, 0]); b = np.cross(out, a)
     for i in range(7):
         t = np.linspace(0, 1, 22)[:, None]
@@ -123,6 +122,7 @@ def chignon(f, fine=1, seed=25, inner='tips'):
         rr = 30 * np.sqrt(np.clip(1 - (1.55 * t - .62) ** 2, .02, 1))
         n = a * np.cos(g) + b * np.sin(g)
         h.ribbon(k + n * rr + out * (2 + 36 * t), 27, root=.7, peak=.4, blunt=.5, arch=.2, N=unit(n * rr / 30 + out * (1.55 * t - .62)), segs=14 if fine else None, bone={'Head': 1.}, swing=0, tip=0)
+        glossy(h, k[2] + 30)
     framing(h, (1474, 1480), tip=0.)
     fringe(h, 17, (-58, 58), [(21, 1504, -6), (17, 1536, -14), (24, 1546, -17), (13, 1566, -12), (15, 1572, -8), (14, 1560, 9), (20, 1536, 11), (16, 1514, 6)],
            [1560, 1562, 1580, 1580, 1600, 1618, 1592, 1574, 1560], off=6.5, spread=.16)
