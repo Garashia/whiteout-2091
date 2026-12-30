@@ -131,7 +131,7 @@ export function createMoves(T) {
       clasp(p, k) { for (const l of limbs) reach(l, l.out * .035, .885, -.155, l.out, -.2, .35, k, [-l.out * .7, -.7, -.05], [0, 0, 1]); },
       rail(p, k) { for (const l of limbs) reach(l, l.out * .17, 1.00, -.33, l.out * .8, -.5, .3, k, [0, .1, -1], [0, -1, 0]); },
       sweep(p, k, s) { const w = Math.sin(s * 2.6); spine.rotation.x -= .20 * k; spine.rotation.y += .22 * w * k; reach(limbs[1], .13 + .06 * w, 1.10, -.25, .8, -.4, .3, k, [-.6, -.2, -.6], [0, -.3, .9]); reach(limbs[0], -.02 + .13 * w, .82, -.33, -.8, -.4, .3, k, [.6, -.3, -.6], [0, 0, 1]); for (const l of limbs) curl(l, .9 * k); },
-      face(p, k, s) { const dab = Math.sin(s * 7) * .012; reach(limbs[1], .062 + dab, 1.405 + dab, -.165, .8, -.6, .1, k, [-.5, .7, .3], [-.2, .1, 1]); curl(limbs[1], .5 * k); reach(limbs[0], -.12, 1.22, -.27, -.8, -.6, .2, k, [.4, .8, -.2], [.2, 0, 1]); head.rotation.y -= .10 * k * Math.sin(s * .8); },
+      face(p, k, s) { const dab = Math.sin(s * 7) * .012; reach(limbs[1], .108 + dab, 1.392 + dab, -.158, .8, -.6, .1, k, [-.26, .85, .22], [-.35, .1, 1]); curl(limbs[1], .5 * k); reach(limbs[0], -.12, 1.22, -.27, -.8, -.6, .2, k, [.4, .8, -.2], [.2, 0, 1]); head.rotation.y -= .10 * k * Math.sin(s * .8); },
       show(p, k, s) { const w = smooth(s / .6) * k; for (const l of limbs) reach(l, l.out * .30, 1.02, -.13, l.out, -.4, .5, w * (1 - smooth((s - 2.3) / .6)), [l.out * .6, -.2, -.5], [0, .8, -.4]); spine.rotation.y += Math.sin(s * 1.5) * .18 * w; },
       eat(p, k, s) { const b = smooth((s % 2.2) / .6) * (1 - smooth(((s % 2.2) - 1.0) / .6)); reach(limbs[1], .10 - .05 * b, 1.13 + .245 * b, -.27 + .125 * b, .7, -.6, .2, k, [-.62 + .12 * b, -.1 + .5 * b, -.6 + .2 * b], [-.55 + .25 * b, -.75 + .75 * b, .1 + .9 * b]); reach(limbs[0], -.07, 1.055, -.27, -.8, -.6, .2, k, [.5, .1, -.8], [0, 1, 0]); curl(limbs[1], .7 * k); }
     };
@@ -208,7 +208,7 @@ export function createMoves(T) {
 
 /** Lids, eyes, brows and mouth are bones of the head. p.eyes: 0 open, 1 shut (otherwise they blink by themselves); p.speak: 0..1 how
  *  lively the mouth is; p.mood: joy, calm, sad, wonder, stern; p.gaze: [x, y] where the eyes go, in radii of the iris. */
-const MOODS = {calm: [.0007, 0, 0, 0], joy: [.0027, .0014, .10, 0], sad: [-.0014, .0016, 0, .16], wonder: [.0004, .0040, -.12, 0], stern: [-.0006, -.0014, .06, -.10], shy: [.0014, .0012, .16, .08]};
+const MOODS = {calm: [.0012, .0009, 0, .05], joy: [.0027, .0014, .10, 0], sad: [-.0014, .0016, 0, .16], wonder: [.0004, .0040, -.12, 0], stern: [-.0006, -.0014, .06, -.10], shy: [.0014, .0012, .16, .08]};
 function createFace(joints) {
   const {jaw, lidL, lidR, eyes, mouthL, mouthR, browL, browR} = joints; if (!lidL) return () => {};
   const home = [lidL, lidR, eyes, mouthL, mouthR, browL, browR].map(o => o.position.clone()), k = joints.headSize ?? 1, gap = joints.lid ?? .0232;

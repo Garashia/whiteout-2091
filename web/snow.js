@@ -18,7 +18,7 @@ export const FIGURE_SNOW = `
   }
   vec3 figureSnow(vec3 colour, vec3 rest, float up, float night) {
     float near = 1. - smoothstep(.0018, .005, length(fwidth(rest)));
-    float rests = smoothstep(.40, .93, up) * smoothstep(1.21, 1.29, rest.y);
+    float rests = smoothstep(.40, .93, up) * smoothstep(1.28, 1.36, rest.y);
     if (rests <= 0. || snowLying + snowWet <= .001) return colour;
     float lumps = snowNoise(rest * 31.) * .68 + snowNoise(rest * 83.) * .32;
     float depth = rests * (.34 + 1.34 * lumps);
