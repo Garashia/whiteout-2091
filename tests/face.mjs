@@ -32,8 +32,7 @@ try {
     window.run = async ms => { const end = performance.now() + ms; let last = performance.now(); while (performance.now() < end) { await new Promise(f => setTimeout(f, 30)); const now = performance.now(); for (let left = Math.min(.1, (now - last) / 1000); left > 0; left -= 1 / 60) t.update(Math.min(left, 1 / 60)); last = now; t.render(); } };
     /** Degrees between the camera and straight ahead of the face, and whether the face is clear of the words. */
     window.facing = p => {
-      const q = new T.Quaternion(), v = new T.Vector3(), f = new T.Vector3(0, 0, -1); p.root.updateMatrixWorld(true); p.joints.head.getWorldQuaternion(q); p.joints.head.getWorldPosition(v); // the bones stand at the origin, the root carries them
-      q.premultiply(p.root.quaternion); v.applyMatrix4(p.root.matrixWorld); f.applyQuaternion(q); v.y += .08;
+      const q = new T.Quaternion(), v = new T.Vector3(), f = new T.Vector3(0, 0, -1); p.root.updateMatrixWorld(true); p.joints.head.getWorldQuaternion(q); p.joints.head.getWorldPosition(v); f.applyQuaternion(q); v.y += .08;
       const c = t.camera, d = Math.atan2(c.position.x - v.x, c.position.z - v.z) - Math.atan2(f.x, f.z), n = v.clone().project(c), X = (n.x + 1) / 2 * innerWidth, Y = (1 - n.y) / 2 * innerHeight, free = t.life.ui.clear(innerWidth, innerHeight);
       return {off: Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) * 180 / Math.PI, seen: p.root.visible && !p.hidden && n.z < 1 && Boolean(free) && X > free.l && X < free.r && Y > free.t && Y < free.b};
     };

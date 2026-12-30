@@ -10,7 +10,6 @@ import {CAST, GOODS, SPECIAL, STALL, clerkLine} from './cast.js';
 import {smallTalk, aboutPlace, lately, placeKey} from './talk.js';
 import {jobAt, thought} from './jobs.js';
 import {createMeal} from './meal.js';
-import {grip, heldMaterial, thing} from './held.js';
 import {DRINKS, byId, createCan, createSteam, isHot} from './drinks.js';
 import {CELL, PLACES, ZONE, getCell, districtName} from './map.js';
 import {furnitureOf} from './kerbs.js';
@@ -25,21 +24,11 @@ const nearestLine = v => Math.abs(v - Math.round(v / CELL) * CELL);
 export function createLife(host) {
   const {T, scene, camera, state, sound, district} = host;
   const purse = createPurse((() => { try { return localStorage; } catch { return null; } })());
-  const foley = createFoley(sound), ui = createLifeUI({foley, purse, page: host.page, stage: on => { shot = on ? pose() : null; }, speaks}), people = createPeople(T, scene, {places: 34});
+  const foley = createFoley(sound), ui = createLifeUI({foley, purse, page: host.page, stage: on => { shot = on ? pose() : null; }}), people = createPeople(T, scene, {places: 34});
   const steam = createSteam(T, scene), can = createCan(T), act = district.animate.act;
   const providers = [], extras = [], pages = [];
-  let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0, meal = null, phone = null;
-  district.animate.ready.then(b => { body = b; can.position.set(.074, -.034, .058); can.rotation.set(-HALF, 0, 0); can.visible = false; b.joints.rightHand.add(can); phone = new T.Mesh(thing(T, 'phone'), heldMaterial(T)); grip(T, 'phone').decompose(phone.position, phone.quaternion, phone.scale); phone.visible = phone.frustumCulled = false; phone.layers.enable(1); b.joints.rightHand.add(phone); meal = createMeal(T, b.joints.leftHand, b.joints.rightHand); can.traverse(o => { if (o.isMesh) o.layers.enable(1); }); });
-
-  // -- Faces ----------------------------------------------------------------------
-  /** Whoever says a line moves the lips for as long as it takes to say it, and looks the way it sounds. */
-  const SOUNDS = [[/だめ|いけませ|気をつけ|注意|危な|走らない/, 'stern'], [/ありがと|うれし|嬉し|たのし|楽し|おいし|美味|すてき|素敵|いらっしゃ|ようこそ|おめでと|大好き|きれい|ごゆっくり|！|♪/, 'joy'], [/ごめん|すみませ|さびし|寂し|さみし|かなし|残念|つかれ|疲れ|眠い/, 'sad'], [/[？?]$|^(え|あら|まあ|おや|へえ)[、…！]/, 'wonder']];
-  let speaker = null, until = 0;
-  function speaks(name, line) {
-    if (speaker) speaker.speak = 0; if (!line) { if (speaker) speaker.mood = speaker === act ? undefined : 'soft'; speaker = null; return; }
-    speaker = name === 'わたし' ? act : name ? partner?.move ?? null : null; if (!speaker) return;
-    speaker.speak = 1; until = time + Math.min(3.6, .35 + line.length * .085); speaker.mood = SOUNDS.find(s => s[0].test(line))?.[1] ?? 'soft';
-  }
+  let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0, meal = null;
+  district.animate.ready.then(b => { body = b; can.position.set(.074, -.034, .058); can.rotation.set(-HALF, 0, 0); can.visible = false; b.joints.rightHand.add(can); meal = createMeal(T, b.joints.leftHand, b.joints.rightHand); can.traverse(o => { if (o.isMesh) o.layers.enable(1); }); });
 
   // -- Where people may walk -----------------------------------------------------
   const away = () => host.away?.() ?? null;
@@ -58,14 +47,14 @@ export function createLife(host) {
     square: (x, y, z) => !away() && Math.abs(y) < .6 && !queryLocationZone(x, y, z) && Math.min(nearestLine(x), nearestLine(z)) < 17,
     figures(x, y, z, env) {
       const zone = queryLocationZone(x, y, z)?.id ?? '', warm = env.season === 2 || env.season === 1 && !env.night;
-      const list = warm ? ['summer_man', 'summer_woman', 'summer_youth', 'summer_campus', 'summer_woman', 'summer_elder', 'grandma', 'summer_youth']
-        : ['office_man', 'shopper', 'campus', 'young_man', 'neighbour', 'shopper', 'grandpa', 'office_man', 'young_man', 'grandma'];
+      const list = warm ? ['summer_man', 'summer_woman', 'summer_youth', 'summer_student', 'summer_woman', 'summer_elder', 'grandma', 'summer_youth']
+        : ['office_man', 'shopper', 'student', 'young_man', 'neighbour', 'shopper', 'grandpa', 'office_man', 'young_man', 'grandma'];
       if (!env.night) list.push(warm ? 'summer_child' : 'child');
       if (/station|chikaho/.test(zone) || env.night) list.push(warm ? 'summer_man' : 'office_man', 'rider');
       return list;
     },
     posts(x, y, z, env) {
-      const out = [], warm = env.season === 2 || env.season === 1 && !env.night, casual = warm ? ['summer_woman', 'summer_youth', 'summer_man', 'summer_campus'] : ['shopper', 'young_man', 'campus', 'neighbour', 'office_man'];
+      const out = [], warm = env.season === 2 || env.season === 1 && !env.night, casual = warm ? ['summer_woman', 'summer_youth', 'summer_man', 'summer_student'] : ['shopper', 'young_man', 'student', 'neighbour', 'office_man'];
       const any = id => casual[Math.floor(hash(id) * casual.length)];
       const w = away(); if (w) return (w.posts?.(env) ?? []).map(p => p.figure ? p : {...p, figure: any(p.id)});
       for (const c of CAST) {
@@ -179,9 +168,9 @@ export function createLife(host) {
 
   // -- Talking ---------------------------------------------------------------------
   /** The middle of somebody's face as they are standing or sitting now: across, up from the floor, along. */
-  const spot = new T.Vector3(), faceOf = p => { people.where(p, 'head', spot); return [spot.x, spot.y - p.y + .068 * p.root.scale.x * p.joints.headSize, spot.z]; };
+  const faceOf = p => { const v = new T.Vector3(); p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw; p.joints.head.getWorldPosition(v); return [v.x, v.y - p.y + .085 * p.root.scale.x * (p.info.head ?? 1), v.z]; };
   /** Which way the face is turned now, by the head itself: a turned neck counts, and so does somebody who never turned round. */
-  const gaze = people.gaze;
+  const quat = new T.Quaternion(), ahead = new T.Vector3(), gaze = p => { p.joints.head.getWorldQuaternion(quat); ahead.set(0, 0, -1).applyQuaternion(quat); return Math.atan2(-ahead.x, -ahead.z); };
   const near = a => Math.atan2(Math.sin(a), Math.cos(a)), toMe = p => Math.atan2(-(state.x - p.x), -(state.z - p.z));
   let partner = null, facing = null;
   /** Whoever is spoken to turns to the visitor, wherever they were looking: right round on their feet, by the neck on a seat. */
@@ -228,7 +217,7 @@ export function createLife(host) {
   function speak(p) {
     return run(async () => {
       const before = p.move.act; partner = p; p.talking = true;
-      try { await converse(p); } finally { facing?.end(); partner = facing = null; p.talking = false; p.move.act = before; p.move.mood = undefined; }
+      try { await converse(p); } finally { facing?.end(); partner = facing = null; p.talking = false; p.move.act = before; }
     });
   }
   async function converse(p) {
@@ -303,7 +292,7 @@ export function createLife(host) {
     const low = seat ? .36 : 0; if (seat) shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.36, high: 1.72 - low, to: 1.33 - low, fov: 40});
     else shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.42, high: 1.72, to: 1.32, fov: 40});
     shot.keep = {at: () => myHead(-.12), w: .65, h: .75};
-    const kind = meal?.take(food[0]); act.hold = kind === 'wrap' ? 'hand' : 'sticks'; act.act = kind === 'cup' ? 'drink' : 'eat'; for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { puff(.04, .4); await wait(.7); }
+    act.act = meal?.take(food[0]) === 'cup' ? 'drink' : 'eat'; for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { puff(.04, .4); await wait(.7); }
     act.act = undefined; await wait(.2); meal?.away(); await ui.talk({name: 'わたし', lines: [`${food[1]}…おいしい。`, food[3]]});
     env().note(place ? `${place}で${food[1]}を食べた。` : `旅の途中で${food[1]}を食べた。`, '食べもの');
   }
@@ -390,7 +379,7 @@ export function createLife(host) {
   }
 
   const life = {
-    purse, ui, foley, people, crowd, act, steam, can, get meal() { return meal; }, providers, extras, pages, run, wait, frame, myHead, env, face, sit, rise, trade, eat, nameOf, speak, openBook, pose, world,
+    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, myHead, env, face, sit, rise, trade, eat, nameOf, speak, openBook, pose, world,
     get busy() { return busy > 0 || ui.busy; }, get seated() { return Boolean(seat); }, get target() { return target; }, get body() { return body; },
     set shot(s) { shot = s; }, get shot() { return shot; },
     /** Off the bench, off the bus: the visitor is somewhere else now. */
@@ -401,8 +390,8 @@ export function createLife(host) {
     key(e) { if (!ui.busy) { if (e.code === 'KeyP' && !busy) { openBook(); return true; } return busy > 0; } if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); if (!e.repeat) ui.key(e.code); return true; },
     /** After the visitor has moved. */
     update(dt, moved) {
-      time += dt; const e = host.env(); if (speaker && time > until) speaker.speak = 0;
-      steam.update(dt); if (phone) phone.visible = act.doing === 'phone';
+      time += dt; const e = host.env();
+      steam.update(dt);
       if (seat && moved > .5) rise();
       const sum = moved > 0 && !host.riding?.() ? purse.walk(Math.min(moved * dt, .4)) : 0; if (sum) ui.flash('ウォーキングポイント', `+${yen(sum)}`);
       const indoor = Boolean(queryLocationZone(state.x, state.y, state.z));
@@ -410,6 +399,7 @@ export function createLife(host) {
       else crowd.update(dt, state, camera, {...e, indoor, want: away()?.want ?? (e.light ? 7 : indoor ? 15 : e.night ? 13 : 16), key: [e.night, e.season, away()?.id ?? 'city', Math.round(state.y / 4)].join()}, time);
       if (!busy) crowd.push(state);
       // Winter breath.
+      act.breeze = indoor || host.riding?.() || state.y < -1.8 ? 0 : 1;
       if (e.season === 0 && !indoor && (breath -= dt) < 0) { breath = 3.6 + Math.random(); puff(.05, .28); }
       if ((look -= dt) < 0 && !busy && !ui.busy) { look = .12; target = seek(); }
       if (busy || ui.busy) target = null;

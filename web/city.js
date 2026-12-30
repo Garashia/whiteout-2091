@@ -41,7 +41,6 @@ import {installDistrict, stationFixtures} from './district.js';
 import {keepStill} from './still.js';
 import {DebugInspector} from './debug.js';
 import {createMirrors} from './mirror.js';
-import {figureWeather} from './figure.js';
 import {createExpress} from './express.js';
 import {pieces, sheet, steady} from './split.js';
 
@@ -932,7 +931,6 @@ export function start() {
   function setPortrait(on) {
     const was = portrait;
     portrait = on && !state.ridingTrain;
-    district.animate.act.mood = portrait ? 'joy' : undefined;
     if (portrait) {
       orbit = .39; zoom = camera.aspect < .78 ? .028 : .093; elevation = 0;
       $('elevation').textContent = angles[0][0];
@@ -1833,7 +1831,6 @@ export function start() {
     if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     camera.updateMatrixWorld();
     sunNow.set(...tm.sunDir).normalize();
-    figureWeather(T, {sun: sunNow, night: timeIdx === 0, indoor: Boolean(locZone?.isIndoors || isUnderground || aboard || state.ridingTrain), portrait}, wait);
     life?.draw(wait, light);
     signBoards.group.visible = expresses.draw(camera, {night: timeIdx === 0, light, time: simTime, sky: timeIdx === 0 ? 0x0a1230 : 0x6f9fd0, horizon: timeIdx === 0 ? 0x2a3a66 : 0xdfe8ee, away: Boolean(afar), open: lifeAsked});
     if (afar) afar.draw({x: state.x, y: state.y, z: state.z, time: simTime, night: timeIdx === 0, winter: seasonIdx === 0, season: seasonIdx, light, fog: scene.fog.color, fogDensity: scene.fog.density, sun: sunNow,
@@ -1891,10 +1888,9 @@ export function start() {
     }
     if (portraitBuffer) {
       fx.img.value = target.texture; steadyPicture.reset(); mirrored.multiplyScalar(0);
-      district.animate.look(renderer, camera); life?.people.look(renderer, camera);
       drawPortrait();
     } else {
-      district.animate.rest(); reflected = Boolean(mirrors.draw(camera, {light})); district.animate.look(renderer, camera); life?.people.look(renderer, camera);
+      reflected = Boolean(mirrors.draw(camera, {light}));
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       steadyPicture.render(renderer, target, back, light); fx.img.value = steadyPicture.texture;

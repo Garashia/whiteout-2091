@@ -785,7 +785,7 @@ const WHO = {
     `)},
   elder: {hello: read(`
       はい、こんにちは。
-      おや、旅の人だね。
+      おや、学生さんだね。
       何かお困りかい。
       [d] おはようさん。早いねえ。
       [n] こんばんは。夜道は気をつけてね。
@@ -814,13 +814,13 @@ const WHO = {
       あ、どうも。同い年くらいかな。
       え、私? なになに?
       [d] やっほ。サボりじゃないよ、午後休講。
-      [n] こんばんは。ゼミの帰り。
+      [n] こんばんは。塾の帰り。
     `), lately: read(`
-      レポート前なのに、部屋の片付けがはかどって困る。
-      卒論の題、まだ白紙。大通の雲でも書こうかな。
+      テスト前なのに、部屋の片付けがはかどって困る。
+      進路調査票、まだ白紙。大通の雲でも書こうかな。
       バイト代が出たら、丸北の二階に行くんだ。
-      ゼミの合宿で函館。夜景、見る時間あるかな。
-      学食の限定カレー、今日も目の前で売り切れた。
+      部活の遠征で函館。夜景、見る時間あるかな。
+      購買のパン、今日も目の前で売り切れた。
       スマホの写真、空ばっかりになってる。
     `)},
   young: {hello: read(`
@@ -913,14 +913,14 @@ const MORE = {
   `),
   hiyori: read(`
     ねえ、狸小路の理髪店、知ってる? 前髪切りたいんだけど勇気が出なくて。
-    宿帳の字がきれいな人って、それだけで信用しちゃう。
-    いつか自分の宿を持ちたいんだよね。……そっちは、夢ある?
-    地下歩行空間で常連さん見つけて、柱の裏に隠れた。なんでだろうね。
+    数学の小テスト、名前だけは完璧に書いた。
+    進路さ、まだ決めてないんだよね。……あんたは?
+    地下歩行空間で先生見つけて、柱の裏に隠れた。なんでだろうね。
     [w] マフラー、口まで上げると眼鏡の子がみんな曇るの、かわいそうで笑っちゃう。
-    [p] 雪が解けると、お客さんの靴が急に軽くなるの。
+    [p] クラス替え、また一緒だといいね。
     [s] アイス半分こしよ。溶けるのが早いほうがおごり。
     [a] 落ち葉踏みながら帰ろ。音が大きいほうが勝ち。
-    [n] もう少しだけ。帰ったら布団干しの続きがあるから。
+    [n] もう少しだけ。帰ったら宿題があるから。
     いつか一緒に特急乗ろうよ。行き先は、じゃんけんで。
   `),
   mikami: read(`
@@ -931,13 +931,13 @@ const MORE = {
     [w] 雪の晩は、丼で手を温めてから食う客が多い。正しい。
     [s] 暑い日のラーメンを笑う奴は、汗の気持ちよさを知らん。
     [n] 締めの一杯は大盛りにするな。後悔するぞ。
-    そこの旅の人。腹は減ってないか。
+    そこの学生服。腹は減ってないか。
   `),
   shiraishi: read(`
     似合う色は、季節で少しずつ変わるんですよ。
     鏡は、近づきすぎないこと。人はそんなに近くで見ていません。
     お疲れの日ほど、口もとに少しだけ色を。顔が起きます。
-    旅の方には、まず日焼け止めをおすすめしています。雪の照り返しは、夏より強いんですよ。
+    学生さんには、まず日焼け止めからおすすめしています。本当に。
     [w] 乾燥する日は、こすらず、置くように。
     [s] 汗の季節は、足すより、押さえる、です。
     化粧を落とした顔も、好きでいてくださいね。
@@ -950,7 +950,7 @@ const MORE = {
     [w] 凍った道で書類をばらまきました。通りがかりの人が全員拾ってくれて……泣きそうに。
     [s] クールビズと言いつつ、客先では上着を着るんです。
     [n] 終電を逃した日は、屋台で反省会です。参加者は一人。
-    旅、いいですね。ぼくの鞄には、五年前の時刻表がまだ入ってます。
+    制服、いいですね。あれは着られる時期が決まってる特別な服ですよ。
   `),
   nagi: read(`
     配達で覚えた近道は、三割が冬に使えなくなる。
@@ -988,7 +988,7 @@ const MORE = {
     [w] 電池が寒さで眠るから、ポケットで温めて使うんだ。
     [s] 夕焼けが長い。撮る側は忙しくて、得してる気がしない。
     [n] この街の夜は、影のほうに色があるんだよ。
-    旅の途中で見つけた、いい夕日の角度があるでしょう。教えてくれなくていい、自分で持ってて。
+    君の学校の帰り道、夕日のいい角度があるでしょう。教えてくれなくていい、自分で持ってて。
   `)
 };
 
@@ -1027,7 +1027,7 @@ export function placeKey({zone = '', district = '', town = ''}) {
 }
 export const PLACE_KEYS = Object.keys(AREAS);
 
-const kindOf = figure => /child/.test(figure) ? 'child' : /grand|elder/.test(figure) ? 'elder' : /office|summer_man/.test(figure) ? 'work' : /campus/.test(figure) ? 'student' : /young|youth|rider/.test(figure) ? 'young' : 'adult';
+const kindOf = figure => /child/.test(figure) ? 'child' : /grand|elder/.test(figure) ? 'elder' : /office|summer_man/.test(figure) ? 'work' : /student/.test(figure) ? 'student' : /young|youth|rider/.test(figure) ? 'young' : 'adult';
 
 /** Something about the place `key`, or null. `p` is whoever speaks. */
 export function aboutPlace(p, c, key) {
@@ -1045,7 +1045,7 @@ export function lately(p, c, key, busy) {
 /** What anybody in the street might say. */
 export function smallTalk(p, c) {
   const who = kindOf(p.figure), seed = Math.floor(p.seed * 9973), kid = who === 'child';
-  const name = {child: '子ども', elder: ['散歩中のお年寄り', '買い物帰りのお年寄り'][seed % 2], work: '通勤中の人', student: '大学生', young: '若い人', adult: ['通りがかりの人', '買い物中の人', '街の人'][seed % 3]}[who];
+  const name = {child: '子ども', elder: ['散歩中のお年寄り', '買い物帰りのお年寄り'][seed % 2], work: '通勤中の人', student: '学生', young: '若い人', adult: ['通りがかりの人', '買い物中の人', '街の人'][seed % 3]}[who];
   const hellos = WHO[who].hello.filter(e => (!e.tags.includes('n') || c.night) && (!e.tags.includes('d') || !c.night));
   const hello = fill(next(hellos, p.seed, p.greeted_ = (p.greeted_ ?? -1) + 1), c)[0];
   return {name, hello, choices: kid ? null : ['道をたずねる', 'このへんの話', '最近どう?', 'バイトない?', 'さようなら']};

@@ -6,14 +6,14 @@
 
 | 内容 | 主なファイル |
 | --- | --- |
-| 住民11人との会話、店員、通行人。時間と季節で居場所と服が変わる | `web/cast.js` `web/crowd.js` `web/people.js` `web/life.js` `art/figures.py` |
+| 住民11人との会話、店員、通行人。時間と季節で居場所と服が変わる | `web/cast.js` `web/crowd.js` `web/people.js` `web/life.js` `art/people.py` |
 | 自販機、ベンチ、所持金、手帳（ブラウザに保存） | `web/drinks.js` `web/purse.js` `web/life-ui.js` |
 | 市電とバス3路線の乗車、車内の移動、着席、案内放送 | `web/rides.js` `web/bus-line.js` `web/vehicles.js` `art/vehicles.py` |
 | 特急12列車。のりばごとに3列車が交代で入る。車体・座席・扉は模型 | `web/lines.js` `web/express.js` `web/station.js` |
 | 券売機で乗車券を買うと、その特急がホームで待つ。車内を歩ける移動場面、車内販売、駅弁、駅スタンプ | `web/journey.js` `web/regions/ride.js` |
 | 遠出先の仕組み。地形、海、道、建物の部品、帰りの特急 | `web/away.js` `web/away-town.js` |
 | 12の街すべてに専用の地図。小樽、函館、旭川、帯広、釧路、根室、稚内、苫小牧、留寿都、ニセコ、室蘭、洞爺湖 | `web/regions/` の街ごとのファイル |
-| 丸北百貨店: 3階建ての売場、服11種（各2〜3色）、小物4種、化粧5項目、大食堂 | `web/store.js` `web/wardrobe.js` `web/mirror.js` `art/figures.py` |
+| 丸北百貨店: 3階建ての売場、服8種×3色、小物4種、化粧5項目、大食堂 | `web/store.js` `web/wardrobe.js` `web/mirror.js` `art/wardrobe.py` |
 
 着替えは、全身一式の服を同じ瞬間に制服と入れ替える方式です。脱いだ状態は存在しません。
 
@@ -60,7 +60,7 @@
 ## 直したい細部
 
 - [x] 白髪の人物が帽子をかぶっても、髪が突き抜けない（`web/people.js` の `tuck`）
-- [x] 夜、遠くの人の顔が街の暗さになじむ（`web/figure.js`）
+- [x] 夜、遠くの人の顔が街の暗さになじむ（`web/cloth.js`）
 - [x] 狸小路の屋台「みかみ」が建つ（`web/yatai.js`）。話しかけるときは、カウンター越しの画角になる
 - [x] 遠出先の道は、雪の粒が立つ踏み固めた雪になる（`web/away.js`）
 

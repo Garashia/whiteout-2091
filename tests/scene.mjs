@@ -62,7 +62,7 @@ try {
       check(t.district.blocks(-16.85,0,-552.7)!==missing,'Vending machine collider');
       check(t.debugInspector.catalog.filter(n=>n.id.startsWith('station.forecourt')).length===9,'Station notes');
       if(missing)return 'Simplified geometry';
-      check(t.player.userData.avatarReady,'Visitor loaded');
+      check(t.player.userData.avatarReady,'VRoid loaded');
       check(drawn('Tree twigs')>0,'Winter branches');
       const tap=id=>document.getElementById(id).click();
       tap('portrait');t.render();
@@ -70,21 +70,22 @@ try {
       const buffer=t.portraitTarget();
       check(buffer && buffer.width>412 && buffer.height>850,'Dedicated portrait target');
       check(getComputedStyle(document.getElementById('pad')).display==='none','Portrait controls');
-      const bone=name=>t.player.getObjectByProperty('name',name), lid=bone('LidL');
-      let skins=0;t.player.traverse(n=>{if(n.isSkinnedMesh&&n.visible)skins++});
-      check(skins>=3 && lid && bone('Head'),'Skinned figure');
-      const open=[];
+      const bone=name=>t.player.getObjectByProperty('name','J_Bip_'+name);
+      let eyes;
+      t.player.traverse(n=>{if(n.morphTargetDictionary?.Blink===0)eyes=n});
+      check(eyes?.isSkinnedMesh && bone('C_Head'),'Skinned face');
       let blink=false, partial=false, left=false, right=false;
       t.keys.add('KeyW');
       for(let i=0;i<290;i++){
         t.update(1/60);
-        open.push(lid.position.y);
-        const stride=bone('LeftUpperLeg').rotation.x-bone('RightUpperLeg').rotation.x;
+        const closure=eyes.morphTargetInfluences[0];
+        blink ||= closure>.98;
+        partial ||= closure>.1 && closure<.9;
+        const stride=bone('L_UpperLeg').rotation.x-bone('R_UpperLeg').rotation.x;
         left ||= stride>.3;
         right ||= stride<-.3;
       }
       t.keys.clear();
-      const wide=Math.max(...open),closure=open.map(y=>(wide-y)/.0232);blink=closure.some(c=>c>.85);partial=closure.some(c=>c>.2&&c<.8);
       check(blink&&partial&&left&&right,'Blink and alternating strides');
       check(!document.body.hasAttribute('data-portrait')&&t.state.y< -4,'Camera exit and stair descent');
       check(t.portraitTarget()===null,'Dispose portrait buffer when walking');

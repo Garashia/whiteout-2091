@@ -6,11 +6,11 @@
 
 Explore a fictional Sapporo at street level. Follow the illuminated winter trees to the station, take the stairs into the Chikaho underground walkway, or catch the last light above Odori Park. There are no missions or time limits.
 
-## The visitor and the townspeople
+## VRoid avatar
 
-You are a grown-up traveller who has just arrived: plum hair with a lilac underlayer, an ivory coat. The visitor and everybody in town are original characters, built for this game from numbers down to the bones, and drawn by one hand. Press **C** or choose **自分の姿を見る** in the menu to orbit the character. Drag vertically to zoom and tap **目線** to change elevation. Start walking to exit.
+Explore as pixiv’s [Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1, CC0). Press **C** or choose **自分の姿を見る** in the menu to orbit the character. Drag vertically to zoom and tap **目線** to change elevation. Start walking to exit.
 
-[Portrait](https://garashia.github.io/whiteout-2091/?camera=portrait) · [Full length](https://garashia.github.io/whiteout-2091/?camera=full) · [How they are made](art/README.md#making-people)
+[Portrait](https://garashia.github.io/whiteout-2091/?camera=portrait) · [Full length](https://garashia.github.io/whiteout-2091/?camera=full) · [Model source and conversion](art/README.md#vroid)
 
 Winter snow deepens over one minute. Look for drifts at the curb, wet wheel tracks and snow on roofs and street fixtures. The last 12 [boot prints](docs/screenshots/snow.jpg) fade over 22 seconds. Powder settles on hair and shoulders over 24 seconds outdoors and melts within six seconds under cover. The shader leaves walking heights and collision geometry unchanged.
 
@@ -51,7 +51,7 @@ Residents walk, wait, chat and mind the counters. Press **E** (or tap the button
 - Buy a can from a vending machine, watch the steam and drink it on a bench
 - Short of cash? Ask a passer-by or a clerk for work: there is nothing to do, and you are paid for the day
 - Ride the trams or three bus lines, walk about inside, sit down and get off at any stop
-- Enter the Marukita department store south of Odori Park: try on eleven outfits before a mirror that reflects, sit down for make-up on 1F, order a meal in the 3F dining hall
+- Enter the Marukita department store south of Odori Park: try on eight outfits before a mirror that reflects, sit down for make-up on 1F, order a meal in the 3F dining hall
 
 ![Marukita department store at night](docs/screenshots/store.jpg)
 
@@ -122,7 +122,7 @@ The map and timetable are fictional. Design references include [JR Hokkaido’s 
 
 Station settings and debug notes use browser storage. Export comments as JSON from the debug panel before clearing site data.
 
-**自動** can lower quality under sustained load. **軽い** reduces resolution, viewing distance and precipitation, and skips wet-road reflection tracing and heavier post effects. **高画質** uses reflections against simplified building shapes, bloom and light shafts. Performance varies by device. At every setting, trees, lamps, shopfronts and cars outside the view are left out and distant things use coarser shapes: a picture of the city takes 0.35 to 0.52 million triangles, down from 1.1 to 1.7 million, and the first load is 8.8 MB, down from 15.3 MB.
+**自動** can lower quality under sustained load. **軽い** reduces resolution, viewing distance and precipitation, and skips wet-road reflection tracing and heavier post effects. **高画質** uses reflections against simplified building shapes, bloom and light shafts. Performance varies by device.
 
 ## The interface
 

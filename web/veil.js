@@ -4,7 +4,7 @@
 // city, where one is going, and something worth knowing while the line fills.
 import {progress} from './models.js';
 
-const NAMES = {hero: '旅の支度', street: '街灯と信号', architecture: '駅前の建物', flora: '街路樹', fittings: '店の什器',
+const NAMES = {shibu: '案内役のシブ', street: '街灯と信号', architecture: '駅前の建物', flora: '街路樹', fittings: '店の什器',
   tram: '市電', cars: '自動車', mountains: '西の山並み', heritage: '歴史建築', viaduct: '高架橋', surfaces: '壁と舗装の質感'};
 // Which picture goes with which part of town; elsewhere they take turns.
 const VIEWS = [[/赤れんが|道庁/, 1], [/すすきの|狸小路|ラーメン|つむじ/, 2], [/駅|ホーム|改札|JR/, 3], [/大通|テレビ塔|創成川/, 4]];

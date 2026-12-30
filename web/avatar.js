@@ -1,82 +1,137 @@
-// The visitor: a grown-up traveller of twenty-six, modelled for this game (art/figures.py). Head, hair and dress
-// are three pieces on one skeleton; whatever is bought later hangs on the same bones (wardrobe.js).
+// Sendagaya Shibu, VRoid Studio beta. The baked T-pose faces local -Z.
+import {createDrape, createTresses, cutOf, drapeShader, limbOf} from './drape.js';
 import {createMoves} from './pose.js';
-import {FACES, figureMaterial, figureContour, figurePerson, figureLight, figureTurn, hairPicture, legPlaces, unfold} from './figure.js';
-import {loadPicture} from './models.js';
+import {figure, FIGURE_SNOW} from './snow.js';
 
-/** Her own colours, and those of the clothes she arrives in. */
-export const SELF = Object.freeze({skin: 0xffe4d6, hair: 0x5d3549, mid: 0x935f78, gleam: 0xffdbe4, tips: 0xa58ad6, iris: 0x173a48, iris2: 0x58cfc8, liner: 0x7a3a44, ink: 0x2c1f28, lip: 0x8c3238, white: 0xf6f2ee});
-export const USUAL = Object.freeze({top: 0xefe7dd, inner: 0x2f3552, low: 0x33364a, shoe: 0x2c2530, trim: 0x2b2f49, metal: 0xcfb27a, accent: 0x3f7f86});
-export const boneName = n => n[0].toLowerCase() + n.slice(1);
-
-/** Seen a little from the side, a drawn person meets one's eye: how far the head follows a viewer `degrees` round it, in radians. */
-export function glance(degrees) {
-  const step = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, r = Math.abs(degrees);
-  return Math.sign(degrees) * .42 * step(8, 50, r) * (1 - step(80, 112, r));
+const COVER = {body: 1, legs: 2, feet: 4, neck: 8, hair: 16};
+function paint(material, snow, cover, look, net) {
+  // Cut out lashes and hair before writing inverse coverage for portrait MSAA.
+  if (material.transparent) {
+    material.transparent = false;
+    material.alphaTest = .35;
+    material.depthWrite = true;
+  }
+  const skin = /Body_00/.test(material.name), iris = /EyeIris/.test(material.name), hair = /HAIR/.test(material.name) || /FaceBrow/.test(material.name);
+  // Snow lies on hair and clothes. On warm skin it is gone at once.
+  const locks = /HAIR_0|HairBack/.test(material.name), snowy = locks || /Tops|AccessoryNeck/.test(material.name), skirt = /Bottoms/.test(material.name);
+  material.customProgramCacheKey = () => 'shibu-v6' + skin + iris + hair + locks + snowy + skirt;
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, {night:snow.night, cover, eyeTint: look.eyes, hairTint: look.hair, snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt});
+    const varying = 'varying vec3 cut; varying float skyward;\n';
+    shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      cut = position;
+    `).replace('#include <project_vertex>', `
+      #include <project_vertex>
+      #ifdef USE_SKINNING
+        skyward = normalize(mat3(modelMatrix) * objectNormal).y;
+      #else
+        skyward = normalize(mat3(modelMatrix) * normal).y;
+      #endif
+    `);
+    shader.fragmentShader = varying + (snowy ? FIGURE_SNOW : '') + 'uniform float night; uniform float cover; uniform vec4 eyeTint, hairTint;\n' +
+      // Under other clothes there is nothing to draw: sleeves, legs and shoes stand on their own.
+      shader.fragmentShader.replace('#include <map_fragment>', (skin ? `
+        float side = abs(cut.x);
+        bool over = mod(cover, 2.) > .5 && (side > .09 && side < .528 && cut.y > 1.1 || side < .2 && cut.y > .9 && cut.y < 1.322)
+          || mod(floor(cover / 2.), 2.) > .5 && side < .25 && cut.y < 1. && cut.y > .1
+          || mod(floor(cover / 4.), 2.) > .5 && cut.y < .12;
+        if (over) discard;` : '') + (hair ? `
+        // Hair that a hood has swallowed is tucked away, so that the hood can close in at the neck.
+        if (mod(floor(cover / 16.), 2.) > .5 && cut.y < 1.385) discard;` : '') + `
+        #include <map_fragment>` + (iris || hair ? `
+        { vec4 dye = ${iris ? 'eyeTint' : 'hairTint'}; float l = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+          float k = dye.a${iris ? '' : ' * (1. - smoothstep(.12, .30, diffuseColor.r - diffuseColor.b))'};
+          diffuseColor.rgb = mix(diffuseColor.rgb, dye.rgb * ${iris ? '(l * 1.5 + .06)' : 'min(1.1, l * mix(2., 4.6, dot(dye.rgb, vec3(.33))) + .10 + .34 * dot(dye.rgb, vec3(.33)))'}, k); }` : ''))
+      .replace('#include <opaque_fragment>', `
+        outgoingLight *= mix(vec3(1.),vec3(.64,.71,.94),night);
+        ` + (snowy ? (locks ? `
+        // Strands face every way; snow settles on the shape of the whole head.
+        outgoingLight = figureSnow(outgoingLight, cut, normalize(cut - vec3(0., 1.50, .008)).y * .8 + abs(skyward) * .2, night);` : `
+        outgoingLight = figureSnow(outgoingLight, cut, skyward, night);`) : '') + `
+        #include <opaque_fragment>
+        gl_FragColor.a = 0.;
+      `);
+    if (skirt) drapeShader(shader, net);
+  };
 }
 
-/** `animate(dt, speed, grounded)` moves the figure, `animate.look(renderer, camera)` prepares it for that eye, `animate.rest()` for any other (a mirror's); `animate.ready` hands over the body. */
+/** Many pieces of one material, drawn as one. The pieces stay, unseen, for the barber to reshape; `again()` takes up their new points. */
+function gather(T, pieces) {
+  const like = pieces[0], geometry = new T.BufferGeometry(), starts = [0];
+  for (const m of pieces) starts.push(starts.at(-1) + m.geometry.attributes.position.count);
+  const copy = (name, k) => { const to = geometry.attributes[name], from = pieces[k].geometry.attributes[name], get = [from.getX, from.getY, from.getZ, from.getW], set = [to.setX, to.setY, to.setZ, to.setW];
+    for (let v = 0; v < from.count; v++) for (let c = 0; c < to.itemSize; c++) set[c].call(to, starts[k] + v, get[c].call(from, v)); };
+  for (const [name, a] of Object.entries(like.geometry.attributes)) {
+    const Type = a.isInterleavedBufferAttribute ? a.data.array.constructor : a.array.constructor;
+    geometry.setAttribute(name, new T.BufferAttribute(new Type(starts.at(-1) * a.itemSize), a.itemSize, a.normalized));
+    pieces.forEach((m, k) => copy(name, k));
+  }
+  geometry.setIndex(pieces.flatMap((m, k) => Array.from(m.geometry.index.array, v => v + starts[k])));
+  const mesh = new T.SkinnedMesh(geometry, like.material);
+  mesh.position.copy(like.position); mesh.quaternion.copy(like.quaternion); mesh.scale.copy(like.scale);
+  mesh.frustumCulled = false; mesh.layers.mask = like.layers.mask; mesh.name = 'Gathered ' + like.material.name;
+  like.parent.add(mesh); mesh.bind(like.skeleton, like.bindMatrix);
+  for (const m of pieces) m.visible = false;
+  return {mesh, pieces, again() { for (const name of ['position', 'skinIndex', 'skinWeight']) { pieces.forEach((m, k) => copy(name, k)); geometry.attributes[name].needsUpdate = true; } }};
+}
+
+/** Four more bones down the back for hair that has been grown: long hair moves as one, not lock by lock. Heights in the model's own metres. */
+export const MANE = [1.44, 1.38, 1.31, 1.24];
+function addMane(T, head, meshes) {
+  const like = meshes[0].skeleton, at = Math.max(0, like.bones.indexOf(head)), from = new T.Vector3().setFromMatrixPosition(like.boneInverses[at]).negate(), bones = [], inverses = [];
+  MANE.forEach((y, k) => { const b = new T.Bone(); b.name = 'Mane ' + k; b.position.set(0, y - (k ? MANE[k - 1] : from.y), k ? 0 : .112 - from.z); if (!k) b.position.x = -from.x; (bones.at(-1) ?? head).add(b); bones.push(b); inverses.push(new T.Matrix4().makeTranslation(0, -y, -.112)); });
+  const longer = new Map();
+  for (const m of meshes) { const s = m.skeleton; if (!longer.has(s)) longer.set(s, new T.Skeleton([...s.bones, ...bones], [...s.boneInverses, ...inverses])); m.bind(longer.get(s), m.bindMatrix); }
+  return bones;
+}
+
+/** The visitor. `animate(dt, speed, grounded)` moves the figure; `figure.ready` hands over the skeleton. */
 export function createAvatar(T, player, load, snow, status) {
-  let move = () => {}, see = () => {}, rest = () => {}, arrived;
-  const act = {seed: .37}, ready = new Promise(resolve => { arrived = resolve; });
-  load('hero').then(({scene}) => {
-    const joints = {}, found = {}, root = new T.Group(), person = figurePerson(T), pieces = new Set(), still = new T.Matrix4(), light = figureLight(T), skins = {value: light.skins.value};
-    let own = {}, skeleton = null;
-    root.name = 'Visitor';
-    scene.traverse(o => {
-      const name = o.userData.name ?? o.name;
-      if (o.isBone) joints[boneName(name)] = o;
-      else if (o.isSkinnedMesh) { found[name.split('_').slice(1).join('_')] = o; skeleton ??= o.skeleton; }
-      if (o.userData.skull) own = o.userData;
+  let animate = () => {}, arrived;
+  const cover = {value: 0}, look = {eyes: {value: new T.Vector4(0, 0, 0, 0)}, hair: {value: new T.Vector4(0, 0, 0, 0)}};
+  const act = {};
+  const ready = new Promise(resolve => { arrived = resolve; });
+  load('shibu').then(({scene}) => {
+    const joints = {}, eyes = [], materials = new Set(), parts = {};
+    scene.traverse(node => {
+      if (node.userData.humanBone) joints[node.userData.humanBone] = node;
+      if (!node.isMesh) return;
+      node.frustumCulled = false;
+      materials.add(node.material);
+      const part = /Tops|AccessoryNeck|Bottoms|Shoes|Face_00_SKIN|HairBack|_Hair_/.exec(node.material.name)?.[0];
+      if (part) (parts[part] ??= []).push(node);
+      const blink = node.morphTargetDictionary?.Blink;
+      if (blink !== undefined) eyes.push([node.morphTargetInfluences, blink]);
     });
-    root.add(joints.hips); person.place = {value: new T.Vector4(...FACES.young)}; person.skull.value.fromArray(own.skull); person.legsAt.value = legPlaces(T, skeleton); joints.headSize = 1; joints.lid = .0232;
-    /** One more piece on the same bones. `source` keeps its geometry: every wearer of it shares the points. */
-    function fit(source, colours, {folds = null, name = source.name, coarse = null} = {}) {
-      const material = figureMaterial(T, {...SELF, ...colours}, {subject: true, person, folds, skins}), geometry = unfold(T, source), mesh = new T.SkinnedMesh(geometry, material), line = new T.SkinnedMesh(geometry, figureContour(T, material, true));
-      for (const m of [mesh, line]) { m.frustumCulled = false; m.layers.enable(1); m.bind(skeleton, still); root.add(m); }
-      mesh.name = name; line.name = name + ' line';
-      mesh.userData.coarse = coarse && unfold(T, coarse);
-      const piece = {mesh, line, material, set plain(v) { mesh.geometry = line.geometry = v && mesh.userData.coarse || geometry; }, get visible() { return mesh.visible; }, set visible(v) { mesh.visible = v; line.visible = v && drawn; }};
-      pieces.add(piece); return piece;
-    }
-    let drawn = true;
-    const head = fit(found.head, {}, {coarse: found.head_1}), hair = fit(found.hair, {}, {coarse: found.hair_1}), dress = fit(found.dress, USUAL, {coarse: found.dress_1}), hairs = new Set([hair]), hanging = new Set();
-    loadPicture('fold-usual', image => { dress.material.userData.folds.value = foldPicture(T, image); });
-    const pose = createMoves(T)(joints), eye = new T.Vector3(), at = new T.Vector3(), volume = hairPicture(T); let bare = light.skins.value;
-    move = (dt, speed, grounded) => {
-      act.yaw = player.rotation.y; pose(act, dt, speed, grounded);
-      const g = act.face?.gaze; if (g) person.gaze.value.set(-g[0] * 1.2 + (act.glance ?? 0) * .10, g[1] * 1.2, 0);
-      if (light.skins.value !== bare) { if (skins.value === bare) skins.value = light.skins.value; bare = light.skins.value; body.onSkin?.(); }
+    const drape = createDrape(T, joints), net = {value: drape.texture}, curls = joints.head.children.filter(b => /^HairJoint/.test(b.name)).map(b => { const chain = [b]; while (chain.at(-1).children[0]?.isBone) chain.push(chain.at(-1).children[0]); return chain; }), tresses = createTresses(T, joints.head, curls);
+    const skirt = parts.Bottoms?.[0], hem = skirt ? cutOf(T, skirt.geometry, k => limbOf(skirt.skeleton.bones[k].name), true) : null; drape.wear(hem);
+    for (const material of materials) paint(material, snow, cover, look, net);
+    const mane = addMane(T, joints.head, [...parts._Hair_ ?? [], ...parts.HairBack ?? []]); tresses.add('mane', [mane], {firm: 8, axis: [0, -.06, 0], on: false});
+    // The hair alone arrives in 46 pieces. Faces keep theirs, for they blink.
+    const alike = new Map(), meshes = [];
+    scene.traverse(node => { if (node.isSkinnedMesh && !node.morphTargetDictionary && node.geometry.index) meshes.push(node); });
+    for (const m of meshes) alike.set(m.material, [...alike.get(m.material) ?? [], m]);
+    const gathered = [...alike.values()].filter(list => list.length > 1).map(list => gather(T, list));
+    // Outfits put the uniform away part by part, so the part lists must name what is drawn now.
+    for (const {mesh, pieces} of gathered) for (const part of ['Tops', 'AccessoryNeck', 'Bottoms', 'Shoes'])
+      if (parts[part]?.some(m => pieces.includes(m))) parts[part] = [...parts[part].filter(m => !pieces.includes(m)), mesh];
+    const again = () => gathered.forEach(g => g.again());
+    const pose = createMoves(T)(joints);
+    scene.scale.setScalar(1.105);
+    animate = (dt, speed, grounded) => {
+      act.step = drape.cut?.stride; pose(act, dt, speed, grounded);
+      const air = {speed: speed * (1 - act.seat), turned: player.rotation.y, seat: act.seat, breeze: act.breeze ?? 0}; drape.step(dt, air); tresses.step(dt, air);
+      const blink = act.eyes ?? Math.max(0,1-Math.abs(act.time%3.7-2)/.105);
+      for (const [weights,index] of eyes) weights[index] = blink;
     };
-    see = (renderer, camera) => {
-      if (!player.visible) return;
-      eye.setFromMatrixPosition(camera.matrixWorld); joints.head.getWorldPosition(at);
-      const dx = eye.x - at.x, dz = eye.z - at.z, far = Math.hypot(dx, dz, eye.y - at.y), lines = far < 9;
-      if (lines !== drawn) { drawn = lines; for (const p of pieces) p.line.visible = p.mesh.visible && drawn; }
-      // Degrees the eye has gone round to her left (+): first round the body, for the glance, then round the head as it stands.
-      const e = joints.head.matrixWorld.elements, round = (x, z) => Math.atan2(dx * -z + dz * x, dx * x + dz * z) * 180 / Math.PI, y = player.rotation.y, body = round(-Math.sin(y), -Math.cos(y));
-      act.glance = act.act || far > 7 ? 0 : glance(body) * (1 - Math.min(1, (act.v ?? 0) / 4));
-      const yaw = round(-e[8], -e[10]), pitch = Math.atan2(eye.y - at.y - .07, Math.hypot(dx, dz)) * 180 / Math.PI;
-      figureTurn(person.turn.value, yaw, pitch);
-      // Close by, the hair throws its own shadow on the face; further off a painted fringe does.
-      // From behind nobody sees the face: it may be plain then, and needs no shadow.
-      const turned = Math.abs(yaw) > 122; for (const p of pieces) p.plain = far > 11; if (turned) head.plain = true;
-      if (far < 3.4 && !turned) volume(renderer, camera, [...hairs, ...hanging].map(p => p.mesh), joints.head, [head.material]); else rest();
-    };
-    rest = () => { person.hairView.value.set(0, 0, 0, 0); };
-    move(0, 0, true);
-    player.clear().add(root);
+    animate(0,0,true);
+    player.clear().add(scene);
     player.userData.avatarReady = true;
-    const body = {scene: root, joints, skeleton, person, fit, pieces, head, hair, dress, hairs, hanging, skins, bareSkins: () => light.skins.value, marks: own.marks};
-    arrived(body);
+    arrived({scene, joints, parts, materials, cover, look, again, COVER, drape, tresses, net, hem, mane});
   }).catch(error => {
-    status('hero', 'fallback');
-    console.warn('Using the basic player', error);
+    status('shibu','fallback');
+    console.warn('Using the basic player',error);
   });
-  return Object.assign((dt, speed, grounded) => move(dt, speed, grounded), {ready, act, look: (renderer, camera) => see(renderer, camera), rest: () => rest()});
-}
-
-/** The drawn folds of a garment. */
-export function foldPicture(T, image, anisotropy = 4) {
-  const t = new T.Texture(image); t.flipY = false; t.anisotropy = anisotropy; t.needsUpdate = true; return t;
+  return Object.assign((dt,speed,grounded) => animate(dt,speed,grounded), {ready, act});
 }

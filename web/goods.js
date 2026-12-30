@@ -6,7 +6,7 @@ const SHEETS = {
   boxes: 'eki.asahikawa eki.hakodate eki.kushiro eki.muroran eki.nemuro eki.niseko eki.obihiro eki.otaru eki.rusutsu eki.tea eki.tomakomai eki.toya eki.wakkanai',
   things: 'badge bk.map bk.photo bk.poem fl.lav fl.lila gd.candle gd.cup gd.pen gf.bear gf.shima gf.snow mitten parcel postcard',
   beauty: 'cheeks:anzu cheeks:momo cheeks:yuki eyes:forest eyes:honey eyes:sea eyes:violet hair:cocoa hair:night hair:rose hair:snow hair:wheat lids:aurora lids:cocoa lids:neon lids:sakura lips:asayake lips:haskap lips:lilac lips:ringo lips:suzuran',
-  clothes: 'aran.0 aran.1 aran.2 blazer.0 blazer.1 blazer.2 breeze.0 breeze.1 breeze.2 cardi.0 cardi.1 cardi.2 cyber.0 cyber.1 down.0 down.1 down.2 duffle.0 duffle.1 duffle.2 nekopa.0 nekopa.1 nekopa.2 neon.0 neon.1 neon.2 trench.0 trench.1 trench.2 usual',
+  clothes: 'aran.0 aran.1 aran.2 blazer.0 blazer.1 blazer.2 breeze.0 breeze.1 breeze.2 cardi.0 cardi.1 cardi.2 cyber.0 cyber.1 down.0 down.1 down.2 duffle.0 duffle.1 duffle.2 nekopa.0 nekopa.1 nekopa.2 neon.0 neon.1 neon.2 trench.0 trench.1 trench.2 uniform',
   small: 'beret.0 beret.1 beret.2 phones.0 phones.1 phones.2 scarf.0 scarf.1 scarf.2 specs.0 specs.1 tote.0 tote.1',
   cuts: 'cut:blunt cut:buns cut:long cut:natural cut:pony cut:short cut:twin'
 };

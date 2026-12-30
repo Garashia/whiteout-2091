@@ -60,13 +60,6 @@ export function createMeal(T, left, right) {
       }
       return kind;
     },
-    /** A restaurant's cutlery; the food itself stands on the table. */
-    cutlery(name) {
-      clear(); const steel = paint(0xd9dde2, {metalness: .6, roughness: .28}); inRight.position.set(0, 0, 0);
-      put(inRight, new T.CylinderGeometry(.0032, .0022, .135, 10), steel, .078, -.045, -.012).scale.z = .5;
-      if (name === 'fork') { put(inRight, new T.CylinderGeometry(.0024, .0085, .014, 10), steel, .078, -.118, -.012).scale.z = .22; for (const s of [-1.5, -.5, .5, 1.5]) put(inRight, new T.CylinderGeometry(.0012, .0007, .026, 6), steel, .078 + s * .0050, -.137, -.012); }
-      else put(inRight, new T.SphereGeometry(.0125, 18, 12), steel, .078, -.128, -.012).scale.set(1, 1.45, .30);
-    },
     away: clear
   };
 }

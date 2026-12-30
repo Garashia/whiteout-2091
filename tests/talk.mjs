@@ -14,7 +14,7 @@ assert.equal(new Set(districts.values()).size, districts.size, 'two districts sh
 for (const z of [...CUTAWAY_ZONES.map(z => z.id), 'arcade', 'chikaho', 'express']) assert(PLACE_KEYS.includes(placeKey({zone: z})) && placeKey({zone: z, district: '大通公園'}) !== 'odori', 'no talk indoors at ' + z);
 for (const l of LINES) assert.equal(placeKey({town: l.id}), l.id, 'no talk in ' + l.town);
 
-const figures = ['office_man', 'young_man', 'grandpa', 'campus', 'shopper', 'grandma', 'neighbour', 'child', 'rider', 'summer_child'];
+const figures = ['office_man', 'young_man', 'grandpa', 'student', 'shopper', 'grandma', 'neighbour', 'child', 'rider', 'summer_child'];
 let said = 0; const heard = new Set();
 for (const key of PLACE_KEYS) for (const night of [false, true]) for (let season = 0; season < 4; season++) for (const [n, figure] of figures.entries()) {
   const c = {night, season, town: '小樽'}, p = {figure, seed: (n * .137 + .05) % 1}, kid = /child/.test(figure);

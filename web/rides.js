@@ -85,7 +85,7 @@ export function createRides(life, host) {
   // -- Company on board -----------------------------------------------------------------
   const company = [];
   function fill() {
-    const e = host.env(), L = on.layout, warm = e.season === 2 || e.season === 1 && !e.night, cast = warm ? ['summer_woman', 'summer_man', 'summer_campus', 'summer_elder', 'summer_youth'] : ['shopper', 'office_man', 'campus', 'grandma', 'neighbour', 'young_man', 'grandpa'];
+    const e = host.env(), L = on.layout, warm = e.season === 2 || e.season === 1 && !e.night, cast = warm ? ['summer_woman', 'summer_man', 'summer_student', 'summer_elder', 'summer_youth'] : ['shopper', 'office_man', 'student', 'grandma', 'neighbour', 'young_man', 'grandpa'];
     const seats = L.seats.map((s, k) => [Math.sin(k * 12.9 + on.seed) * 43758.5 % 1, s]).sort((a, b) => a[0] - b[0]).slice(0, e.night ? 4 : 5).map(q => q[1]);
     seats.forEach((s, k) => { const p = people.enter({figure: cast[Math.floor(on.seed * 7 + k * 3) % cast.length], seed: (on.seed * .37 + k * .23) % 1, x: state.x, y: -40, z: state.z, yaw: 0}); if (!p) return; p.move.sit = true; p.move.drop = .39; p.move.act = [undefined, 'fold', undefined, 'clasp', 'fold'][k % 5]; company.push({p, s}); });
     if (L.hold) for (const [u, v] of [[1.95, .60], [-2.6, -.60]].slice(0, e.night ? 1 : 2)) { const p = people.enter({figure: cast[Math.floor(on.seed * 5 + u) % cast.length], seed: (on.seed + .4) % 1, x: state.x, y: -40, z: state.z, yaw: 0}); if (p) { p.move.act = 'strap'; company.push({p, s: {u, v, turn: v > 0 ? HALF : -HALF, stand: true}}); } }
