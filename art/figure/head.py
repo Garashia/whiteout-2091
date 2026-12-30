@@ -1,40 +1,42 @@
-"""A head from lines a sculptor would draw: the profile, the line of the jaw, the turn of the cheek.
+"""A head from level slices, so that its outline stays one calm line from every side.
 
-NET holds six meridians (profile, front corner, cheek, side, back corner, back) in fifteen rings that
-lean with the jaw. A smooth surface runs through them; nose, lips and eye sockets are laid on top, and
-a grid is pulled onto the openings of eyes and mouth. Lids, jaw, corners of the mouth and brows are
-bones, so that one skeleton moves faces and bodies alike.
+Every height has a front, a back, a width and the place where it is widest; smooth curves join them, and each slice
+is a rounded oval through those four. Below the ears a jaw line climbs from the chin to the lobe: in front of it the face
+keeps its width, behind it the surface falls away to the neck. That line, the highest point of the cheek between eye and
+nostril, and an oval middle instead of a ridge are what the making-of notes of Akane and Suiren found to be missing when a
+face looks right from the front and falls apart as it turns; `contour.py` measures all three.
+
+Nose, lips and sockets are laid on top, and a grid is pulled onto the openings of eyes and mouth, one row of it running
+along the jaw line. Lids, jaw, corners of the mouth and brows are bones, so that one skeleton moves faces and bodies alike.
 """
 import numpy as np
-from scipy.interpolate import CubicSpline, griddata
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.interpolate import PchipInterpolator
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 from .core import *
 
 C = A([0, 8., 1560.])
 EYE = A([39.4, 1538.5])         # middle of the left eye
 MZ, TIP, BROWZ = 1486.5, 1507.5, 1567.
+FOOT = 1449.0                    # the lowest point of the chin
 # One hand draws everybody in this town. Its rules, measured on models whose style we liked (see README): from the eyes to
 # the chin 1, to the nose .39, to the mouth .62; eyes large and wide apart; a round forehead that stands forward of the
-# eyes by a centimetre; full flat cheeks that run straight to a small pointed chin; a nose that is nothing but its tip.
-# rings from the crown to the top of the neck; every entry x, y, z
-NET = A([
-    [(0, 2, 1669), (5, 4, 1669), (9, 9, 1669), (10, 14, 1669), (7, 21, 1669), (0, 25, 1669)],
-    [(0, -20, 1665.5), (13, -16, 1665.5), (24, -4, 1665.5), (30, 14, 1665.5), (23, 36, 1665.5), (0, 47, 1665.5)],
-    [(0, -54, 1652), (27, -47, 1652), (45, -28, 1652), (57, 14, 1652), (43, 57, 1652), (0, 77, 1652)],
-    [(0, -76, 1631), (36, -66, 1631), (58, -40, 1631), (71.5, 14, 1631), (56, 71, 1630), (0, 96, 1629)],
-    [(0, -85.5, 1608), (40, -75, 1608), (65, -47, 1607), (78, 13, 1606), (61.5, 77, 1604), (0, 104, 1603)],
-    [(0, -86.5, 1588), (41, -76, 1588), (67, -49, 1587), (79.5, 11, 1585), (61.5, 77, 1582), (0, 104, 1580)],
-    [(0, -82, 1568), (41, -72, 1568), (66.5, -48, 1567), (78.5, 9, 1565), (58.5, 72, 1561), (0, 99, 1558)],
-    [(0, -77, 1550), (40.5, -67, 1550), (65.5, -45, 1549), (77, 8, 1548), (54.5, 66, 1543), (0, 91, 1539)],
-    [(0, -76.5, 1533), (40, -65.5, 1533), (64, -43, 1532), (74.5, 7, 1531), (50.5, 60, 1526), (0, 82, 1521)],
-    [(0, -78.5, 1517), (38.5, -67.5, 1517), (61, -42, 1517), (70.5, 6.5, 1516), (47, 54.5, 1511), (0, 73.5, 1505)],
-    [(0, -80, 1502), (36.5, -67.5, 1502.5), (57.5, -40, 1503.5), (64.5, 6, 1502.5), (43.5, 50, 1497), (0, 66, 1491)],
-    [(0, -79.0, 1488), (32.5, -66.5, 1489), (52.5, -38, 1491), (58, 6.5, 1490.5), (41, 47, 1485), (0, 60, 1478)],
-    [(0, -76.5, 1475.5), (25.0, -62.8, 1476.6), (43.5, -34, 1480), (51.5, 8.5, 1480), (38, 45, 1474), (0, 56.5, 1467)],
-    [(0, -71.5, 1464.5), (19.0, -58.6, 1465.6), (35.5, -30, 1470), (45.5, 12, 1470.5), (35.5, 43, 1464.5), (0, 54, 1457.5)],
-    [(0, -62, 1456.5), (14.0, -50, 1457.4), (28, -20, 1461.8), (41, 16, 1461.5), (34, 42, 1455.5), (0, 52, 1449)],
-    [(0, -42, 1455.5), (13.4, -32, 1456), (26.5, -9, 1457.6), (37.5, 19, 1454), (33, 41.5, 1448.5), (0, 51, 1443)],
-    [(0, -20, 1449), (13.5, -14.5, 1449.5), (26, -1, 1449.5), (36, 20.5, 1447), (32, 41.5, 1442.5), (0, 50.5, 1437.5)]], float)
+# eyes by a centimetre; full cheeks that run in one bow to a small round chin; a nose that is nothing but its tip.
+Z = [1449, 1450.2, 1452, 1455, 1459, 1465, 1473, 1482, 1492, 1504, 1517, 1532, 1550, 1570, 1590, 1606, 1621, 1635, 1648, 1658, 1665, 1669]
+WIDTH = [0, 9.4, 15.0, 22.0, 29.2, 37.6, 46.6, 54.6, 61.2, 67.0, 71.4, 75.2, 78.4, 80.2, 80.4, 78.6, 74.2, 66.6, 54.6, 40.0, 24.6, 0]
+FRONT = [-53, -58.6, -62.8, -66.6, -69.6, -72.4, -75.0, -76.8, -77.6, -77.4, -76.8, -76.4, -77.6, -81.6, -84.6, -83.6, -78.6, -69.4, -54.0, -37.0, -19.0, 11]
+BACK = [51, 51.2, 51.4, 51.8, 52.6, 54.2, 57.0, 61.0, 66.0, 72.6, 80.0, 87.6, 95.0, 100.6, 102.6, 101.0, 95.6, 86.4, 72.4, 57.4, 41.0, 11]
+JAW = [(1449, -55), (1452, -50), (1455, -44.5), (1459, -38), (1465, -29), (1473, -18), (1482, -7), (1492, 4), (1504, 14.5), (1517, 23), (1532, 29), (1560, 34)]       # how far back the jaw line lies
+CORE = [(1430, 36.5), (1449, 37), (1465, 38.5), (1478, 41.5), (1490, 47), (1502, 55.5), (1514, 65), (1526, 72.6), (1536, 76.2)]                                       # half the width behind the jaw line: the neck, higher up the skull
+
+
+def even(points, soft=3.0, lo=1380., hi=1700.):
+    """A table as a curve without corners: broken lines would leave creases on the cheek."""
+    z, v = np.asarray(points, float).T
+    g = np.arange(lo, hi, .5)
+    f = PchipInterpolator(z, v, extrapolate=False)(np.clip(g, z[0], z[-1]))
+    s = gaussian_filter1d(f, soft / .5, mode='nearest')
+    return lambda q: np.interp(q, g, s)
+
 
 DEFAULT = dict(
     wide=1.0, jaw=1.0, jaw_low=0.0, chin=0.0, chin_w=1.0, chin_out=0.0, cheek=0.0, brow_out=0.0, crown=0.0, deep=1.0, hollow=0.0, back=1.0,
@@ -58,45 +60,92 @@ class Head:
         self.grid()
 
     # ------------------------------------------------ the plain shape
-    def net(self):
-        p, N = self.p, NET.copy()
-        x, y, z = N[..., 0], N[..., 1], N[..., 2]
-        low = smoothstep(1532, 1470, z)                                  # 0 at the cheekbone, 1 at the jaw
-        x *= p.wide
-        x *= 1 + (p.jaw - 1) * low
-        ang = bell(z, 1492, 16) * smoothstep(-50, -5, y) * smoothstep(60, 25, y)
-        x += np.sign(x) * p.jaw_low * ang
-        chin = smoothstep(1500, 1458, z) * smoothstep(25, -30, y)
-        z -= p.chin * chin
-        x *= 1 + (p.chin_w - 1) * bell(z, 1462, 16) * smoothstep(0, -40, y)
-        y -= p.chin_out * bell(z, 1464 - p.chin, 13) * smoothstep(-25, -60, y)
-        x += np.sign(x) * p.cheek * bell(z, 1512, 16) * smoothstep(5, -30, y)
-        x -= np.sign(x) * p.hollow * bell(z, 1500, 14) * smoothstep(10, -30, y) * smoothstep(-75, -55, y)
-        y -= p.brow_out * bell(z, 1580, 12) * smoothstep(-40, -70, y)
-        z += p.crown * smoothstep(1585, 1668, z)
-        y *= np.where(y > 8, p.back, 1)
-        return N
+    def slices(self):
+        """Width, front, back and jaw line of every height for this person."""
+        p, z = self.p, A(Z, float)
+        W, Y, B = A(WIDTH, float), A(FRONT, float), A(BACK, float)
+        low = smoothstep(1532, 1470, z)
+        W *= p.wide * (1 + (p.jaw - 1) * low) * (1 + (p.chin_w - 1) * bell(z, 1457, 15))
+        W += p.jaw_low * bell(z, 1488, 15) + p.cheek * bell(z, 1510, 15) - p.hollow * bell(z, 1500, 14)
+        Y -= p.chin_out * bell(z, 1461, 11) + p.brow_out * bell(z, 1580, 12)
+        B = 8 + (B - 8) * p.back
+        zz = z - p.chin * smoothstep(1500, 1458, z) + p.crown * smoothstep(1585, 1668, z)
+        self.z0, self.z1 = zz[0], zz[-1]
+        # The two poles close like a ball: roots are smooth where the widths themselves are not.
+        g = np.linspace(0, 1, 1601)
+        t = (zz - zz[0]) / (zz[-1] - zz[0])
+        ball = np.sqrt(np.clip(1 - (2 * g - 1) ** 2, 1e-9, 1))
+        tb = np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 1e-9, 1))
+        k = np.r_[W[1] / tb[1], W[1:-1] / tb[1:-1], W[-2] / tb[-2]]
+        w = gaussian_filter1d(PchipInterpolator(t, k)(g), 1601 * 3.0 / (zz[-1] - zz[0]), mode='nearest') * ball
+        zg = lerp(zz[0], zz[-1], g)
+        self.wide_at = lambda q: np.interp(q, zg, w, left=0, right=0)
+        soft = lambda v, m: (lambda s: lambda q: np.interp(q, zg, s))(gaussian_filter1d(PchipInterpolator(zz, v)(zg), 1601 * m / (zz[-1] - zz[0]), mode='nearest'))
+        dome = lambda q: np.sqrt(np.clip(1 - np.clip((q - 1588) / (zz[-1] - 1588), 0, 1) ** 2, 1e-4, 1))
+        mid, deep = soft((Y + B) / 2, 3.0), soft(np.r_[((B - Y) / 2)[:-1] / dome(zz[:-1]), (B - Y)[-2] / 2 / dome(zz[-2])], 2.6)
+        self.front_at, self.back_at = (lambda q: mid(q) - deep(q) * dome(q)), (lambda q: mid(q) + deep(q) * dome(q))
+        dz = -p.chin
+        self.jaw_at = even([(a + dz * smoothstep(1500, 1458, a), b) for a, b in JAW])
+        self.core_at = even(CORE, 4.0)
+        self.over_at = even([(1449, 5.5), (1465, 7), (1482, 10), (1500, 14), (1517, 17), (1532, 18)])        # how soon the surface falls away behind the line
+
+    def jaw_dist(self, y, z):
+        """Millimetres behind (and below) the jaw line."""
+        e = .5
+        s = (self.jaw_at(z + e) - self.jaw_at(z - e)) / (2 * e)
+        return (y - self.jaw_at(z)) / np.sqrt(1 + s * s)
+
+    def half(self, y, z):
+        """Half the width of the head at a depth and a height; 0 outside."""
+        p = self.p
+        w, f, b = self.wide_at(z), self.front_at(z), self.back_at(z)
+        up = smoothstep(1505, 1545, z)                                                                     # 0 in the jaw, 1 in the skull
+        m = np.minimum(self.jaw_at(z), 9.0)
+        m = lerp(m, 9.0, smoothstep(1510, 1535, z))
+        n = lerp(2.02, 2.24, smoothstep(1500, 1560, z))
+        u = np.clip((m - y) / np.maximum(m - f, 1e-3), 0, 1)
+        face = w * np.where(y > f, (1 - u ** n), 0) ** (1 / n)
+        # The skull, and further down the neck, behind and inside the jaw.
+        c = lerp(np.minimum(self.core_at(z), 1e3) * lerp(p.wide, 1, .5), w, up)
+        yc = lerp(16.0, 9.0, smoothstep(1460, 1520, z)); yf = lerp(-19.0, f, up); 
+        q = np.where(y < yc, (yc - y) / np.maximum(yc - yf, 1e-3), (y - yc) / np.maximum(b - yc, 1e-3))
+        k = lerp(2.0, np.where(y < yc, 2.24, 2.16), up)
+        core = c * np.clip(1 - np.clip(q, 0, 1) ** k, 0, 1) ** (1 / k)
+        d, o = self.jaw_dist(y, z), self.over_at(z)
+        fall = np.sqrt(np.clip(1 - np.clip(d / o, 0, 1) ** 2, 0, 1))
+        return core + np.maximum(face - core, 0) * lerp(fall, np.where(y < yc, 1, 0), up)
 
     def table(self):
-        N = self.net()
-        full = np.concatenate([N, N[:, 4:0:-1] * [-1, 1, 1]], 1)
-        u = A([0, 26, 57, 95, 137, 180, 223, 265, 303, 334, 360.])
-        a = CubicSpline(u, np.concatenate([full, full[:, :1]], 1), axis=1, bc_type='periodic')(np.linspace(0, 360, 241)[:-1])
-        s = chord(a[:, 0], .8) * .5 + chord(a[:, 60], .8) * .5
-        D = CubicSpline(s, a, axis=0, bc_type='natural')(np.linspace(0, s[-1], 260))
-        self.rings = CubicSpline(s, a, axis=0, bc_type='natural')
-        self.last = D[-1]
-        d = D.reshape(-1, 3) - C
-        r = np.linalg.norm(d, axis=1)
-        th, ph = self.ang(d)
-        T = np.concatenate([th - 360, th, th + 360])
-        k = np.abs(T) < 200
+        """How far the surface lies from the middle of the head, in every direction."""
+        self.slices()
         self.dt = .5
-        g = np.meshgrid(np.arange(-190, 190.1, self.dt), np.arange(-90, 90.1, self.dt))
-        Q = np.stack([T, np.tile(ph, 3)], 1)[k]
-        R = griddata(Q, np.tile(r, 3)[k], tuple(g), 'linear')
-        R = np.where(np.isnan(R), griddata(Q, np.tile(r, 3)[k], tuple(g), 'nearest'), R)
-        self.R = gaussian_filter(R, 3.0, mode='nearest')
+        T, F = np.meshgrid(np.arange(0, 180.1, self.dt), np.arange(-90, 90.1, self.dt))
+        D = self.dir(T, F)
+        def inside(r):
+            P = C + D * r[..., None]
+            return (np.maximum(np.abs(P[..., 0]), .02) < self.half(P[..., 1], P[..., 2])) & (P[..., 2] > 1425)
+        # Outwards in steps to the first way out (under the jaw a ray could come in again through the neck), then halving.
+        lo, on = np.full(T.shape, 24.), np.ones(T.shape, bool)
+        for r in np.arange(24, 190, 2.):
+            on &= inside(np.full(T.shape, r))
+            lo[on] = r
+        hi = lo + 2
+        for _ in range(12):
+            r = (lo + hi) / 2
+            i = inside(r)
+            lo, hi = np.where(i, r, lo), np.where(i, hi, r)
+        R = (lo + hi) / 2
+        R = np.concatenate([R[:, 20:0:-1], R, R[:, -2:-22:-1]], 1)                                        # a little past the middle on both sides
+        self.R = gaussian_filter(R, 2.4, mode='nearest')
+        # The jaw line, as directions; behind the ear it runs on into the nape.
+        z = np.linspace(self.z0 + 2.2, 1517, 40)
+        L = np.stack([self.wide_at(z), self.jaw_at(z), z], -1)
+        L = np.vstack([[0, self.front_at(self.z0 + 1.6) + 4.5, self.z0 + .2], L, [(64, 48, 1511), (47, 66, 1503), (24, 77, 1498), (0, 80, 1496)]])
+        t, f = self.ang(L - C)
+        self.line = lambda th: curve(t, gaussian_filter1d(f, 1.0, mode='nearest'), np.abs((np.asarray(th) + 180) % 360 - 180))
+        a = np.radians(np.linspace(0, 360, 241)[:-1])
+        s, c = np.sin(a), np.cos(a)
+        self.last = np.stack([37 * s, 16 - np.where(c > 0, 35.5, 35.5) * c, 1448 + 7.5 * c], -1)
 
     @staticmethod
     def ang(d):
@@ -110,7 +159,7 @@ class Head:
 
     def base(self, th, ph):
         th, ph = np.broadcast_arrays(np.asarray(th, float), np.asarray(ph, float))
-        r = map_coordinates(self.R, [(ph + 90) / self.dt, ((th + 180) % 360 + 10) / self.dt], order=3, mode='nearest')
+        r = map_coordinates(self.R, [(ph + 90) / self.dt, (np.abs((th + 180) % 360 - 180) + 10) / self.dt], order=3, mode='nearest')
         return C + self.dir(th, ph) * r[..., None]
 
     # ------------------------------------------------ nose, lips, sockets
@@ -118,7 +167,7 @@ class Head:
         """Front of the eyeball (left eye): a flat dome turned a little outward."""
         q = self.p
         dx, dz = np.asarray(x) - EYE[0] - q.eye_x, np.asarray(z) - EYE[1] - q.eye_z
-        return self.eye_y + .47 * dx + 40 - np.sqrt(np.maximum(1600 - dx ** 2 - .55 * dz ** 2, 60))
+        return self.eye_y + .55 * dx + 38 - np.sqrt(np.maximum(1444 - dx ** 2 - .55 * dz ** 2, 60))
 
     def relief(self, P):
         q = self.p
@@ -142,7 +191,7 @@ class Head:
         o -= 1.6 * bell(z, mz - 9.5, 4.0) * bell(a, 0, 11)
         o += .7 * bell(z, 1466 - q.chin, 6) * bell(a, 0, 16)
         # Cheek, the hollow of the socket, age.
-        o += 1.8 * bell(a, 36, 15) * bell(z, 1507, 12)
+        o += 2.4 * bell(a, 42, 19) * bell(z, 1514, 19)                       # its highest point lies between eye and nostril, not beside the mouth
         o += q.age * (1.0 * bell(a, 24, 5) * bell(z, 1494, 11) - 1.0 * bell(a - .42 * (1502 - z), 15.5, 2.6) * bell(z, 1491, 11) - 1.0 * bell(a, 36, 11) * bell(z, 1520, 4))
         o += q.age * 2.2 * bell(a, 41, 11) * bell(z, 1476, 8)
         out = P.copy()
@@ -155,7 +204,7 @@ class Head:
         x, z = np.abs(P[..., 0]), P[..., 2]
         cx, cz = EYE + [q.eye_x, q.eye_z]
         d = np.hypot((x - cx - 1.1) / (21.0 * q.eye_w), (z - cz + 2.0) / (14.8 * q.eye_h ** .7))
-        m = smoothstep(1.50, 1.0, d) * smoothstep(-15, -40, P[..., 1])
+        m = smoothstep(1.85, 1.0, d) * smoothstep(-15, -40, P[..., 1])
         lid = self.ball(np.clip(x, cx - 23, cx + 25), np.clip(z, cz - 19, cz + 20)) - 1.9
         out = P.copy()
         out[..., 1] = lerp(P[..., 1], lid, m)
@@ -235,8 +284,8 @@ class Head:
         # Heights on the front line. Openings keep whole numbers of rows.
         zs = np.concatenate([np.linspace(ez + 36, ez + 13.5, k(4)), np.linspace(ez + 9.4, ez - 13.6, eh + 1), np.linspace(ez - 16.6, TIP + 11, k(3)),
                              np.linspace(TIP + 8, TIP - 8, k(8)), np.linspace(TIP - 11.5, mz + 5.5, k(3)), np.linspace(mz + 2.2, mz - 2.2, mh + 1),
-                             np.linspace(mz - 4.5, 1467 - q.chin, k(5)), [1462.5 - q.chin]])
-        line = np.linspace(-88, 88, 800)
+                             np.linspace(mz - 4.5, self.z0 + 9, k(5)), [self.z0 + 4.5]])
+        line = np.linspace(float(self.line(0.)), 88, 800)                    # from the lowest point of the chin upwards
         P = self.base(0 * line, line)
         front = np.interp(zs, P[:, 2], line)
         ph = np.r_[np.linspace(87, front[0], k(10) + 1)[:-1], front]
@@ -244,13 +293,15 @@ class Head:
         eth, eph = self.ang(self.last - C)
         o = np.argsort(eth)
         eph = np.interp(th0, np.r_[eth[o] - 360, eth[o], eth[o] + 360], np.tile(eph[o], 3))
-        tail = np.linspace(0, 1, k(4) + 1)[1:]
-        ph = np.r_[ph, lerp(ph[-1], eph[n], tail)]
-        g = (87 - ph) / (87 - ph[-1])
-        PH = 87 - (87 - eph)[None] * g[:, None]
-        # Around the face rows follow the front line; towards the back they lean with the jaw.
-        TH = np.tile(th0, (len(ph), 1))
-        nr = self.nr = len(ph)
+        jaw = self.line(th0)
+        # Around the face rows follow the front line; towards the back they lean with the jaw, and one runs along it.
+        g = (87 - ph) / (87 - jaw[n])
+        PH = 87 - (87 - jaw)[None] * g[:, None]
+        tail = np.linspace(0, 1, k(5) + 1)[:, None]
+        self.jr = len(ph)
+        PH = np.vstack([PH, lerp(jaw[None], eph[None], tail)])
+        TH = np.tile(th0, (len(PH), 1))
+        nr = self.nr = len(PH)
         self.TH0, self.PH0 = TH, PH
         r0 = k(10) + k(4)
         P = self.surf(TH[r0 + eh // 2], PH[r0 + eh // 2])
@@ -260,7 +311,7 @@ class Head:
         rm = r0 + eh + 1 + k(3) + k(8) + k(3)
         self.holes = {'L': (r0, c0, eh, ew), 'R': (r0, 2 * n - c0 - ew, eh, ew), 'M': (rm, n - mw // 2, mh, mw)}
         fixed, mask = np.zeros((nr, nc), bool), np.ones((nr - 1, nc), bool)
-        fixed[:2] = fixed[-2:] = True
+        fixed[:2] = fixed[self.jr:] = True
         for r, c, h, w in self.holes.values():
             fixed[r:r + h + 1, c:c + w + 1] = True
             mask[r:r + h, c:c + w] = False

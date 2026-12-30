@@ -1,7 +1,7 @@
 """Everything that sits on a head: lids, eyes, lashes, brows, mouth, ears and the neck, and the paint of the skin."""
 import numpy as np
 from scipy.ndimage import gaussian_filter
-from scipy.interpolate import CubicSpline
+from scipy.interpolate import PchipInterpolator
 from .core import *
 from .head import Head, EYE, MZ, TIP, BROWZ, C as HC
 
@@ -62,15 +62,18 @@ class Face(Head):
         N = unit(lerp(N, Nb, k[:, None]))
         W = self.bones({k: v.reshape(-1) for k, v in self.W.items()})
         z, y = V[:, 2], V[:, 1]
-        # Below the jaw the light does not come in.
-        under = smoothstep(-.25, -.85, N[:, 2]) * smoothstep(1490, 1470, z)
-        c = paint('skin', 'skin', 1 - .55 * under, .8, len(V))
+        c = paint('skin', 'skin', self.under(V), .8, len(V))
         c[self.holes_near(), 3] = 0
         skin = Part(V, F, N, self.uv(self.TH, self.PH).reshape(-1, 2), c, W)
         top = Part(np.vstack([P[0], P[0].mean(0)]), [(i, (i + 1) % self.nc, self.nc) for i in range(self.nc)], np.tile([0, 0, 1.], (self.nc + 1, 1)),
                    np.tile([.5, .01], (self.nc + 1, 1)), paint('skin', 'skin'), {'Head': np.ones(self.nc + 1)})
         top.F = facing(top.V, top.F, top.N)
         return [skin, top]
+
+    def under(self, V):
+        """Shade below the jaw: deepest under the chin, thinner the further down the neck one goes, none at the nape."""
+        x, y, z = V.T
+        return 1 - .70 * smoothstep(-1.5, 6, self.jaw_dist(y, np.minimum(z, 1532))) * smoothstep(1525, 1500, z) * lerp(.12, 1, smoothstep(1385, 1450, z)) * smoothstep(52, 8, y)
 
     def holes_near(self):
         m = np.zeros((self.nr, self.nc), bool)
@@ -134,7 +137,7 @@ class Face(Head):
 
     def lashes(self):
         """One dark band with points standing up from it, a touch of colour behind it, a wedge that closes the outer corner,
-        loose little tufts below. `edge` carries the warmth of a stroke."""
+        `edge` carries the warmth of a stroke."""
         out = []
         q = self.p
         U, L = self.lash_line, self.lo
@@ -203,16 +206,6 @@ class Face(Head):
             s = np.linspace(.62, .99, 9)
             t = curve([.62, .75, .90, .99], [.02, .10, .22, .20], s) * lash
             add([low(s) - np.stack([0 * t, .3 + t], -1), low(s) + np.stack([0 * t, t - .3], -1)], [.45, .45], 0., ('ink', 'line', .30), .8)
-            if self.spikes:
-                for c, a, l in ((.46, -82, 1.7), (.57, -74, 2.0), (.67, -64, 2.3), (.77, -52, 2.5), (.87, -38, 2.4))[:: 1 if self.fine == 2 else 2]:
-                    d, a = 1.25 * lash, np.radians(a)
-                    p = low(A([c]))[0] + A([.15, -1.35]) * lash
-                    T = unit(low(A([c + .03]))[0] - low(A([c - .03]))[0])
-                    X = A([p - T * d * .5, p + T * d * .5, p + A([np.cos(a), np.sin(a)]) * l * lash])
-                    V, N = self.on_face(X, A([.5, .5, 1.0]))
-                    for sg in (1, -1):
-                        v, nn = V * [sg, 1, 1], N * [sg, 1, 1]
-                        out.append(Part(v, facing(v, A([[0, 1, 2]]), nn), nn, None, paint('ink', 'line', .5, .2, 3), {'Head': np.ones(3)}))
             # The fold, clear of the band.
             s = np.linspace(.08, .56, 11)
             t = np.sin(np.linspace(.12, np.pi - .08, 11)) * .26 + .04
@@ -323,7 +316,7 @@ class Face(Head):
         n = {2: 9, 1: 7, 0: 3}[int(self.fine)]
         py, pz = pit
         ends = []
-        for t, w, f, b, drop in ((.35, 42.5, 40, 38, 0), (.70, 44, 41, 40, 1), (1.0, 52, 44, 46, 7), (1.22, 82, 52, 60, 16), (1.45, 108, 60, 70, 34)):
+        for t, w, f, b, drop in ((.35, 36.4, 35, 36, 0), (.70, 37.6, 36, 38, 1), (1.0, 46, 41, 44, 7), (1.22, 82, 52, 60, 16), (1.45, 108, 60, 70, 34)):
             z0 = lerp(1450, pz, t)
             cy = lerp(16.5, py + 44 * width, min(t, 1.0)) + max(0, t - 1) * 26
             s, c = np.sin(a), np.cos(a)
@@ -333,7 +326,7 @@ class Face(Head):
             ends.append(np.stack([w * s, y, z], -1))
         R = np.stack([self.P[-2], ring, *ends])
         t = np.r_[-.12, 0, .35, .70, 1.0, 1.22, 1.45]
-        G = CubicSpline(t, R, axis=0)(np.linspace(0, 1.45, n))
+        G = PchipInterpolator(t, R, axis=0)(np.linspace(0, 1.45, n))
         V = G.reshape(-1, 3)
         F = tris(quads(n, self.nc, True))
         N = normals(V, F)
@@ -345,7 +338,7 @@ class Face(Head):
         ch = smoothstep(pz + 16, pz - 18, z - .15 * (y - py))
         W = {'Head': h, 'Chest': ch * (1 - h)}
         W['Neck'] = np.clip(1 - W['Head'] - W['Chest'], 0, 1)
-        shade = 1 - .80 * smoothstep(1408, 1424, z - .42 * y) * smoothstep(60, 20, y) - .1 * bell(z, pz, 6) * bell(x, 0, 6) * (y < py + 20)
+        shade = self.under(V) - .1 * bell(z, pz, 6) * bell(x, 0, 6) * (y < py + 20)
         return [Part(V, F, N, np.tile([.5, .985], (len(V), 1)), paint('skin', 'skin', shade, .8, len(V)), W)]
 
     def parts(self, pit, **k):
@@ -379,7 +372,7 @@ class Face(Head):
             T = T * (1 - m) + T * srgb(col) * m
         # Painted, not lit: the shadow of the fringe, the lids, the cheeks with a few strokes, the side of the nose.
         warm, rose, brown = '#eebba6', '#f2a196', '#d08f7c'
-        mix('#ddb0a2', .62 * fringe * smoothstep(1571, 1592, z + 3.5 * np.sin(ax / 7.)) * smoothstep(74, 60, ax) * f)
+        mix('#ddb0a2', .0 * fringe * smoothstep(1571, 1592, z + 3.5 * np.sin(ax / 7.)) * smoothstep(74, 60, ax) * f)
         e = np.hypot((ax - cx - 2.5) / 27, (z - cz - 2) / 21)
         mix(warm, .26 * smoothstep(1.0, .62, e) * smoothstep(cz - 6, cz + 9, z) * f)
         mix(warm, .12 * smoothstep(1.0, .70, np.hypot((ax - cx - 3) / 25, (z - cz) / 18.5)) * smoothstep(cz + 2, cz - 7, z) * f)
@@ -409,10 +402,8 @@ class Face(Head):
         mix(lips, lip * m * lerp(1, .62, np.clip(d, 0, 1)))
         T += (.12 * m * bell(np.hypot((x - .8) / 3.4, (z - mid + 2.3) / .8), 0, 1) * (lip > .3))[..., None]
         mix('#dca595', .26 * bell(np.hypot(x / 5.0, (z - mz + 6.4 * q.lips ** .5) / 1.2), 0, 1) * f)
-        # Under the jaw.
-        mix('#e3b3a4', .55 * smoothstep(1455.0, 1450, z - .16 * (y + 60) - .05 * ax) * smoothstep(60, 20, y) * (np.repeat(np.repeat(Vv, 2, 0), 2, 1) < .95))
         # Scalp under the hair, ears and nape are plain; the hairline is soft.
-        mix('#c99a8e', .55 * smoothstep(1610, 1632, z - .10 * ax))
+        mix('#c99a8e', .35 * smoothstep(1622, 1640, z - .10 * ax))
         if age:
             line = lambda d, w=.8: np.exp(-(d / w) ** 2)
             nl = ax - np.interp(z, [1479, 1489, 1500, 1508], [22, 19.5, 15, 11])
@@ -433,7 +424,31 @@ class Face(Head):
                 mix('#c98d74', freckles * r.uniform(.3, .8) * smoothstep(1.2, .3, np.hypot(x - fx, z - fz)) * f)
         T = np.clip(T, 0, 1.0)[::-1]
         T[:max(8, size // 96), :max(8, size // 96)] = 1                  # a plain corner for hands
+        T[-size // 32:] = 1                                              # and a plain strip for ears and neck
         return T
+
+    def lift(self, size=256):
+        """The map of the soft cheek, one for the whole town: r keeps shadow off the front of the face up to the jaw line,
+        g is the roundness of the cheek, b a plain fringe for faces that are too far away to look for their hair."""
+        U, Vv = np.meshgrid((np.arange(size) + .5) / size, (np.arange(size) + .5) / size)
+        a = (U - .5) * 2
+        g = np.linspace(0, 1, 600)
+        th = np.sign(a) * np.interp(np.abs(a), curve([0, 72 / 180, 1], [0, .86, 1], g), g) * 180
+        p = np.linspace(-90, 90, 900)
+        ph = np.interp(Vv, curve([-90, -70, 45, 90], [0, .08, .90, 1], p), p)
+        P = self.base(th, ph)
+        x, y, z = P[..., 0], P[..., 1], P[..., 2]
+        ax = np.abs(x)
+        e = 88 + 22 * smoothstep(1532, 1498, z)                                      # below the ear no shadow on the side of the cheek either: a dark triangle there makes it look hollow
+        r = smoothstep(e, e - 34, np.abs(th)) * smoothstep(1650, 1612, z)
+        r *= 1 - .92 * smoothstep(-2.5, 3.0, self.jaw_dist(y, z)) * smoothstep(1520, 1502, z)
+        c = smoothstep(1464, 1500, z) * smoothstep(1540, 1512, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y)
+        c = np.maximum(c, .45 * smoothstep(1447, 1455, z) * smoothstep(1478, 1464, z) * smoothstep(-20, -44, y))
+        b = smoothstep(1573, 1594, z + 3.5 * np.sin(ax / 7.)) * smoothstep(76, 58, ax) * smoothstep(-10, -40, y)
+        o = np.stack([gaussian_filter(q, size * .011, mode='nearest') for q in (r, c, b)], -1)[::-1].copy()
+        o[:max(6, size // 40), size // 2 - 3:size // 2 + 3] = 0
+        o[-max(5, size // 50):] = 0                                                   # the row that ears, neck and hands read
+        return np.clip(o, 0, 1)
 
     def marks(self):
         """Places in the picture that make-up is drawn on: outlines in 0..1, v down."""

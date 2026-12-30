@@ -313,26 +313,58 @@ def beside(h, a, z, w, zone='hair', lift=4., a2=None, prof=(5, -2, 0, 4), start=
     h.lock((side(a) * abs(start[0]) or 0, start[1]) if zone == 'hair' else None, a, z, w, a2=a if a2 is None else a2, turn=1606 if zone == 'hair' else 1560, lift=lift, prof=prof, hook=-5 * side(a), root=.55, swing=.8, point=.56, zone=zone, **k)
 
 
+def layers(h, p, a0, a1, n, z, w, lift=0., prof=(2, -6, 0, 6), step=26, shade=.97, tuck=.2, turn=1588., point=.86, curl=0., zone='hair', gap=0., tip=1.):
+    """Layered lengths from azimuth a0 round the back to a1: broad and narrow locks take turns, each narrows from its middle on,
+    ends in a point with a finer one on either side, and bends only once."""
+    for i in range(n):
+        t = i / max(n - 1, 1)
+        a = (lerp(a0, a1, t) + 180) % 360 - 180
+        if abs(a) < gap: continue
+        big = 1.18 if i % 3 == 0 else .92 if i % 3 == 1 else .66
+        up = .30 + .7 * smoothstep(50, 150, abs(a))
+        sg = 1 if (i * 7) % 5 > 1 else -1
+        k = dict(prof=prof, tuck=tuck, zone=zone, shade=shade * (1.03 if i % 3 == 2 else 1.), turn=turn, root=.62, peak=.42, point=point, tip=tip)
+        zz = z + step * ((i * 2) % 3) / 2 + h.jig(6)
+        st = None if zone != 'hair' else p(up)
+        l = lift + (0, 1.0, 2.2)[i % 3]
+        h.lock(st, a + h.jig(1.5), zz, w * big, lift=l, hook=9 * sg, curl=curl, **k)
+        if h.fine and big > .7:
+            for q, dz, ww in ((1, 20, .34), (-1, 34, .28)):
+                h.lock(st, a + q * w * big * .17, zz + dz + h.jig(6), w * big * ww, lift=l + .8, a2=a + q * w * big * .24, hook=9 * sg + q * 11, curl=curl + 3, **{**k, 'peak': .6, 'root': .5})
+
+
+def beside_face(h, s, zs, zone='hair'):
+    """Locks before the ear that follow the cheek and turn in under it, long and short, thick and thin."""
+    for a, a2, z, w, l, hk, cu in zs:
+        h.lock((s * 6, -34), s * a, z, w, a2=s * a2, turn=1604, lift=l, prof=(1, -3, 1, 6), hook=-s * hk, curl=-cu, tuck=0., root=.45, peak=.40, point=.92, swing=.8, zone=zone)
+
+
+def comb(h, x=15, low=0.):
+    """The fringe: from a parting on her left every lock swings out in one bow and comes to a fine point; skin shows between them."""
+    q = parting(x, x - 1, -40, -10)
+    #      from   a    b    z     w    off
+    for t, a, b, z, w, o in ((.05, 12, 4, 1556, 17, 5.0), (.18, 8, -8, 1552, 21, 6.4), (.32, 5, -17, 1557, 15, 4.8), (.45, 1, -26, 1548, 23, 6.8), (.60, -6, -34, 1553, 17, 5.2), (.75, -13, -43, 1538, 25, 7.2), (.92, -24, -51, 1519, 24, 8.4),
+                             (.08, 17, 22, 1560, 15, 5.0), (.28, 21, 33, 1553, 21, 6.6), (.52, 27, 42, 1543, 18, 5.4), (.80, 34, 51, 1520, 24, 8.0)):
+        h.front(q(t), a, z - low, w, off=o, sweep=b - a, turn=1628, lift=2.8, arch=.26, root=.52, peak=.36, point=.95)
+    if h.fine:
+        for t, a, b, z, w in ((.1, 10, -3, 1541, 5), (.4, 3, -23, 1538, 5.5), (.65, -9, -38, 1536, 6), (.2, 20, 28, 1545, 5)):
+            h.front(q(t), a, z - low, w, off=9., sweep=b - a, turn=1628, lift=5.0, arch=.3, peak=.45, root=.4, point=.9)
+
+
 def natural(f, fine=2, seed=3, length=1262., inner='tips'):
-    """Long and straight, close to the head; parted on her left and put behind the left ear, a sheet of hair before the right one;
-    the lilac layer underneath shows beside the neck."""
-    h = Hair(f, fine, seed, **SLIM)
+    """Long layered hair with a light fringe: the front follows the cheek and turns in at the jaw, the back falls to the shoulder blades
+    in points, and the lilac layer underneath shows beside the neck."""
+    h = Hair(f, fine, seed, volume=.72, top=10, back=13, side=3)
     h.cap(shade=.80)
-    p = parting(17, 5)
-    curtain(h, p, 118, 242, 5, length - 10, 62, lift=-4, prof=(-6, -14, -12, -6), zone=inner, tuck=.42, split=1)
-    curtain(h, p, 122, 238, 6, length + 10, 60, lift=.6, prof=(1, -8, -6, 0), tuck=.30)
-    curtain(h, p, 136, 262, 6, length + 74, 58, lift=3.4, prof=(3, -7, -3, 5), tuck=.24, shade=1.0)
-    # Her left: combed back over the ear.
-    for t, a, a2, z, w, l in ((.02, 54, 124, length + 60, 38, 1.4), (.22, 70, 134, length + 30, 46, 2.6), (.45, 88, 146, length + 86, 52, 3.8)):
-        h.lock(p(t), a, z, w, a2=a2, by=1538, turn=1604, lift=l, prof=(-5, -8, -5, 2), tuck=.22, root=.6, peak=.6, point=.58, split=.6)
-    # Her right: it hangs before the ear and past the collarbone.
-    for t, a, z, w, l in ((.62, -104, length + 40, 54, 1.2), (.40, -84, length + 66, 52, 2.6), (.16, -63, length + 104, 50, 4.0)):
-        h.lock(p(t), a, z, w, lift=l, a2=a - 3, prof=(-4, -8, -4, 3), tuck=.12, root=.6, peak=.6, point=.58, split=-.7)
-    beside(h, -47, 1404, 34, lift=4.4, a2=-45, start=(-14, -30), split=-.8, prof=(-2, -8, -4, 0))
-    beside(h, -56, 1330, 22, zone=inner, lift=1.0, a2=-60, start=(-16, -24))
-    beside(h, 47, 1428, 24, lift=4.0, a2=46, start=(18, -32), split=.7, prof=(-2, -8, -4, 0))
-    swept(h)
-    h.wisps(4, 110, 250, 1300, 1400)
+    p = parting(15, 4)
+    layers(h, p, 104, 256, 8, length - 8, 46, lift=-4.5, prof=(-8, -18, -14, -4), zone=inner, tuck=.42, turn=1560.)
+    layers(h, p, 112, 248, 9, length, 50, lift=.4, prof=(2, -10, -8, 2), tuck=.32)
+    layers(h, p, 70, 290, 12, length + 74, 46, lift=2.6, prof=(5, -7, -3, 8), tuck=.24, curl=-6, tip=.7)
+    layers(h, p, 84, 276, 9, length + 186, 46, lift=5.6, prof=(6, -5, -2, 0), tuck=.22, curl=-9, shade=1.0, tip=.12)
+    for s in (1, -1):
+        beside_face(h, s, ((66, 63, 1392, 32, 3.0, 16, 4), (55, 52, 1434, 28, 4.6, 19, 6), (61, 59, 1348, 13, 5.6, 14, 2), (49, 47, 1464, 11, 6.4, 15, 6)))
+        h.front((s * 9 + 6, -30), s * 40, 1500 if s > 0 else 1494, 26, off=8.6, sweep=s * 17, turn=1632, lift=3.4, arch=.24, root=.6, peak=.42, point=.9)          # fills the temple between fringe and side
+    comb(h)
     return h.build()
 
 

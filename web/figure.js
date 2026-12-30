@@ -6,6 +6,9 @@ import {figure, FIGURE_SNOW} from './snow.js';
 
 export const ZONES = ['skin', 'hair', 'top', 'low', 'trim', 'shoe', 'accent', 'inner', 'metal', 'glow', 'iris', 'tips', 'bag', 'ink', 'white', 'lip', 'iris2', 'liner', 'gleam', 'mid'];
 const WEAVES = 14, SIDE = 256;
+// The shading of faces follows the making-of notes of the owner's own figures (Akane, Suiren): light a face as one rounded
+// form, keep patchy shadow off the cheek with a painted map, let the real hair throw its shadow, and correct the outline
+// by a few millimetres when the head turns. The code here is new; the lessons are theirs.
 export const DEFAULT = {skin: 0xf3d3bf, hair: 0x2b2320, top: 0x33415c, low: 0x3f4148, trim: 0x26272c, shoe: 0x3a2a22, accent: 0x9a3a3a, inner: 0xf1efe8, metal: 0xc9b06a, glow: 0x55f0ff, iris: 0x7a4a2c, tips: 0x2b2320, bag: 0x5a4636, ink: 0x2a1c1e, white: 0xf6f2ee, lip: 0x7c2a2c, iris2: 0xe0b070, liner: 0xc98a7a, gleam: 0xd8cfd6, mid: 0x4a4048};
 
 let shared;
@@ -16,7 +19,7 @@ export function figureLight(T) {
   const one = (r, g, b, a) => { const t = new T.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
   const skin = one(255, 255, 255, 255), strands = one(150, 128, 128, 255);
   plain.needsUpdate = true;
-  shared = {weaves: {value: plain}, skins: {value: skin}, strands: {value: strands}, plain: one(255, 0, 0, 255), figSun: {value: new T.Vector3(.4, .8, .3)}, figNight: {value: 0}, figIndoor: {value: 0}};
+  shared = {weaves: {value: plain}, skins: {value: skin}, strands: {value: strands}, lifts: {value: one(0, 0, 0, 255)}, plain: one(255, 0, 0, 255), figSun: {value: new T.Vector3(.4, .8, .3)}, figNight: {value: 0}, figIndoor: {value: 0}};
   loadPicture('weaves', image => {
     const c = document.createElement('canvas'); c.width = SIDE; c.height = SIDE * WEAVES;
     const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(image, 0, 0);
@@ -26,6 +29,7 @@ export function figureLight(T) {
   });
   const picture = (name, slot, setup) => loadPicture(name, image => { const t = new T.Texture(image); t.flipY = false; t.anisotropy = 4; setup?.(t); t.needsUpdate = true; shared[slot].value = t; });
   picture('skins', 'skins', t => { t.colorSpace = T.SRGBColorSpace; });
+  picture('lifts', 'lifts');
   picture('strands', 'strands', t => { t.wrapS = T.RepeatWrapping; t.premultiplyAlpha = false; });
   return shared;
 }
@@ -33,8 +37,8 @@ export function figureLight(T) {
 /** GLSL shared by single figures and the crowd. `pal(zone)` must exist. */
 export const FIGURE_LIGHT = `
   precision highp sampler2DArray;
-  uniform sampler2DArray weaves; uniform sampler2D skins, strands, folds; uniform vec3 figSun; uniform vec4 skinPlace; uniform vec3 gaze; uniform float figNight, figIndoor;
-  varying vec4 cS; varying vec2 cU; varying vec3 cN, cP, cR;
+  uniform sampler2DArray weaves; uniform sampler2D skins, strands, folds, lifts, hairDepth; uniform vec3 figSun, hairAhead; uniform vec4 skinPlace, hairBox, hairView; uniform vec3 gaze; uniform float figNight, figIndoor;
+  varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR;
   float fsat(float x) { return clamp(x, 0., 1.); }
   vec3 bent(vec3 n, vec3 m) {
     vec3 a = dFdx(cP), b = dFdy(cP); vec2 u = dFdx(cU), w = dFdy(cU);
@@ -42,10 +46,14 @@ export const FIGURE_LIGHT = `
     float k = max(dot(t, t), dot(s, s)); k = k <= 0. ? 0. : inversesqrt(k);
     return normalize(t * m.x * k + s * m.y * k + n * m.z);
   }
+  // The key light stands between the sun and a place over the viewer's left shoulder: from every side there is a light half and a dark one.
+  vec3 figureKey(vec3 look) {
+    vec3 side = normalize(vec3(look.z, 0., -look.x) + 1e-5), up = cross(look, side);
+    return normalize(mix(figSun, normalize(side * -.54 + up * .58 + look * .61), mix(.55, .85, figIndoor)));
+  }
   // Daylight, lamps under a roof, or a street of neon: brightness of the lit side, the shaded side, and the edge.
   void figureLamps(vec3 n, vec3 look, out vec3 lit, out vec3 dim, out vec3 edge, out float key) {
-    vec3 sun = normalize(mix(figSun, normalize(vec3(look.x, .0, look.z)) + vec3(look.z * .55, .95, -look.x * .55), figIndoor * .8));   // under a roof the lamps are on the reader's side
-    key = dot(n, sun);
+    key = dot(n, figureKey(look));
     float sky = .5 + .5 * n.y;
     lit = mix(mix(vec3(1.06, 1.02, .96), vec3(.86, .84, .94), figNight), vec3(1.03, 1., .95), figIndoor);
     dim = mix(mix(vec3(.60, .66, .86) * (.86 + .22 * sky), vec3(.34, .38, .62) * (.80 + .34 * sky), figNight), vec3(.74, .70, .71) * (.88 + .16 * sky), figIndoor);
@@ -54,6 +62,21 @@ export const FIGURE_LIGHT = `
     float turn = sin(cP.x * .11 + cP.z * .07) * .5 + .5, side = dot(n.xz, vec2(.8, .6)) * .5 + .5;
     vec3 neon = mix(mix(vec3(.10, .78, 1.), vec3(.42, .36, 1.), turn), mix(vec3(1., .22, .62), vec3(1., .58, .24), turn), side);
     edge = f * mix(mix(vec3(.55, .60, .66) * fsat(.25 + key), neon * .95, figNight), vec3(.42, .39, .36), figIndoor);
+  }
+  // Hair in front of this point (one millimetre to nine centimetres), looked up in the small picture of nothing but hair.
+  float hairOver(vec2 off, float d) {
+    vec2 h = texture2D(hairDepth, (cC.xy / cC.w + off * hairView.zw - hairBox.xy) * hairBox.zw * .5 + .5).rg;
+    float g = (d - (h.x + h.y / 255.)) * hairView.y;
+    return step(.001, g) * step(g, .09);
+  }
+  // x: shadow of the hair, thrown away from the light; y: the dark seam where hair lies on skin.
+  vec2 hairShade(vec3 look) {
+    if (hairView.y <= 0.) return vec2(0.);
+    vec3 k = figureKey(look), side = normalize(vec3(look.z, 0., -look.x) + 1e-5), up = cross(look, side);
+    vec2 to = vec2(dot(k, side), dot(k, up)); float d = (dot(cP - cameraPosition, hairAhead) - hairView.x) / hairView.y + .5, s = 0., o = 0.;
+    for (int i = 0; i < 14; i++) { float t = float(i) * 2.39996; s += hairOver(to * .0115 + vec2(cos(t), sin(t)) * .00078 * sqrt(float(i) + .5), d); }
+    for (int i = 0; i < 10; i++) { float t = float(i) * 2.39996; o += hairOver(to * .0046 + vec2(cos(t), sin(t)) * .0045 * sqrt(float(i) + .5), d); }
+    return vec2(smoothstep(.42, .92, s / 14.), smoothstep(.25, 1., o / 10.));
   }
   vec4 figureColour() {
     int zone = int(cS.r * 32.), kind = int(cS.b * 32.);
@@ -94,31 +117,40 @@ export const FIGURE_LIGHT = `
     }
     figureLamps(n, look, lit, dim, edge, key);
     if (kind == 10) {
-      // Skin is painted first and lit second: one clean edge between light and shade, both warm.
-      vec3 ink = pal(0) * skin.rgb;
-      float k = smoothstep(-.06, .08, key + .62 + (shade - 1.) * 1.2);
-      vec3 dark = ink * mix(ink, vec3(1.), .70) * vec3(.95, .80, .80) * mix(vec3(1.), dim * 1.4, .40);
+      // Skin is painted first and lit second. The light sees one rounded form; the map keeps shadow off the front of the cheek (r),
+      // gives the cheek its bloom (g) and stands in for the fringe where the hair is not looked up (b).
+      vec3 ink = pal(0) * skin.rgb, map = texture2D(lifts, cU).rgb;
+      vec2 hair = hairShade(look);
+      float k = smoothstep(-.14, .26, key + map.r * .34) * smoothstep(.25, .95, shade);
+      k *= 1. - .85 * max(hair.x, hairView.y > 0. ? 0. : map.b);
+      vec3 dark = ink * vec3(.82, .665, .690) * mix(vec3(1.), dim * 1.42, .36);
       vec3 col = mix(dark, ink * lit, k);
+      float f = max(dot(n, look), 0.), turned = 1. - smoothstep(.10, .80, f);
+      col *= mix(vec3(1.), vec3(1., .85, .83), map.g * turned * .85); col += (1. - col) * col * map.g * smoothstep(.55, 1., f) * .20;
+      col *= mix(vec3(1.), vec3(1.03, .925, .905), 4. * k * (1. - k) * .9);
+      col *= mix(vec3(1.), vec3(.925, .850, .862), hair.y);
       return vec4(col + edge * vec3(.62, .50, .48) * .45, 1.);
     }
     if (kind == 11) {
       // Bands of light run round the head at fixed heights, their edges cut to teeth by the strands: one bright, the others only a paler tone.
       vec3 base = zone == 11 ? pal(11) : pal(1), pale = zone == 11 ? mix(pal(11), vec3(1.), .28) : pal(19);
       float lie = lock.a, h = cU.y * 420. - look.y * 16. + (lie - .5) * 13., j = lock.g, soft = fwidth(h) + .5;   // every lock carries its band at a height of its own
-      float top = 72. + 5. * lock.g, low = 101. - 17. * lock.g;
-      float ring = smoothstep(top - soft, top + soft, h) * smoothstep(low + soft, low - soft, h) * (1. - lock.b) * smoothstep(.13, .17, lie) * smoothstep(.05, .75, dot(normalize(n.xz + 1e-4), normalize(look.xz)));
+      float top = 74. + 5. * lock.g, low = 98. - 17. * lock.g;
+      float ring = smoothstep(top - soft, top + soft, h) * smoothstep(low + soft, low - soft, h) * (1. - lock.b) * smoothstep(.13, .17, lie) * smoothstep(.30, .92, dot(normalize(n.xz + 1e-4), normalize(look.xz)));
       float two = 0.;
       for (int q = 0; q < 4; q++) {
         float c = 128. + 92. * float(q), a = c - 20. + 24. * j, b = c + 34. - 26. * fract(j * 2.9 + .17 * float(q));
         two = max(two, smoothstep(a - soft, a + soft, h) * smoothstep(b + 9., b - 9., h));
       }
       float k = smoothstep(-.06, .12, key + .10 + (shade - 1.) * .9);
-      vec3 col = mix(base * (.88 + .18 * lock.r), pale, two * (.42 + .26 * lock.r));
+      vec3 col = mix(base * (.88 + .20 * lock.r) * mix(1.16, .92, smoothstep(.0, 1., fsat(h / 300.))), pale, two * (.34 + .24 * lock.r));
       col = mix(col, pal(11), .62 * smoothstep(.15, 1., cS.a) * (zone == 11 ? 0. : 1.));
       col = mix(col, col * col * .55 + col * .22, lock.b * .75);
       vec3 low2 = col * mix(col, vec3(1.), .42) * vec3(.80, .72, .90) * mix(vec3(1.), dim * 1.4, .5);
       col = mix(low2, col * lit, k) * mix(.58, 1., smoothstep(.10, .92, shade));
-      if (zone != 11) col = mix(col, pal(18) * mix(dim * 1.2, lit, k), ring * smoothstep(.70, .90, shade) * (.22 + .73 * k));
+      if (zone != 11) col = mix(col, pal(18) * mix(dim * 1.2, lit, k), ring * smoothstep(.70, .90, shade) * (.18 + .62 * k));
+      float rim = pow(1. - fsat(dot(n, look)), 3.) * smoothstep(.35, .85, shade);
+      col += mix(base, pal(18), .45) * vec3(1., .82, .66) * rim * .30 * (1. - figNight * .6);
       return vec4(col + edge * mix(base, vec3(.6), .4) * .7, 0.);
     }
     if (kind == 12) {
@@ -141,6 +173,7 @@ export const FIGURE_LIGHT = `
       ball = mix(ball, min(pal(17) * .55 + .50, vec3(1.)), smoothstep(1. + aa * 7., 1. - aa * 7., length((q - vec2(.74, .10)) / vec2(.115, .13))));
       col = mix(col, ball, smoothstep(1. + aa, 1. - aa, r));
       col *= mix(vec3(1.), mix(vec3(.78, .70, .72), vec3(.62, .58, .66), smoothstep(1. + aa, 1. - aa, r)), smoothstep(.62, .40, shade));
+      col *= mix(vec3(1.), vec3(.76, .72, .78), .8 * hairShade(look).x);
       col *= mix(mix(vec3(1.), vec3(.84, .85, .97), figNight), vec3(1.), figIndoor);
       // Lights: a four-pointed star, its small sister, and a soft drop on the other side.
       vec2 s1 = abs(q - vec2(-.40, .32)) / vec2(.34, .40), s2 = abs(q - vec2(-.30, -.52)) / vec2(.17, .20); float w = aa * 5.;
@@ -155,20 +188,40 @@ export const FIGURE_LIGHT = `
     }
     return vec4(pal(zone) * shade * mix(dim, lit, .7), 1.);   // Inside the mouth.
   }`;
-const VERTEX = 'attribute vec4 seam; varying vec4 cS; varying vec2 cU; varying vec3 cN, cP, cR;\n';
+// No single form has its best outline from the front, from three quarters and in profile. As the head turns away from the viewer, the far
+// side of the jaw draws in, the far eye comes forward and the mouth follows the near side: never more than six millimetres, exactly nothing
+// from the front, and only sines of the angle, so nothing ever switches. turn: x how far, y which side is far, z profile, w from above.
+const TURN = `uniform vec4 turn, skull;
+  float fall(float a, float b, float x) { return 1. - smoothstep(a, b, x); }
+  float hill(float x, float c, float w) { x = (x - c) / w; return exp(-x * x); }
+  vec3 turned(vec3 p, int kind) {
+    if (skull.w <= 0. || kind < 10 || kind == 11 || kind == 14 || kind > 15) return p;
+    vec3 q = (p - skull.xyz) / skull.w; float x = -q.x, y = q.z, z = q.y, a = abs(x), f = x * turn.y, front = fall(-12., 18., y);
+    if (z < 1430.) return p;
+    float c = -5.2 * hill(z, 1456., z > 1456. ? 17. : 30.) * smoothstep(-12., 14., f) * fall(56., 74., a) * front;
+    float e = 4.6 * hill(z, 1541., 19.), wide = e * smoothstep(20., 52., f) * fall(64., 82., f) * front, near = .40 * e * smoothstep(5., 18., f) * fall(24., 48., f) * front;
+    float m = 2.6 * hill(z, 1487., 10.) * fall(14., 36., a) * front;
+    vec3 d = vec3(turn.y * (.72 * c - near - m), -.69 * c - wide - .55 * near - m * f / 25., 0.) * turn.x;
+    d.y -= 1.9 * turn.z * hill(z, 1454., 9.5) * hill(a, 0., 17.) * fall(-45., -20., y);
+    d.x += sign(x) * 3.0 * turn.w * hill(z, 1476., 15.) * smoothstep(10., 34., a) * front;
+    d.z += 2.2 * turn.w * hill(z, 1448., 11.) * hill(a, 0., 24.) * fall(-30., 10., y);
+    return p + vec3(-d.x, d.z, d.y) * skull.w;
+  }
+`;
+const VERTEX = 'attribute vec4 seam; varying vec4 cS, cC; varying vec2 cU; varying vec3 cN, cP, cR;\n' + TURN;
 
 /** `subject`: the visitor, who gathers snow and writes the portrait's coverage. */
 export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0, 1, 1], folds = null} = {}) {
   const light = figureLight(T), palette = {value: ZONES.map(z => new T.Color(colours[z] ?? DEFAULT[z]))};
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
-  const own = m.userData = {palette: palette.value, folds: {value: folds ?? light.plain}, gaze: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
+  const own = m.userData = {palette: palette.value, folds: {value: folds ?? light.plain}, gaze: {value: new T.Vector3()}, turn: {value: new T.Vector4(0, 1, 0, 0)}, skull: {value: new T.Vector4()}, hairDepth: {value: light.plain}, hairBox: {value: new T.Vector4(0, 0, 1, 1)}, hairView: {value: new T.Vector4()}, hairAhead: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v1' + subject;
+  m.customProgramCacheKey = () => 'figure-v2' + subject;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
+    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;
-    s.vertexShader = VERTEX + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
-      cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz; cR = position;
+    s.vertexShader = VERTEX + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = turned(transformed, int(seam.b * 32.));').replace('#include <project_vertex>', `#include <project_vertex>
+      cC = gl_Position; cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz; cR = position;
       #ifdef USE_SKINNING
         cN = normalize(mat3(modelMatrix) * objectNormal);
       #else
@@ -186,10 +239,10 @@ export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0,
 /** The drawn contour: the same mesh turned inside out and pushed outwards. Only worth it close to the camera. */
 export function figureContour(T, material) {
   const m = new T.MeshBasicMaterial({side: T.BackSide});
-  m.customProgramCacheKey = () => 'contour-v1';
+  m.customProgramCacheKey = () => 'contour-v2';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
-    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + s.vertexShader.replace('#include <project_vertex>', `
+    Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
+    s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + TURN + s.vertexShader.replace('#include <project_vertex>', `
       float far = length((modelViewMatrix * vec4(transformed, 1.)).xyz); int kind = int(seam.b * 32.);
       cZ = seam.r; cK = seam.b;
       #ifdef USE_SKINNING
@@ -198,7 +251,7 @@ export function figureContour(T, material) {
         vec3 push = normal;
       #endif
       transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? .75 : seam.a) * min(.00045 + far * .00036, .0030));
-      #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>');
+      #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = turned(transformed, int(seam.b * 32.));');
     if (!/objectNormal/.test(s.vertexShader.split('skinnormal')[0])) s.vertexShader = s.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
     s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; uniform float figNight, figIndoor; varying float cZ, cK;\n` + s.fragmentShader.replace('#include <map_fragment>', `
       vec3 ink = palette[int(cZ * 32.)]; int kind = int(cK * 32.);
@@ -206,6 +259,53 @@ export function figureContour(T, material) {
       diffuseColor.rgb = ink * mix(1., .72, figNight * (1. - figIndoor));`);
   };
   return m;
+}
+
+/** How a head stands to the viewer. `yaw`: degrees the camera has gone round to the figure's left (+) or right; `pitch`: degrees it stands above. */
+export function figureTurn(out, yaw, pitch = 0) {
+  const a = yaw * Math.PI / 180, far = Math.abs(yaw) < 90 ? Math.sin(2 * a) ** 2 : 0;
+  return out.set(far, yaw > 0 ? -1 : 1, Math.sin(a) ** 6, Math.sin(Math.max(-60, Math.min(60, pitch)) * Math.PI / 180));
+}
+
+/** A small picture of nothing but hair, taken from the viewer's eye just before the frame: the face looks up in it where hair hangs before it.
+ *  Only for whoever fills the screen, the visitor or the person talked to; it costs one draw of the hair into 256 x 256. */
+export function hairPicture(T, size = 256) {
+  const target = new T.WebGLRenderTarget(size, size, {minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false}), eye = new T.PerspectiveCamera(), stage = new T.Scene();
+  const far = {hairAhead: {value: new T.Vector3()}, hairView: {value: new T.Vector4()}, eyeAt: {value: new T.Vector3()}}, ink = new T.MeshBasicMaterial({side: T.DoubleSide}), sham = new Map();
+  const at = new T.Vector3(), ahead = new T.Vector3(), seen = new T.Vector3(), crop = new T.Matrix4(), old = new T.Color();
+  eye.matrixAutoUpdate = stage.matrixAutoUpdate = stage.matrixWorldAutoUpdate = false;
+  ink.customProgramCacheKey = () => 'hair-depth-v1';
+  ink.onBeforeCompile = s => {
+    Object.assign(s.uniforms, far);
+    s.vertexShader = 'varying vec3 hP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nhP = (modelMatrix * vec4(transformed, 1.)).xyz;');
+    s.fragmentShader = 'varying vec3 hP; uniform vec3 hairAhead, eyeAt; uniform vec4 hairView;\n' + s.fragmentShader.replace('#include <dithering_fragment>', `
+      float d = clamp((dot(hP - eyeAt, hairAhead) - hairView.x) / hairView.y + .5, 0., .996); gl_FragColor = vec4(floor(d * 255.) / 255., fract(d * 255.), 0., 1.);`);
+  };
+  /** `hair`: skinned meshes that hang over the face; `head`: its bone; `skins`: materials to tell. */
+  return (renderer, camera, hair, head, skins, k = 1) => {
+    const list = hair.filter(m => m?.visible);
+    camera.updateMatrixWorld(); ahead.setFromMatrixColumn(camera.matrixWorld, 2).negate(); seen.setFromMatrixPosition(camera.matrixWorld);
+    at.set(0, .075 * k, -.03 * k).applyMatrix4(head.matrixWorld);
+    const d = at.clone().sub(seen).dot(ahead), f = camera.projectionMatrix.elements, reach = .17 * k, hx = reach * f[0] / d, hy = reach * f[5] / d;
+    if (d < .1 || !list.length) { for (const m of skins) m.userData.hairView.value.set(0, 0, 0, 0); return false; }
+    at.project(camera);
+    far.hairAhead.value.copy(ahead); far.eyeAt.value.copy(seen); far.hairView.value.set(d, .5, f[0] / d, f[5] / d);
+    for (const m of skins) { const u = m.userData; u.hairDepth.value = target.texture; u.hairView.value.copy(far.hairView.value); u.hairAhead.value.copy(ahead); u.hairBox.value.set(at.x, at.y, 1 / hx, 1 / hy); }
+    crop.set(1 / hx, 0, 0, -at.x / hx, 0, 1 / hy, 0, -at.y / hy, 0, 0, 1, 0, 0, 0, 0, 1);
+    // x' = (x - box * w) / half: the clip-space w sits in the fourth column.
+    eye.matrixWorld.copy(camera.matrixWorld); eye.matrixWorldInverse.copy(camera.matrixWorldInverse); eye.projectionMatrix.multiplyMatrices(crop, camera.projectionMatrix); eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert();
+    for (const o of stage.children) o.visible = false;
+    for (const m of list) {
+      let c = sham.get(m);
+      if (!c) { c = m.isSkinnedMesh ? new T.SkinnedMesh(m.geometry, ink) : new T.Mesh(m.geometry, ink); c.frustumCulled = c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; if (m.isSkinnedMesh) { c.skeleton = m.skeleton; c.bindMode = m.bindMode; } sham.set(m, c); stage.add(c); }
+      c.visible = true; c.geometry = m.geometry; c.matrixWorld.copy(m.matrixWorld);
+      if (m.isSkinnedMesh) { c.skeleton = m.skeleton; c.bindMatrix.copy(m.bindMatrix); c.bindMatrixInverse.copy(m.bindMatrixInverse); }
+    }
+    const to = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear, cut = renderer.getScissorTest(); renderer.getClearColor(old);
+    renderer.setRenderTarget(target); renderer.setClearColor(0xffffff, 1); renderer.autoClear = true; renderer.setScissorTest(false); renderer.clear(); renderer.render(stage, eye);
+    renderer.setRenderTarget(to); renderer.setClearColor(old, alpha); renderer.autoClear = auto; renderer.setScissorTest(cut);
+    return true;
+  };
 }
 
 /** Undo the packing of art/figure/rig.py, once per mesh. */

@@ -110,5 +110,10 @@ class Build:
         """From the reference head to this body."""
         return self.pivot + (np.asarray(V) * self.k + self.head_at - self.pivot) * self.head_k
 
+    def skull(self):
+        """Where the head's own millimetres begin in the game's metres, and how long one of them is: for the corrections in web/figure.js."""
+        o, s = self.place_head(A([0, 0, 0.])), self.k * self.head_k
+        return [round(float(v), 6) for v in (-o[0] / 1000, o[2] / 1000, o[1] / 1000, s / 1000)]
+
     def ring(self, name):
         return self.T[RINGS[name] if isinstance(name, str) else name]
