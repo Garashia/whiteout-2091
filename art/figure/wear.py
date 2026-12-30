@@ -30,10 +30,11 @@ def stand(t, zone=None, kind=None, high=58., thick=5., lean=6., piping=0., wrap=
     return s
 
 
-def fall(t, stand=34., leaf=62., zone=None, kind=None, point=26., piping=0., back=1.0, neck=.45, wrap=False, out=1.0):
-    """A collar that stands up and falls over, longer towards its two points in front."""
+def fall(t, stand=34., leaf=62., zone=None, kind=None, point=26., piping=0., back=1.0, neck=.45, wrap=False, out=1.0, close=0.):
+    """A collar that stands up and falls over, longer towards its two points in front. `close`: how far its upper edge leans in to the neck."""
     front = lambda uu: smoothstep(.30, .02, np.minimum(uu, 1 - uu))
     pr = [(-3, -8), (1.5, stand * .35), (3, stand * .8), (6.5, stand), (11, stand * .97), (14 * out, stand * .72), (18 * out, stand - leaf * .55), (22 * out, stand - leaf * .92), (22.5 * out, stand - leaf), (19 * out, stand - leaf + 1)]
+    pr = [(o - close * smoothstep(-8, stand, h), h) for o, h in pr]
     s = t.collar(pr, zone, kind, n=64, neck=neck, rows=24, wrap=wrap, bend=lambda uu: (1 + .30 * front(uu), 1 + 0 * uu, point * .30 * front(uu), -point * .55 * front(uu)),
                  shade=lambda g, uu: np.broadcast_to(np.interp(g, [0, .25, .42, .5, .95, 1], [.45, .62, .95, 1, 1, .7]), (len(g), len(uu))))
     s.borders += [('b', 3.2, 2.4, .8, 1), ('lr', 1.4, 2.4, .8, 1), ('b', 9, 1.3, .30, 1)]

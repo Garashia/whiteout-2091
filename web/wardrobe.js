@@ -3,7 +3,7 @@
 // over the picture of the face, dyes and lenses change colours only.
 import {loadModel, loadPicture} from './models.js';
 import {foldPicture, SELF, USUAL} from './avatar.js';
-import {FACES} from './figure.js';
+import {FACES, blend} from './figure.js';
 import {STORE} from './store.js';
 import {yen} from './purse.js';
 import {STYLES} from './hair.js';
@@ -76,8 +76,6 @@ export function paintFace(g, base, make, s, marks) {
   }
   g.restore();
 }
-/** A colour between two, as they look. */
-const blend = (a, b, t) => [16, 8, 0].reduce((sum, k) => sum | Math.round((a >> k & 255) * (1 - t) + (b >> k & 255) * t) << k, 0);
 /** Her colours with the dye and the lenses in. */
 export function dyed(make) {
   const hair = find('hair', make.hair)?.[3], eyes = find('eyes', make.eyes)?.[3], out = {...SELF};

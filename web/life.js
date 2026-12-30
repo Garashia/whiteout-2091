@@ -47,14 +47,14 @@ export function createLife(host) {
     square: (x, y, z) => !away() && Math.abs(y) < .6 && !queryLocationZone(x, y, z) && Math.min(nearestLine(x), nearestLine(z)) < 17,
     figures(x, y, z, env) {
       const zone = queryLocationZone(x, y, z)?.id ?? '', warm = env.season === 2 || env.season === 1 && !env.night;
-      const list = warm ? ['summer_man', 'summer_woman', 'summer_youth', 'summer_student', 'summer_woman', 'summer_elder', 'grandma', 'summer_youth']
-        : ['office_man', 'shopper', 'student', 'young_man', 'neighbour', 'shopper', 'grandpa', 'office_man', 'young_man', 'grandma'];
+      const list = warm ? ['summer_man', 'summer_woman', 'summer_youth', 'summer_campus', 'summer_woman', 'summer_elder', 'grandma', 'summer_youth']
+        : ['office_man', 'shopper', 'campus', 'young_man', 'neighbour', 'shopper', 'grandpa', 'office_man', 'young_man', 'grandma'];
       if (!env.night) list.push(warm ? 'summer_child' : 'child');
       if (/station|chikaho/.test(zone) || env.night) list.push(warm ? 'summer_man' : 'office_man', 'rider');
       return list;
     },
     posts(x, y, z, env) {
-      const out = [], warm = env.season === 2 || env.season === 1 && !env.night, casual = warm ? ['summer_woman', 'summer_youth', 'summer_man', 'summer_student'] : ['shopper', 'young_man', 'student', 'neighbour', 'office_man'];
+      const out = [], warm = env.season === 2 || env.season === 1 && !env.night, casual = warm ? ['summer_woman', 'summer_youth', 'summer_man', 'summer_campus'] : ['shopper', 'young_man', 'campus', 'neighbour', 'office_man'];
       const any = id => casual[Math.floor(hash(id) * casual.length)];
       const w = away(); if (w) return (w.posts?.(env) ?? []).map(p => p.figure ? p : {...p, figure: any(p.id)});
       for (const c of CAST) {
@@ -168,9 +168,9 @@ export function createLife(host) {
 
   // -- Talking ---------------------------------------------------------------------
   /** The middle of somebody's face as they are standing or sitting now: across, up from the floor, along. */
-  const faceOf = p => { const v = new T.Vector3(); p.root.position.set(p.x, p.y, p.z); p.root.rotation.y = p.yaw; p.joints.head.getWorldPosition(v); return [v.x, v.y - p.y + .085 * p.root.scale.x * (p.info.head ?? 1), v.z]; };
+  const spot = new T.Vector3(), faceOf = p => { people.where(p, 'head', spot); return [spot.x, spot.y - p.y + .068 * p.root.scale.x * p.joints.headSize, spot.z]; };
   /** Which way the face is turned now, by the head itself: a turned neck counts, and so does somebody who never turned round. */
-  const quat = new T.Quaternion(), ahead = new T.Vector3(), gaze = p => { p.joints.head.getWorldQuaternion(quat); ahead.set(0, 0, -1).applyQuaternion(quat); return Math.atan2(-ahead.x, -ahead.z); };
+  const gaze = people.gaze;
   const near = a => Math.atan2(Math.sin(a), Math.cos(a)), toMe = p => Math.atan2(-(state.x - p.x), -(state.z - p.z));
   let partner = null, facing = null;
   /** Whoever is spoken to turns to the visitor, wherever they were looking: right round on their feet, by the neck on a seat. */

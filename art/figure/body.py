@@ -58,7 +58,7 @@ HAND = dict(Thumb=((26, -26, -10), (.72, -.62, -.30, 40), 40), Index=((88, -23, 
 class Build:
     """One body in millimetres: joints, dummy and hands. `k` scales the reference build of 1680 (woman) or 1690 (man) to the person."""
 
-    def __init__(self, sex='w', tall=1680., head=1.0, shoulder=1.0, chest=1.0, waist=1.0, hips=1.0, limb=1.0, belly=0., bust=1.0, stoop=0., legs=1.0, arms=1.0, hand=1.0, arm=47., neck=1.0):
+    def __init__(self, sex='w', tall=1680., head=1.0, shoulder=1.0, chest=1.0, waist=1.0, hips=1.0, limb=1.0, belly=0., bust=1.0, stoop=0., legs=1.0, arms=1.0, hand=1.0, arm=47., neck=1.0, sink=0.):
         self.sex = sex
         T = (WOMAN if sex == 'w' else MAN).copy()
         x, y, z = T[..., 0], T[..., 1], T[..., 2]
@@ -99,7 +99,9 @@ class Build:
         self.T = T * k
         J = {n: p * k for n, p in J.items()}
         for n in ('Jaw', 'LidL', 'LidR', 'Eyes', 'MouthL', 'MouthR', 'BrowL', 'BrowR', 'HairL', 'HairR', 'HairB'):
-            J[n] = self.pivot + (J[n] - self.pivot) * head
+            J[n] = self.pivot + (J[n] - self.pivot) * head - A([0, 0, sink * k])
+        J['Head'] = J['Head'] - A([0, 0, sink * k * .5])
+        self.sink = A([0, 0, sink * k])                                             # a large head on a small body sits lower on its neck
         self.J = J
         up, fore = (262, 232) if sex == 'w' else (276, 242)
         self.hk = hk = hand * k * (.90 if sex == 'w' else 1.0)
@@ -108,7 +110,7 @@ class Build:
 
     def place_head(self, V):
         """From the reference head to this body."""
-        return self.pivot + (np.asarray(V) * self.k + self.head_at - self.pivot) * self.head_k
+        return self.pivot + (np.asarray(V) * self.k + self.head_at - self.pivot) * self.head_k - self.sink
 
     def skull(self):
         """Where the head's own millimetres begin in the game's metres, and how long one of them is: for the corrections in web/figure.js."""

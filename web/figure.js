@@ -217,7 +217,7 @@ const TURN = `uniform vec4 turn, skull;
     return p + vec3(-d.x, d.z, d.y) * skull.w;
   }
 `;
-// What is worn on the head or round the neck presses the hair down instead of being cut by it. hat.x: 1 a beret, 2 a hood drawn up;
+// What is worn on the head or round the neck presses the hair down instead of being cut by it. hat.x: 1 a beret, 2 a hood drawn up, 3 a cap;
 // hat.y: below this height (reference millimetres) the hair goes into the collar, hood or scarf; hat.z: but only what lies further back than this;
 // hat.w: how far a thick coat holds it off the back.
 const PRESS = `uniform vec4 hat;
@@ -225,8 +225,8 @@ const PRESS = `uniform vec4 hat;
     if (kind != 11 || skull.w <= 0. || hat == vec4(0.)) return p;
     vec3 q = (p - skull.xyz) / skull.w; q = vec3(-q.x, q.z, q.y);
     if (hat.x > .5) {
-      bool up = hat.x > 1.5; vec3 c = up ? vec3(0., 22., 1562.) : vec3(0., 9., 1574.), r = up ? vec3(106., 96., 122.) : vec3(88., 100., 97.);
-      float over = up ? smoothstep(-52., -22., q.y) * smoothstep(1400., 1440., q.z) : smoothstep(-44., 9., q.z - (1597.5 - .195 * (q.y - 8.) + .15 * q.x)), l = length((q - c) / r);
+      bool cap = hat.x > 2.5, up = hat.x > 1.5 && !cap; vec3 c = up ? vec3(0., 22., 1562.) : vec3(0., 9., 1574.), r = up ? vec3(106., 96., 122.) : cap ? vec3(82., 95., 96.) : vec3(88., 100., 97.);
+      float over = up ? smoothstep(-52., -22., q.y) * smoothstep(1400., 1440., q.z) : cap ? smoothstep(-34., 4., q.z - (1597. - .17 * (q.y + 80.))) : smoothstep(-44., 9., q.z - (1597.5 - .195 * (q.y - 8.) + .15 * q.x)), l = length((q - c) / r);
       q = mix(q, c + (q - c) / max(l, 1.), over);
     }
     if (hat.y > 0.) {
@@ -285,6 +285,15 @@ export function figurePerson(T) {
   const v = (...a) => ({value: new T.Vector4(...a)});
   return {gaze: {value: new T.Vector3()}, turn: v(0, 1, 0, 0), skull: v(0, 0, 0, 0), hat: v(0, 0, 0, 0), legsAt: {value: Array.from({length: 6}, () => new T.Vector4())}, limb: {value: 1}, hairDepth: {value: figureLight(T).plain}, hairBox: v(0, 0, 1, 1), hairView: v(0, 0, 0, 0), hairAhead: {value: new T.Vector3()}};
 }
+/** A colour between two, as they look. */
+export const blend = (a, b, t) => [16, 8, 0].reduce((sum, k) => sum | Math.round((a >> k & 255) * (1 - t) + (b >> k & 255) * t) << k, 0);
+/** All the tones that one colour of hair or eyes is drawn with. */
+export function shades({hair, eyes, tips}) {
+  const out = {};
+  if (hair !== undefined) Object.assign(out, {hair, mid: blend(hair, 0xe0b0b8, .28), gleam: blend(hair, 0xfff0f0, .74), tips: tips ?? blend(hair, 0xffffff, .10)});
+  if (eyes !== undefined) Object.assign(out, {iris: blend(eyes, 0x0a1020, .66), iris2: blend(eyes, 0xffffff, .34)});
+  return out;
+}
 /** Where each face stands in surfaces/skins.webp: the visitor's large on the left, four others beside it. */
 export const FACES = {young: [0, 0, .5, 1], elder: [.5, 0, .25, .5], man: [.75, 0, .25, .5], grandpa: [.5, .5, .25, .5], child: [.75, .5, .25, .5]};
 
@@ -294,7 +303,7 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   const own = m.userData = {...person, palette: palette.value, folds: {value: folds ?? light.plain}, place: person.place ?? {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v9' + subject;
+  m.customProgramCacheKey = () => 'figure-v10' + subject;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, legsAt: own.legsAt, limb: own.limb, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, skins ? {skins} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;
@@ -318,7 +327,7 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
 /** The drawn contour: the same mesh turned inside out and pushed outwards. Only worth it close to the camera. */
 export function figureContour(T, material, subject = false) {
   const m = new T.MeshBasicMaterial({side: T.BackSide});
-  m.customProgramCacheKey = () => 'contour-v9' + subject;
+  m.customProgramCacheKey = () => 'contour-v10' + subject;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, {turn: material.userData.turn, skull: material.userData.skull, hat: material.userData.hat, legsAt: material.userData.legsAt, limb: material.userData.limb, palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
     s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + TURN + PRESS + s.vertexShader.replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + DRAPE).replace('#include <project_vertex>', DRAPED + `

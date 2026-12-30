@@ -315,10 +315,10 @@ class Face(Head):
         ring = self.P[-1]
         n = {2: 9, 1: 7, 0: 3}[int(self.fine)]
         py, pz = pit
-        ends = []
+        ends, width = [], width * self.p.neck
         for t, w, f, b, drop in ((.35, 36.4, 35, 36, 0), (.70, 37.6, 36, 38, 1), (1.0, 46, 41, 44, 7), (1.22, 82, 52, 60, 16), (1.45, 108, 60, 70, 34)):
             z0 = lerp(1451, pz, t)
-            cy = lerp(16.5, py + 44 * width, min(t, 1.0)) + max(0, t - 1) * 26
+            cy = lerp(16.5, py + 44 * width / self.p.neck, min(t, 1.0)) + max(0, t - 1) * 26
             s, c = np.sin(a), np.cos(a)
             w, f, b = w * width, f * width, b * width
             y = cy - np.where(c > 0, f, b) * c

@@ -44,7 +44,7 @@ DEFAULT = dict(
     wide=1.0, jaw=1.0, jaw_low=0.0, chin=0.0, chin_w=1.0, chin_out=0.0, cheek=0.0, brow_out=0.0, crown=0.0, deep=1.0, hollow=0.0, back=1.0,
     nose=.82, nose_w=1.0, nose_up=0.0, nose_z=0.0, bridge=1.0, hump=0.0, wings=0.0, lips=1.0, lip_w=14.0, mouth_z=0.0, smile=1.1,
     eye_w=1.13, eye_h=1.10, eye_x=.2, eye_z=0.0, eye_tilt=0.0, eye_round=0.0, lower=1.0, yaw=.66, ball=36., iris=13.3, iris_tall=1.19, crease=3.0, sag=0.0,
-    brow_z=0.0, brow_w=1.0, brow_tilt=0.0, brow_len=1.0, brow_arch=1.0, brow_in=0.0, ear=1.0, age=0.0)
+    brow_z=0.0, brow_w=1.0, brow_tilt=0.0, brow_len=1.0, brow_arch=1.0, brow_in=0.0, ear=1.0, age=0.0, neck=1.0)
 
 # The opening of the eye, inner corner first: both corners near mid height, a broad flat top, a full lower half, boxy outside.
 UPPER = A([(-15.8, -4.2), (-13.6, 2.0), (-8.0, 6.2), (-.6, 8.7), (8.0, 9.4), (15.4, 7.8), (20.6, 3.4)])
@@ -107,7 +107,7 @@ class Head:
         u = np.clip((m - y) / np.maximum(m - f, 1e-3), 0, 1)
         face = w * np.where(y > f, (1 - u ** n), 0) ** (1 / n)
         # The skull, and further down the neck, behind and inside the jaw.
-        c = lerp(np.minimum(self.core_at(z), 1e3) * lerp(p.wide, 1, .5), w, up)
+        c = lerp(self.core_at(z) * lerp(p.wide, 1, .5) * lerp(p.neck, 1, smoothstep(1462, 1500, z)), w, up)
         yc = lerp(16.0, 9.0, smoothstep(1460, 1520, z)); yf = lerp(-19.0, f, up); 
         q = np.where(y < yc, (yc - y) / np.maximum(yc - yf, 1e-3), (y - yc) / np.maximum(b - yc, 1e-3))
         k = lerp(2.0, np.where(y < yc, 2.24, 2.16), up)

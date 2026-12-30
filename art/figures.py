@@ -107,7 +107,7 @@ def jobs(which):
     if 'surfaces' in which:
         out += [(surfaces, ())]
     if 'town' in which:
-        out += [(town.build, (n, str(RAW), str(SURF))) for n in town.JOBS]
+        out += [(town.build, (*n, str(RAW), str(SURF))) for n in town.JOBS]
     return out
 
 
@@ -115,7 +115,7 @@ def run(job):
     f, a = job
     t = time.time()
     r = f(*a)
-    print(f'{f.__name__} {" ".join(a[:1])} {time.time() - t:.0f}s', flush=True)
+    print(f'{f.__name__} {" ".join(a[:2] if f is town.build else a[:1])} {time.time() - t:.0f}s', flush=True)
     return r
 
 

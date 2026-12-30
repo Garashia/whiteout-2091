@@ -1886,10 +1886,10 @@ export function start() {
     }
     if (portraitBuffer) {
       fx.img.value = target.texture; steadyPicture.reset(); mirrored.multiplyScalar(0);
-      district.animate.look(renderer, camera);
+      district.animate.look(renderer, camera); life?.people.look(renderer, camera);
       drawPortrait();
     } else {
-      district.animate.rest(); mirrors.draw(camera, {light}); district.animate.look(renderer, camera);
+      district.animate.rest(); mirrors.draw(camera, {light}); district.animate.look(renderer, camera); life?.people.look(renderer, camera);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
       steadyPicture.render(renderer, target, back, light); fx.img.value = steadyPicture.texture;
