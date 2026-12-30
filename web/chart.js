@@ -14,20 +14,14 @@ export const LEVELS = Object.freeze([
   {id: 'platform', y: 16.5, label: 'ホーム', note: '3F'}
 ]);
 
-const DAY = {
-  road: '#fdfcf8', kerb: '#d8d1c3', plot: '#e9e4d9', plaza: '#efe9dc', building: '#cbc3b3', edge: '#a99f8c', tower: '#b9b2a6', heritage: '#c98a6c', heritageEdge: '#985a3f',
-  hall: '#f7f2e6', hallEdge: '#7b8794', station: '#dfe5ea', water: '#a5cbdd', bank: '#d5dfdc', pit: '#c9b9a4', wall: '#77705f', stair: '#8c98a3', belt: '#4f7f9b', lift: '#2d6a8c',
-  rail: '#59626b', sleeper: '#fdfcf8', deck: '#c4cbd1', tram: '#2f8a5b', under: '#8d7fc0', underFill: '#d9d2ee', text: '#2c3137', soft: '#6f6a5e', halo: '#fbf8f0', path: '#efe6d2', tree: '#8fb27a',
-  accent: '#c2452d', panel: '#fbf8f0', park: ['#dbe6df', '#d2e2ba', '#c3d9a9', '#dfcf9f'], wood: ['#cfdcd5', '#bfd4a6', '#adc993', '#d2bd86']
+// Smoked glass from below: dark blocks, lit streets, brass for what is old.
+export const THEME = {
+  road: '#5d6171', kerb: '#363a47', plot: '#2b2e39', plaza: '#363a47', building: '#4b4f60', edge: '#666b7d', tower: '#81859a', heritage: '#a9603f', heritageEdge: '#e6b487',
+  hall: '#434757', hallEdge: '#b3b6c2', station: '#4a4f61', water: '#366889', bank: '#35474f', pit: '#5a4a3a', wall: '#c8cad2', stair: '#9da2b3', belt: '#7fb4cf', lift: '#9fd0e6',
+  rail: '#e2ddd0', sleeper: '#3d414e', deck: '#5e6477', tram: '#6fce9b', under: '#a99ae0', underFill: '#433e63', text: '#f6f2e9', soft: '#c3bfb4', halo: '#171920', path: '#5c5849', tree: '#5f9068',
+  accent: '#e8644c', panel: '#171920', brass: '#edd3a0', park: ['#40584f', '#3f654a', '#42684a', '#6a5d3b'], wood: ['#374a43', '#365640', '#385940', '#584e33']
 };
-const NIGHT = {
-  road: '#3c4650', kerb: '#2b343d', plot: '#232b33', plaza: '#2a333b', building: '#46525e', edge: '#5d6b78', tower: '#54616e', heritage: '#8a5642', heritageEdge: '#c0836a',
-  hall: '#39444f', hallEdge: '#8a98a5', station: '#33404c', water: '#1f4a63', bank: '#2f4148', pit: '#4a3d32', wall: '#a9b3bb', stair: '#8593a0', belt: '#6fb0d2', lift: '#8fd0ee',
-  rail: '#cfd6dc', sleeper: '#3a444e', deck: '#4c5964', tram: '#5fc48f', under: '#a99ae0', underFill: '#3a3558', text: '#eef0ee', soft: '#a7b0b5', halo: '#1a2026', path: '#4a4d49', tree: '#4c6f55',
-  accent: '#ff8a5c', panel: '#1a2026', park: ['#2f4541', '#2c4a38', '#264631', '#4a4128'], wood: ['#293d39', '#264232', '#203d2b', '#41391f']
-};
-export const themeOf = morning => morning ? DAY : NIGHT;
-export const FONT = '"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",system-ui,sans-serif';
+export const FONT = 'Text,"Hiragino Sans","Noto Sans JP","Noto Sans CJK JP","Yu Gothic",system-ui,sans-serif';
 
 const HERITAGE = new Set([STYLE.MEIJI_BRICK, STYLE.TAISHO_STONE]);
 const half = CELL / 2, WALK = CELL / 2 - 9, PLOT = CELL / 2 - 16.5;
@@ -69,8 +63,8 @@ function storey(y) {
 }
 
 /** Draw the static map. View: {x, z, s, w, h} = centre in metres, px per metre, size in px. */
-export function drawChart(g, view, {morning, season = 0, level = 0, dpr = 1}) {
-  const c = themeOf(morning), {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2;
+export function drawChart(g, view, {season = 0, level = 0, dpr = 1}) {
+  const c = THEME, {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2;
   const x0 = view.x - w / 2 / s, x1 = view.x + w / 2 / s, z0 = view.z - h / 2 / s, z1 = view.z + h / 2 / s;
   const hair = Math.max(.6, .8 * dpr), px = s / dpr;
   const box = (a, b, ww, dd, fill, edge, line) => strokeRect(g, X(a - ww / 2), Z(b - dd / 2), ww * s, dd * s, fill, edge, line);
@@ -117,7 +111,7 @@ export function drawChart(g, view, {morning, season = 0, level = 0, dpr = 1}) {
   }
   const off = level !== 0 ? .28 : 1;
   g.globalAlpha = off;
-  if (px > .5) { g.fillStyle = morning ? 'rgba(60,50,35,.13)' : 'rgba(0,0,0,.28)'; for (const cell of cells) for (const b of cell.buildings) if (b.y0 < 6) { const k = Math.min(9, b.h * .10); g.fillRect(X(b.x - b.w / 2 - k * .8), Z(b.z - b.d / 2 - k), b.w * s, b.d * s); } }
+  if (px > .5) { g.fillStyle = 'rgba(0,0,0,.28)'; for (const cell of cells) for (const b of cell.buildings) if (b.y0 < 6) { const k = Math.min(9, b.h * .10); g.fillRect(X(b.x - b.w / 2 - k * .8), Z(b.z - b.d / 2 - k), b.w * s, b.d * s); } }
   for (const cell of cells) for (const b of cell.buildings) {
     if (b.y0 > 6 || /^viaduct/.test(b.id || '')) continue;
     const old = HERITAGE.has(b.style);
@@ -127,7 +121,7 @@ export function drawChart(g, view, {morning, season = 0, level = 0, dpr = 1}) {
 
   // 3. Walkable interiors at this level.
   const plan = storey(level), under = level < -1;
-  if (level !== 0) { g.fillStyle = morning ? 'rgba(251,248,240,.62)' : 'rgba(26,32,38,.62)'; g.fillRect(0, 0, w, h); }
+  if (level !== 0) { g.fillStyle = 'rgba(23,25,32,.62)'; g.fillRect(0, 0, w, h); }
   for (const f of plan.slabs) {
     const ww = f.maxX - f.minX, dd = f.maxZ - f.minZ, mx = (f.minX + f.maxX) / 2, mz = (f.minZ + f.maxZ) / 2;
     if (!seen(mx, mz, ww, dd)) continue;
@@ -196,11 +190,11 @@ export function drawChart(g, view, {morning, season = 0, level = 0, dpr = 1}) {
 }
 
 /** Lettering for the atlas. Returns nothing; earlier names win the space. */
-export function drawNames(g, view, {morning, level = 0, dpr = 1, taken = []}) {
-  const c = themeOf(morning), {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2, px = s / dpr;
-  const text = (label, x, y, size, color, {up = false, weight = 600, space = .06, halo = 3} = {}) => {
+export function drawNames(g, view, {level = 0, dpr = 1, taken = []}) {
+  const c = THEME, {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2, px = s / dpr;
+  const text = (label, x, y, size, color, {up = false, weight = 700, space = .06, halo = 3, face = 'Text'} = {}) => {
     const f = size * dpr;
-    g.font = `${weight} ${f}px ${FONT}`; g.letterSpacing = space * f + 'px';
+    g.font = `${weight} ${f}px ${face},${FONT}`; g.letterSpacing = space * f + 'px';
     const tw = g.measureText(label).width, bw = up ? f * 1.3 : tw + 4, bh = up ? label.length * f * (1.04 + space) : f * 1.35;
     const r = [x - bw / 2, y - bh / 2, x + bw / 2, y + bh / 2];
     if (r[2] < 0 || r[0] > w || r[3] < 0 || r[1] > h || taken.some(q => q[0] < r[2] && q[2] > r[0] && q[1] < r[3] && q[3] > r[1])) return false;
@@ -211,42 +205,28 @@ export function drawNames(g, view, {morning, level = 0, dpr = 1, taken = []}) {
     return true;
   };
   g.save();
-  if (level === 0) for (const a of AREAS) text(a.text, X(a.x), Z(a.z), a.size * Math.min(1.5, Math.max(.86, .7 + px * .9)), a.color ? (morning ? '#4e7040' : '#9cc39a') : c.text, {weight: 700, space: .16, up: a.up});
+  if (level === 0) for (const a of AREAS) text(a.text, X(a.x), Z(a.z), a.size * Math.min(1.5, Math.max(.86, .7 + px * .9)), a.color ? '#b5d6ae' : c.text, {weight: 700, space: .16, up: a.up, face: 'Title'});
   if (level === 0 && px > .16) for (const a of STREETS) {
     // Road names slide along their road to stay in view.
     const x = a.up ? X(a.x) : Math.min(w * .86, Math.max(w * .14, X(a.x))), z = a.up ? Math.min(h * .84, Math.max(h * .16, Z(a.z))) : Z(a.z);
-    text(a.text, x, z, 9.5, c.soft, {up: a.up, space: .12});
+    text(a.text, x, z, 11, c.soft, {up: a.up, space: .12});
   }
-  if (level === 0 && px > .55) for (const t of TRAM_STOPS) text(t.name, X(t.x + t.nx * 3) + 1, Z(t.z) + 13 * dpr, 9, c.tram, {weight: 700});
-  if (level <= 0 && px > .9) CHIKAHO_HOLES.forEach((o, k) => text('出入口' + (k + 1), X((o.minX + o.maxX) / 2), Z((o.minZ + o.maxZ) / 2), 9, c.under, {weight: 700}));
+  if (level === 0 && px > .55) for (const t of TRAM_STOPS) text(t.name, X(t.x + t.nx * 3) + 1, Z(t.z) + 13 * dpr, 11, c.tram, {weight: 700});
+  if (level <= 0 && px > .9) CHIKAHO_HOLES.forEach((o, k) => text('出入口' + (k + 1), X((o.minX + o.maxX) / 2), Z((o.minZ + o.maxZ) / 2), 11, c.under, {weight: 700}));
   if (px > 1.5) for (const n of storey(level).names) {
-    const room = n.w > n.d ? n.w : Math.max(n.w, n.d * .8), size = Math.min(12, room * px / Math.max(3, n.text.length) * .92);
-    if (size > 6.4) text(n.text, X(n.x), Z(n.z), size, c.text, {space: 0, weight: 600, halo: 2.4});
+    const room = n.w > n.d ? n.w : Math.max(n.w, n.d * .8), size = Math.min(13, room * px / Math.max(3, n.text.length) * .92);
+    if (size > 9) text(n.text, X(n.x), Z(n.z), size, c.text, {space: 0, halo: 2.6});
   }
   g.restore();
 }
 
-/** Block numbers along the frame, a bar scale and north. */
-export function drawFrame(g, view, {morning, dpr = 1}) {
-  const c = themeOf(morning), {s, w, h} = view, X = v => (v - view.x) * s + w / 2, Z = v => (v - view.z) * s + h / 2, px = s / dpr, band = 17 * dpr;
-  g.save(); g.globalAlpha = .93; g.fillStyle = c.panel; g.fillRect(0, 0, w, band); g.fillRect(0, 0, band, h); g.globalAlpha = 1;
-  g.fillStyle = c.soft; g.strokeStyle = c.kerb; g.lineWidth = dpr * .8; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 ${8.6 * dpr}px ${FONT}`;
-  const step = CELL * px < 26 ? 2 : 1;
-  for (let i = -HALF_GRID; i < HALF_GRID; i++) { const x = X((i + .5) * CELL), e = X(i * CELL); if (e > band && e < w) { g.beginPath(); g.moveTo(e, 0); g.lineTo(e, band); g.stroke(); } if (x > band * 1.5 && x < w - 6 && i % step === 0) g.fillText(i <= 0 ? '西' + (1 - i) : '東' + i, x, band / 2); }
-  for (let j = -HALF_GRID; j < HALF_GRID; j++) {
-    const y = Z((j + .5) * CELL), e = Z(j * CELL); if (e > band && e < h) { g.beginPath(); g.moveTo(0, e); g.lineTo(band, e); g.stroke(); }
-    if (y > band * 1.6 && y < h - 8 && j % step === 0) { const n = j < 0 ? '北' + -j : j === 0 ? '大通' : '南' + j, m = /\d/.test(n) ? [n[0], n.slice(1)] : [...n]; m.forEach((t, k) => g.fillText(t, band / 2, y + (k - .5) * 9.4 * dpr)); }
-  }
-  g.fillStyle = c.panel; g.fillRect(0, 0, band, band);
-  // Bar scale: the longest round length under 110 px.
-  const metres = [1000, 500, 200, 100, 50, 20, 10].find(m => m * px < 110) || 10, bar = metres * s, x = w - bar - 14 * dpr, y = h - 15 * dpr;
-  g.globalAlpha = .86; g.fillStyle = c.panel; g.fillRect(x - 9 * dpr, y - 17 * dpr, bar + 18 * dpr, 27 * dpr); g.globalAlpha = 1;
-  g.fillStyle = c.text; g.fillRect(x, y, bar / 2, 4 * dpr); g.strokeStyle = c.text; g.lineWidth = dpr; g.strokeRect(x, y + .5 * dpr, bar, 3 * dpr);
-  g.font = `600 ${9 * dpr}px ${FONT}`; g.textAlign = 'left'; g.fillText('0', x, y - 7 * dpr); g.textAlign = 'right'; g.fillText(metres >= 1000 ? metres / 1000 + ' km' : metres + ' m', x + bar, y - 7 * dpr);
-  // North.
-  const nx = w - 21 * dpr, ny = band + 25 * dpr;
-  g.fillStyle = c.text; g.beginPath(); g.moveTo(nx, ny - 13 * dpr); g.lineTo(nx, ny + 8 * dpr); g.lineTo(nx - 7 * dpr, ny + 11 * dpr); g.fill();
-  g.beginPath(); g.moveTo(nx, ny - 13 * dpr); g.lineTo(nx + 7 * dpr, ny + 11 * dpr); g.lineTo(nx, ny + 8 * dpr); g.closePath(); g.lineWidth = dpr; g.strokeStyle = c.text; g.stroke();
-  g.textAlign = 'center'; g.font = `700 ${10 * dpr}px ${FONT}`; g.fillText('N', nx, ny + 20 * dpr);
+/** A bar scale and north, in the lower corner. */
+export function drawFrame(g, view, {dpr = 1}) {
+  const c = THEME, {s, w, h} = view, px = s / dpr;
+  // The longest round length under 110 px.
+  const metres = [1000, 500, 200, 100, 50, 20, 10].find(m => m * px < 110) || 10, bar = metres * s, x = 26 * dpr, y = h - 22 * dpr;
+  g.save(); g.lineJoin = 'round'; g.strokeStyle = c.halo; g.lineWidth = 4 * dpr; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = `600 ${12 * dpr}px Num,${FONT}`;
+  const word = metres >= 1000 ? metres / 1000 + ' km' : metres + ' m', line = () => { g.beginPath(); g.moveTo(x, y - 5 * dpr); g.lineTo(x, y); g.lineTo(x + bar, y); g.lineTo(x + bar, y - 5 * dpr); g.stroke(); };
+  line(); g.strokeText(word, x + 5 * dpr, y - 10 * dpr); g.strokeStyle = c.brass; g.lineWidth = 1.5 * dpr; line(); g.fillStyle = c.text; g.fillText(word, x + 5 * dpr, y - 10 * dpr);
   g.restore();
 }

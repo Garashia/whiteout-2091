@@ -1,31 +1,32 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 2D / WHITEOUT 2091</title>
 <style>
+@font-face{font-family:Text;src:url(./web/assets/fonts/text.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Title;src:url(./web/assets/fonts/title.woff2) format("woff2");font-weight:700;font-display:swap}
 *{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}
-body{margin:0;background:#091128;color:#15191c;font:600 14px/1.5 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden;--blue:#17479b;--yellow:#ffd400;--sign:"Hiragino Maru Gothic ProN","BIZ UDGothic","Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
+body{margin:0;background:#12141c;color:#f6f2e9;font:700 14px/1.5 Text,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden;--brass:#edd3a0;--mute:#b9b4a8;--glass:linear-gradient(#2d303bf2,#171920f5);--title:Title,"Hiragino Mincho ProN","Noto Serif JP",serif}
 canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}
 header,nav,footer,#pad,#run,#atlas{position:absolute}
-header,nav{top:max(12px,env(safe-area-inset-top))}
-/* A street plate, square to the pixels below it. */
-header{left:12px;padding:9px 18px 8px;background:var(--blue);color:#fff;border:4px solid #0c2a63;outline:4px solid #fff;outline-offset:-8px;font-family:var(--sign)}
-b{display:block;font-size:21px;line-height:1.3;letter-spacing:.05em}small{display:block;font-size:13px}
-nav{right:12px;display:flex;flex-wrap:wrap;justify-content:flex-end}
-button{background:#f6f8f7;border:3px solid #15191c;color:inherit;padding:8px 13px;font:inherit;border-radius:0;cursor:pointer}
-nav button+button{margin-left:-3px}
-button:hover{background:#fff}button:active,.active{background:var(--yellow)}
-footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;font-size:13px;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 8px #000}
-#pad,#run{bottom:max(44px,env(safe-area-inset-bottom));border:4px solid #fff;border-radius:50%;background:#1115;color:#fff;display:grid;place-items:center}
-#pad{left:20px;width:108px;height:108px;pointer-events:none}
-i{background:#fff;width:42px;height:42px;border-radius:50%}
-#run{right:20px;width:78px;height:78px;padding:0;font:700 18px var(--sign)}
-#run.active{background:var(--yellow);color:#15191c}
-#atlas{inset:0;background:#f6f8f7;overflow:auto;padding:max(18px,3vh) 16px 40px;z-index:20}
+header,nav{top:max(14px,env(safe-area-inset-top))}
+header{left:16px;padding:3px 30px 6px 0;text-shadow:0 1px 3px #000c,0 2px 14px #000}
+header::before{content:"";position:absolute;inset:-50px -60px -50px -70px;z-index:-1;background:radial-gradient(closest-side,#0b0d13b0,#0b0d1300)}
+header::after{content:"";position:absolute;left:0;top:37px;width:190px;height:1px;background:linear-gradient(90deg,var(--brass),#edd3a000)}
+b{display:block;padding-bottom:7px;font:700 22px/1.35 var(--title);letter-spacing:.06em}small{display:block;font-size:13px}
+nav{right:16px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}
+button{min-height:40px;padding:7px 15px;border:1px solid #f6f2e938;border-radius:3px;background:var(--glass);color:inherit;font:inherit;cursor:pointer;transition:border-color .15s,color .15s}
+button:hover{border-color:var(--brass);color:var(--brass)}button:active,.active{background:var(--brass);color:#171920}
+footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-size:13px;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 8px #000}
+#pad,#run{bottom:max(44px,env(safe-area-inset-bottom));border:1.500px solid #f6f2e999;border-radius:50%;background:#12141c73;box-shadow:inset 0 0 0 5px #12141c4d,inset 0 0 0 6px #f6f2e92e;display:grid;place-items:center}
+#pad{left:20px;width:112px;height:112px;pointer-events:none}
+i{background:radial-gradient(circle at 36% 28%,#fff,#ddd6c8);width:46px;height:46px;border-radius:50%;box-shadow:0 3px 10px #0007}
+#run{right:20px;width:78px;height:78px;padding:0;font-size:16px}#run.active{background:var(--brass);color:#171920}
+#atlas{inset:0;background:radial-gradient(90% 70% at 70% 0,#2a2d3a,#12141c 75%);overflow:auto;padding:max(20px,3vh) 18px 40px;z-index:20}
 #atlas[hidden]{display:none}#atlas>*{max-width:680px;margin-left:auto;margin-right:auto}
-h2{margin:0 0 10px;font:700 25px/1.3 var(--sign)}h3{margin:20px 0 0;padding-bottom:6px;border-bottom:3px solid #15191c;font:700 17px/1.3 var(--sign)}
-#spots,#interiors{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
-:is(#spots,#interiors) button{min-height:46px;padding:9px 2px;border:0;border-bottom:1px solid #c3cacd;background:none;text-align:left}
-#back{display:block;margin-top:24px;background:#15191c;color:#fff;padding:12px 24px}
+h2{margin:0 0 10px;font:700 26px/1.3 var(--title);letter-spacing:.06em}h3{margin:22px 0 10px;padding-bottom:6px;border-bottom:1px solid #edd3a059;font:700 18px/1.3 var(--title);letter-spacing:.06em}
+#spots,#interiors{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+:is(#spots,#interiors) button{min-height:50px;border:0;border-left:2px solid #c4995a;text-align:left;background:linear-gradient(90deg,#2b2e39,#1f222b)}
+#back{display:block;margin-top:24px;padding:12px 26px}
 @media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
-@media(max-width:660px){nav{top:calc(max(12px,env(safe-area-inset-top)) + 88px);left:12px;right:auto;justify-content:flex-start}b{font-size:18px}button{padding:8px 11px;font-size:13px}#spots,#interiors{grid-template-columns:1fr}}
+@media(max-width:660px){nav{top:calc(max(14px,env(safe-area-inset-top)) + 80px);left:14px;right:14px;justify-content:flex-start;gap:6px}b{font-size:20px}button{padding:7px 11px;font-size:13px}#spots,#interiors{grid-template-columns:1fr}}
 #atlas *{touch-action:pan-y}
 </style></head><body>
 <canvas id="city"></canvas>

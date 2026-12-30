@@ -86,17 +86,17 @@ export function createJourney(life, host) {
   /** The ticket machine: twelve towns, and the train that is coming for you. */
   const tickets = () => run(async () => {
     foley.press(); const have = purse.data.ticket;
-    const id = await ui.counter({title: '指定席券売機', sub: '特急 十二の街', rows: true, tabs: [{name: 'のりば順', items: () => [...LINES].sort((a, b) => a.track - b.track).map(l => ({id: l.id, name: `${l.town}　「${l.name}」`, sub: `${l.track + 1}番のりば・${l.km} km・${l.minutes}分　${purse.data.stamps[l.id] ? '（行った街）' : ''}${l.words}`, price: l.fare, about: l.words, off: !purse.can(l.fare)}))}], hint: have ? `いまの乗車券：${lineOf(have).town}ゆき` : '行き先を選んでください', act: l => `${lineOf(l.id).town}ゆきを買う`, choose: () => false});
+    const id = await ui.counter({title: '指定席券売機', sub: '丸の数字は、のりば', rows: true, tabs: [{name: 'のりば順', items: () => [...LINES].sort((a, b) => a.track - b.track).map(l => ({id: l.id, badge: l.track + 1, mark: purse.data.stamps[l.id] ? '行った街' : '', name: `${l.town}　「${l.name}」`, sub: `${l.km} km・${l.minutes}分　${l.words}`, price: l.fare, about: `${l.track + 1}番のりば。${l.words}。`, off: !purse.can(l.fare)}))}], hint: have ? `いまの乗車券：${lineOf(have).town}ゆき` : '行き先を選んでください', act: l => `${lineOf(l.id).town}ゆきを買う`, choose: () => false});
     if (!id) return; const l = lineOf(id); purse.spend(l.fare); foley.coin(); await life.wait(.5); foley.paper?.(); purse.data.ticket = id; purse.save(); host.trainFleet.call(id); region(id).catch(() => {}); // Fetched on the way to the platform.
     purse.data.slow = await ui.talk({name: '指定席券売機', lines: [`${l.town}ゆき 特急「${l.name}」。${l.track + 1}番のりばから発車します。`, '列車は、お客さまが乗るまでホームで待っています。乗ったあとは、どうしますか？'], choices: ['すぐ着く', '車窓を眺めて行く（約1分）']}) === 1; purse.save(); life.env().note(`${l.town}ゆきの乗車券を買った（${l.track + 1}番のりば）。`, '遠出');
   });
   // -- Coin lockers: what is put away here leaves the pocket until it is fetched ---------------------------
   const nearLocker = s => { if (world || Math.abs(s.y - .08) > 1.2 || s.x > -93) return null; const d = s.z > -686 && s.z < -670 ? s.x + 96.6 : s.z < -788 && s.z > -795 ? s.x + 97.2 : 9; return d < 1.7 ? d : null; };
   const lockers = () => run(async () => {
-    purse.data.locker ??= {}; const box = purse.data.locker, list = (from, word) => Object.entries(from).map(([id, n]) => ({id: word + id, name: life.nameOf(id), sub: n > 1 ? `${n} 個` : '1 個', about: word === 'in:' ? 'ロッカーに預けます。' : 'ロッカーから取り出します。'}));
+    purse.data.locker ??= {}; const box = purse.data.locker, list = (from, word) => Object.entries(from).map(([id, n]) => ({id: word + id, pic: id, name: life.nameOf(id), count: n, about: word === 'in:' ? 'ロッカーに預けます。' : 'ロッカーから取り出します。'}));
     host.facing = PI / 2; foley.press(); let open = false;
     if (!Object.keys(purse.data.things).length && !Object.keys(box).length) { await ui.talk({name: 'コインロッカー', lines: ['預ける荷物がありません。', 'お買いものの帰りに、またどうぞ。']}); return; }
-    await ui.counter({title: 'コインロッカー', sub: Object.keys(box).length ? 'L2-07 使用中' : '1回 ¥300・何度でも出し入れできます', rows: true, tabs: [{name: '預ける', items: () => list(purse.data.things, 'in:')}, {name: '取り出す', items: () => list(box, 'out')}], hint: 'お荷物を選んでください。', leave: '扉を閉める', act: it => it.id.startsWith('in:') ? Object.keys(box).length || open ? '預ける' : '預ける（¥300）' : '取り出す', choose(it) {
+    await ui.counter({title: 'コインロッカー', sub: Object.keys(box).length ? 'L2-07 使用中' : '1回 ¥300・何度でも出し入れできます', tabs: [{name: '預ける', items: () => list(purse.data.things, 'in:')}, {name: '取り出す', items: () => list(box, 'out')}], hint: 'お荷物を選んでください。', leave: '扉を閉める', act: it => it.id.startsWith('in:') ? Object.keys(box).length || open ? '預ける' : '預ける（¥300）' : '取り出す', choose(it) {
       const put = it.id.startsWith('in:'), id = it.id.slice(3); if (put) { if (!open && !Object.keys(box).length) { if (!purse.spend(300)) { ui.flash('お金が足りない', '街の人に「バイトない?」と聞けば、すぐ稼げます。'); return true; } foley.coin(); open = true; } if (!purse.has(id)) return true; purse.add(id, -1); box[id] = (box[id] ?? 0) + 1; foley.drop(); }
       else { if (!box[id]) return true; if (--box[id] <= 0) delete box[id]; purse.add(id); foley.cloth(); } purse.save(); return true; }});
     const n = Object.values(box).reduce((a, b) => a + b, 0); if (n) { ui.flash('カチャン', `L2-07 に ${n} 個。鍵はポケットへ。`); life.env().note('札幌駅のコインロッカーに荷物を預けた。', '街'); }
@@ -117,7 +117,7 @@ export function createJourney(life, host) {
     const tr = host.trainFleet.trains[l.track]; if (!tr) return ui.guide(null);
     const side = l.track % 2 ? 1 : -1, z = TRACK_Z[l.track] + side * 4.1, x = (tr.psd.length - 1) / 2 * (CAR_LENGTH + CAR_GAP), there = Math.abs(state.y - PLATFORM_Y) < 1.2 && Math.abs(state.z - z) < 7;
     const now = tr.line?.id !== l.id ? (Math.abs(tr.x) < 1 ? 'いま停まっているのは別の列車。次にまいります' : 'もうすぐ入線します') : Math.abs(tr.x) > 420 ? 'もうすぐ入線します' : tr.doorOpen > .9 ? '停車中。開いたドアから乗れます' : Math.abs(tr.x) > 1 ? 'まもなく到着' : 'ドアが開くのを待っています';
-    ui.guide(`${l.town}ゆき 特急「${l.name}」　3F ${l.track + 1}番のりば`, now, there ? '' : 'ホームへ', () => { host.teleport(x, z, side > 0 ? 0 : PI, .02, PLATFORM_Y); host.cut(); });
+    ui.guide(`${l.town}ゆき 特急「${l.name}」`, `3F ${l.track + 1}番のりば・${now}`, there ? '' : 'ホームへ', () => { host.teleport(x, z, side > 0 ? 0 : PI, .02, PLATFORM_Y); host.cut(); });
   }
   extras.push({
     update(dt) {
@@ -139,9 +139,10 @@ export function createJourney(life, host) {
     },
     draw() { if (!coach) return; const p = coach.group.position, e = host.env(), c = host.camera.position; coach.show(c.x - p.x, Math.hypot(c.y - p.y - 1.4, c.z - p.z), e.light, e.night); }
   });
-  pages.push({name: '遠出', draw(s) {
-    const {el} = ui, have = purse.data.stamps; s.append(el('h3', {textContent: `駅スタンプ　${Object.keys(have).length} / ${LINES.length}`}), el('p', {textContent: purse.data.ticket ? `手元の乗車券：${lineOf(purse.data.ticket).town}ゆき（${lineOf(purse.data.ticket).track + 1}番のりば）` : '札幌駅の指定席券売機で乗車券を買って、特急に乗ろう。'}));
-    for (const l of LINES) s.append(el('p', {textContent: `${have[l.id] ? '◉' : '○'} ${l.town}　特急「${l.name}」　${have[l.id] ? l.words : `${l.track + 1}番のりば・${yen(l.fare)}`}`}));
+  pages.push({name: '遠出', glyph: 'train', draw(s) {
+    const {el} = ui, have = purse.data.stamps, medals = el('div', {className: 'medals'});
+    s.append(el('h3', {textContent: `駅スタンプ　${Object.keys(have).length} / ${LINES.length}`}), el('p', {textContent: purse.data.ticket ? `手元の乗車券：${lineOf(purse.data.ticket).town}ゆき（${lineOf(purse.data.ticket).track + 1}番のりば）` : '札幌駅の指定席券売機で乗車券を買って、特急に乗ろう。'}), medals);
+    for (const l of LINES) { const got = Boolean(have[l.id]); medals.append(el('div', {className: got ? 'got' : ''}, el('i', {}, ui.mark('star'), l.town), el('b', {textContent: `特急「${l.name}」`}), got ? l.words : `${l.track + 1}番のりば・${yen(l.fare)}`)); }
   }});
   const town = new URLSearchParams(location.search).get('town'); if (LINES.some(l => l.id === town)) visit(town).then(() => stamp(town));
   return {visit, goHome, depart: id => depart(lineOf(id)), get world() { return world; }, get ride() { return ride; }};

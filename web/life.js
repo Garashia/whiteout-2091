@@ -10,7 +10,7 @@ import {CAST, GOODS, SPECIAL, STALL, clerkLine} from './cast.js';
 import {smallTalk, aboutPlace, lately, placeKey} from './talk.js';
 import {jobAt, thought} from './jobs.js';
 import {createMeal} from './meal.js';
-import {DRINKS, byId, createCan, createSteam, isHot, thumb} from './drinks.js';
+import {DRINKS, byId, createCan, createSteam, isHot} from './drinks.js';
 import {CELL, PLACES, ZONE, getCell, districtName} from './map.js';
 import {furnitureOf} from './kerbs.js';
 import {TRAM_STOPS} from './tram-loop.js';
@@ -24,7 +24,7 @@ const nearestLine = v => Math.abs(v - Math.round(v / CELL) * CELL);
 export function createLife(host) {
   const {T, scene, camera, state, sound, district} = host;
   const purse = createPurse((() => { try { return localStorage; } catch { return null; } })());
-  const foley = createFoley(sound), ui = createLifeUI({foley, purse}), people = createPeople(T, scene, {places: 34});
+  const foley = createFoley(sound), ui = createLifeUI({foley, purse, page: host.page, stage: on => { shot = on ? pose() : null; }}), people = createPeople(T, scene, {places: 34});
   const steam = createSteam(T, scene), can = createCan(T), act = district.animate.act;
   const providers = [], extras = [], pages = [];
   let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0, meal = null;
@@ -96,6 +96,13 @@ export function createLife(host) {
   };
   /** Where the visitor's face is now (a little above the head bone), for a view to keep in sight. */
   const myHead = (lift = .07) => { const v = body?.joints.head.getWorldPosition(new T.Vector3()); return v ? [v.x, v.y + lift, v.z] : [state.x, state.y + 1.45 + lift, state.z]; };
+  /** A look at oneself beside a page of the interface, from whichever side has room for it. */
+  function pose() {
+    if (seat || host.riding?.()) return null;
+    const views = [-.42, .42, 0, -1, 1, 1.7, -1.7].map(turn => frame(state.x, state.y, state.z, host.facing, {turn, far: 3.3, high: 1.32, to: .90, fov: 36})), room = v => Math.hypot(v.from[0] - state.x, v.from[2] - state.z);
+    const best = views.find(v => room(v) > 2.6) ?? views.reduce((a, b) => room(b) > room(a) + .2 ? b : a), upright = innerWidth <= 860 && innerHeight > 520;
+    return {...best, cut: true, leap: true, keep: upright ? {at: () => [state.x, state.y + 1.22, state.z], w: .8, h: 1.3} : {at: () => [state.x, state.y + .84, state.z], w: .8, h: 1.86}};
+  }
   async function run(task) {
     if (busy) return;
     busy++; host.stop();
@@ -126,8 +133,8 @@ export function createLife(host) {
       Object.assign(state, {x: m.x + s * 1.02, z: m.z + c * 1.02}); face(m.x, m.z);
       shot = {from: [m.x + s * 2.5 + c * 1.05, m.y + 1.62, m.z + c * 2.5 - s * 1.05], to: [m.x + s * .3 - c * .25, m.y + 1.16, m.z + c * .3 + s * .25], fov: 42, keep: {at: [m.x + s * .8, m.y + 1.26, m.z + c * .8], w: .8, h: 1.0}}; // Head, shoulders and the buttons.
       foley.press();
-      const list = hot => DRINKS.filter(d => Boolean(isHot(d, season)) === hot).map(d => ({id: d.id, name: d.name, price: d.price, art: thumb(d), about: d.about, tone: hot ? 'hot' : 'cold', off: !purse.can(d.price)}));
-      const id = await ui.counter({title: '自動販売機', sub: 'あったか〜い と つめた〜い', peek: true, tabs: [{name: 'あったか〜い', items: () => list(true)}, {name: 'つめた〜い', items: () => list(false)}].filter(t => t.items().length), cols: 3, hint: 'ボタンを選んでください。', act: () => '買う', choose: async it => { if (!purse.spend(it.price)) { foley.buzzer(); return true; } return false; }});
+      const list = hot => DRINKS.filter(d => Boolean(isHot(d, season)) === hot).map(d => ({id: d.id, pic: 'can.' + d.id, name: d.name, price: d.price, about: d.about, tone: hot ? 'hot' : 'cold', off: !purse.can(d.price)}));
+      const id = await ui.counter({title: '自動販売機', sub: '選んで、ボタンを押すだけ', peek: true, tabs: [{name: 'あったか〜い', items: () => list(true)}, {name: 'つめた〜い', items: () => list(false)}].filter(t => t.items().length), cols: 3, hint: 'ボタンを選んでください。', act: () => '買う', choose: async it => { if (!purse.spend(it.price)) { foley.buzzer(); return true; } return false; }});
       if (!id) return;
       const d = byId(id), hot = isHot(d, season);
       foley.coin(); act.act = 'press'; await wait(.55); foley.press(); await wait(.5); foley.drop(); act.act = 'stoop'; await wait(.95);
@@ -136,7 +143,7 @@ export function createLife(host) {
       if (purse.data.drinks[id] === 1) env().note(`自販機で「${d.name}」を買った。`, '飲み物');
       shot = null;
       const k = await ui.talk({name: '', lines: [`「${d.name}」${hot ? ' あたたかい缶' : ' よく冷えた缶'}だ。`], choices: ['ここで飲む', 'あとで飲む（ポケットに入れる）']});
-      if (k === 1) { purse.add('can.' + id); foley.cloth(); can.visible = false; ui.flash('ポケットに入れた', d.name + '（手帳の「持ち物」から飲める）'); return; }
+      if (k === 1) { purse.add('can.' + id); foley.cloth(); can.visible = false; ui.flash('ポケットに入れた', d.name + '（「持ち物」から飲める）', 'can.' + id); return; }
       await drink(d, hot);
     });
   }
@@ -272,13 +279,13 @@ export function createLife(host) {
     return `${p.label ?? p.short ?? p.name}なら、ここから${dir}へ${Math.round(d / 50) * 50}メートルほど。歩いて${Math.max(1, Math.round(d / 75))}分ですよ。`;
   }
   async function trade(goods, title, sub, p) {
-    const id = await ui.counter({title, sub: sub || 'お買いもの', rows: true, tabs: [{name: '', items: () => goods.map(([id, name, price, about]) => ({id, name, sub: about, price, about, off: !purse.can(price)}))}], hint: 'ほしいものを選んでください。', leave: 'また今度', act: () => '買う', choose: async it => { if (!purse.spend(it.price)) return true; foley.till(); return false; }});
+    const id = await ui.counter({title, sub: sub || 'いらっしゃいませ', tabs: [{name: '', items: () => goods.map(([id, name, price, about]) => ({id, name, price, about, off: !purse.can(price)}))}], hint: 'ほしいものを選んでください。', leave: 'また今度', act: () => '買う', choose: async it => { if (!purse.spend(it.price)) return true; foley.till(); return false; }});
     const got = goods.find(g => g[0] === id); if (!got) return;
     if (p) p.move.act = 'bow';
     const wrapped = got[4] === 2 && !seat ? await ui.talk({name: title, lines: [`${got[1]}、まだ温かいですよ。`], choices: ['ここで食べる', '包んでもらう（旅のおともに）']}) : 0;
-    if (wrapped === 1) { purse.add(id); foley.paper?.(); ui.flash('旅のおとも', got[1] + '（手帳の「持ち物」から食べられる）'); env().note(`${title}で${got[1]}を買った。`, '買いもの'); return; }
+    if (wrapped === 1) { purse.add(id); foley.paper?.(); ui.flash('旅のおとも', got[1] + '（「持ち物」から食べられる）', id); env().note(`${title}で${got[1]}を買った。`, '買いもの'); return; }
     if (got[4]) await eat(got, title);
-    else { purse.add(id); ui.flash('買いもの', got[1] + ' を買った'); env().note(`${title}で${got[1]}を買った。`, '買いもの'); await wait(.6); }
+    else { purse.add(id); ui.flash('買いもの', got[1] + ' を買った', id); env().note(`${title}で${got[1]}を買った。`, '買いもの'); await wait(.6); }
   }
   /** A bite and a word. On a bench or in a train seat the camera comes down as well. */
   async function eat(food, place) {
@@ -323,34 +330,38 @@ export function createLife(host) {
   const NAMES = {parcel: 'ナギの荷物（白石さん宛て）', mitten: '赤い手ぶくろ（片方）', badge: '金のシマエナガバッジ', postcard: '旅の絵はがき'};
   for (const list of Object.values(GOODS)) for (const g of list) NAMES[g[0]] = g[1];
   for (const d of DRINKS) NAMES['can.' + d.id] = d.name;
+  const goodOf = id => Object.values(GOODS).flat().find(g => g[0] === id), canOf = id => id.startsWith('can.') ? byId(id.slice(4)) : null;
+  const priceOf = id => goodOf(id)?.[2] ?? canOf(id)?.price ?? 9000, aboutOf = id => goodOf(id)?.[3] ?? canOf(id)?.about ?? 'だいじなもの。';
   const nameOf = id => NAMES[id] ??= Object.values(GOODS).flat().find(g => g[0] === id)?.[1] ?? id; // Some shops open later.
+  let chosen = null;
   pages.push(
-    {name: '持ち物', draw(s) {
-      const {data} = purse, {el} = ui;
-      s.append(el('h3', {textContent: 'おさいふ'}), el('p', {className: 'sum', textContent: yen(data.money)}), el('p', {textContent: `歩いた距離 ${(data.walked / 1000).toFixed(2)} km（500 m ごとに ¥200）`}), el('p', {textContent: `働いた日数 ${data.jobs ?? 0} 日（街の人やお店の人に「バイトない?」と聞ける）`}), el('h3', {textContent: '持ち物'}));
-      const things = Object.entries(data.things);
-      if (!things.length) s.append(el('p', {textContent: 'ポケットは空っぽ。'}));
-      for (const [id, n] of things) {
-        const row = el('p', {}, `・${nameOf(id)}${n > 1 ? ` ×${n}` : ''}　`), d = id.startsWith('can.') && byId(id.slice(4));
-        if (d) row.append(el('button', {textContent: '飲む', style: 'color:#3a342a;background:#e2d7bd;border-color:#0003;padding:2px 14px;line-height:1.6', onclick: () => { ui.shut(); purse.add(id, -1); run(() => drink(d, isHot(d, host.env().season))); }}));
-        const box = GOODS.ekiben12?.find(g => g[0] === id && g[4] === 2);
-        if (box) row.append(el('button', {textContent: '食べる', style: 'color:#3a342a;background:#e2d7bd;border-color:#0003;padding:2px 14px;line-height:1.6', onclick: () => { ui.shut(); purse.add(id, -1); run(() => eat(box)); }}));
-        s.append(row);
-      }
+    {name: '持ち物', glyph: 'bag', draw(s) {
+      const {data} = purse, {el} = ui, shelf = el('div', {className: 'shelf'}), sum = (word, value) => el('span', {}, word, el('b', {textContent: value}));
+      const left = el('div', {}, el('div', {className: 'sums'}, sum('おさいふ', yen(data.money)), sum('歩いた距離', (data.walked / 1000).toFixed(2) + ' km'), sum('働いた日数', (data.jobs ?? 0) + ' 日')), el('p', {textContent: '500 m 歩くごとに ¥200。街の人やお店の人に「バイトない?」と聞けば、もっと早く貯まる。'}), el('h3', {textContent: '持ち物'}));
+      const things = Object.entries(data.things); if (!things.some(t => t[0] === chosen)) chosen = things[0]?.[0] ?? null;
+      if (!things.length) { left.append(el('p', {textContent: 'ポケットは空っぽ。自販機やお店をのぞいてみよう。'})); s.append(left); return; }
+      left.append(shelf);
+      shelf.append(...things.map(([id, count], n) => { const b = ui.card({id, name: nameOf(id), count, price: priceOf(id), owned: ''}, n); b.setAttribute('aria-pressed', String(id === chosen)); b.onclick = () => { chosen = id; foley.press(); for (const c of shelf.children) c.setAttribute('aria-pressed', String(c === b)); bag.lastChild.replaceWith(detail()); }; return b; }));
+      const detail = () => {
+        const id = chosen, d = canOf(id), box = GOODS.ekiben12?.find(g => g[0] === id && g[4] === 2);
+        const use = d ? ['飲む', () => { purse.add(id, -1); run(() => drink(d, isHot(d, host.env().season))); }] : box ? ['食べる', () => { purse.add(id, -1); run(() => eat(box)); }] : null;
+        return el('div', {className: `picked t${ui.tier(priceOf(id))}`}, ui.art({id}), el('p', {}, el('b', {textContent: nameOf(id)}), aboutOf(id)), use ? el('button', {className: 'b1', onclick: () => { ui.shut(); use[1](); }}, ui.mark(d ? 'can' : 'eat'), use[0]) : null);
+      };
+      const bag = el('div', {className: 'bag'}, left, detail()); s.append(bag);
     }},
-    {name: '手帳', draw(s) {
+    {name: '手帳', glyph: 'pencil', draw(s) {
       const {data} = purse, {el} = ui;
       if (!data.notes.length) s.append(el('p', {textContent: 'まだ何も書いていない。人と話したり、買いものをしたりすると、ここに残っていく。'}));
-      for (const kind of [...new Set(data.notes.map(n => n[0]))]) s.append(el('h3', {textContent: kind}), ...data.notes.filter(n => n[0] === kind).map(n => el('p', {textContent: '・' + n[1]})));
+      for (const kind of [...new Set(data.notes.map(n => n[0]))]) s.append(el('h3', {textContent: kind}), el('ul', {className: 'notes'}, ...data.notes.filter(n => n[0] === kind).reverse().map(n => el('li', {textContent: n[1]}))));
     }}
   );
-  if (host.bench) pages.push({name: '速度', last: true, draw(s) {
+  if (host.bench) pages.push({name: '速度', glyph: 'gauge', last: true, draw(s) {
     const {el} = ui;
     s.append(el('h3', {textContent: 'この端末の速さを測る'}), el('p', {textContent: '6か所を順に回って、1分ほどかけて測ります。終わると結果が出るので、コピーして送ってください。どこにも自動では送りません。'}),
-      el('button', {textContent: '測定を始める', style: 'color:#fff;background:#8a3b2c;border-color:#0003;padding:8px 18px;margin-top:8px', onclick: () => { ui.shut(); host.bench(); }}));
+      el('p', {style: 'margin-top:16px'}, el('button', {className: 'b1', onclick: () => { ui.shut(); host.bench(); }}, ui.mark('gauge'), '測定を始める')));
   }});
   // The notebook opens on its first page, so pages about the game itself go at the back.
-  const openBook = () => { if (busy) return; host.stop(); ui.openBook([...pages].sort((x, y) => Boolean(x.last) - Boolean(y.last))); };
+  const openBook = name => { if (busy) return; host.stop(); ui.openBook([...pages].sort((x, y) => Boolean(x.last) - Boolean(y.last)), typeof name === 'string' ? name : undefined); };
 
   // -- What is within reach -----------------------------------------------------------------
   providers.push(
@@ -368,7 +379,7 @@ export function createLife(host) {
   }
 
   const life = {
-    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, myHead, env, face, sit, rise, trade, eat, nameOf, speak, openBook, world,
+    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, myHead, env, face, sit, rise, trade, eat, nameOf, speak, openBook, pose, world,
     get busy() { return busy > 0 || ui.busy; }, get seated() { return Boolean(seat); }, get target() { return target; }, get body() { return body; },
     set shot(s) { shot = s; }, get shot() { return shot; },
     /** Off the bench, off the bus: the visitor is somewhere else now. */

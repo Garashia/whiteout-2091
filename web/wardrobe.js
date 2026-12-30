@@ -132,14 +132,14 @@ export function createWardrobe(life, host) {
   async function clothes({title = '丸北百貨店 婦人服', sub = '着てみてから、ゆっくりどうぞ', at = null} = {}) {
     open(); if (at) { Object.assign(state, {x: at.x, z: at.z, y: at.y}); host.facing = at.yaw; }
     const {data} = purse; let trying = data.wearing, list = [...data.extras]; const turn = life.shotYaw = host.facing; life.shot = whole(turn); act.act = undefined;
-    const items = (kinds, extra) => kinds.flatMap(o => o.colours.map(([name, p], k) => { const id = `${o.id}.${k}`, own = data.clothes.includes(id); return {id, extra, name: o.name, sub: name, about: o.about, price: o.price, art: chip(p), owned: own ? (id === data.wearing || data.extras.includes(id) ? '着用中' : '持っている') : undefined}; }));
+    const items = (kinds, extra) => kinds.flatMap(o => o.colours.map(([name, p], k) => { const id = `${o.id}.${k}`, own = data.clothes.includes(id); return {id, extra, name: o.name, sub: name, about: o.about, price: o.price, art: chip(p), glyph: 'dress', owned: own ? (id === data.wearing || data.extras.includes(id) ? '着用中' : '持っている') : undefined}; }));
     const uniform = {id: 'uniform', name: '学校の制服', sub: 'いつもの', about: 'ここへ来たときの服。落ち着く。', art: 'linear-gradient(135deg,#f4f4f2 0 40%,#262b40 40%)', get owned() { return data.wearing === 'uniform' ? '着用中' : '持っている'; }};
     await ui.counter({title, sub, cols: 3, peek: true, leave: '終わる', hint: '選ぶと、その場で着てみられます。',
       tabs: [...new Set(OUTFITS.map(o => o.shelf))].map(name => ({name, items: () => items(OUTFITS.filter(o => o.shelf === name))})).concat({name: '小物', items: () => items(EXTRAS, true)}, {name: 'いつもの', items: () => [uniform, ...items(OUTFITS.filter(o => o.colours.some((c, k) => data.clothes.includes(`${o.id}.${k}`)))).filter(i => i.owned)]}),
       preview(it) { if (it.extra) list = list.includes(it.id) ? list.filter(i => i !== it.id) : [...list.filter(i => slot(i) !== slot(it.id)), it.id]; else trying = it.id; dress(trying, list); spin(); },
       act: it => data.clothes.includes(it.id) ? it.extra ? (data.extras.includes(it.id) ? 'はずす' : '身につける') : it.id === data.wearing ? (it.id.startsWith('nekopa.') ? (hoodDown(data) ? 'フードをかぶる' : 'フードをおろす') : '') : 'これを着て帰る' : purse.can(it.price) ? `買う ${yen(it.price)}` : '',
       async choose(it) {
-        if (!data.clothes.includes(it.id)) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '街の人に「バイトない?」と聞けば、すぐ稼げます。'); return true; } data.clothes.push(it.id); foley.coin(); life.env().note(`${title}で「${named(it.id)}」を買った。`, '服'); ui.flash('買いもの', named(it.id)); }
+        if (!data.clothes.includes(it.id)) { if (!purse.spend(it.price)) { ui.flash('お金が足りない', '街の人に「バイトない?」と聞けば、すぐ稼げます。'); return true; } data.clothes.push(it.id); foley.coin(); life.env().note(`${title}で「${named(it.id)}」を買った。`, '服'); ui.flash('買いもの', named(it.id), it.id); }
         if (it.extra) { const on = data.extras.includes(it.id) && list.includes(it.id) === false; data.extras = data.extras.filter(i => slot(i) !== slot(it.id)); if (!on && !(data.extras.includes(it.id))) data.extras.push(it.id); list = [...data.extras]; }
         else if (it.id === data.wearing && it.id.startsWith('nekopa.')) { hood(hoodDown(data)); list = [...data.extras]; }
         else data.wearing = trying = it.id;
@@ -156,7 +156,7 @@ export function createWardrobe(life, host) {
       act: it => !it.key ? (data.make[it.part] ? '落とす' : '') : data.beauty.includes(it.id) ? (data.make[it.part] === it.key ? '' : 'つける') : purse.can(it.price) ? `買ってつける ${yen(it.price)}` : '',
       async choose(it) {
         if (!it.key) delete data.make[it.part];
-        else { if (!data.beauty.includes(it.id)) { if (!purse.spend(it.price)) return true; data.beauty.push(it.id); foley.coin(); life.env().note(`${title}で「${it.name}」を買った。`, 'お化粧'); } data.make[it.part] = it.key; ui.flash('メイク', it.sub + '「' + it.name + '」'); }
+        else { if (!data.beauty.includes(it.id)) { if (!purse.spend(it.price)) return true; data.beauty.push(it.id); foley.coin(); life.env().note(`${title}で「${it.name}」を買った。`, 'お化粧'); } data.make[it.part] = it.key; ui.flash('メイク', it.sub + '「' + it.name + '」', it.id); }
         purse.save(); makeUp(); foley.good(); return true;
       }});
     makeUp(); life.shot = null;
@@ -178,7 +178,7 @@ export function createWardrobe(life, host) {
     g.add(Object.assign(new T.HemisphereLight(0xfff4e0, 0x8a7a68, 1.6))); return g;
   }
   async function meal() {
-    const pickd = await ui.counter({title: '丸北 大食堂', sub: 'お好きな席へどうぞ', rows: true, leave: 'また今度', tabs: [{name: '', items: () => MENU.map(([id, name, price, about]) => ({id, name, sub: about, price, about, off: !purse.can(price)}))}], hint: '注文すると、窓ぎわの席へ案内されます。', act: () => '注文する', choose: async it => { purse.spend(it.price); foley.coin(); return false; }});
+    const pickd = await ui.counter({title: '丸北 大食堂', sub: 'お好きな席へどうぞ', leave: 'また今度', tabs: [{name: '', items: () => MENU.map(([id, name, price, about]) => ({id, pic: 'meal.' + id, name, price, about, off: !purse.can(price)}))}], hint: '注文すると、窓ぎわの席へ案内されます。', act: () => '注文する', choose: async it => { purse.spend(it.price); foley.coin(); return false; }});
     const m = MENU.find(q => q[0] === pickd); if (!m) return;
     await ui.fade(true); const x = STORE.x - 5.2 - .45, z = STORE.z + 23.0 - .70, y = STORE.floors[2], back = {x: state.x, z: state.z, yaw: host.facing};
     life.sit({x, y, z, yaw: Math.PI, drop: .41, out: .5}); dish = serve(m[4]); dish.position.set(x, y + .757, z + .50); host.scene.add(dish);
@@ -214,15 +214,17 @@ export function createWardrobe(life, host) {
     },
     leave() { if (dish) { host.scene.remove(dish); dish = null; } }
   });
-  pages.splice(1, 0, {name: 'おしゃれ', draw(s) {
-    const {data} = purse, style = 'color:#3a342a;background:#e2d7bd;border-color:#0003;padding:2px 14px;line-height:1.6;margin:3px 6px 3px 0', chosen = ';background:#8a3b2c;color:#fff';
-    const redraw = () => { s.replaceChildren(); this.draw(s); }, b = (name, on, f) => el('button', {textContent: name, style: style + (on ? chosen : ''), onclick: () => { f(); purse.save(); dress(); makeUp(); foley.cloth(); redraw(); }});
-    s.append(el('h3', {textContent: '服'}), el('p', {}, ...data.clothes.filter(c => !EXTRAS.some(x => x.id === c.split('.')[0])).map(c => b(named(c), c === data.wearing, () => { data.wearing = c; }))));
-    if (data.wearing.startsWith('nekopa.')) s.append(el('p', {}, b(hoodDown(data) ? 'フードをかぶる' : 'フードをおろす', false, () => hood(hoodDown(data)))));
-    if (data.cuts?.length) s.append(el('h3', {textContent: '髪型'}), el('p', {}, ...STYLES.filter(([id]) => id === 'natural' || data.cuts.includes(id)).map(([id, name]) => b(name, (data.cut ?? 'natural') === id, () => { data.cut = id; }))));
-    const small = data.clothes.filter(c => EXTRAS.some(x => x.id === c.split('.')[0])); if (small.length) s.append(el('h3', {textContent: '小物'}), el('p', {}, ...small.map(c => b(named(c), data.extras.includes(c), () => { const on = data.extras.includes(c); data.extras = data.extras.filter(i => slot(i) !== slot(c)); if (!on) data.extras.push(c); }))));
-    for (const [part, {name, items}] of Object.entries(COSMETICS)) { const own = items.filter(i => data.beauty.includes(`${part}:${i[0]}`)); if (own.length) s.append(el('h3', {textContent: name}), el('p', {}, ...own.map(i => b(i[1], data.make[part] === i[0], () => { if (data.make[part] === i[0]) delete data.make[part]; else data.make[part] = i[0]; })))); }
-    if (data.clothes.length < 2 && !data.beauty.length) s.append(el('p', {textContent: '丸北百貨店（駅前通を南へ、大通公園の先の左手）で、服や化粧品を選べる。'}));
+  pages.splice(1, 0, {name: 'おしゃれ', glyph: 'dress', stage: true, draw(s) {
+    const {data} = purse, small = data.clothes.filter(c => EXTRAS.some(x => x.id === c.split('.')[0]));
+    const redraw = () => { const top = s.scrollTop; s.replaceChildren(); this.draw(s); s.scrollTop = top; }, change = f => () => { f(); purse.save(); dress(); makeUp(); foley.cloth(); redraw(); };
+    const shelf = (name, cards) => { if (cards.length) s.append(el('h3', {textContent: name}), el('div', {className: 'shelf'}, ...cards.map(([it, on, f], n) => { const b = ui.card({owned: '', ...it, mark: on ? '着用中' : ''}, n); b.setAttribute('aria-pressed', String(on)); b.onclick = change(f); return b; }))); };
+    const cloth = (c, on, f) => { const [id, k] = c.split('.'), o = [...OUTFITS, ...EXTRAS].find(o => o.id === id); return [o ? {id: c, name: o.name, sub: o.colours[k][0], price: o.price, art: chip(o.colours[k][1])} : {id: 'uniform', name: '学校の制服', price: 1000, art: 'linear-gradient(135deg,#f4f4f2 0 40%,#262b40 40%)'}, on, f]; };
+    shelf('服', data.clothes.filter(c => !small.includes(c)).map(c => cloth(c, c === data.wearing, () => { data.wearing = c; })));
+    if (data.wearing.startsWith('nekopa.')) s.append(el('p', {style: 'margin-top:12px'}, el('button', {className: 'b2', onclick: change(() => hood(hoodDown(data)))}, hoodDown(data) ? 'フードをかぶる' : 'フードをおろす')));
+    shelf('小物', small.map(c => cloth(c, data.extras.includes(c), () => { const on = data.extras.includes(c); data.extras = data.extras.filter(i => slot(i) !== slot(c)); if (!on) data.extras.push(c); })));
+    if (data.cuts?.length) shelf('髪型', STYLES.filter(([id]) => id === 'natural' || data.cuts.includes(id)).map(([id, name]) => [{id: 'cut:' + id, name, price: 1000, glyph: 'scissors'}, (data.cut ?? 'natural') === id, () => { data.cut = id; }]));
+    for (const [part, {name, items}] of Object.entries(COSMETICS)) shelf(name, items.filter(i => data.beauty.includes(`${part}:${i[0]}`)).map(i => [{id: `${part}:${i[0]}`, name: i[1].replace(/^.*「(.*)」$/, '$1'), price: i[2], art: hex(i[3])}, data.make[part] === i[0], () => { if (data.make[part] === i[0]) delete data.make[part]; else data.make[part] = i[0]; }]));
+    if (data.clothes.length < 2 && !data.beauty.length) s.append(el('p', {style: 'margin-top:14px', textContent: '丸北百貨店（駅前通を南へ、大通公園の先の左手）で、服や化粧品を選べる。'}));
   }});
   host.district.animate.ready.then(() => { dress(); makeUp(); });
   return life.wardrobe = {dress, makeUp, clothes, beauty, meal, open, get shown() { return shown; }, get file() { return file; }, named};

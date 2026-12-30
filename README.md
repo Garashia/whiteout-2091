@@ -18,7 +18,7 @@ Winter snow deepens over one minute. Look for drifts at the curb, wet wheel trac
 
 Start in third person outside the station. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.
 
-Tap the small map, or choose **地図をひらく** in the menu, for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. Drag to pan, scroll or pinch to zoom, and switch floors from the basement to 4F. Close up it shows station floor plans and shop names. Choose a pin or an entry in the list to travel.
+Tap the round map, or choose **地図** in the menu, for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. Drag to pan, scroll or pinch to zoom, and switch floors from the basement to 4F. Close up it shows station floor plans and shop names. Choose a pin or an entry in the list to travel.
 
 The list also takes you to things to do (the make-up chair, the fitting mirror, the dining hall, the ramen stall, the ticket machines and so on) and to every tram and bus stop. Out of town, the atlas becomes a map of the town you are in, with its sights, its shops and the way back to Sapporo.
 
@@ -107,15 +107,16 @@ The map and timetable are fictional. Design references include [JR Hokkaido’s 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Move and look | WASD or arrows, drag to look | Drag on the left to move, right to look |
-| Sprint | Hold Shift | Hold 走る |
+| Sprint | Hold Shift | Hold the running figure |
 | Jump | Space | Keyboard only |
 | Switch view | メニュー → 視点 | メニュー → 視点 |
-| Map and travel | M | The small map |
+| Map and travel | M | The round map |
 | Lift or return to platform | E | Context button |
 | Morning / night and seasons | T and G | メニュー → 時刻, 季節 |
 | Use, talk, ride | E | Context button |
-| Notebook | P | メニュー → 手帳をひらく |
-| Station and train editor | N | メニュー → 駅と列車の編集 |
+| Notebook and belongings | P | The bag, top right |
+| See yourself | C | The figure, top right |
+| Station and train editor | N | メニュー → 駅と列車 |
 | Show issue comments in 3D | I | メニュー → 課題の付箋 |
 | Inspect objects and add notes | B | メニュー → 検査 |
 
@@ -125,11 +126,18 @@ Station settings and debug notes use browser storage. Export comments as JSON fr
 
 ## The interface
 
-What lies over the picture is made of things that hang in the streets of Sapporo. The place name is an enamel street plate that turns white underground, black inside shops, brown at the sights and becomes a roller blind on board. The action button is the yellow box of a pedestrian crossing. Shops put price cards on their shelves, loudspeakers write on a station board, a booked express hands you a ticket and the loading screen is a station sign with a tram running along its line.
+While you walk, all that lies over the picture is a round map with the place name, three round buttons and the places for your thumbs. Everything else comes when it is needed and leaves again.
 
-![Street plate, map post and push button](docs/screenshots/interface.jpg)
+- The star that keeps returning is the five-pointed one of the Hokkaido settlers' office, still on the Clock Tower and the red-brick hall.
+- Panels are smoked glass with frost in one corner, in snow white, brass and vermilion.
+- Everything on sale is a [picture made in Blender](art/goods.py) on a card whose colour follows the price. Clothes and haircuts show the visitor wearing them.
+- Talk is a subtitle over the picture. The camera places the other face where there are no words or answers.
+- The visitor stands beside the open menu, and beside the wardrobe page of the notebook.
+- Things arrive in 0.4 seconds and leave in half of that. They hold still when the system asks for reduced motion.
 
-Colours and shapes are set at the top of [web/play.html](web/play.html); dialogs, counters and the notebook are in [web/life-ui.js](web/life-ui.js). The lettering is [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic) and [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) ([SIL Open Font License](web/assets/fonts/OFL.txt)), cut down to the characters used by [subset.py](web/assets/fonts/subset.py). Run it again after adding text with new kanji; until then those letters appear in the system font.
+![Walking, talking, a shop and the menu](docs/screenshots/interface.jpg)
+
+Colours and shapes are set at the top of [web/play.html](web/play.html); dialogs, counters and the notebook are in [web/life-ui.js](web/life-ui.js). The lettering is [Zen Kaku Gothic New](https://github.com/googlefonts/zen-kakugothic), [Shippori Mincho](https://github.com/fontdasu/ShipporiMincho) and [Barlow Semi Condensed](https://github.com/jpt/barlow) ([SIL Open Font License](web/assets/fonts/OFL.txt)), cut down to the characters used by [subset.py](web/assets/fonts/subset.py). Run it again after adding text with new kanji; until then those letters appear in the system font. The icons are [Phosphor](https://phosphoricons.com/) ([MIT](web/assets/ui/phosphor-license.txt)). The pictures on the loading screen were taken in the city and finished with [keyart.py](art/keyart.py); [frost.py](art/frost.py) draws the frost.
 
 ## Run locally
 

@@ -14,24 +14,6 @@ const VIEWS = {
   back: ['うしろ', [PI - 1.0, 1.20, 1.58, 1.27], [PI - 1.0, 1.45, 1.62, .90]]
 };
 
-/** A little head with each style, for the list. */
-function picture(el, id, behind = false) {
-  const canvas = el('canvas', {width: 112, height: 84}), g = canvas.getContext('2d'), cx = 56, cy = 42, r = 17;
-  const oval = (x, y, a, b, tilt = 0) => { g.beginPath(); g.ellipse(x, y, a, b, tilt, 0, PI * 2); g.fill(); };
-  g.fillStyle = '#f1e8d6'; g.fillRect(0, 0, 112, 84); g.fillStyle = '#2b3558';
-  if (id === 'twin') for (const m of [-1, 1]) oval(cx + m * 26, cy + 12, 7, 23, -m * .28);
-  if (id === 'pony') oval(cx + 22, cy + 6, 8, 24, -.5);
-  if (id === 'buns') for (const m of [-1, 1]) oval(cx + m * 16, cy - 20, 10, 10);
-  if (id === 'long') oval(cx, cy + 12, r + 8, 34);
-  oval(cx, cy - 2, r + (id === 'short' ? 2 : ['pony', 'twin', 'buns'].includes(id) ? 2 : 6), r + (id === 'short' ? 2 : 5));
-  if (id === 'natural' || id === 'blunt') g.fillRect(cx - r - 6, cy - 2, (r + 6) * 2, 20);
-  if (!behind) { g.fillStyle = '#f4d3bc'; oval(cx, cy + 4, r - 2, r); }
-  g.fillStyle = '#2b3558';
-  if (behind) oval(cx, cy + 1, r + 1, r + 2); else if (id === 'blunt') g.fillRect(cx - r + 1, cy - 16, (r - 1) * 2, 11); else oval(cx - 3, cy - 12, r - 2, 8, -.18);
-  canvas.style.cssText = 'width:100%;height:auto;border-radius:6px';
-  return canvas;
-}
-
 export function createBarber(life, host) {
   const {state} = host, {purse, ui, foley, extras, providers} = life, {el} = ui;
   purse.data.cuts ??= [];
@@ -53,12 +35,12 @@ export function createBarber(life, host) {
     const {data} = purse; let cut = data.cut ?? 'natural', dye = data.make.hair ?? '', view = 'front';
     const show = () => { life.wardrobe.dress(data.wearing, data.extras, cut); life.wardrobe.makeUp({...data.make, hair: dye}); };
     const mine = id => id === 'natural' || data.cuts.includes(id), dyed = key => !key || data.beauty.includes(`hair:${key}`);
-    const styles = () => STYLES.map(([id, name, price, about]) => ({id: 'cut:' + id, kind: 'cut', key: id, name, about, sub: '', price, art: picture(el, id),
-      owned: (data.cut ?? 'natural') === id ? 'いま' : mine(id) ? '切替' : '', off: !mine(id) && !purse.can(price)}));
+    const styles = () => STYLES.map(([id, name, price, about]) => ({id: 'cut:' + id, kind: 'cut', key: id, name, about, sub: '', price, glyph: 'scissors',
+      owned: (data.cut ?? 'natural') === id ? 'いま' : mine(id) ? '切替' : undefined, off: !mine(id) && !purse.can(price)}));
     const colours = () => [{id: 'dye:', kind: 'dye', key: '', name: '地の色', sub: '', about: '染める前の色に戻す。', art: '#1b2440', owned: data.make.hair ? '落とす' : 'いま'},
-      ...COSMETICS.hair.items.map(([key, name, price, colour, about]) => ({id: 'dye:' + key, kind: 'dye', key, name: name.replace(/^ヘアカラー「(.*)」$/, '$1'), sub: '', about, price, art: '#' + colour.toString(16).padStart(6, '0'),
-        owned: data.make.hair === key ? 'いま' : dyed(key) ? '切替' : '', off: !dyed(key) && !purse.can(price)}))];
-    const views = () => Object.entries(VIEWS).map(([key, [name]]) => ({id: 'view:' + key, kind: 'view', key, name, sub: '', about: '鏡を向けてもらう。', art: picture(el, cut, key === 'back')}));
+      ...COSMETICS.hair.items.map(([key, name, price, colour, about]) => ({id: 'dye:' + key, pic: 'hair:' + key, kind: 'dye', key, name: name.replace(/^ヘアカラー「(.*)」$/, '$1'), sub: '', about, price, art: '#' + colour.toString(16).padStart(6, '0'),
+        owned: data.make.hair === key ? 'いま' : dyed(key) ? '切替' : undefined, off: !dyed(key) && !purse.can(price)}))];
+    const views = () => Object.entries(VIEWS).map(([key, [name]]) => ({id: 'view:' + key, kind: 'view', key, name, sub: '', about: '鏡を向けてもらう。', owned: '', glyph: {front: 'person', side: 'self', back: 'back'}[key]}));
     await ui.counter({title: '理髪店 つむじ', sub: '選ぶと、鏡の中で試せます', cols: phone() ? 3 : 4, peek: true, leave: 'おわる', hint: '気に入ったら「切ってもらう」。向きは「鏡」で変えられます。',
       tabs: [{name: '髪型', items: styles}, {name: '色', items: colours}, {name: '鏡', items: views}],
       preview(it) {
