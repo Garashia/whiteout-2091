@@ -77,7 +77,7 @@ export function createMoves(T) {
     const {hips, spine, chest, head, neck} = joints, rest = hips.position.y;
     const limbs = SIDES.map(([side, sign, out]) => ({side, sign, out, shoulder: joints[side + 'Shoulder'], arm: joints[side + 'UpperArm'], elbow: joints[side + 'LowerArm'], hand: joints[side + 'Hand'],
       thigh: joints[side + 'UpperLeg'], knee: joints[side + 'LowerLeg'], foot: joints[side + 'Foot'], toes: joints[side + 'Toes'],
-      fingers: Object.keys(joints).filter(k => k.startsWith(side) && /Index|Middle|Ring|Little/.test(k)).map(k => joints[k]), thumb: joints[side + 'ThumbA']}));
+      fingers: Object.keys(joints).filter(k => k.startsWith(side) && /Index|Middle|Ring|Little/.test(k)).map(k => joints[k]), thumb: joints[side + 'ThumbA'], tip: joints[side + 'ThumbB']}));
     for (const l of limbs) { l.a = Math.abs(l.elbow.position.x); l.b = Math.abs(l.hand.position.x); l.span = l.thigh.position.x; }
     const [one] = limbs, thigh = -one.knee.position.y, shin = -one.foot.position.y, foot = rest + one.thigh.position.y - thigh - shin, gait = measure(thigh, shin, foot), below = -one.thigh.position.y;
     // Places for the hands are written down for one reference body. Every other body finds the same places on itself: hips, shoulders, chin, mouth, eyes, crown.
@@ -109,14 +109,33 @@ export function createMoves(T) {
       align(R, U0.set(l.out, 0, 0), E0.set(0, -1, 0), U1.set(...fingers).normalize(), E1.set(...palm));
       l.hand.quaternion.slerp(P.multiply(R), k);
     }
-    function curl(l, amount) { l.fingers.forEach((f, k) => { f.rotation.z = -l.out * amount * (.8 + .1 * (k >> 1)); }); if (l.thumb) l.thumb.rotation.y = l.out * amount * .3; }
+    // `loose`: a hand that holds nothing. Its fingers lie together, each a little more bent than the one before, the thumb beside them.
+    function curl(l, amount, loose = 0) {
+      l.fingers.forEach((f, k) => { const n = k >> 1, tip = k & 1; f.rotation.z = -l.out * amount * lerp(.8 + .1 * n, tip ? .85 + .14 * n : .50 + .20 * n, loose); f.rotation.y = tip ? 0 : l.out * loose * [-.10, 0, .14, .27][n]; });
+      if (l.thumb) l.thumb.rotation.set(0, -l.out * lerp(.62 * amount, .52, loose), -l.out * lerp(.62 * amount, .10, loose)); if (l.tip) l.tip.rotation.y = -l.out * .62 * amount * (1 - loose);
+    }
+
+    const mouth = v(), F = v(), G = v(), X = v(), lips = [joints.mouthL, joints.mouthR];
+    /** Where the lips are now, whichever way the head is held. */
+    function findMouth() {
+      mouth.set(0, 0, 0); if (!lips[0]) return mouth.set(0, height(1.425) - low, -.10);
+      for (const j of lips) { t.set(0, 0, 0); for (let n = j; n && n !== hips.parent; n = n.parent) t.applyQuaternion(n.quaternion).add(n.position); mouth.addScaledVector(t, .5); }
+      return mouth;
+    }
+    /** What the right hand holds goes to the lips: `gx, gy, gz` is the part that touches them, in the bone of the hand. */
+    function toLips(gx, gy, gz, dy, dz, fingers, palm, k) {
+      if (k < .002) return;
+      F.set(...fingers).normalize(); G.set(...palm); G.addScaledVector(F, -G.dot(F)).normalize(); X.crossVectors(F, G);
+      findMouth().addScaledVector(F, -gx).addScaledVector(G, gy).addScaledVector(X, gz); reach(limbs[1], mouth.x, mouth.y + dy, mouth.z + dz, .55, -.8, .25, k, fingers, palm, true);
+    }
 
     // Everything a person can be doing on top of walking. `s` is seconds since it began.
     const acts = {
       drink(p, k, s) {
         const sip = smooth((s % 2.9) / .7) * (1 - smooth(((s % 2.9) - 1.9) / .7));
-        reach(limbs[1], .165 - .115 * sip, 1.10 + .292 * sip, -.25 + .115 * sip, .55, -.8, .25, k, [-.55, .35 + .25 * sip, -.75], [-.75, -.05, .45]);
-        curl(limbs[1], .85 * k); head.rotation.x += .26 * sip * k; chest.rotation.x += .04 * sip * k;
+        head.rotation.x += .26 * sip * k; chest.rotation.x += .04 * sip * k;
+        reach(limbs[1], .165, 1.10, -.25, .55, -.8, .25, k, [-.55, .35, -.75], [-.75, -.05, .45]); toLips(.074, -.034, -.062, .016, -.010, [-.25, .95, .06], [-.95, -.22, .10], sip * k);
+        curl(limbs[1], .85 * k);
       },
       carry(p, k) { reach(limbs[1], .175, 1.06, -.22, .5, -.8, .3, k, [-.35, .2, -.9], [-.9, 0, .1]); curl(limbs[1], .85 * k); },
       press(p, k, s) { const go = smooth(s / .35) * (1 - smooth((s - .9) / .45)); reach(limbs[1], .10, 1.18, -.20 - .24 * go, .7, -.7, .2, k, [-.1, .25, -1], [0, -1, -.2]); },
@@ -125,7 +144,7 @@ export function createMoves(T) {
       bow(p, k, s) { const go = smooth(s / .6) * (1 - smooth((s - 1.5) / .8)) * k; hips.rotation.x -= .16 * go; spine.rotation.x -= .40 * go; head.rotation.x -= .06 * go; for (const l of limbs) { l.thigh.rotation.x += .16 * go; reach(l, l.out * .035, .86, -.13, l.out, -.3, .3, k, [-l.out * .5, -.8, -.1], [0, 0, 1]); } },
       wave(p, k, s) { const w = Math.sin(s * 12.5); reach(limbs[1], .27 + .035 * w, 1.42, -.17, .8, -.6, 0, k, [.05 + .32 * w, 1, 0], [0, 0, -1]); curl(limbs[1], .08); head.rotation.z -= .06 * k; },
       talk(p, k, s) { const g = Math.sin(s * 2.1) * .5 + .5, h = Math.sin(s * 1.3 + 1) * .5 + .5; const m = p.laden ? -1 : 1; reach(limbs[p.laden ? 0 : 1], m * (.15 + .05 * h), 1.02 + .10 * g, -.24, m * .7, -.7, .2, k * .9, [-.4 * m, .3, -.8], [-.5 * m, .5, 0]); /* the free hand: a bag stays down */ head.rotation.x -= .05 * Math.sin(s * 2.7) * k; head.rotation.y += .07 * Math.sin(s * .9) * k; },
-      phone(p, k, s) { reach(limbs[1], .055, 1.16, -.245, .7, -.7, .1, k, [-.3, .75, -.5], [-.1, .4, .9]); curl(limbs[1], .55 * k); head.rotation.x -= .30 * k; head.rotation.y += .05 * Math.sin(s * .4) * k; },
+      phone(p, k, s) { reach(limbs[1], .060, 1.15, -.235, .7, -.7, .1, k, [-.60, .60, -.40], [.05, .45, .90]); curl(limbs[1], .34 * k); head.rotation.x -= .30 * k; head.rotation.y += .05 * Math.sin(s * .4) * k; },
       strap(p, k) { reach(limbs[1], .17, 1.70, -.12, .9, .1, .2, k, [0, .95, -.3], [0, .1, -1]); curl(limbs[1], 1.1 * k); },
       fold(p, k) { for (const l of limbs) { reach(l, l.out * -.075, 1.085 + (l.out > 0 ? .025 : 0), -.175, l.out, -.45, 0, k, [-l.out, .12, .1], [0, -.2, 1]); } },
       clasp(p, k) { for (const l of limbs) reach(l, l.out * .035, .885, -.155, l.out, -.2, .35, k, [-l.out * .7, -.7, -.05], [0, 0, 1]); },
@@ -133,7 +152,13 @@ export function createMoves(T) {
       sweep(p, k, s) { const w = Math.sin(s * 2.6); spine.rotation.x -= .20 * k; spine.rotation.y += .22 * w * k; reach(limbs[1], .13 + .06 * w, 1.10, -.25, .8, -.4, .3, k, [-.6, -.2, -.6], [0, -.3, .9]); reach(limbs[0], -.02 + .13 * w, .82, -.33, -.8, -.4, .3, k, [.6, -.3, -.6], [0, 0, 1]); for (const l of limbs) curl(l, .9 * k); },
       face(p, k, s) { const dab = Math.sin(s * 7) * .012; reach(limbs[1], .108 + dab, 1.392 + dab, -.158, .8, -.6, .1, k, [-.26, .85, .22], [-.35, .1, 1]); curl(limbs[1], .5 * k); reach(limbs[0], -.12, 1.22, -.27, -.8, -.6, .2, k, [.4, .8, -.2], [.2, 0, 1]); head.rotation.y -= .10 * k * Math.sin(s * .8); },
       show(p, k, s) { const w = smooth(s / .6) * k; for (const l of limbs) reach(l, l.out * .30, 1.02, -.13, l.out, -.4, .5, w * (1 - smooth((s - 2.3) / .6)), [l.out * .6, -.2, -.5], [0, .8, -.4]); spine.rotation.y += Math.sin(s * 1.5) * .18 * w; },
-      eat(p, k, s) { const b = smooth((s % 2.2) / .6) * (1 - smooth(((s % 2.2) - 1.0) / .6)); reach(limbs[1], .10 - .05 * b, 1.13 + .245 * b, -.27 + .125 * b, .7, -.6, .2, k, [-.62 + .12 * b, -.1 + .5 * b, -.6 + .2 * b], [-.55 + .25 * b, -.75 + .75 * b, .1 + .9 * b]); reach(limbs[0], -.07, 1.055, -.27, -.8, -.6, .2, k, [.5, .1, -.8], [0, 1, 0]); curl(limbs[1], .7 * k); }
+      // `p.hold`: chopsticks reach the lips with their tips, bread with its edge.
+      eat(p, k, s) {
+        const b = smooth((s % 2.2) / .6) * (1 - smooth(((s % 2.2) - 1.0) / .6)), sticks = p.hold !== 'hand'; head.rotation.x -= .10 * k * (1 - b);
+        reach(limbs[1], .10, 1.13, -.27, .7, -.6, .2, k, [-.62, -.1, -.6], [-.55, -.75, .1]); reach(limbs[0], -.07, 1.055, -.27, -.8, -.6, .2, p.hold === 'spoon' || !sticks ? 0 : k, [.5, .1, -.8], [0, 1, 0]);
+        if (sticks) toLips(.078, -.128, -.012, 0, -.004, [-.62, .45, -.35], [-.30, .02, .95], b * k); else toLips(.080, -.040, -.060, 0, -.006, [-.30, .92, -.05], [-.90, -.30, .10], b * k);
+        curl(limbs[1], .7 * k);
+      }
     };
     const face = createFace(joints), hair = ['hairL', 'hairR', 'hairB'].map(n => joints[n]);
 
@@ -180,13 +205,13 @@ export function createMoves(T) {
         knee.rotation.set(-b * up - seat * 1.42, 0, 0);
         foot.rotation.set((c - a + b) * up - seat * .06, 0, rests * .02);
         if (toes) toes.rotation.x = Math.min(.75, Math.max(0, -c)) * planted * on;
-        const w = sign > 0 ? turn : turn + Math.PI, swing = Math.cos(w - .25), bend = .20 * still + (.30 + .14 * (.5 - .5 * swing)) * walk + (1.50 - .15 * swing) * run + (1.55 - .50 * swing) * dash, room = (p.wide ?? 0) + .06 * run + .05 * dash;
+        const w = sign > 0 ? turn : turn + Math.PI, swing = Math.cos(w - .25), bend = .30 * still + (.30 + .14 * (.5 - .5 * swing)) * walk + (1.50 - .15 * swing) * run + (1.55 - .50 * swing) * dash, room = (p.wide ?? 0) + .06 * run + .05 * dash;
         const load = p.laden && out > 0 ? .25 : 1;
         arm.rotation.set((-swing * (.34 * walk + .60 * run + .98 * dash) + (.02 * walk - .10 * run + .08 * dash)) * load - .04 * still + .012 * breath * still + lean * .4, 0, sign * (1.33 - .55 * air - room + .010 * breath * still - rests * sign * .02));
         elbow.rotation.set(0, -sign * lerp(.12, bend, load), 0);
         if (move > .01) { R.setFromAxisAngle(t.set(1, 0, 0), -sign * (.12 * walk + .42 * run + .30 * dash)); arm.quaternion.multiply(R); }
-        hand.rotation.set(0, 0, -sign * (.05 + .10 * walk * Math.max(0, swing))); if (near) curl(l, .46 + .55 * (run + dash) + .04 * breath);
-        if (seat > .01 && !['drink', 'eat', 'phone', 'face'].includes(p.doing)) reach(l, out * .095 * reachOf, hips.position.y + .10, -.20 * reachOf + .06, out, -.2, .5, seat, [-out * .2, -.1, -1], [0, -1, 0], true);
+        const loose = 1 - run - dash; hand.rotation.set(-sign * .42 * loose, 0, -sign * (.05 + .10 * walk * Math.max(0, swing))); if (near) curl(l, .46 + .16 * walk + .75 * (run + dash) + .04 * breath, loose);
+        if (seat > .01 && !(['drink', 'eat', 'phone', 'face'].includes(p.doing) && (out > 0 || p.doing === 'face' || p.doing === 'eat' && p.hold !== 'spoon'))) reach(l, out * .095 * reachOf, hips.position.y + .10, -.20 * reachOf + .06, out, -.2, .5, seat, [-out * .2, -.1, -1], [0, -1, 0], true);
       }
       low = seat * sit;
       if (p.doing && acts[p.doing]) acts[p.doing](p, smooth(p.k) * (p.doing === 'carry' ? 1 - (run + dash) * .4 : 1), p.since);

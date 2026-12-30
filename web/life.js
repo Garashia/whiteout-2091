@@ -10,12 +10,13 @@ import {CAST, GOODS, SPECIAL, STALL, clerkLine} from './cast.js';
 import {smallTalk, aboutPlace, lately, placeKey} from './talk.js';
 import {jobAt, thought} from './jobs.js';
 import {createMeal} from './meal.js';
+import {grip, heldMaterial, thing} from './held.js';
 import {DRINKS, byId, createCan, createSteam, isHot} from './drinks.js';
 import {CELL, PLACES, ZONE, getCell, districtName} from './map.js';
 import {furnitureOf} from './kerbs.js';
 import {TRAM_STOPS} from './tram-loop.js';
 import {inCanal, groundCut} from './ground.js';
-import {getOpenWorld, isClear3D, supportY, queryLocationZone, OPEN_INTERIOR_SPOTS} from './interiors.js';
+import {getOpenWorld, isClear3D, slopeAt, supportY, queryLocationZone, OPEN_INTERIOR_SPOTS} from './interiors.js';
 
 const near = a => Math.atan2(Math.sin(a), Math.cos(a)), HALF = Math.PI / 2;
 const nearestLine = v => Math.abs(v - Math.round(v / CELL) * CELL);
@@ -27,8 +28,8 @@ export function createLife(host) {
   const foley = createFoley(sound), ui = createLifeUI({foley, purse, page: host.page, stage: on => { shot = on ? pose() : null; }}), people = createPeople(T, scene, {places: 34});
   const steam = createSteam(T, scene), can = createCan(T), act = district.animate.act;
   const providers = [], extras = [], pages = [];
-  let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0, meal = null;
-  district.animate.ready.then(b => { body = b; can.position.set(.074, -.034, .058); can.rotation.set(-HALF, 0, 0); can.visible = false; b.joints.rightHand.add(can); meal = createMeal(T, b.joints.leftHand, b.joints.rightHand); can.traverse(o => { if (o.isMesh) o.layers.enable(1); }); });
+  let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0, meal = null, phone = null;
+  district.animate.ready.then(b => { body = b; can.position.set(.074, -.034, .058); can.rotation.set(-HALF, 0, 0); can.visible = false; b.joints.rightHand.add(can); phone = new T.Mesh(thing(T, 'phone'), heldMaterial(T)); grip(T, 'phone').decompose(phone.position, phone.quaternion, phone.scale); phone.visible = phone.frustumCulled = false; phone.layers.enable(1); b.joints.rightHand.add(phone); meal = createMeal(T, b.joints.leftHand, b.joints.rightHand); can.traverse(o => { if (o.isMesh) o.layers.enable(1); }); });
 
   // -- Where people may walk -----------------------------------------------------
   const away = () => host.away?.() ?? null;
@@ -292,7 +293,7 @@ export function createLife(host) {
     const low = seat ? .36 : 0; if (seat) shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.36, high: 1.72 - low, to: 1.33 - low, fov: 40});
     else shot = frame(state.x, state.y, state.z, host.facing, {turn: -.5, far: 1.42, high: 1.72, to: 1.32, fov: 40});
     shot.keep = {at: () => myHead(-.12), w: .65, h: .75};
-    act.act = meal?.take(food[0]) === 'cup' ? 'drink' : 'eat'; for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { puff(.04, .4); await wait(.7); }
+    const kind = meal?.take(food[0]); act.hold = kind === 'wrap' ? 'hand' : 'sticks'; act.act = kind === 'cup' ? 'drink' : 'eat'; for (let k = 0; k < 2; k++) for (let n = 0; n < 3; n++) { puff(.04, .4); await wait(.7); }
     act.act = undefined; await wait(.2); meal?.away(); await ui.talk({name: 'わたし', lines: [`${food[1]}…おいしい。`, food[3]]});
     env().note(place ? `${place}で${food[1]}を食べた。` : `旅の途中で${food[1]}を食べた。`, '食べもの');
   }
@@ -379,7 +380,7 @@ export function createLife(host) {
   }
 
   const life = {
-    purse, ui, foley, people, crowd, act, steam, can, providers, extras, pages, run, wait, frame, myHead, env, face, sit, rise, trade, eat, nameOf, speak, openBook, pose, world,
+    purse, ui, foley, people, crowd, act, steam, can, get meal() { return meal; }, providers, extras, pages, run, wait, frame, myHead, env, face, sit, rise, trade, eat, nameOf, speak, openBook, pose, world,
     get busy() { return busy > 0 || ui.busy; }, get seated() { return Boolean(seat); }, get target() { return target; }, get body() { return body; },
     set shot(s) { shot = s; }, get shot() { return shot; },
     /** Off the bench, off the bus: the visitor is somewhere else now. */
@@ -391,7 +392,7 @@ export function createLife(host) {
     /** After the visitor has moved. */
     update(dt, moved) {
       time += dt; const e = host.env();
-      steam.update(dt);
+      steam.update(dt); if (phone) phone.visible = act.doing === 'phone';
       if (seat && moved > .5) rise();
       const sum = moved > 0 && !host.riding?.() ? purse.walk(Math.min(moved * dt, .4)) : 0; if (sum) ui.flash('ウォーキングポイント', `+${yen(sum)}`);
       const indoor = Boolean(queryLocationZone(state.x, state.y, state.z));
@@ -408,7 +409,7 @@ export function createLife(host) {
     draw(dt, light) {
       const mode = busy > 0 || ui.busy; if (mode !== staged) { staged = mode; document.body.toggleAttribute('data-scene', mode); }
       const e = host.env(), indoor = away() ? false : Boolean(queryLocationZone(state.x, state.y, state.z)?.isIndoors) || state.y < -1.8;
-      people.draw(dt, camera, {sun: host.sun, night: e.night, indoor, light});
+      people.draw(dt, camera, {sun: host.sun, night: e.night, indoor, light, slope: slopeAt});
       for (const f of extras) f.draw?.(dt, e);
     }
   };

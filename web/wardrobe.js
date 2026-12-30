@@ -213,7 +213,7 @@ export function createWardrobe(life, host) {
     life.sit({x, y, z, yaw: Math.PI, drop: .41, out: .5}); dish = serve(m[4]); dish.position.set(x, y + .757, z + .50); host.scene.add(dish);
     life.shot = {from: [x - 1.05, y + 1.42, z + 1.25], to: [x - .06, y + .98, z + .1], fov: 38, cut: true, keep: {at: [x, y + .98, z + .2], w: .8, h: .75}}; await wait(.2); await ui.fade(false); await wait(.6);
     await ui.talk({name: '給仕さん', role: '丸北 大食堂', lines: [`お待たせしました、${m[1]}です。ごゆっくりどうぞ。`]});
-    act.act = 'eat'; for (let k = 0; k < 4; k++) { await wait(.9); foley.sip?.(); dish.scale.y = 1 - k * .16; } act.act = undefined;
+    life.meal?.cutlery(m[4] === 'pasta' ? 'fork' : 'spoon'); act.hold = 'spoon'; act.act = 'eat'; for (let k = 0; k < 4; k++) { await wait(.9); foley.sip?.(); dish.scale.y = 1 - k * .16; } act.act = undefined; await wait(.25); life.meal?.away();
     await ui.talk({name: 'わたし', lines: [m[3], '…ごちそうさまでした。']}); life.env().note(`丸北の大食堂で「${m[1]}」を食べた。`, '食べもの');
     await ui.fade(true); host.scene.remove(dish); dish.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); dish = null; life.rise(); Object.assign(state, {x: back.x, z: back.z, y}); host.facing = back.yaw; life.shot = null; await wait(.2); await ui.fade(false);
   }

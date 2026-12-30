@@ -2,7 +2,7 @@ import {installTramInterior} from './tram-cabin.js';
 import {snowSurface} from './snow.js';
 // Blender libraries. All placements use the game's right-handed, metre-scale frame.
 import {CELL, STYLE, ZONE, getCell} from './map.js';
-import {CHIKAHO_HOLES} from './interiors.js';
+import {CHIKAHO_HOLES, slopeAt} from './interiors.js';
 import {steady} from './split.js';
 import {createAvatar} from './avatar.js';
 import {inCanal} from './ground.js';
@@ -76,7 +76,7 @@ export function installDistrict(T,scene,player,trams,snow,lists) {
   const shadowGeometry=new T.PlaneGeometry().rotateX(-HALF);
   const shadowMaterial=new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowMap),transparent:true,depthWrite:false});
   const contact=new T.Mesh(shadowGeometry,shadowMaterial);
-  contact.scale.set(1.7,1,1.22);scene.add(contact);
+  contact.scale.set(1.7,1,1.22);scene.add(contact);const lie=[0,0],upright=new T.Vector3(0,1,0),slant=new T.Vector3();
   const shadows=new T.InstancedMesh(shadowGeometry,shadowMaterial,192);
   shadows.count=0;shadows.name='Contact shadows';scene.add(shadows);
   batches.set('Shadow',shadows);
@@ -301,7 +301,7 @@ export function installDistrict(T,scene,player,trams,snow,lists) {
       hands[1].rotation.z=-Math.PI*minutes/30;
     }
     contact.visible=player.visible && Math.abs(state.y)>.06 && Math.abs(state.vy)<.05;
-    contact.position.set(x,y+.038,z);
+    contact.position.set(x,y+.038,z);const [rise,run]=slopeAt(x,z,y,lie);contact.quaternion.setFromUnitVectors(upright,slant.set(-rise,1,-run).normalize());
     for(const train of trams) {
       const shade=train.userData.shadow;
       shade.position.set(train.position.x,.017,train.position.z);

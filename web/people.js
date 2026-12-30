@@ -2,6 +2,7 @@
 // sets of clothes (art/figure/town.py), put together here once and then shared by everybody who looks like that. What belongs to a single
 // person is a pose and twenty colours. Bodies wait in a pool; the further away somebody is, the coarser the model, the rarer the pose.
 import {loadModel, loadPicture} from './models.js';
+import {createHeld, THINGS} from './held.js';
 import {createMoves} from './pose.js';
 import {FACES, figureContour, figureLight, figureMaterial, figurePerson, figureTurn, figureWeather, hairPicture, legPlaces, shades} from './figure.js';
 
@@ -58,7 +59,8 @@ export function createPeople(T, scene, {places = 22} = {}) {
   fade.addColorStop(0, '#000a'); fade.addColorStop(.45, '#0006'); fade.addColorStop(1, '#0000'); b.fillStyle = fade; b.fillRect(0, 0, 64, 64);
   const shadows = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({map: new T.CanvasTexture(blob), color: 0, transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4}), places + 8);
   shadows.frustumCulled = false; shadows.count = 0; shadows.renderOrder = 1; group.add(shadows);
-  const m4 = new T.Matrix4(), turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(), at = new T.Vector3(), headTo = {matrixWorld: new T.Matrix4()};
+  const held = createHeld(T, group, places + 8);
+  const m4 = new T.Matrix4(), turn = new T.Quaternion(), up = new T.Vector3(0, 1, 0), one = new T.Vector3(), slant = new T.Vector3(), lay = new T.Quaternion(), lie = [0, 0], at = new T.Vector3(), headTo = {matrixWorld: new T.Matrix4()};
 
   // -- The shelves -------------------------------------------------------------------
   /** The numbers of one attribute as they came, without gaps, `n` to a point. */
@@ -180,11 +182,14 @@ export function createPeople(T, scene, {places = 22} = {}) {
   function where(p, name, out) { const o = p.body; o.root.position.set(p.x, p.y, p.z); o.root.rotation.y = p.yaw; o.root.updateMatrix(); return out.setFromMatrixPosition(o.matrix(name)).applyMatrix4(o.root.matrix); }
   function gaze(p) { const e = p.body.matrix('head').elements; return p.yaw + Math.atan2(e[8], e[10]); }
 
+  /** On a hill the patch of shadow lies along the ground instead of cutting into it. */
+  function tilted(p, slope, away) { lay.identity(); if (slope && away < 25) { slope(p.x, p.z, p.y, lie); if (lie[0] || lie[1]) lay.setFromUnitVectors(up, slant.set(-lie[0], 1, -lie[1]).normalize()); } return lay; }
+
   /** dt since the last picture; `eye` is the camera. People far away or behind it move without posing. */
-  function draw(dt, eye, {sun, night, indoor, light: lite}) {
+  function draw(dt, eye, {sun, night, indoor, light: lite, slope}) {
     clock += dt; slim = Boolean(lite); figureWeather(T, {sun, night, indoor}, dt);
     const e = eye.matrixWorld.elements, far = lite ? 48 : 85, [near, middle] = COARSE[lite ? 1 : 0], zoom = Math.min(1, 40 / (eye.fov || 60));
-    let n = 0, lines = 0;
+    let n = 0, lines = 0; held.begin();
     for (const p of here) {
       const o = p.body, dx = p.x - eye.position.x, dz = p.z - eye.position.z, away = Math.hypot(dx, dz), ahead = -(dx * e[8] + dz * e[10]);
       o.root.visible = !p.hidden && away < far && (ahead > -1.5 || away < 3);
@@ -202,12 +207,13 @@ export function createPeople(T, scene, {places = 22} = {}) {
         const f = p.yaw, face = gaze(p), g = p.move.face?.gaze, yaw = Math.atan2(-dx, -dz), round = Math.atan2(Math.sin(yaw - face + Math.PI), Math.cos(yaw - face + Math.PI)) * 180 / Math.PI;
         figureTurn(o.person.turn.value, round, Math.atan2(eye.position.y - p.y - o.root.scale.x * 1.5, away) * 57.3); if (g) o.person.gaze.value.set(-g[0] * 1.2, g[1] * 1.2, 0);
       } else o.person.turn.value.set(0, 1, 0, 0);
+      if (o.near && THINGS[p.move.doing]) { o.root.updateMatrix(); held.add(p.move.doing, o.matrix('rightHand'), o.root.matrix, p.seed, o.matrix('leftHand')); }
       if (!p.move.sit && n < shadows.instanceMatrix.count) {
         const long = night || indoor ? 1 : 1.5, wide = .72 * o.dress.skull[3] / .001;
-        m4.compose(at.set(p.x - sun.x * (long - 1) * .5, p.y + .014, p.z - sun.z * (long - 1) * .5), turn.setFromAxisAngle(up, Math.atan2(sun.x, sun.z)), one.set(wide, 1, wide * long)); shadows.setMatrixAt(n++, m4);
+        m4.compose(at.set(p.x - sun.x * (long - 1) * .5, p.y + .014, p.z - sun.z * (long - 1) * .5), tilted(p, slope, away).multiply(turn.setFromAxisAngle(up, Math.atan2(sun.x, sun.z))), one.set(wide, 1, wide * long)); shadows.setMatrixAt(n++, m4);
       }
     }
-    shadows.count = n; shadows.instanceMatrix.needsUpdate = true;
+    shadows.count = n; shadows.instanceMatrix.needsUpdate = true; held.end();
   }
   /** Before a picture: the hair of whoever is spoken to throws its own shadow on the face. */
   let volume = null, shaded = null;
