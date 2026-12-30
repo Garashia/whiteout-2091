@@ -411,7 +411,7 @@ export function hairPicture(T, size = 256) {
     for (const m of list) {
       let c = sham.get(m);
       if (!c) { c = m.isSkinnedMesh ? new T.SkinnedMesh(m.geometry, ink) : new T.Mesh(m.geometry, ink); c.frustumCulled = c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; if (m.isSkinnedMesh) { c.skeleton = m.skeleton; c.bindMode = m.bindMode; } sham.set(m, c); stage.add(c); }
-      c.visible = true; c.geometry = m.geometry; c.matrixWorld.copy(m.matrixWorld);
+      c.visible = true; c.geometry = m.userData?.coarse ?? m.geometry;          // a shadow needs no fine hair c.matrixWorld.copy(m.matrixWorld);
       if (m.isSkinnedMesh) { c.skeleton = m.skeleton; c.bindMatrix.copy(m.bindMatrix); c.bindMatrixInverse.copy(m.bindMatrixInverse); }
     }
     const to = renderer.getRenderTarget(), alpha = renderer.getClearAlpha(), auto = renderer.autoClear, cut = renderer.getScissorTest(); renderer.getClearColor(old);

@@ -47,7 +47,7 @@ function warn(name,error) {
   warnings.add(name);
 }
 
-export function installDistrict(T,scene,player,trams,snow) {
+export function installDistrict(T,scene,player,trams,snow,lists) {
   // A missing optional loader or an individual failed transfer keeps the game playable.
   const load=loadModel, status=modelStatus;
   const animate=createAvatar(T,player,load,snow,status);
@@ -106,7 +106,7 @@ export function installDistrict(T,scene,player,trams,snow) {
     if(!winterTrees)return;
     winterTrees.visible=winterTrees.count>0;
     winterTrees.instanceMatrix.needsUpdate=true;
-    winterTrees.computeBoundingSphere();
+    winterTrees.computeBoundingSphere();lists?.keep(winterTrees);
   }
   const clock=new T.Group();
   clock.position.set(...clockAt);
@@ -279,6 +279,7 @@ export function installDistrict(T,scene,player,trams,snow) {
       if(!b.visible)continue;
       b.instanceMatrix.needsUpdate=true;
       b.computeBoundingSphere();
+      lists?.keep(b);
     }
   }
   function blocks(x,y,z,r=.43){

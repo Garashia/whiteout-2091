@@ -330,7 +330,7 @@ export function createSigns(T, scene, capacity = 420) {
 }
 
 // One merged car: body, cabin, wheels and lamps. The body takes the tint.
-export function createCars(T, scene, dressMaterial, capacity = 900) {
+export function createCars(T, scene, dressMaterial, lists, capacity = 900) {
   const position = [], normal = [], color = [], index = [];
   const part = (x, y, z, w, h, d, tint, taper = 1) => {
     const g = new T.BoxGeometry(w, h, d), p = g.attributes.position, base = position.length / 3;
@@ -389,6 +389,7 @@ export function createCars(T, scene, dressMaterial, capacity = 900) {
       for (const mesh of meshes) {
         mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        lists?.keep(mesh);
       }
     }
   };

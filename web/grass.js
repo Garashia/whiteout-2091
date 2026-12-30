@@ -2,18 +2,35 @@
 // the third dimension within a few steps, on exactly the same patches of green.
 import {sunGLSL} from './light.js';
 
-const SETS = [[17, 15000, 1], [46, 13000, 1.5]]; // reach in metres, tufts, size
+// Reach in metres, tufts, size, blades to a tuft, triangles to a blade. Far blades are fewer, broader and pointed: nobody can count them.
+const SETS = [[17, 15000, 1, 6, 3], [46, 13000, 1.5, 4, 1]], TILES = 4;
+
+/** The rule of the shader below in this language, to know in advance which squares of ground have no lawn at all. */
+export function lawnAt(x, z, zoneAt, holes) {
+  for (const h of holes) if (x > h.x - .3 && x < h.z + .3 && z > h.y - .3 && z < h.w + .3) return false;
+  const i = Math.floor(x / 120), j = Math.floor(z / 120), u = x - i * 120 - 60, v = z - j * 120 - 60, qx = Math.abs(u), qy = Math.abs(v), zone = zoneAt(i, j), a = 60 - Math.max(qx, qy);
+  if (i === 1 && j === 0) return false;
+  if (z < -1100 && z > -1180 && x > -1440 && x < -480 && Math.abs(z + 1140) < 12) return Math.abs(z + 1140) >= 3.75;
+  if (Math.abs(z + 1020) < 3.1 && x > -645 && x < -476 || Math.abs(x + 900) < 27 && Math.abs(z + 300) < 10.3) return false;
+  if (a < 17) return zone === 7 && a >= 3.1;
+  if (i === -5 && j === -3) return Math.min(Math.max(qx - 25.2, qy - 38.2), qy - 8.2) >= 0;
+  if (zone === 3) return qx >= 26;
+  return (zone === 2 || zone === 7) && qy >= 4.8 && qx >= 4.1;
+}
 
 export function createGrass(T, scene, ground, holes) {
-  const position = [], root = [];
   const random = k => { const v = Math.sin(k * 91.7 + 4.1) * 43758.55; return v - Math.floor(v); };
-  for (let k = 0; k < 6; k++) {
-    const a = random(k) * 6.283, r = .015 + random(k + 9) * .075, x = Math.cos(a * 3) * r, z = Math.sin(a * 3) * r;
-    const w = .0042 + random(k + 20) * .003, lean = .15 + random(k + 30) * .5, h = .62 + random(k + 40) * .5;
-    const c = Math.cos(a), s = Math.sin(a), at = (u, v) => position.push(x + c * u * w - s * lean * v * v * h * .7, v * h, z + s * u * w + c * lean * v * v * h * .7);
-    const strip = [[-1, 0], [1, 0], [.72, .55], [-.72, .55], [0, 1]];
-    for (const [i, j, l] of [[0, 1, 2], [0, 2, 3], [3, 2, 4]]) for (const p of [i, j, l]) at(...strip[p]);
-  }
+  const tuft = (blades, cuts) => {
+    const position = [];
+    for (let k = 0; k < blades; k++) {
+      const a = random(k) * 6.283, r = .015 + random(k + 9) * .075, x = Math.cos(a * 3) * r, z = Math.sin(a * 3) * r;
+      const w = (.0042 + random(k + 20) * .003) * (cuts > 1 ? 1 : 1.9), lean = .15 + random(k + 30) * .5, h = .62 + random(k + 40) * .5;
+      const c = Math.cos(a), s = Math.sin(a), at = (u, v) => position.push(x + c * u * w - s * lean * v * v * h * .7, v * h, z + s * u * w + c * lean * v * v * h * .7);
+      const strip = [[-1, 0], [1, 0], [.72, .55], [-.72, .55], [0, 1]];
+      for (const [i, j, l] of cuts > 1 ? [[0, 1, 2], [0, 2, 3], [3, 2, 4]] : [[0, 1, 4]]) for (const p of [i, j, l]) at(...strip[p]);
+    }
+    return new T.Float32BufferAttribute(position, 3);
+  };
   const material = new T.ShaderMaterial({
     side: T.DoubleSide, uniforms: {...ground, uReach: {value: 1}, uSize: {value: 1}, uSway: {value: 0}, uSpring: {value: 0}},
     vertexShader: `
@@ -66,20 +83,43 @@ export function createGrass(T, scene, ground, holes) {
         gl_FragColor = vec4(mix(base, uFogCol, clamp(1. - exp(-uFogDens * uFogDens * far * far), 0., 1.)), 1.);
       }`
   });
-  const meshes = SETS.map(([reach, count, size], n) => {
-    const g = new T.InstancedBufferGeometry(), spot = new Float32Array(count * 4);
-    g.setAttribute('position', new T.Float32BufferAttribute(position, 3));
-    for (let k = 0; k < spot.length; k++) spot[k] = random(k + n * 7919);
-    g.setAttribute('spot', new T.InstancedBufferAttribute(spot, 4)); g.instanceCount = count;
-    const m = material.clone();
+  // Every set is cut into squares that repeat like tiles; each square is a list of its own, drawn when it is in view and has lawn in it.
+  const tiles = SETS.flatMap(([reach, count, size, blades, cuts], n) => {
+    const m = material.clone(), blade = tuft(blades, cuts), side = reach * 2 / TILES, each = Math.floor(count / TILES / TILES);
     m.uniforms = {...material.uniforms, uReach: {value: reach}, uSize: {value: size}};
-    const mesh = new T.Mesh(g, m);
-    mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'Lawn';
-    scene.add(mesh);
-    return mesh;
+    return Array.from({length: TILES * TILES}, (_, t) => {
+      const g = new T.InstancedBufferGeometry(), spot = new Float32Array(each * 4), i = t % TILES, j = Math.floor(t / TILES);
+      for (let k = 0; k < spot.length; k++) spot[k] = random(k + (n * TILES * TILES + t) * 7919);
+      for (let k = 0; k < spot.length; k += 4) { spot[k] = (i + spot[k]) / TILES; spot[k + 1] = (j + spot[k + 1]) / TILES; }
+      g.setAttribute('position', blade); g.setAttribute('spot', new T.InstancedBufferAttribute(spot, 4)); g.instanceCount = each;
+      const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = false; mesh.name = 'Lawn'; scene.add(mesh);
+      return {mesh, i, j, side, reach, green: new Map()};
+    });
   });
-  return (season, time, outside) => {
-    for (const m of meshes) m.visible = outside && season > 0;
+  const map = ground.cityMap.value.image, zoneAt = (i, j) => { const u = i + 32, v = j + 32; return u < 0 || v < 0 || u >= map.width || v >= map.height ? 7 : map.data[(v * map.width + u) * 4 + 3]; };
+  /** Is there any lawn on this square of ground? Asked once for each square. */
+  const green = (t, i, j) => {
+    const id = i * 4096 + j;
+    if (!t.green.has(id)) {
+      const n = Math.ceil(t.side / 1.5); let any = false;
+      for (let a = 0; a <= n && !any; a++) for (let b = 0; b <= n && !any; b++) any = lawnAt((i + a / n) * t.side, (j + b / n) * t.side, zoneAt, ground.uHoles.value);
+      t.green.set(id, any);
+    }
+    return t.green.get(id);
+  };
+  // A square at the rim of the reach is seen on both sides of the viewer, half here and half there.
+  const near = (t, c, n) => { const k = Math.floor((c / t.side - n - .5) / TILES), at = q => Math.abs((n + .5 + q * TILES) * t.side - c); return at(k) < at(k + 1) ? [k, k + 1] : [k + 1, k]; };
+  return (season, time, outside, view) => {
+    const on = outside && season > 0, {x, z} = view.at;
+    for (const t of tiles) {
+      let seen = false;
+      if (on) for (const a of near(t, x, t.i)) for (const b of near(t, z, t.j)) {
+        const i = t.i + a * TILES, j = t.j + b * TILES, u = (i + .5) * t.side, v = (j + .5) * t.side;
+        if (seen || Math.hypot(Math.max(0, Math.abs(u - x) - t.side / 2), Math.max(0, Math.abs(v - z) - t.side / 2)) > t.reach + 2 || !view.sees(u, .1, v, t.side * .72) || !green(t, i, j)) continue;
+        seen = true;
+      }
+      t.mesh.visible = seen;
+    }
     material.uniforms.uSway.value = time; material.uniforms.uSpring.value = +(season === 1);
   };
 }

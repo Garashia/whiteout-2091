@@ -31,15 +31,16 @@ export function createAvatar(T, player, load, snow, status) {
     });
     root.add(joints.hips); person.place = {value: new T.Vector4(...FACES.young)}; person.skull.value.fromArray(own.skull); person.legsAt.value = legPlaces(T, skeleton); joints.headSize = 1; joints.lid = .0232;
     /** One more piece on the same bones. `source` keeps its geometry: every wearer of it shares the points. */
-    function fit(source, colours, {folds = null, name = source.name} = {}) {
+    function fit(source, colours, {folds = null, name = source.name, coarse = null} = {}) {
       const material = figureMaterial(T, {...SELF, ...colours}, {subject: true, person, folds, skins}), geometry = unfold(T, source), mesh = new T.SkinnedMesh(geometry, material), line = new T.SkinnedMesh(geometry, figureContour(T, material, true));
       for (const m of [mesh, line]) { m.frustumCulled = false; m.layers.enable(1); m.bind(skeleton, still); root.add(m); }
       mesh.name = name; line.name = name + ' line';
-      const piece = {mesh, line, material, get visible() { return mesh.visible; }, set visible(v) { mesh.visible = v; line.visible = v && drawn; }};
+      mesh.userData.coarse = coarse && unfold(T, coarse);
+      const piece = {mesh, line, material, set plain(v) { mesh.geometry = line.geometry = v && mesh.userData.coarse || geometry; }, get visible() { return mesh.visible; }, set visible(v) { mesh.visible = v; line.visible = v && drawn; }};
       pieces.add(piece); return piece;
     }
     let drawn = true;
-    const head = fit(found.head, {}), hair = fit(found.hair, {}), dress = fit(found.dress, USUAL), hairs = new Set([hair]), hanging = new Set();
+    const head = fit(found.head, {}, {coarse: found.head_1}), hair = fit(found.hair, {}, {coarse: found.hair_1}), dress = fit(found.dress, USUAL, {coarse: found.dress_1}), hairs = new Set([hair]), hanging = new Set();
     loadPicture('fold-usual', image => { dress.material.userData.folds.value = foldPicture(T, image); });
     const pose = createMoves(T)(joints), eye = new T.Vector3(), at = new T.Vector3(), volume = hairPicture(T); let bare = light.skins.value;
     move = (dt, speed, grounded) => {
@@ -58,7 +59,9 @@ export function createAvatar(T, player, load, snow, status) {
       const yaw = round(-e[8], -e[10]), pitch = Math.atan2(eye.y - at.y - .07, Math.hypot(dx, dz)) * 180 / Math.PI;
       figureTurn(person.turn.value, yaw, pitch);
       // Close by, the hair throws its own shadow on the face; further off a painted fringe does.
-      if (far < 3.4) volume(renderer, camera, [...hairs, ...hanging].map(p => p.mesh), joints.head, [head.material]); else rest();
+      // From behind nobody sees the face: it may be plain then, and needs no shadow.
+      const turned = Math.abs(yaw) > 122; for (const p of pieces) p.plain = far > 11; if (turned) head.plain = true;
+      if (far < 3.4 && !turned) volume(renderer, camera, [...hairs, ...hanging].map(p => p.mesh), joints.head, [head.material]); else rest();
     };
     rest = () => { person.hairView.value.set(0, 0, 0, 0); };
     move(0, 0, true);

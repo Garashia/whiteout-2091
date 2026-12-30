@@ -108,7 +108,7 @@ export function createWardrobe(life, host) {
   function piece(id, colour = 0) {
     const from = fetched(file(id)); if (!from) return null;
     let p = worn.get(id);
-    if (!p) { const suit = OUTFITS.some(o => o.id === id), hair = id.startsWith('cut-'); p = life.body.fit(from.meshes.get(suit ? 'dress' : hair ? 'hair' : id), {}, {folds: from.folds, name: 'Worn ' + id}); p.from = from; worn.set(id, p); novel = true; }
+    if (!p) { const suit = OUTFITS.some(o => o.id === id), hair = id.startsWith('cut-'); const part = suit ? 'dress' : hair ? 'hair' : id; p = life.body.fit(from.meshes.get(part), {}, {folds: from.folds, name: 'Worn ' + id, coarse: from.meshes.get(part + '_1')}); p.from = from; worn.set(id, p); novel = true; }
     if (id.startsWith('cut-')) return p;
     const info = [...OUTFITS, ...EXTRAS].find(o => o.id === (HOODS[id] ?? id)), colours = info.colours[colour]?.[1] ?? {}; if (p.colours !== colours) { p.colours = colours; p.material.recolour({...DEFAULTS, ...colours}); }
     return p;

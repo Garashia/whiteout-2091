@@ -1,9 +1,10 @@
-// Trees for the whole map, in three levels of detail. Blender's trees carry
+// Trees for the whole map, in three levels of detail chosen by the real distance, and only those in view (view.js). Blender's trees carry
 // twig cards around a shaded core; the simple shapes here stand in for them
 // until the file has arrived. Winter swaps the foliage for bare twigs.
 import {snowSurface} from './snow.js';
 import {foliageMaterial} from './surfaces.js';
 import {loadParts} from './models.js';
+import {send} from './view.js';
 
 function random(seed) {
   return () => {
@@ -170,45 +171,55 @@ export function createFlora(T, scene, snow) {
       }
     }));
   }).catch(e => console.warn('Using simple trees', e));
-  const unit = new T.Object3D(), color = new T.Color();
-  let season, seasonIndex = 0, night = false;
-  const push = (mesh, tint, gain = 1) => {
-    if (!mesh || mesh.count >= mesh.instanceMatrix.count) return;
-    mesh.setMatrixAt(mesh.count, unit.matrix);
-    mesh.setColorAt(mesh.count++, color.set(tint).multiplyScalar(gain));
+  const unit = new T.Object3D(), color = new T.Color(), tints = new Map(), trees = [];
+  let season, seasonIndex = 0, night = false, lite = false, stamp = -1, aside = 0;
+  /** One array for every colour that occurs. */
+  const paint = (tint, gain = 1) => {
+    const id = tint + ':' + gain;
+    if (!tints.has(id)) tints.set(id, color.set(tint).multiplyScalar(gain).toArray());
+    return tints.get(id);
+  };
+  const put = (mesh, places, tint) => {
+    if (!tint || !mesh || mesh.count >= mesh.instanceMatrix.count) return;
+    mesh.instanceMatrix.array.set(places, mesh.count * 16); mesh.instanceColor.array.set(tint, mesh.count++ * 3);
   };
   const hash = (x, z) => { const v = Math.sin(x * 12.99 + z * 78.23) * 43758.55; return v - Math.floor(v); };
   return {
-    shift(x) { for (const b of batches) b.position.x = x; },
-    start(nextSeason, index, isNight) {
-      season = nextSeason; seasonIndex = index; night = isNight;
-      for (const b of batches) b.count = 0;
+    shift(x) { aside = x; for (const b of batches) b.position.x = x; },
+    start(nextSeason, index, isNight, plain = false) {
+      season = nextSeason; seasonIndex = index; night = isNight; lite = plain; trees.length = 0;
     },
     /** `tint`: foliage colours for spring, summer and autumn; `bark` its trunk. */
-    add({x, y = 0, z, s, deciduous, led, species, tint: own, bark: trunk}, distance) {
-      const h = hash(x, z), kind = species || (deciduous ? 'elm' : 'spruce');
-      const set = sets[kind][distance < 78 ? 0 : distance < 210 ? 1 : 2][h > .5 ? 1 : 0];
-      const k = s * (.90 + .22 * hash(z, x));
+    add({x, y = 0, z, s, deciduous, led, species, tint: own, bark: trunk}) {
+      const h = hash(x, z), kind = species || (deciduous ? 'elm' : 'spruce'), k = s * (.90 + .22 * hash(z, x));
       unit.position.set(x, y - .04, z); unit.rotation.set(0, h * 6.283, 0);
       unit.scale.set(k, k * (.94 + .14 * h), k); unit.updateMatrix();
-      const bark = trunk ?? (kind === 'ginkgo' ? 0x857a70 : kind === 'spruce' ? 0x5d4a3e : h > .8 ? 0x9c9891 : 0x6d5d52);
-      const foliage = tint => { push(set.core, tint, seasonIndex === 1 && led ? 2.4 : 1); push(set.leaf, tint); };
-      push(set.wood, bark);
-      if (kind === 'spruce') foliage(h > .66 ? 0x33544a : h > .33 ? 0x2a4a3c : 0x3b5a48);
-      else if (!seasonIndex) push(set.twig, bark);
-      else if (own) { push(set.core, own[seasonIndex - 1], own.glow?.[seasonIndex - 1] ?? 1); push(set.leaf, own[seasonIndex - 1], own.glow?.[seasonIndex - 1] ?? 1); }
-      else if (kind === 'ginkgo') foliage([0, 0x9cc06a, 0x5c9a4a, h > .5 ? 0xf0b92e : 0xe3a51f][seasonIndex]);
-      else if (seasonIndex === 1 && !led) foliage(h > .5 ? 0x9cc27a : 0x7fae69);
-      else foliage(h > .62 ? season.deciduousB : season.deciduousA);
-      if (led && night) push(set.lights, h > .5 ? 0x7cc4ff : 0xb596ff);
+      const bark = paint(trunk ?? (kind === 'ginkgo' ? 0x857a70 : kind === 'spruce' ? 0x5d4a3e : h > .8 ? 0x9c9891 : 0x6d5d52));
+      const t = {x, y: y + 4.6 * k, z, r: 6.6 * k, forms: sets[kind], v: h > .5 ? 1 : 0, places: Float32Array.from(unit.matrix.elements), wood: bark, core: null, leaf: null, twig: null, lights: null};
+      const foliage = (tint, gain = 1) => { t.core = paint(tint, gain); t.leaf = paint(tint, own ? gain : 1); };
+      if (kind === 'spruce') foliage(h > .66 ? 0x33544a : h > .33 ? 0x2a4a3c : 0x3b5a48, seasonIndex === 1 && led ? 2.4 : 1);
+      else if (!seasonIndex) t.twig = bark;
+      else if (own) foliage(own[seasonIndex - 1], own.glow?.[seasonIndex - 1] ?? 1);
+      else { const glow = seasonIndex === 1 && led ? 2.4 : 1;
+        if (kind === 'ginkgo') foliage([0, 0x9cc06a, 0x5c9a4a, h > .5 ? 0xf0b92e : 0xe3a51f][seasonIndex], glow);
+        else if (seasonIndex === 1 && !led) foliage(h > .5 ? 0x9cc27a : 0x7fae69);
+        else foliage(h > .62 ? season.deciduousB : season.deciduousA, glow); }
+      if (led && night) t.lights = paint(h > .5 ? 0x7cc4ff : 0xb596ff);
+      trees.push(t);
     },
-    end() {
-      for (const b of batches) {
-        b.visible = b.count > 0;
-        if (!b.visible) continue;
-        b.instanceMatrix.needsUpdate = true;
-        if (b.instanceColor) b.instanceColor.needsUpdate = true;
+    end() { stamp = -1; },
+    /** Which trees are drawn, and how finely: every twig near the viewer, the outline of the crown far away. */
+    draw(view) {
+      if (stamp === view.stamp) return; stamp = view.stamp;
+      for (const b of batches) b.count = 0;
+      const {x, z} = view.at, near = lite ? 24 : 40, middle = lite ? 70 : 125, bulbs = lite ? 43 : 78;
+      for (const t of trees) {
+        if (!view.sees(t.x + aside, t.y, t.z, t.r)) continue;
+        const d = Math.hypot(t.x + aside - x, t.z - z), set = t.forms[d < near ? 0 : d < middle ? 1 : 2][t.v];
+        put(set.wood, t.places, t.wood); put(set.core, t.places, t.core); put(set.leaf, t.places, t.leaf); put(set.twig, t.places, t.twig);
+        if (d < bulbs) put(t.forms[0][t.v].lights, t.places, t.lights);
       }
+      for (const b of batches) send(b, b.count);
     }
   };
 }
