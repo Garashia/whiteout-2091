@@ -89,7 +89,12 @@ try {
       check(blink&&partial&&left&&right,'Blink and alternating strides');
       check(!document.body.hasAttribute('data-portrait')&&t.state.y< -4,'Camera exit and stair descent');
       check(t.portraitTarget()===null,'Dispose portrait buffer when walking');
-      tap('view');t.render();check(!t.player.visible,'First-person view');
+      const menu=document.getElementById('menu');
+      tap('menuBtn');check(!menu.hidden,'Menu opens');
+      tap('view');t.render();check(!t.player.visible&&!menu.hidden,'First-person view, with the menu left open');
+      tap('pause');check(menu.hidden&&document.getElementById('menuBtn').textContent==='再開する','The menu button leads out of a pause');
+      tap('menuBtn');check(menu.hidden&&document.getElementById('pause').lastChild.textContent==='する','Walking again');
+      check(!/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/u.test(document.body.textContent),'No pictograms in the interface');
       tap('season');tap('debugBtn');t.render();
       check(drawn('Tree twigs')===0&&drawn('Tree foliage')>0,'Seasonal foliage');
       check(t.debugInspector.enabled,'Debug panel');

@@ -136,7 +136,7 @@ export function start() {
 
   let keys = {}, stick = null, dx = 0, dy = 0, sprint = false, trail = [], steps = 0, flipped = false;
   function clearInput() { keys = {}; dx = dy = 0; sprint = false; stick = null; $('pad').firstChild.style.transform = ''; $('run').className = ''; }
-  function stop(v) { paused = v; clearInput(); $('pause').textContent = v ? '▶' : 'Ⅱ'; }
+  function stop(v) { paused = v; clearInput(); $('pause').textContent = v ? '再開する' : '一時停止'; }
   function menu(v) { $('atlas').hidden = !v; stop(v); }
 
   for (const p of PLACES) {
@@ -151,7 +151,7 @@ export function start() {
   if ($('interiors')) {
     for (const sp of OPEN_INTERIOR_SPOTS) {
       const b = document.createElement('button');
-      b.textContent = '🏛️ ' + sp.short;
+      b.textContent = sp.short;
       b.onclick = () => {
         sound.unlock(); sound.tone(440, 0.12, 'triangle', 880);
         wx = sp.x; wy = sp.y; wz = sp.z; trail = []; menu(false);
@@ -163,15 +163,15 @@ export function start() {
   $('map').onclick = () => menu(true);
   $('back').onclick = () => menu(false);
   $('pause').onclick = () => stop(!paused);
-  $('quality').onclick = () => { mode = (mode + 1) % 3; low = mode === 1; $('quality').textContent = ['自動', '軽量', '高密度'][mode]; };
+  $('quality').onclick = () => { mode = (mode + 1) % 3; low = mode === 1; $('quality').textContent = '画質 ' + ['自動', '軽い', '高密度'][mode]; };
   if ($('time')) $('time').onclick = () => {
     sound.unlock(); timeIdx = (timeIdx + 1) % TIMES.length; tiles.clear();
-    $('time').textContent = (timeIdx === 0 ? '🌙 ' : '☀️ ') + TIMES[timeIdx].label;
+    $('time').textContent = TIMES[timeIdx].label;
     sound.tone(timeIdx ? 528 : 396, 0.12, 'sine', timeIdx ? 792 : 264);
   };
   if ($('season')) $('season').onclick = () => {
     sound.unlock(); seasonIdx = (seasonIdx + 1) % SEASONS.length; tiles.clear();
-    $('season').textContent = ['❄️ ', '🌸 ', '🌿 ', '🍁 '][seasonIdx] + SEASONS[seasonIdx].label;
+    $('season').textContent = SEASONS[seasonIdx].label;
     sound.tone(520, 0.11, 'triangle', 660);
   };
 
@@ -453,6 +453,6 @@ export function start() {
     if ($('pos').textContent !== pos) $('pos').textContent = pos;
   }
 
-  if (innerWidth >= 850 && !navigator.maxTouchPoints) $('hint').textContent = 'WASD 移動　SHIFT 疾走　T 朝/夜　G 四季　M 都市図';
+  if (innerWidth >= 850 && !navigator.maxTouchPoints) $('hint').textContent = 'WASD で歩く　Shift で走る　M で地図';
   new GameLoop(update, draw, 60).start();
 }
