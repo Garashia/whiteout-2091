@@ -69,7 +69,8 @@ export const FIGURE_LIGHT = `
   // The key light stands between the sun and a place over the viewer's left shoulder: from every side there is a light half and a dark one.
   vec3 figureKey(vec3 look) {
     vec3 side = normalize(vec3(look.z, 0., -look.x) + 1e-5), up = cross(look, side);
-    return normalize(mix(figSun, normalize(side * -.54 + up * .58 + look * .61), mix(.55, .85, figIndoor)));
+    vec3 k = normalize(mix(figSun, normalize(side * -.54 + up * .58 + look * .61), mix(.55, .85, figIndoor)));
+    return normalize(k + look * max(0., .58 - dot(k, look)));               // never so far round that a face is all shadow
   }
   // Daylight, lamps under a roof, or a street of neon: brightness of the lit side, the shaded side, and the edge.
   void figureLamps(vec3 n, vec3 look, out vec3 lit, out vec3 dim, out vec3 edge, out float key) {
@@ -77,7 +78,7 @@ export const FIGURE_LIGHT = `
     float sky = .5 + .5 * n.y;
     lit = mix(mix(vec3(1.06, 1.02, .96), vec3(.86, .84, .94), figNight), vec3(1.03, 1., .95), figIndoor);
     dim = mix(mix(vec3(.60, .66, .86) * (.86 + .22 * sky), vec3(.34, .38, .62) * (.80 + .34 * sky), figNight), vec3(.74, .70, .71) * (.88 + .16 * sky), figIndoor);
-    float f = 1. - fsat(dot(n, look)); f *= f * f;
+    float f = 1. - clamp(dot(n, look), .13, 1.); f *= f * f;       // the last pixel of an outline is no brighter than its neighbours
     // Signs on both sides of the street: one side cold, the other warm, changing as one walks on.
     float turn = sin(cP.x * .11 + cP.z * .07) * .5 + .5, side = dot(n.xz, vec2(.8, .6)) * .5 + .5;
     vec3 neon = mix(mix(vec3(.10, .78, 1.), vec3(.42, .36, 1.), turn), mix(vec3(1., .22, .62), vec3(1., .58, .24), turn), side);
@@ -102,8 +103,10 @@ export const FIGURE_LIGHT = `
   }
   vec4 figureColour() {
     int zone = int(cS.r * 32.), kind = int(cS.b * 32.);
-    vec3 look = normalize(cameraPosition - cP), n = normalize(cN); n *= gl_FrontFacing ? 1. : -1.;
+    vec3 look = normalize(cameraPosition - cP), n = normalize(cN);
     float shade = cS.g, away = distance(cameraPosition, cP);
+    // Along an outline front and back lie at the same depth and either may win a pixel. Only what clearly turns away is the inside.
+    bool inside = !gl_FrontFacing && dot(n, look) < -mix(.12, .30, smoothstep(1.5, 7., away)); if (inside) n = -n;
     // Pictures are read before any branch: their size on screen comes from the neighbours.
     vec4 skin = texture2D(skins, skinPlace.xy + clamp(cU, .004, .996) * skinPlace.zw);
     vec4 yarn = texture(weaves, vec3(cU * 20., float(kind < 10 ? kind : kind > 15 && kind < 20 ? kind - 6 : kind == 21 ? 1 : 0)));   // 2.4 m of cloth to one unit, 12 cm to one tile
@@ -117,7 +120,7 @@ export const FIGURE_LIGHT = `
       float relief = 0.;
       if (near > 0.) { vec3 m = vec3((yarn.gb - .5) * (thick ? 1.5 : .6) * near, 1.); relief = dot(bent(n, normalize(m)) - n, figureKey(look)); }
       vec3 ink = pal(zone);
-      if (!gl_FrontFacing && zone == 2) ink = pal(6);   // coats and hoods are lined in another colour
+      if (inside && zone == 2) ink = pal(6);   // coats and hoods are lined in another colour
       if (kind == 9) {   // A woven check over the twill.
         vec2 g = abs(fract(cU * 18.46) - .5) * 2.;
         vec2 broad = smoothstep(.52, .56, g), fine = smoothstep(.06, .03, abs(g - .22));
@@ -323,7 +326,7 @@ export function figureMaterial(T, colours = {}, {subject = false, place = FACES.
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
   const own = m.userData = {...person, palette: palette.value, folds: {value: folds ?? light.plain}, place: person.place ?? {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
-  m.customProgramCacheKey = () => 'figure-v14' + subject;
+  m.customProgramCacheKey = () => 'figure-v15' + subject;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, turn: own.turn, skull: own.skull, hat: own.hat, legsAt: own.legsAt, limb: own.limb, hairDepth: own.hairDepth, hairBox: own.hairBox, hairView: own.hairView, hairAhead: own.hairAhead, skinPlace: own.place}, skins ? {skins} : null, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
     delete s.uniforms.plain;

@@ -463,7 +463,7 @@ class Face(Head):
             cell = lambda Q: (np.clip(((Q @ s1) + 130) / .8, 0, 324).astype(int), np.clip((((Q - HC) @ s2) + 130) / .8, 0, 324).astype(int))
             depth = np.full((325, 325), -1e9); np.maximum.at(depth, cell(solid), solid @ L)
             depth = np.where(depth < -1e8, grey_dilation(depth, 3), depth)
-            thrown = (depth[cell(P)] > P @ L + 3.4) & (y < -42) & (x > -52) & (x < 9) & (z > 1464 + .5 * np.maximum(-x - 6, 0))
+            thrown = (depth[cell(P)] > P @ L + 3.4) & (y < -42) & (((x + 3) / np.where(x < -3, 13, 8)) ** 2 + ((z - TIP) / np.where(z < TIP, 8, 26)) ** 2 < 1)   # the nose's own, never as far as the cheek
             dark |= (N @ L < .06) | thrown                                          # what the jaw hides from the light is told by the baked shade
             m = gaussian_filter(dark.astype(float), size * .013, mode='nearest') > .5
             far = lambda q: distance_transform_edt(q) if q.any() else np.zeros(q.shape)
