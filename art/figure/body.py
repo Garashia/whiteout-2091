@@ -34,18 +34,23 @@ MAN = A([
     [(0, -80, 1000), (62, -75, 1000), (113, -42, 1000), (138, 14, 1000), (113, 68, 1000), (62, 93, 1000), (0, 89, 1000)],
     [(0, -76, 925), (68, -71, 925), (122, -40, 925), (149, 13, 925), (122, 74, 925), (72, 105, 925), (0, 98, 925)],
     [(0, -64, 855), (70, -64, 855), (124, -38, 855), (150, 11, 855), (125, 72, 855), (74, 101, 855), (0, 91, 855)]], float)
+# Drawn people are slighter than measured ones: narrow shoulders under a large head, long thin limbs.
+SLIGHT = dict(w=[.86, .80, .76, .78, .86, .87, .86, .84, .87, .87, .86], m=[.90, .86, .83, .84, .87, .88, .87, .86, .90, .90, .88])
+for _n, _k in ((WOMAN, SLIGHT['w']), (MAN, SLIGHT['m'])):
+    _n[..., 0] *= A(_k)[:, None]
+    _n[..., 1] = 14 + (_n[..., 1] - 14) * (A(_k)[:, None] * .5 + .47)
 RINGS = dict(neck=0, collar=1, shoulder=2, pit=3, chest=4, under=5, ribs=6, waist=7, hipbone=8, hip=9, seat=10)
 
 # along the bone 0..1.. : radius front-back, radius up-down, centre offset
-ARM_W = dict(up=[(0, 45, 51), (.2, 43, 47), (.5, 39, 41), (.8, 36, 37), (1, 35, 36)], fore=[(0, 36, 36), (.25, 37, 35), (.6, 30, 28), (1, 25, 19)])
-ARM_M = dict(up=[(0, 55, 60), (.2, 53, 56), (.5, 48, 49), (.8, 42, 42), (1, 40, 41)], fore=[(0, 42, 41), (.25, 43, 40), (.6, 35, 32), (1, 29, 22)])
+ARM_W = dict(up=[(0, 36, 39), (.2, 34, 36), (.5, 31, 32), (.8, 29, 29), (1, 28, 28)], fore=[(0, 28, 28), (.25, 29, 28), (.6, 25, 23), (1, 21, 17)])
+ARM_M = dict(up=[(0, 45, 49), (.2, 43, 46), (.5, 39, 40), (.8, 35, 35), (1, 34, 34)], fore=[(0, 35, 34), (.25, 36, 34), (.6, 30, 28), (1, 26, 20)])
 # height share from hip joint to knee, knee to ankle: half width, half depth, centre x offset, centre y offset
-LEG_W = dict(up=[(0, 80, 84, 0, 8), (.25, 76, 79, 0, 6), (.5, 67, 70, -1, 3), (.75, 57, 59, -1, 0), (1, 48, 52, 0, 0)], low=[(0, 48, 52, 0, 0), (.25, 50, 55, 1, 10), (.5, 45, 48, 1, 11), (.8, 32, 35, 0, 6), (1, 29, 36, 0, 4)])
-LEG_M = dict(up=[(0, 84, 88, 0, 8), (.25, 81, 85, 0, 6), (.5, 72, 76, -1, 3), (.75, 62, 64, -1, 0), (1, 54, 58, 0, 0)], low=[(0, 54, 58, 0, 0), (.25, 56, 61, 1, 11), (.5, 50, 53, 1, 12), (.8, 36, 39, 0, 6), (1, 33, 41, 0, 4)])
+LEG_W = dict(up=[(0, 70, 76, 0, 8), (.25, 66, 71, 0, 6), (.5, 58, 62, -1, 3), (.75, 48, 51, -1, 0), (1, 40, 44, 0, 0)], low=[(0, 40, 44, 0, 0), (.25, 41, 46, 1, 9), (.5, 37, 41, 1, 10), (.8, 27, 30, 0, 6), (1, 24, 30, 0, 4)])
+LEG_M = dict(up=[(0, 76, 82, 0, 8), (.25, 72, 77, 0, 6), (.5, 64, 68, -1, 3), (.75, 54, 57, -1, 0), (1, 46, 50, 0, 0)], low=[(0, 46, 50, 0, 0), (.25, 48, 53, 1, 10), (.5, 43, 47, 1, 11), (.8, 32, 35, 0, 6), (1, 29, 36, 0, 4)])
 
 JOINTS = dict(Hips=(0, 8, 905), Spine=(0, 12, 1000), Chest=(0, 16, 1130), Neck=(0, 30, 1392), Head=(0, 20, 1466),
               Jaw=(0, 6, 1516), LidL=(37, -60, 1538), LidR=(-37, -60, 1538), Eyes=(0, -52, 1538), MouthL=(14.5, -76, 1486.5), MouthR=(-14.5, -76, 1486.5), BrowL=(38, -66, 1571), BrowR=(-38, -66, 1571), HairL=(66, 10, 1530), HairR=(-66, 10, 1530), HairB=(0, 70, 1535),
-              Shoulder=(24, 22, 1360), UpperArm=(150, 24, 1342), UpperLeg=(81, 12, 890), LowerLeg=(85, 3, 476), Foot=(87, 20, 84), Toes=(92, -66, 26))
+              Shoulder=(20, 22, 1360), UpperArm=(111, 24, 1342), UpperLeg=(71, 12, 890), LowerLeg=(72, 3, 476), Foot=(73, 20, 84), Toes=(77, -56, 26))
 # knuckle (along the hand, across towards the thumb = -y, up), first bone (direction, length), second bone
 HAND = dict(Thumb=((26, -26, -10), (.72, -.62, -.30, 40), 40), Index=((88, -23, 0), (1, -.05, -.10, 41), 41), Middle=((91, -1, 1), (1, 0, -.10, 45), 46), Ring=((87, 18, -1), (1, .05, -.12, 41), 42), Little=((79, 34, -5), (1, .11, -.14, 32), 33))
 
@@ -66,8 +71,8 @@ class Build:
         y -= belly * bell(rows, 7.4, 2.0) * smoothstep(20, -50, y) * np.exp(-(x / 105) ** 2)
         J = {k: A(v, float) for k, v in JOINTS.items()}
         if sex == 'm':
-            J['UpperArm'][:] = 171, 25, 1338
-            J['UpperLeg'][0] = 84
+            J['UpperArm'][:] = 139, 25, 1338
+            J['UpperLeg'][0] = 77
         J['UpperArm'][0] *= shoulder
         J['UpperLeg'][0] *= lerp(1, hips, .6)
         J['LowerLeg'][0] *= lerp(1, hips, .4)
@@ -96,8 +101,8 @@ class Build:
         for n in ('Jaw', 'LidL', 'LidR', 'Eyes', 'MouthL', 'MouthR', 'BrowL', 'BrowR', 'HairL', 'HairR', 'HairB'):
             J[n] = self.pivot + (J[n] - self.pivot) * head
         self.J = J
-        up, fore = (258, 226) if sex == 'w' else (276, 242)
-        self.hk = hk = hand * k * (1.0 if sex == 'w' else 1.10)
+        up, fore = (262, 232) if sex == 'w' else (276, 242)
+        self.hk = hk = hand * k * (.90 if sex == 'w' else 1.0)
         self.m = dict(joints=J, arm=arm, upper=up * arms * k, fore=fore * arms * k,
                       fingers={f: (A(a) * hk, (*b[:3], b[3] * hk), c * hk) for f, (a, b, c) in HAND.items()})
 

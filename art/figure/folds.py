@@ -8,9 +8,9 @@ from scipy.interpolate import CubicSpline
 from .core import *
 
 
-def folds(U, V, strokes, round_mm, long_mm, wrap=True):
+def folds(U, V, strokes, round_mm, long_mm, wrap=True, drawn=False):
     """U in turns, V 0..1 down the piece. strokes: (points [(u, v), ...], width mm, height mm). Width < 0 puts the crisp side on the other hand.
-    Returns height in mm and shade."""
+    Returns height in mm and shade; `drawn` asks for the shade as ink: one hard edge along the crest, fading out on the other side."""
     H, S = np.zeros(U.shape), np.ones(U.shape)
     x, y = U * round_mm, V * long_mm
     for pts, w, h in strokes:
@@ -39,6 +39,11 @@ def folds(U, V, strokes, round_mm, long_mm, wrap=True):
             fade = np.clip(np.sin(np.pi * (.06 + .88 * along)), 0, 1) ** .8
             # Past the ends of the line nothing is left.
             fade *= np.where((along <= 0) | (along >= 1), np.exp(-(m[j, i] / (w * .5)) ** 2), 1)
+            if drawn:
+                w1 = w * (.35 + .65 * fade)
+                ink = smoothstep(.8, -.8, s) * np.clip(1 + s / (w1 * 1.35), 0, 1) ** .8 * np.clip(fade * 1.25, 0, 1)
+                S[near] = np.minimum(S[near], 1 - np.clip(h / 5.0, .35, 1.) * ink)
+                continue
             up = np.where(s > 0, np.exp(-(s / w) ** 2), np.exp(-(s / (w * .42)) ** 2))
             dip = np.exp(-((s + w * .85) / (w * .42)) ** 2)
             H[near] += h * fade * (up - .45 * dip)

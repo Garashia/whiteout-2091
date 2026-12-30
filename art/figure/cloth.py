@@ -11,7 +11,7 @@ from .body import RINGS
 from .face import paint, facing, ZONE, KIND
 from . import folds as fold
 
-SIZE = 4.0          # metres of cloth that one unit of a sheet's coordinates stands for
+SIZE = 2.4          # metres of cloth that one unit of a sheet's coordinates stands for
 GRID = 8            # rows and columns come in eights, so that the coarsest model still has all corners
 
 
@@ -28,21 +28,22 @@ class Sheet:
         self.W = {k: np.broadcast_to(np.asarray(v, float), g).copy() for k, v in (W or {'Chest': 1.}).items()}
         self.UV, self.N, self.least = UV, N, least
         self.flip = flip
+        self.fold = None                                             # (strokes, mm round, mm long, U, V): painted at the picture's own resolution
         self.zones = None                                            # rows of another colour: [(row0, row1, zone, kind)]
 
-    def cloth_uv(self):
+    def extent(self):
+        """Millimetres round and down, on average, at every column and row; a closed sheet has its first column twice."""
         P = self.P
-        c = np.linalg.norm(np.diff(np.concatenate([P, P[:, :1]], 1) if self.wrap else P, axis=1), axis=-1).mean(0)
-        x = np.r_[0, np.cumsum(c)][:self.nc]
+        Q = np.concatenate([P, P[:, :1]], 1) if self.wrap else P
+        x = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=1), axis=-1).mean(0))]
         y = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=-1).mean(1))]
-        return np.stack(np.broadcast_arrays(x[None], y[:, None]), -1) / 1000 / SIZE
+        return x, y
 
     def faces(self, rows, cols):
+        """Faces between picked rows and columns, as places in the picked grid."""
         i = np.arange(len(rows) * len(cols)).reshape(len(rows), len(cols))
-        j = np.roll(i, -1, 1) if self.wrap else i[:, 1:]
-        a = i if self.wrap else i[:, :-1]
-        Q = np.stack([a[:-1], j[:-1], j[1:], a[1:]], -1)
-        m = self.mask[np.ix_(rows[:-1], cols if self.wrap else cols[:-1])]
+        Q = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1)
+        m = self.mask[np.ix_(rows[:-1], cols[:-1])]
         return tris(Q[m]) if m.any() else np.zeros((0, 3), int)
 
     def pick(self, step):
@@ -50,23 +51,82 @@ class Sheet:
         c = np.arange(0, self.nc, step)
         if r[-1] != self.nr - 1:
             r = np.r_[r, self.nr - 1]
-        if not self.wrap and c[-1] != self.nc - 1:
+        if self.wrap:
+            c = np.r_[c, self.nc]
+        elif c[-1] != self.nc - 1:
             c = np.r_[c, self.nc - 1]
         return r, c
 
     def emit(self, step):
         """The sheet at a level of detail, as a Part. Its shared normals must have been worked out before."""
         r, c = self.pick(step)
-        I = np.ix_(r, c)
+        I = np.ix_(r, c % self.nc)
         F = self.faces(r, c)
         V, N = self.P[I].reshape(-1, 3), self.N[I].reshape(-1, 3)
         n = len(V)
-        uv = self.UV if self.UV is not None else self.cloth_uv()
+        uv = np.zeros((n, 2)) if self.UV is None else self.UV[np.ix_(r, c if self.UV.shape[1] > self.nc else c % self.nc)].reshape(-1, 2)
         C = paint(self.zone, self.kind, np.clip(self.shade[I], 0, 1).ravel(), self.edge, n)
         for r0, r1, z, k in self.zones or []:
             m = np.repeat((r >= r0) & (r <= r1), len(c))
             C[m, 0], C[m, 2] = paint(z, k)[[0, 2]]
-        return Part(V, facing(V, F, N) if len(F) else F, N, uv[I].reshape(-1, 2) if uv.ndim == 3 else np.zeros((n, 2)), C, {k: w[I].ravel() for k, w in self.W.items()})
+        return Part(V, facing(V, F, N) if len(F) else F, N, uv, C, {k: w[I].ravel() for k, w in self.W.items()})
+
+
+def atlas(sheets, px=1024):
+    """Lay all sheets flat on one picture of SIZE metres and draw their folds on it. R: shade, G: drawn lines. Sets the places in the picture."""
+    from scipy.ndimage import map_coordinates
+    im = np.zeros((px, px, 2)); im[..., 0] = 1
+    todo = []
+    for s in sheets:
+        if s.UV is not None:
+            continue
+        x, y = s.extent()
+        if x[-1] * y[-1] < 2500 or s.kind in ('line',):
+            s.UV = np.full(s.P.shape[:2] + (2,), 3.5 / px)
+            continue
+        todo.append((s, x, y))
+    todo.sort(key=lambda q: -q[2][-1])
+    mm, gap = SIZE * 1000 / px, 3
+    ox, oy, shelf = 10, 1, 0
+    for s, x, y in todo:
+        w, h = x[-1] / mm, y[-1] / mm
+        if ox + w + gap > px:
+            ox, oy, shelf = 1, oy + shelf + gap, 0
+        assert ox + w < px and oy + h < px, f'the picture is too small for {s.zone} {s.kind}: {w:.0f} x {h:.0f} at {oy:.0f}'
+        X, Y = np.meshgrid(ox + x / mm, oy + y / mm)
+        s.UV = np.stack([X, Y], -1) / px
+        shelf = max(shelf, h)
+        if s.fold:
+            strokes, rm, lm, U, V = s.fold
+            x0, x1, y0, y1 = int(ox) - 1, min(int(np.ceil(ox + w)) + 2, px), int(oy) - 1, min(int(np.ceil(oy + h)) + 2, px)
+            gx, gy = np.meshgrid(np.arange(x0, x1) + .5, np.arange(max(y0, 0), y1) + .5)
+            c = np.interp((gx - ox) * mm, x, np.arange(len(x)))
+            r = np.interp((gy - oy) * mm, y, np.arange(len(y)))
+            Ue = np.concatenate([U, U[:, :1] + 1.], 1) if s.wrap else U
+            Ve = np.concatenate([V, V[:, :1]], 1) if s.wrap else V
+            u, v = (map_coordinates(q, [r, c], order=1, mode='nearest') for q in (Ue, Ve))
+            _, sh = fold.folds(u, v, strokes, rm, lm, drawn=True)
+            im[max(y0, 0):y1, x0:x1, 0] = np.minimum(im[max(y0, 0):y1, x0:x1, 0], sh)
+        for q, a, b in getattr(s, 'marks', None) or []:                  # lines drawn on the cloth: points (column, row), width in mm, strength
+            p = np.asarray(q, float)
+            p = np.stack([ox + np.interp(p[:, 0], np.arange(len(x)), x) / mm, oy + np.interp(p[:, 1], np.arange(len(y)), y) / mm], -1)
+            draw(im[..., 1], p, a / mm, b)
+        ox += w + gap
+    return im
+
+
+def draw(im, p, w, strength):
+    for a, b in zip(p[:-1], p[1:]):
+        lo, hi = np.floor(np.minimum(a, b) - w - 1).astype(int), np.ceil(np.maximum(a, b) + w + 1).astype(int)
+        lo, hi = np.maximum(lo, 0), np.minimum(hi, [im.shape[1], im.shape[0]])
+        if (hi <= lo).any():
+            continue
+        gx, gy = np.meshgrid(np.arange(lo[0], hi[0]) + .5, np.arange(lo[1], hi[1]) + .5)
+        d = b - a
+        k = np.clip(((gx - a[0]) * d[0] + (gy - a[1]) * d[1]) / max(d @ d, 1e-9), 0, 1)
+        e = np.hypot(gx - a[0] - k * d[0], gy - a[1] - k * d[1])
+        v = im[lo[1]:hi[1], lo[0]:hi[0]]
+        np.maximum(v, strength * np.clip(w / 2 + .5 - e, 0, 1), out=v)
 
 
 def finish(sheets, out_from=None):
@@ -74,7 +134,9 @@ def finish(sheets, out_from=None):
     V, F, o = [], [], 0
     for s in sheets:
         if s.N is None:
-            f = s.faces(np.arange(s.nr), np.arange(s.nc))
+            f = s.faces(np.arange(s.nr), np.arange(s.nc + 1) if s.wrap else np.arange(s.nc))
+            if s.wrap:
+                f = f // (s.nc + 1) * s.nc + f % (s.nc + 1) % s.nc
             P = s.P.reshape(-1, 3)
             n = np.cross(P[f[:, 1]] - P[f[:, 0]], P[f[:, 2]] - P[f[:, 0]])
             m = P[f].mean(1)
@@ -219,8 +281,11 @@ class Top:
         # Folds.
         V = np.clip((z[0] - z) / (z[0] - seat), 0, 1.6)
         UU, VV = np.meshgrid(u, V)
-        H, sh = fold.folds(UU, VV, fold.body(loose, seed, waist) if folds is None else folds, float(R.mean() * 6.3), float(z[0] - seat))
-        R += H * k
+        strokes = fold.body(loose, seed, waist) if folds is None else folds
+        mms = float(R.mean() * 6.3), float(z[0] - seat)
+        H, _ = fold.folds(UU, VV, strokes, *mms)
+        sh = np.ones(H.shape)
+        R += H * k * .7
         P = cen[:, None] + D * R[..., None] + np.stack([0 * P[..., 2], 0 * P[..., 2], P[..., 2]], -1)
         P[..., 2] -= below[:, None]
         if drop:
@@ -241,6 +306,7 @@ class Top:
             uu = np.r_[u, 1.]
             P = np.stack([CubicSpline(uu, ext[i], axis=0, bc_type='periodic' if np.allclose(ext[i, 0], ext[i, -1]) else 'not-a-knot')(U[i]) for i in range(len(P))])
             sh = np.stack([np.interp(U[i], uu, exs[i]) for i in range(len(P))])
+            UU, VV = U, np.repeat(VV[:, :1], U.shape[1], 1)
             self.uc = q
         W = trunk_weights(b, P, legs)
         # Armholes.
@@ -269,6 +335,9 @@ class Top:
         shade = np.vstack([sh, hs[:, None] * sh[-1:]])
         ext = lambda w: np.vstack([w, np.repeat(w[-1:], len(hp), 0)])
         self.trunk = Sheet(full, zone, kind, shade, wrap, {q: ext(w) for q, w in W.items()}, edge, np.vstack([mask, np.ones(hp.shape[:2], bool)]))
+        if not wrap:
+            orient(self.trunk, (full - [0, 14, 0]) * [1, 1, 0], nc // 3)
+        self.trunk.fold = strokes, *mms, ext(UU), np.vstack([VV, VV[-1:] + np.linspace(.01, .1, len(hp))[:, None]])
         self.sheets.append(self.trunk)
         if open_:
             self._edges(full, shade, W, len(hp), thick, zone, kind, edge)
@@ -293,12 +362,7 @@ class Top:
                 sh.append(shade[:len(E), col] * lerp(.95, .30, smoothstep(.2, .8, a)))
             G = np.stack(rows, 1)
             w = {q: np.repeat(v[:, [col]], 9, 1) for q, v in W.items()}
-            self.sheets.append(Sheet(G, zone, kind, np.stack(sh, 1), False, w, edge, flip=self._out(G, E, n)))
-
-    @staticmethod
-    def _out(G, E, n):
-        f = np.cross(G[1, 0] - G[0, 0], G[0, 1] - G[0, 0])
-        return None
+            self.sheets.append(orient(Sheet(G, zone, kind, np.stack(sh, 1), False, w, edge), np.repeat(n[:, None], 9, 1), 0))
 
     def _sleeve(self, sg, table, loose, seed, cuff, thick, puff, zone, kind, strokes, edge, end):
         b, k = self.b, self.b.k
@@ -339,8 +403,11 @@ class Top:
         q = lerp(ang[None], even[None], smoothstep(.1, .75, t)[:, None])
         cen = J + ax * (np.minimum(t, 1) * L1 + np.maximum(t - 1, 0) * L2)[:, None]
         UU, VV = np.broadcast_to(even / (2 * np.pi), (n, nc)), np.repeat((t / end)[:, None], nc, 1)
-        H, sh = fold.folds(UU, VV, fold.sleeve(loose, seed + (s < 0) * 7, cuff) if strokes is None else strokes, float((rf + ru).mean() * np.pi), L1 + L2)
-        H *= k
+        strokes = fold.sleeve(loose, seed + (s < 0) * 7, cuff) if strokes is None else strokes
+        mms = float((rf + ru).mean() * np.pi), L1 + L2
+        H, _ = fold.folds(UU, VV, strokes, *mms)
+        sh = np.ones(H.shape)
+        H *= k * .7
         sag = np.sin(np.pi * np.clip(t / end, 0, 1)) * et * .25
         P = cen[:, None] + (np.sin(q) * (rf[:, None] + H))[..., None] * fw + (np.cos(q) * (ru[:, None] + H) - sag[:, None])[..., None] * upv
         # From the trunk over the rim into the tube without a kink.
@@ -365,6 +432,8 @@ class Top:
         ext = lambda w: np.vstack([w, np.repeat(w[-1:], len(hp), 0)])
         sheet = Sheet(np.vstack([G, hp]), zone, kind, np.vstack([sh, hs[:, None] * sh[-1:]]), True, {q: ext(w) for q, w in W.items()}, edge)
         sheet.t = tt
+        vv = np.r_[0, t] / end
+        sheet.fold = strokes, *mms, np.repeat(even[None] / (2 * np.pi), len(sheet.P), 0), np.repeat(np.r_[vv, vv[-1] + np.linspace(.01, .1, len(hp))][:, None], nc, 1)
         sheet.frame = cen, fw, upv, ax
         setattr(self, 'sleeve' + sg[0], sheet)
         self.sheets.append(sheet)
@@ -511,9 +580,9 @@ def b_neck(b, P):
     return smoothstep(b.J['Neck'][2] - 25, b.J['Neck'][2] + 45, P[..., 2])
 
 
-def orient(s, N):
-    """Make the faces of a sheet look the way of N."""
-    i, j = max(s.nr // 2 - 1, 0), max(s.nc // 2 - 1, 0)
+def orient(s, N, j=None):
+    """Make the faces of a sheet look the way of N, judged in the middle or at column j."""
+    i, j = max(s.nr // 2 - 1, 0), max(s.nc // 2 - 1, 0) if j is None else j
     f = np.cross(s.P[i, j + 1] - s.P[i, j], s.P[i + 1, j] - s.P[i, j])
     s.flip = bool(f @ N[i, j] < 0)
     if s.wrap:
@@ -573,12 +642,15 @@ class Trousers:
             cen = np.concatenate([np.stack([0 * zt + hip[0] * .8, 0 * zt + 14, zt], -1), np.stack([cx, cy, zl], -1)])
             D = unit((P - cen[:, None]) * [1, 1, 0])
             V = (top * k - P[..., 2]) / (top * k - hem_z * k)
-            H, sh = fold.folds(np.broadcast_to(np.arange(nc) / nc, V.shape), V, fold.leg(loose, seed + (s < 0) * 5, stack) if strokes is None else strokes, float((rx + ry).mean() * np.pi), float((top - hem_z) * k))
+            lines = fold.leg(loose, seed + (s < 0) * 5, stack) if strokes is None else strokes
+            mms = float((rx + ry).mean() * np.pi), float((top - hem_z) * k)
+            H, _ = fold.folds(np.broadcast_to(np.arange(nc) / nc, V.shape), V, lines, *mms)
+            sh = np.ones(H.shape)
             row = np.arange(len(P))[:, None]
             H = H * np.where((np.arange(nc) >= h) | (np.arange(nc) == 0), smoothstep(n1 - 1, n1 + 8, row), 1) * smoothstep(0, 5, row)
             if crease:
                 H = H + crease * (np.exp(-(np.minimum(np.arange(nc), nc - np.arange(nc)) / 1.1) ** 2) + np.exp(-((np.arange(nc) - h) / 1.1) ** 2)) * smoothstep(n1 - 4, n1 + 6, row)
-            P = P + D * (H * k)[..., None]
+            P = P + D * (H * k * .7)[..., None]
             mask = np.ones(P.shape[:2], bool)
             mask[:n1, h:] = False
             z = P[..., 2]
@@ -593,6 +665,7 @@ class Trousers:
             if s < 0:
                 full = full * [-1, 1, 1]
             sheet = Sheet(full, zone, kind, shade, True, W, edge, np.vstack([mask, np.ones(hp.shape[:2], bool)]))
+            sheet.fold = lines, *mms, np.repeat((np.arange(nc) / nc)[None], len(full), 0), np.vstack([V, V[-1:] + np.linspace(.005, .05, len(hp))[:, None]])
             sheet.flip = s < 0
             sheet.wrap_out = False
             setattr(self, 'leg' + sg[0], sheet)
@@ -617,7 +690,7 @@ class Trousers:
 def boots(b, shaft=170., zone='shoe', kind='leather', sole='trim', heel=26., toe=1.0, thick=1.0, laces=True, chunky=1.0, cuff_zone=None, long=1.0, slim=1.0):
     """A pair of boots or shoes. shaft: height of the upper edge above the ankle joint; low shoes have none (negative)."""
     out = []
-    k = b.k
+    k = b.k * (.86 if b.sex == 'w' else .98)                          # everything about a shoe is measured in its own size
     F = b.J['Foot']
     for sg, s in (('Left', 1), ('Right', -1)):
         # Rings fan from the toe over the instep up the leg: (y, z) of the middle, tilt, half width, half height above and below.
@@ -733,7 +806,7 @@ def hands(b, zone='skin', kind='skin', glove=0.):
         w = smoothstep(-24, 6, x)
         N = None
         shp = Sheet(pal, zone, kind, 1 - .14 * np.clip(-sn, 0, 1)[None], True, {sg + 'Hand': w, sg + 'LowerArm': 1 - w}, .7)
-        shp.UV = np.tile([.5, .985], P.shape[:2] + (1,)) if kind == 'skin' else None
+        shp.UV = np.tile([.004, .004], P.shape[:2] + (1,)) if kind == 'skin' else None
         out.append(shp)
         for f, r0 in (('Index', 8.3), ('Middle', 8.6), ('Ring', 8.2), ('Little', 7.2), ('Thumb', 10.0)):
             p0, l0, l1 = m['fingers'][f]
@@ -757,7 +830,7 @@ def hands(b, zone='skin', kind='skin', glove=0.):
             wb = smoothstep(mid - 7 * hk, mid + 7 * hk, q)
             wh = smoothstep(k1 + 6 * hk, k1 - 9 * hk, q)
             z = Sheet(put(G), zone, kind, (1 - .22 * smoothstep(k1 + 14, k1 - 6, q)[:, None]) * (1 - .14 * np.clip(-np.sin(aa), 0, 1)), True, {sg + 'Hand': wh[:, None], sg + f + 'A': ((1 - wh) * (1 - wb))[:, None], sg + f + 'B': ((1 - wh) * wb)[:, None]}, .55)
-            z.UV = np.tile([.5, .985], G.shape[:2] + (1,)) if kind == 'skin' else None
+            z.UV = np.tile([.004, .004], G.shape[:2] + (1,)) if kind == 'skin' else None
             z.least = 4
             out.append(z)
     return out

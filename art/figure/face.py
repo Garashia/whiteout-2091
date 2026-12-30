@@ -137,7 +137,7 @@ class Face(Head):
         loose little tufts below. `edge` carries the warmth of a stroke."""
         out = []
         q = self.p
-        U, L = self.up, self.lo
+        U, L = self.lash_line, self.lo
         s0 = chord(U, 1.0); s0 /= s0[-1]
         at = lambda s: np.stack([np.interp(s, s0, U[:, 0]), np.interp(s, s0, U[:, 1])], -1)
         ls = chord(L, 1.0); ls /= ls[-1]
@@ -153,7 +153,7 @@ class Face(Head):
                 v, nn = V * [sg, 1, 1], N * [sg, 1, 1]
                 out.append(Part(v, facing(v, quads(m, k), nn), nn, None, paint(*color, edge=np.repeat(np.broadcast_to(warm, m), k), n=len(v)), {b: w, 'Head': 1 - w}))
         # The band: thin at the nose, soon thick, thickest over the outer half.
-        thick = lambda s: curve([0, .10, .26, .50, .80, 1.0], [.6, 2.6, 4.7, 5.2, 5.2, 4.5], s) * lash
+        thick = lambda s: curve([0, .10, .26, .50, .80, 1.0], [.25, 2.3, 4.2, 5.3, 5.4, 4.4], s) * lash
         lean = lambda s: unit(np.stack([lerp(-.45, .62, np.clip(s, 0, 1) ** 1.2), np.ones_like(s)], -1))
         cols, tops = [], []
         base = np.linspace(0, 1, {2: 19, 1: 11, 0: 5}[int(self.fine)])
@@ -187,7 +187,7 @@ class Face(Head):
             s = np.r_[np.linspace(.40, 1, 9), 1.10, 1.22]
             c = np.where(s[:, None] <= 1, at(s), e + unit(A([1.0, .34])) * ((s - 1) * 40 * lash)[:, None])
             h = thick(np.minimum(s, 1))
-            g = curve([.40, .62, .95, 1.10, 1.22], [.05, 1.4, 2.1, 1.5, .05], s) * lash
+            g = curve([.40, .62, .95, 1.10, 1.22], [.05, 1.0, 1.7, 1.3, .05], s) * lash
             up = lean(s)
             low_edge = c + up * (h * np.where(s <= 1, .85, .25))[:, None]
             add([low_edge, low_edge + up * (g + h * .15)[:, None]], [.8, .55], np.interp(s, r, w), ('liner', 'line', .5))
@@ -196,13 +196,13 @@ class Face(Head):
             c = e + A([[.4, 1.4], [1.1, -.9], [.9, -3.2], [-.2, -5.4], [-1.9, -7.4]]) * lash
             m = A([1.6, 1.3, .95, .5, .04]) * lash
             add([c - np.stack([m, 0 * m], -1), c + np.stack([m, 0 * m], -1)], [1.0, 1.0], np.linspace(wo, 0, 5), ('ink', 'line', .52), .15 + .4 * k)
-            c = U[0] + A([[1.2, 1.0], [-.6, -.3], [-2.8, -1.3]]) * lash
-            m = A([.6, .5, .03]) * lash
+            c = U[0] + A([[1.4, .9], [-.4, -.1], [-2.0, -1.1]]) * lash
+            m = A([.55, .4, .03]) * lash
             add([c - np.stack([0 * m, m], -1), c + np.stack([0 * m, m], -1)], [.7, .7], wo * .3, ('ink', 'line', .46), .6)
             # The lower lid: a breath of a line and five tufts that do not touch it.
-            s = np.linspace(.30, .97, 11)
-            t = curve([.30, .55, .85, .97], [.03, .20, .30, .12], s) * lash
-            add([low(s) - np.stack([0 * t, .3 + t], -1), low(s) + np.stack([0 * t, t - .3], -1)], [.45, .45], 0., ('ink', 'line', .34), .6)
+            s = np.linspace(.62, .99, 9)
+            t = curve([.62, .75, .90, .99], [.02, .10, .22, .20], s) * lash
+            add([low(s) - np.stack([0 * t, .3 + t], -1), low(s) + np.stack([0 * t, t - .3], -1)], [.45, .45], 0., ('ink', 'line', .30), .8)
             if self.spikes:
                 for c, a, l in ((.46, -82, 1.7), (.57, -74, 2.0), (.67, -64, 2.3), (.77, -52, 2.5), (.87, -38, 2.4))[:: 1 if self.fine == 2 else 2]:
                     d, a = 1.25 * lash, np.radians(a)
@@ -214,9 +214,9 @@ class Face(Head):
                         v, nn = V * [sg, 1, 1], N * [sg, 1, 1]
                         out.append(Part(v, facing(v, A([[0, 1, 2]]), nn), nn, None, paint('ink', 'line', .5, .2, 3), {'Head': np.ones(3)}))
             # The fold, clear of the band.
-            s = np.linspace(.14, .94, 11)
-            t = np.sin(np.linspace(.12, np.pi - .08, 11)) * .32 + .04
-            Q = at(s) + lean(s) * (thick(s) + q.crease * curve([.14, .35, .7, .94], [.7, .95, 1.1, 1.35], s))[:, None]
+            s = np.linspace(.08, .56, 11)
+            t = np.sin(np.linspace(.12, np.pi - .08, 11)) * .26 + .04
+            Q = at(s) + lean(s) * (thick(s) + q.crease * curve([.08, .25, .56], [.9, .9, .7], s))[:, None]
             add([Q - np.stack([0 * t, t], -1), Q + np.stack([0 * t, t], -1)], [.45, .45], self.lid_weight(Q) * .30, ('ink', 'line', .22), .9)
         return out
 
@@ -224,7 +224,7 @@ class Face(Head):
         n = {2: 13, 1: 9, 0: 4}[int(self.fine)]
         s = np.linspace(0, 1, n)
         c = resample(self.brow, n)
-        h = curve([0, .10, .35, .68, .9, 1], [.30, .80, 1.0, .80, .46, .05], s) * self.brow_h * self.p.brow_w * .62
+        h = curve([0, .10, .35, .68, .9, 1], [.10, .75, 1.0, .85, .5, .05], s) * self.brow_h * self.p.brow_w * .62
         T = unit(np.gradient(c, axis=0))
         m = np.stack([-T[:, 1], T[:, 0]], -1) * h[:, None]
         lean = A([1.6, 0]) * (1 - smoothstep(0, .14, s))[:, None]
@@ -259,7 +259,7 @@ class Face(Head):
         m = {2: 11, 1: 9, 0: 5}[int(self.fine)]
         L = resample(self.mouth_line, m)
         s = np.abs(np.linspace(-1, 1, m))
-        t = curve([0, .3, .75, 1], [.34, .46, .52, .06], s) + .05
+        t = curve([0, .3, .75, 1], [.30, .42, .40, .05], s) + .05
         V, N = self.on_face(np.stack([L - np.stack([0 * t, t * .5], -1), L + np.stack([0 * t, t], -1)], 1).reshape(-1, 2), .35)
         x = np.repeat(L[:, 0], 2)
         j = np.repeat(np.interp(np.abs(L[:, 0]), [0, self.p.lip_w * .8, self.p.lip_w], [0, .06, .45]), 2)
@@ -352,7 +352,7 @@ class Face(Head):
         return [*self.skin(), *self.lids(), *self.eyes(), *self.lashes(), *self.brows(), *self.mouth_parts(), *self.ears(), *self.neck(pit, **k)]
 
     # ---------------------------------------------------- paint
-    def picture(self, size=1024, blush=1.0, fringe=1.0, lips='#e98f8b', lip=.70, age=0.0, stubble=0.0, freckles=0.0, male=0.0):
+    def picture(self, size=1024, blush=1.0, fringe=1.0, lips='#e98f8b', lip=.14, age=0.0, stubble=0.0, freckles=0.0, male=0.0):
         """Tints to multiply a skin colour with. Evaluated at the place on the head of every texel."""
         s = size // 2
         U, Vv = np.meshgrid((np.arange(s) + .5) / s, (np.arange(s) + .5) / s)
@@ -381,9 +381,9 @@ class Face(Head):
         warm, rose, brown = '#eebba6', '#f2a196', '#d08f7c'
         mix('#ddb0a2', .62 * fringe * smoothstep(1571, 1592, z + 3.5 * np.sin(ax / 7.)) * smoothstep(74, 60, ax) * f)
         e = np.hypot((ax - cx - 2.5) / 27, (z - cz - 2) / 21)
-        mix(warm, .55 * smoothstep(1.0, .62, e) * smoothstep(cz - 6, cz + 9, z) * f)
-        mix(warm, .34 * smoothstep(1.0, .70, np.hypot((ax - cx - 3) / 25, (z - cz) / 18.5)) * smoothstep(cz + 2, cz - 7, z) * f)
-        mix(brown, .30 * bell(np.hypot((ax - cx - 17) / 8, (z - cz + 7 - .7 * (ax - cx - 17)) / 3.0), 0, 1) * f)
+        mix(warm, .26 * smoothstep(1.0, .62, e) * smoothstep(cz - 6, cz + 9, z) * f)
+        mix(warm, .12 * smoothstep(1.0, .70, np.hypot((ax - cx - 3) / 25, (z - cz) / 18.5)) * smoothstep(cz + 2, cz - 7, z) * f)
+        mix(brown, .16 * bell(np.hypot((ax - cx - 17) / 8, (z - cz + 7 - .7 * (ax - cx - 17)) / 3.0), 0, 1) * f)
         ch = np.hypot((ax - 45) / 15.5, (z - 1508.5) / 10.5)
         mix(rose, .30 * blush * smoothstep(1.15, .10, ch) * f)
         hatch = np.abs(((ax * .86 + z * .50) / 3.3) % 1 - .5) * 2
@@ -392,8 +392,8 @@ class Face(Head):
         # The nose: a small wedge of shade on one side, a short dark stroke under the tip.
         nzv, tip = z - q.nose_z, TIP + q.nose_up
         wedge = smoothstep(4.4, 1.6, np.abs(x + 2.0) + .55 * np.abs(nzv - tip + 1.0)) * smoothstep(1.2, -1.2, x)
-        mix('#dda18f', (.42 + .3 * male) * wedge * f)
-        mix('#b9705f', .75 * bell(np.hypot((x + .2) / 1.7, (nzv - tip + 4.6) / .8), 0, 1, 2.6) * f)
+        mix('#dda18f', (.10 + .5 * male) * wedge * f)
+        mix('#b9705f', .55 * bell(np.hypot((x + .2) / 1.5, (nzv - tip + 4.6) / .8), 0, 1, 2.6) * f)
         T += (.10 * bell(np.hypot((x - .5) / 1.5, (nzv - tip - 1.6) / 2.0), 0, 1) * f)[..., None]
         if male or age:
             mix('#d9a08e', .40 * max(male, age) * bell(np.hypot((x + 5.0) / 1.7, (nzv - tip - 10) / 10), 0, 1) * f)
@@ -408,9 +408,9 @@ class Face(Head):
         self.lip_mask = m
         mix(lips, lip * m * lerp(1, .62, np.clip(d, 0, 1)))
         T += (.12 * m * bell(np.hypot((x - .8) / 3.4, (z - mid + 2.3) / .8), 0, 1) * (lip > .3))[..., None]
-        mix('#dca595', .40 * bell(np.hypot(x / 5.0, (z - mz + 7.6 * q.lips ** .5) / 1.2), 0, 1) * f)
+        mix('#dca595', .26 * bell(np.hypot(x / 5.0, (z - mz + 6.4 * q.lips ** .5) / 1.2), 0, 1) * f)
         # Under the jaw.
-        mix('#d59c8a', .85 * smoothstep(1457.5, 1453, z - .16 * (y + 60) - .05 * ax) * smoothstep(60, 20, y) * (np.repeat(np.repeat(Vv, 2, 0), 2, 1) < .95))
+        mix('#e3b3a4', .55 * smoothstep(1455.0, 1450, z - .16 * (y + 60) - .05 * ax) * smoothstep(60, 20, y) * (np.repeat(np.repeat(Vv, 2, 0), 2, 1) < .95))
         # Scalp under the hair, ears and nape are plain; the hairline is soft.
         mix('#c99a8e', .55 * smoothstep(1610, 1632, z - .10 * ax))
         if age:
@@ -431,7 +431,9 @@ class Face(Head):
             for _ in range(46):
                 fx, fz = r.normal(0, 26), r.normal(1514, 6)
                 mix('#c98d74', freckles * r.uniform(.3, .8) * smoothstep(1.2, .3, np.hypot(x - fx, z - fz)) * f)
-        return np.clip(T, 0, 1.0)[::-1]
+        T = np.clip(T, 0, 1.0)[::-1]
+        T[:max(8, size // 96), :max(8, size // 96)] = 1                  # a plain corner for hands
+        return T
 
     def marks(self):
         """Places in the picture that make-up is drawn on: outlines in 0..1, v down."""

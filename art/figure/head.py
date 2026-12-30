@@ -11,8 +11,8 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 from .core import *
 
 C = A([0, 8., 1560.])
-EYE = A([37.4, 1538.5])         # middle of the left eye
-MZ, TIP, BROWZ = 1486.5, 1507.5, 1569.
+EYE = A([39.4, 1538.5])         # middle of the left eye
+MZ, TIP, BROWZ = 1486.5, 1507.5, 1567.
 # One hand draws everybody in this town. Its rules, measured on models whose style we liked (see README): from the eyes to
 # the chin 1, to the nose .39, to the mouth .62; eyes large and wide apart; a round forehead that stands forward of the
 # eyes by a centimetre; full flat cheeks that run straight to a small pointed chin; a nose that is nothing but its tip.
@@ -29,7 +29,7 @@ NET = A([
     [(0, -76.5, 1533), (40, -65.5, 1533), (64, -43, 1532), (74.5, 7, 1531), (50.5, 60, 1526), (0, 82, 1521)],
     [(0, -78.5, 1517), (38.5, -67.5, 1517), (61, -42, 1517), (70.5, 6.5, 1516), (47, 54.5, 1511), (0, 73.5, 1505)],
     [(0, -80, 1502), (35, -67.5, 1502.5), (56, -40, 1503.5), (64.5, 6, 1502.5), (43.5, 50, 1497), (0, 66, 1491)],
-    [(0, -79.5, 1488), (28.5, -65, 1489.5), (48.5, -36.5, 1492), (57, 6.5, 1490.5), (41, 47, 1485), (0, 60, 1478)],
+    [(0, -79.0, 1488), (29.0, -64.5, 1489.5), (48.0, -36.5, 1492), (57, 6.5, 1490.5), (41, 47, 1485), (0, 60, 1478)],
     [(0, -76.5, 1475.5), (20.5, -60, 1477.5), (39, -32, 1481.5), (49.5, 8.5, 1480), (38, 45, 1474), (0, 56.5, 1467)],
     [(0, -72, 1464), (12, -56, 1466), (28, -27.5, 1472), (43, 12, 1470.5), (35.5, 43, 1464.5), (0, 54, 1457.5)],
     [(0, -61, 1454.5), (8, -46.5, 1457), (22, -17.5, 1463.5), (39, 16, 1461.5), (34, 42, 1455.5), (0, 52, 1449)],
@@ -38,14 +38,15 @@ NET = A([
 
 DEFAULT = dict(
     wide=1.0, jaw=1.0, jaw_low=0.0, chin=0.0, chin_w=1.0, chin_out=0.0, cheek=0.0, brow_out=0.0, crown=0.0, deep=1.0, hollow=0.0, back=1.0,
-    nose=1.0, nose_w=1.0, nose_up=0.0, nose_z=0.0, bridge=1.0, hump=0.0, wings=0.0, lips=1.0, lip_w=14.5, mouth_z=0.0, smile=.8,
+    nose=.82, nose_w=1.0, nose_up=0.0, nose_z=0.0, bridge=1.0, hump=0.0, wings=0.0, lips=1.0, lip_w=14.0, mouth_z=0.0, smile=1.1,
     eye_w=1.0, eye_h=1.0, eye_x=0.0, eye_z=0.0, eye_tilt=0.0, eye_round=0.0, lower=1.0, iris=11.4, iris_tall=1.22, crease=3.0, sag=0.0,
     brow_z=0.0, brow_w=1.0, brow_tilt=0.0, brow_len=1.0, brow_arch=1.0, brow_in=0.0, ear=1.0, age=0.0)
 
 # The opening of the eye, inner corner first: both corners near mid height, a broad flat top, a full lower half, boxy outside.
-UPPER = A([(-18.6, -2.2), (-16.0, 3.8), (-10.4, 8.6), (-2.4, 11.4), (6.8, 11.4), (14.6, 9.0), (20.8, 5.0)])
-LOWER = A([(-18.6, -2.2), (-14.4, -6.8), (-6.8, -10.4), (2.6, -11.6), (11.0, -9.9), (17.4, -4.2), (20.8, 5.0)])
-BROW = A([(15.5, 1566.6), (23, 1570.4), (33, 1573.6), (44, 1573.8), (54, 1570.4), (61.5, 1564.6)])
+UPPER = A([(-15.8, -4.2), (-13.6, 2.0), (-8.0, 6.2), (-.6, 8.7), (8.0, 9.4), (15.4, 7.8), (20.6, 3.4)])
+LOWER = A([(-15.8, -4.2), (-12.6, -9.2), (-6.4, -12.9), (1.6, -14.0), (9.6, -11.8), (16.2, -5.4), (20.6, 3.4)])
+LASH = A([(-18.8, -.6), (-13.6, 3.0), (-8.0, 6.0), (-.6, 8.3), (8.0, 8.9), (15.4, 7.2), (21.4, 2.6)])        # the lower edge of the band of lashes: it does not turn down into the corner
+BROW = A([(21.0, 1562.4), (28, 1565.4), (37, 1568.6), (46, 1570.2), (54, 1569.9), (62, 1567.6)])
 
 
 class Head:
@@ -153,13 +154,13 @@ class Head:
         q = self.p
         x, z = np.abs(P[..., 0]), P[..., 2]
         cx, cz = EYE + [q.eye_x, q.eye_z]
-        d = np.hypot((x - cx - 1.1) / (21.0 * q.eye_w), (z - cz) / (14.6 * q.eye_h ** .7))
+        d = np.hypot((x - cx - 1.1) / (21.0 * q.eye_w), (z - cz + 2.0) / (14.8 * q.eye_h ** .7))
         m = smoothstep(1.50, 1.0, d) * smoothstep(-15, -40, P[..., 1])
         lid = self.ball(np.clip(x, cx - 23, cx + 25), np.clip(z, cz - 19, cz + 20)) - 1.9
         out = P.copy()
         out[..., 1] = lerp(P[..., 1], lid, m)
         # A soft fold over the upper lid.
-        up = z - cz - 15.5 * q.eye_h - q.crease * .5
+        up = z - cz - 15.0 * q.eye_h - q.crease * .5
         out[..., 1] += m * .7 * bell(up, 0, 1.7) * bell(x, cx, 17, 4)
         return out
 
@@ -207,15 +208,15 @@ class Head:
         lo[:, 1] = lo[:, 1] * 1.0
         lo[1:-1, 1] *= q.lower
         c = EYE + [q.eye_x, q.eye_z]
-        self.up, self.lo = (spline(v * s @ R.T + c, 80, power=1) for v in (up, lo))
+        self.up, self.lo, self.lash_line = (spline(v * s @ R.T + c, 80, power=1) for v in (up, lo, LASH))
         x = np.linspace(-1, 1, 41)
         w = q.lip_w
         z = MZ + q.mouth_z + q.smile * np.abs(x) ** 2.0 - .35 * bell(x, 0, .18) + .2 * bell(np.abs(x), .36, .2)
         self.mouth_line = np.stack([x * w, z], -1)
         b = BROW.copy()
         m = b.mean(0)
-        k = (b[:, 0] - 15.5) / 46
-        b[:, 0] = 15.5 + q.brow_in + (b[:, 0] - 15.5) * q.brow_len
+        k = (b[:, 0] - 21.) / 41
+        b[:, 0] = 21. + q.brow_in + (b[:, 0] - 21.) * q.brow_len
         b[:, 1] = BROWZ + (b[:, 1] - BROWZ) * q.brow_arch + q.brow_z + q.brow_tilt * (k - .35)
         self.brow = spline(b, 40, power=1)
 
@@ -232,7 +233,7 @@ class Head:
         k = lambda c: max(1, int(round(c * self.dense)))
         ez, mz = EYE[1] + q.eye_z, MZ + q.mouth_z
         # Heights on the front line. Openings keep whole numbers of rows.
-        zs = np.concatenate([np.linspace(ez + 36, ez + 15.5, k(4)), np.linspace(ez + 11.5, ez - 10.8, eh + 1), np.linspace(ez - 14.8, TIP + 11, k(3)),
+        zs = np.concatenate([np.linspace(ez + 36, ez + 13.5, k(4)), np.linspace(ez + 9.4, ez - 13.6, eh + 1), np.linspace(ez - 16.6, TIP + 11, k(3)),
                              np.linspace(TIP + 8, TIP - 8, k(8)), np.linspace(TIP - 11.5, mz + 5.5, k(3)), np.linspace(mz + 2.2, mz - 2.2, mh + 1),
                              np.linspace(mz - 4.5, 1467 - q.chin, k(5)), [1462.5 - q.chin]])
         line = np.linspace(-88, 88, 800)

@@ -83,7 +83,7 @@ class Hair:
         self.jig = lambda a: self.r.uniform(-a, a)
 
     # ------------------------------------------------ one lock
-    def ribbon(self, P, w, root=.35, peak=.40, lift=0., shade=1., arch=.26, zone='hair', tip=1., blunt=0., twist=0., N=None, bone=None, segs=None, across=None, rough=1.0, swing=1.0, wave=0., phase=0., curl=0., point=.72):
+    def ribbon(self, P, w, root=.35, peak=.40, lift=0., shade=1., arch=.15, zone='hair', tip=1., blunt=0., twist=0., N=None, bone=None, segs=None, across=None, rough=1.0, swing=1.0, wave=0., phase=0., curl=0., point=.72):
         """A lock along P (any number of points), w wide at its broadest, ending in a point. `wave` bends it sideways
         in an S from half way down, `curl` turns the last third in or out."""
         L = chord(P, 1.0)[-1]
@@ -274,7 +274,7 @@ def parting(x0, x1=None, y0=-42, y1=52):
 
 
 side = lambda a: 1 if a > 0 else -1
-SLIM = dict(volume=.50, top=6, back=9, side=0)
+SLIM = dict(volume=.30, top=7, back=10, side=-1)
 
 
 def curtain(h, p, a0, a1, n, z, w, lift=0., prof=(2, -6, 0, 6), zone='hair', step=14, shade=.96, tuck=.2, **k):
@@ -290,10 +290,10 @@ def curtain(h, p, a0, a1, n, z, w, lift=0., prof=(2, -6, 0, 6), zone='hair', ste
 def swept(h, x=17, low=0.):
     """Fringe from a parting on her left, combed to her right: every lock leaves the parting and ends in a point of its own."""
     q = parting(x, x - 1, -40, -8)
-    for t, a, b, z, w, o in ((.10, 13, -7, 1563, 26, 4.6), (.30, 10, -20, 1554, 30, 6.4), (.45, 5, -31, 1549, 30, 5.0), (.62, 0, -41, 1536, 32, 7.0), (.80, -9, -50, 1518, 34, 5.8), (.95, -22, -57, 1492, 36, 7.8),
-                             (.10, 21, 31, 1575, 22, 4.6), (.35, 24, 43, 1556, 28, 6.2), (.65, 30, 52, 1530, 30, 5.4)):
+    for t, a, b, z, w, o in ((.10, 13, -4, 1566, 22, 4.6), (.30, 10, -14, 1560, 25, 6.0), (.45, 6, -23, 1563, 24, 4.8), (.60, 1, -32, 1556, 27, 6.4), (.78, -7, -41, 1547, 29, 5.4), (.95, -19, -49, 1522, 32, 7.2),
+                             (.10, 21, 28, 1572, 20, 4.6), (.35, 24, 38, 1558, 25, 6.0), (.65, 30, 47, 1532, 29, 5.4)):
         h.front(q(t), a, z - low, w, off=o, sweep=b - a, turn=1626, lift=2.8, arch=.22, root=.62, peak=.40, point=.72)
-    for t, a, b, z, w in ((.2, 9, -13, 1548, 7), (.5, 2, -36, 1537, 8), (.8, -10, -46, 1521, 8), (.4, 23, 37, 1547, 7)):
+    for t, a, b, z, w in ((.2, 9, -9, 1553, 7), (.5, 2, -28, 1549, 7), (.8, -10, -45, 1530, 8), (.4, 23, 33, 1554, 7)):
         h.front(q(t), a, z - low, w, off=8.4, sweep=b - a, turn=1626, lift=4.8, arch=.26, peak=.5, point=.7)
 
 
@@ -324,13 +324,13 @@ def natural(f, fine=2, seed=3, length=1262., inner='tips'):
     curtain(h, p, 136, 262, 6, length + 74, 58, lift=3.4, prof=(3, -7, -3, 5), tuck=.24, shade=1.0)
     # Her left: combed back over the ear.
     for t, a, a2, z, w, l in ((.02, 54, 124, length + 60, 38, 1.4), (.22, 70, 134, length + 30, 46, 2.6), (.45, 88, 146, length + 86, 52, 3.8)):
-        h.lock(p(t), a, z, w, a2=a2, by=1538, turn=1604, lift=l, prof=(-2, -6, -3, 4), tuck=.22, root=.6, peak=.6, point=.58, split=.6)
+        h.lock(p(t), a, z, w, a2=a2, by=1538, turn=1604, lift=l, prof=(-5, -8, -5, 2), tuck=.22, root=.6, peak=.6, point=.58, split=.6)
     # Her right: it hangs before the ear and past the collarbone.
     for t, a, z, w, l in ((.62, -104, length + 40, 54, 1.2), (.40, -84, length + 66, 52, 2.6), (.16, -63, length + 104, 50, 4.0)):
-        h.lock(p(t), a, z, w, lift=l, a2=a - 3, prof=(3, -4, 0, 6), tuck=.10, root=.6, peak=.6, point=.58, split=-.7)
-    beside(h, -49, 1404, 30, lift=5.4, a2=-54, start=(-14, -30), split=-.8)
+        h.lock(p(t), a, z, w, lift=l, a2=a - 3, prof=(-4, -8, -4, 3), tuck=.12, root=.6, peak=.6, point=.58, split=-.7)
+    beside(h, -47, 1404, 34, lift=4.4, a2=-45, start=(-14, -30), split=-.8, prof=(-2, -8, -4, 0))
     beside(h, -56, 1330, 22, zone=inner, lift=1.0, a2=-60, start=(-16, -24))
-    beside(h, 45, 1452, 13, lift=4.0, a2=60, start=(18, -34))
+    beside(h, 47, 1428, 24, lift=4.0, a2=46, start=(18, -32), split=.7, prof=(-2, -8, -4, 0))
     swept(h)
     h.wisps(4, 110, 250, 1300, 1400)
     return h.build()

@@ -5,7 +5,7 @@ import {loadPicture} from './models.js';
 import {figure, FIGURE_SNOW} from './snow.js';
 
 export const ZONES = ['skin', 'hair', 'top', 'low', 'trim', 'shoe', 'accent', 'inner', 'metal', 'glow', 'iris', 'tips', 'bag', 'ink', 'white', 'lip', 'iris2', 'liner', 'gleam', 'mid'];
-const WEAVES = 10, SIDE = 256;
+const WEAVES = 14, SIDE = 256;
 export const DEFAULT = {skin: 0xf3d3bf, hair: 0x2b2320, top: 0x33415c, low: 0x3f4148, trim: 0x26272c, shoe: 0x3a2a22, accent: 0x9a3a3a, inner: 0xf1efe8, metal: 0xc9b06a, glow: 0x55f0ff, iris: 0x7a4a2c, tips: 0x2b2320, bag: 0x5a4636, ink: 0x2a1c1e, white: 0xf6f2ee, lip: 0x7c2a2c, iris2: 0xe0b070, liner: 0xc98a7a, gleam: 0xd8cfd6, mid: 0x4a4048};
 
 let shared;
@@ -14,10 +14,10 @@ export function figureLight(T) {
   if (shared) return shared;
   const plain = new T.DataArrayTexture(new Uint8Array(4 * WEAVES).fill(128), 1, 1, WEAVES);
   const one = (r, g, b, a) => { const t = new T.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
-  const skin = one(255, 255, 255, 255), strands = one(150, 128, 128, 255), flat = one(128, 128, 255, 0);
+  const skin = one(255, 255, 255, 255), strands = one(150, 128, 128, 255);
   plain.needsUpdate = true;
-  shared = {weaves: {value: plain}, skins: {value: skin}, strands: {value: strands}, flat, figSun: {value: new T.Vector3(.4, .8, .3)}, figNight: {value: 0}, figIndoor: {value: 0}};
-  loadPicture('fabrics', image => {
+  shared = {weaves: {value: plain}, skins: {value: skin}, strands: {value: strands}, plain: one(255, 0, 0, 255), figSun: {value: new T.Vector3(.4, .8, .3)}, figNight: {value: 0}, figIndoor: {value: 0}};
+  loadPicture('weaves', image => {
     const c = document.createElement('canvas'); c.width = SIDE; c.height = SIDE * WEAVES;
     const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(image, 0, 0);
     const t = new T.DataArrayTexture(new Uint8Array(x.getImageData(0, 0, SIDE, SIDE * WEAVES).data.buffer), SIDE, SIDE, WEAVES);
@@ -33,7 +33,7 @@ export function figureLight(T) {
 /** GLSL shared by single figures and the crowd. `pal(zone)` must exist. */
 export const FIGURE_LIGHT = `
   precision highp sampler2DArray;
-  uniform sampler2DArray weaves; uniform sampler2D skins, strands, relief; uniform vec3 figSun; uniform vec4 skinPlace; uniform vec3 gaze; uniform float figNight, figIndoor, reliefSize;
+  uniform sampler2DArray weaves; uniform sampler2D skins, strands, folds; uniform vec3 figSun; uniform vec4 skinPlace; uniform vec3 gaze; uniform float figNight, figIndoor;
   varying vec4 cS; varying vec2 cU; varying vec3 cN, cP, cR;
   float fsat(float x) { return clamp(x, 0., 1.); }
   vec3 bent(vec3 n, vec3 m) {
@@ -61,32 +61,33 @@ export const FIGURE_LIGHT = `
     float shade = cS.g, away = distance(cameraPosition, cP);
     // Pictures are read before any branch: their size on screen comes from the neighbours.
     vec4 skin = texture2D(skins, skinPlace.xy + clamp(cU, .004, .996) * skinPlace.zw);
-    vec4 yarn = texture(weaves, vec3(cU * reliefSize / .12, float(min(kind, 9))));
-    vec4 fold = texture2D(relief, cU);
+    vec4 yarn = texture(weaves, vec3(cU * 20., float(kind < 10 ? kind : kind > 15 && kind < 20 ? kind - 6 : kind == 21 ? 1 : 0)));   // 2.4 m of cloth to one unit, 12 cm to one tile
     vec4 lock = texture2D(strands, cU);
+    vec4 fold = texture2D(folds, cU);
     vec3 lit, dim, edge; float key;
-    if (kind < 10 || kind == 14) {
+    if (kind < 10 || kind == 14 || kind > 15) {
       float near = 1. - smoothstep(3.5, 9., away);
-      vec3 m = fold.xyz * 2. - 1.; m.xy += (yarn.gb - .5) * (kind == 1 || kind == 8 ? .9 : .5) * near;
-      m.z = sqrt(max(.05, 1. - dot(m.xy, m.xy)));
-      n = bent(n, m); shade *= fold.b * 1.0;
+      bool thick = kind == 1 || kind == 8 || (kind > 15 && kind != 20);
+      if (near > 0.) { vec3 m = vec3((yarn.gb - .5) * (thick ? 1.5 : .6) * near, 1.); n = bent(n, normalize(m)); }
       figureLamps(n, look, lit, dim, edge, key);
+      shade *= fold.r;
       vec3 ink = pal(zone);
       if (kind == 9) {   // A woven check over the twill.
-        vec2 g = abs(fract(cU * reliefSize / .13) - .5) * 2.;
+        vec2 g = abs(fract(cU * 18.46) - .5) * 2.;
         vec2 broad = smoothstep(.52, .56, g), fine = smoothstep(.06, .03, abs(g - .22));
         ink = mix(ink, ink * .42, (broad.x + broad.y) * .42); ink = mix(ink, pal(7), (fine.x + fine.y) * .30);
       }
-      ink *= 1. + (yarn.r - .5) * (kind == 1 || kind == 2 || kind == 8 ? .55 : .38);
-      float k = smoothstep(-.18, .42, key + (shade - 1.) * .9);
+      ink *= 1. + (yarn.r - .5) * (thick || kind == 2 ? .60 : .24);
+      if (kind == 21) ink = mix(ink, pal(7), smoothstep(.48, .52, abs(fract(cU.y * 2.4 / .052) - .5) * 2.));
+      float k = smoothstep(-.06, .14, key + .10 + (shade - 1.) * 1.25);   // drawn like the skin: a light side, a dark side, a short way between them
       vec3 col = ink * mix(dim, lit, k) * mix(.50, 1., smoothstep(.10, .92, shade));
-      // Seams and stitches are drawn, not lit.
-      col *= 1. - fold.a * .62;
+      col *= 1. - fold.g * .62;
       vec3 h = normalize(look + normalize(figSun + vec3(0., .35, 0.)));
       float nh = fsat(dot(n, h)), gloss = kind == 5 ? pow(nh, 26.) * .55 + pow(nh, 7.) * .13 : kind == 6 || kind == 4 ? pow(nh, 11.) * .22 : 0.;
       if (kind == 14) { vec3 r = reflect(-look, n); gloss = 0.; col = ink * (dim * .55 + lit * (.35 + .9 * smoothstep(.1, .9, r.y * .5 + .5 + .25 * sin(r.x * 5.)))) + pow(nh, 40.) * .8 * lit; }
       col += gloss * lit * mix(vec3(1.), ink, .25);
-      float fuzz = kind == 1 || kind == 2 || kind == 8 ? .75 : .42;
+      float fuzz = thick || kind == 2 ? .70 : .40;
+      if (kind == 20) col = mix(col, col * .45, pow(1. - fsat(dot(n, look)), 1.6));   // tights are darker where one looks along them
       col += edge * mix(ink, vec3(.55), .35) * fuzz * smoothstep(.2, .8, shade);
       if (zone == 9) col = pal(9) * mix(.95, 2.4, max(figNight * (1. - figIndoor), figIndoor * .3));
       return vec4(col, 0.);
@@ -95,8 +96,8 @@ export const FIGURE_LIGHT = `
     if (kind == 10) {
       // Skin is painted first and lit second: one clean edge between light and shade, both warm.
       vec3 ink = pal(0) * skin.rgb;
-      float k = smoothstep(-.05, .07, key + .22 + (shade - 1.) * 1.2);
-      vec3 dark = ink * mix(ink, vec3(1.), .52) * vec3(.93, .74, .73) * mix(vec3(1.), dim * 1.4, .40);
+      float k = smoothstep(-.06, .08, key + .62 + (shade - 1.) * 1.2);
+      vec3 dark = ink * mix(ink, vec3(1.), .70) * vec3(.95, .80, .80) * mix(vec3(1.), dim * 1.4, .40);
       vec3 col = mix(dark, ink * lit, k);
       return vec4(col + edge * vec3(.62, .50, .48) * .45, 1.);
     }
@@ -133,9 +134,8 @@ export const FIGURE_LIGHT = `
       pool = mix(pool, mix(deep, glow, .30), strokes * .75);
       ball = mix(ball, pool, below * smoothstep(.90, .84, r));
       ball = mix(ball, mix(glow, vec3(1.), .55), .8 * smoothstep(.045, .015, abs(q.y - arch)) * smoothstep(.72, .55, abs(q.x)) );
-      float pu = length((q - vec2(0., .06)) / vec2(1., 1.12));
-      ball = mix(ball, deep * .45, smoothstep(.30 + soft, .30 - soft, pu)); ball = mix(ball, mix(deep, glow, .42), smoothstep(.125 + soft, .125 - soft, pu));
-      ball = mix(ball, mix(glow, vec3(1.), .5), smoothstep(1.1, .7, length((q - vec2(0., -.22)) / vec2(.075, .17))));
+      float pu = length((q - vec2(0., .04)) / vec2(1., 1.2));
+      ball = mix(ball, deep * .42, smoothstep(.27 + soft, .27 - soft, pu));
       float rim = smoothstep(.86 - .05 * smoothstep(-.2, .7, q.y), .93, r);
       ball = mix(ball, mix(deep * .55, mix(deep, glow, .35), smoothstep(-.55, -.95, q.y)), rim);
       ball = mix(ball, min(pal(17) * .55 + .50, vec3(1.)), smoothstep(1. + aa * 7., 1. - aa * 7., length((q - vec2(.74, .10)) / vec2(.115, .13))));
@@ -143,8 +143,8 @@ export const FIGURE_LIGHT = `
       col *= mix(vec3(1.), mix(vec3(.78, .70, .72), vec3(.62, .58, .66), smoothstep(1. + aa, 1. - aa, r)), smoothstep(.62, .40, shade));
       col *= mix(mix(vec3(1.), vec3(.84, .85, .97), figNight), vec3(1.), figIndoor);
       // Lights: a four-pointed star, its small sister, and a soft drop on the other side.
-      vec2 s1 = abs(q - vec2(-.40, .30)) / vec2(.30, .36), s2 = abs(q - vec2(-.30, -.52)) / vec2(.17, .20); float w = aa * 5.;
-      float spark = smoothstep(1. + w, 1. - w, sqrt(s1.x) + sqrt(s1.y)) + smoothstep(1. + w, 1. - w, length((q - vec2(-.40, .30)) / vec2(.115, .135)));
+      vec2 s1 = abs(q - vec2(-.40, .32)) / vec2(.34, .40), s2 = abs(q - vec2(-.30, -.52)) / vec2(.17, .20); float w = aa * 5.;
+      float spark = smoothstep(1. + w, 1. - w, sqrt(s1.x) + sqrt(s1.y)) + smoothstep(1. + w, 1. - w, length((q - vec2(-.40, .32)) / vec2(.15, .175)));
       spark += smoothstep(1. + w * 2., 1. - w * 2., sqrt(s2.x) + sqrt(s2.y)) + smoothstep(1. + w * 2., 1. - w * 2., length((q - vec2(.42, -.02)) / vec2(.25, .155)));
       return vec4(mix(col, vec3(1.), min(1., spark)), 1.);
     }
@@ -158,15 +158,15 @@ export const FIGURE_LIGHT = `
 const VERTEX = 'attribute vec4 seam; varying vec4 cS; varying vec2 cU; varying vec3 cN, cP, cR;\n';
 
 /** `subject`: the visitor, who gathers snow and writes the portrait's coverage. */
-export function figureMaterial(T, colours = {}, {subject = false, relief = null, size = 1, place = [0, 0, 1, 1]} = {}) {
+export function figureMaterial(T, colours = {}, {subject = false, place = [0, 0, 1, 1], folds = null} = {}) {
   const light = figureLight(T), palette = {value: ZONES.map(z => new T.Color(colours[z] ?? DEFAULT[z]))};
   const m = new T.MeshBasicMaterial({side: T.DoubleSide});
-  const own = m.userData = {palette: palette.value, relief: {value: relief ?? light.flat}, size: {value: size}, gaze: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
+  const own = m.userData = {palette: palette.value, folds: {value: folds ?? light.plain}, gaze: {value: new T.Vector3()}, place: {value: new T.Vector4(...place)}};
   m.recolour = next => ZONES.forEach((z, k) => { if (next[z] !== undefined) palette.value[k].set(next[z]); });
   m.customProgramCacheKey = () => 'figure-v1' + subject;
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, light, {palette, relief: own.relief, reliefSize: own.size, gaze: own.gaze, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
-    delete s.uniforms.flat;
+    Object.assign(s.uniforms, light, {palette, folds: own.folds, gaze: own.gaze, skinPlace: own.place}, subject ? {snowLying: figure.lying, snowWet: figure.wet, snowMelt: figure.melt} : null);
+    delete s.uniforms.plain;
     s.vertexShader = VERTEX + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       cS = seam; cU = uv; cP = (modelMatrix * vec4(transformed, 1.)).xyz; cR = position;
       #ifdef USE_SKINNING
