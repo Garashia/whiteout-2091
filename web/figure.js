@@ -4,9 +4,9 @@
 import {loadPicture} from './models.js';
 import {figure, FIGURE_SNOW} from './snow.js';
 
-export const ZONES = ['skin', 'hair', 'top', 'low', 'trim', 'shoe', 'accent', 'inner', 'metal', 'glow', 'iris', 'tips', 'bag', 'ink', 'white', 'lip'];
+export const ZONES = ['skin', 'hair', 'top', 'low', 'trim', 'shoe', 'accent', 'inner', 'metal', 'glow', 'iris', 'tips', 'bag', 'ink', 'white', 'lip', 'iris2', 'liner', 'gleam', 'mid'];
 const WEAVES = 10, SIDE = 256;
-export const DEFAULT = {skin: 0xf3d3bf, hair: 0x2b2320, top: 0x33415c, low: 0x3f4148, trim: 0x26272c, shoe: 0x3a2a22, accent: 0x9a3a3a, inner: 0xf1efe8, metal: 0xc9b06a, glow: 0x55f0ff, iris: 0x7a4a2c, tips: 0x2b2320, bag: 0x5a4636, ink: 0x2a1c1e, white: 0xf6f2ee, lip: 0x8c3f3c};
+export const DEFAULT = {skin: 0xf3d3bf, hair: 0x2b2320, top: 0x33415c, low: 0x3f4148, trim: 0x26272c, shoe: 0x3a2a22, accent: 0x9a3a3a, inner: 0xf1efe8, metal: 0xc9b06a, glow: 0x55f0ff, iris: 0x7a4a2c, tips: 0x2b2320, bag: 0x5a4636, ink: 0x2a1c1e, white: 0xf6f2ee, lip: 0x7c2a2c, iris2: 0xe0b070, liner: 0xc98a7a, gleam: 0xd8cfd6, mid: 0x4a4048};
 
 let shared;
 /** Light and pictures common to all figures. The city keeps `sun`, `night` and `indoor` up to date. */
@@ -26,7 +26,7 @@ export function figureLight(T) {
   });
   const picture = (name, slot, setup) => loadPicture(name, image => { const t = new T.Texture(image); t.flipY = false; t.anisotropy = 4; setup?.(t); t.needsUpdate = true; shared[slot].value = t; });
   picture('skins', 'skins', t => { t.colorSpace = T.SRGBColorSpace; });
-  picture('strands', 'strands', t => { t.wrapS = T.RepeatWrapping; });
+  picture('strands', 'strands', t => { t.wrapS = T.RepeatWrapping; t.premultiplyAlpha = false; });
   return shared;
 }
 
@@ -56,7 +56,7 @@ export const FIGURE_LIGHT = `
     edge = f * mix(mix(vec3(.55, .60, .66) * fsat(.25 + key), neon * .95, figNight), vec3(.42, .39, .36), figIndoor);
   }
   vec4 figureColour() {
-    int zone = int(cS.r * 16.), kind = int(cS.b * 16.);
+    int zone = int(cS.r * 32.), kind = int(cS.b * 32.);
     vec3 look = normalize(cameraPosition - cP), n = normalize(cN); n *= gl_FrontFacing ? 1. : -1.;
     float shade = cS.g, away = distance(cameraPosition, cP);
     // Pictures are read before any branch: their size on screen comes from the neighbours.
@@ -93,48 +93,59 @@ export const FIGURE_LIGHT = `
     }
     figureLamps(n, look, lit, dim, edge, key);
     if (kind == 10) {
+      // Skin is painted first and lit second: one clean edge between light and shade, both warm.
       vec3 ink = pal(0) * skin.rgb;
-      float k = smoothstep(-.05, .11, key + .10 + (shade - 1.) * 1.1);
-      // Blood shows where light turns into shadow; the shadow itself stays warm.
-      vec3 dark = ink * mix(ink, vec3(1.), .45) * vec3(.955, .80, .815) * mix(vec3(1.), dim * 1.4, .45);
+      float k = smoothstep(-.05, .07, key + .22 + (shade - 1.) * 1.2);
+      vec3 dark = ink * mix(ink, vec3(1.), .52) * vec3(.93, .74, .73) * mix(vec3(1.), dim * 1.4, .40);
       vec3 col = mix(dark, ink * lit, k);
-      col *= mix(vec3(1.), vec3(1.05, .93, .90), 4. * k * (1. - k) * .55);
-      col = mix(col, col * vec3(.86, .62, .60), pow(1. - fsat(dot(n, look)), 3.5) * .55);
-      return vec4(col + edge * vec3(.62, .50, .48) * .55, 1.);
+      return vec4(col + edge * vec3(.62, .50, .48) * .45, 1.);
     }
     if (kind == 11) {
-      // The second colour lies underneath and shows a little at the very tips.
-      vec3 base = zone == 11 ? mix(pal(1), pal(11), smoothstep(.10, .45, cU.y)) : mix(pal(1), pal(11), .34 * smoothstep(.72, 1.05, cU.y + (lock.g - .5) * .08));
-      vec3 up = vec3(0., 1., 0.), t = normalize(up - n * dot(up, n) + vec3(.0001));
-      // A band of light round the head, cut to teeth by the strands; a soft sheen around it.
-      float wave = dot(t, normalize(look + vec3(0., .62, 0.) + figSun * .22)), tooth = (lock.g - .5) * .20 + (lock.r - .5) * .10;
-      float ring = 1. - smoothstep(.055, .085, abs(wave + tooth) + .05 * smoothstep(.2, .8, abs(sin(cR.x * 31. + cR.z * 17.)))), wide = 1. - smoothstep(.0, .42, abs(wave));
-      float k = smoothstep(-.10, .26, key + (shade - 1.) * .9);
-      vec3 low = base * mix(base, vec3(1.), .34) * vec3(.86, .80, .98);
-      vec3 col = mix(low * mix(vec3(1.), dim * 1.4, .6), base * lit, k) * (.84 + .34 * lock.r) * mix(.52, 1., smoothstep(.10, .92, shade));
-      vec3 gleam = mix(base * 2.1 + .10, vec3(1., .93, .97), .18);
-      col = mix(col, gleam * lit, ring * (.12 + .50 * k) * smoothstep(.55, .95, shade)); col += base * wide * .28 * k;
-      return vec4(col + edge * mix(base, vec3(.6), .4) * .8, 0.);
+      // Bands of light run round the head at fixed heights, their edges cut to teeth by the strands: one bright, the others only a paler tone.
+      vec3 base = zone == 11 ? pal(11) : pal(1), pale = zone == 11 ? mix(pal(11), vec3(1.), .28) : pal(19);
+      float lie = lock.a, h = cU.y * 420. - look.y * 16. + (lie - .5) * 13., j = lock.g, soft = fwidth(h) + .5;   // every lock carries its band at a height of its own
+      float top = 72. + 5. * lock.g, low = 101. - 17. * lock.g;
+      float ring = smoothstep(top - soft, top + soft, h) * smoothstep(low + soft, low - soft, h) * (1. - lock.b) * smoothstep(.13, .17, lie) * smoothstep(.05, .75, dot(normalize(n.xz + 1e-4), normalize(look.xz)));
+      float two = 0.;
+      for (int q = 0; q < 4; q++) {
+        float c = 128. + 92. * float(q), a = c - 20. + 24. * j, b = c + 34. - 26. * fract(j * 2.9 + .17 * float(q));
+        two = max(two, smoothstep(a - soft, a + soft, h) * smoothstep(b + 9., b - 9., h));
+      }
+      float k = smoothstep(-.06, .12, key + .10 + (shade - 1.) * .9);
+      vec3 col = mix(base * (.88 + .18 * lock.r), pale, two * (.42 + .26 * lock.r));
+      col = mix(col, pal(11), .62 * smoothstep(.15, 1., cS.a) * (zone == 11 ? 0. : 1.));
+      col = mix(col, col * col * .55 + col * .22, lock.b * .75);
+      vec3 low2 = col * mix(col, vec3(1.), .42) * vec3(.80, .72, .90) * mix(vec3(1.), dim * 1.4, .5);
+      col = mix(low2, col * lit, k) * mix(.58, 1., smoothstep(.10, .92, shade));
+      if (zone != 11) col = mix(col, pal(18) * mix(dim * 1.2, lit, k), ring * smoothstep(.70, .90, shade) * (.22 + .73 * k));
+      return vec4(col + edge * mix(base, vec3(.6), .4) * .7, 0.);
     }
     if (kind == 12) {
-      // Painted the way eyes are in animation: dark above, a bright bowl below, a small pupil, a heavy rim, the lid's shadow over all of it.
-      vec2 p = (cU - .5) * 8., q = p - gaze.xy; float r = length(q), aa = fwidth(r) + .002, soft = max(aa, .035);
-      vec3 col = mix(vec3(.985, .975, .985), vec3(.90, .84, .86), smoothstep(1.0, 1.9, abs(p.x)));
-      vec3 iris = pal(10), deep = iris * iris * vec3(.62, .50, .74) + iris * .16;
-      float a = atan(q.x, -q.y), ray = .5 + .5 * sin(a * 19. + 1.7 * sin(a * 5.));
-      vec3 ball = mix(iris * .95, deep, smoothstep(-.30, .62, q.y));
-      float bowl = 1. - smoothstep(.70 - soft, .70 + soft, length((q - vec2(0., -.20)) * vec2(1., .98)));
-      bowl *= smoothstep(.16 + soft, .02 - soft, q.y - .42 * q.x * q.x);
-      ball = mix(ball, iris * (1.28 + .22 * ray) + .05, bowl);
-      ball = mix(ball, min(iris * 1.9 + .20, vec3(1.)), (1. - smoothstep(.55, .95, length((q - vec2(0., -.60)) / vec2(.60, .34)))) * .80);
-      ball = mix(ball, deep * .42, smoothstep(.80 - .10 * smoothstep(-.5, .8, q.y), .93, r));
-      ball = mix(ball, deep * .20, 1. - smoothstep(.98 - soft, .98 + soft, length((q - vec2(0., .02)) / vec2(.27, .37))));
-      ball += pal(11) * .30 * (1. - smoothstep(.55, 1., length((q - vec2(.30, .10)) / vec2(.20, .34)))) * (1. - bowl);
+      // The eye as it is painted in animation: nearly black above, glowing below, a ringed pupil, short strokes from the rim, a small round reflection at the side.
+      vec2 p = (cU - .5) * 8., q = p - gaze.xy; float r = length(q), aa = fwidth(r) + .002, soft = max(aa, .03), a = atan(q.x, -q.y);
+      vec3 col = mix(vec3(1., .995, .99), vec3(.93, .88, .88), smoothstep(1.1, 2.0, abs(p.x)));
+      vec3 deep = pal(10), glow = pal(16);
+      float arch = .16 - .34 * q.x * q.x, below = smoothstep(arch + .05, arch - .05, q.y);
+      vec3 ball = mix(deep, mix(deep, glow, .34), smoothstep(.62, .30, length((q - vec2(0., .50)) / vec2(1.05, .62))) );
+      ball = mix(ball, deep * .62, smoothstep(.55, .95, q.y));
+      vec3 pool = mix(glow * .80, min(glow * 1.12 + .04, vec3(1.)), smoothstep(.05, -.62, q.y));
+      float strokes = smoothstep(.45, .75, .5 + .5 * sin(a * 21.)) * smoothstep(.62, .80, r) * smoothstep(.35, .9, abs(a)) * smoothstep(2.4, 1.7, abs(a));
+      pool = mix(pool, mix(deep, glow, .30), strokes * .75);
+      ball = mix(ball, pool, below * smoothstep(.90, .84, r));
+      ball = mix(ball, mix(glow, vec3(1.), .55), .8 * smoothstep(.045, .015, abs(q.y - arch)) * smoothstep(.72, .55, abs(q.x)) );
+      float pu = length((q - vec2(0., .06)) / vec2(1., 1.12));
+      ball = mix(ball, deep * .45, smoothstep(.30 + soft, .30 - soft, pu)); ball = mix(ball, mix(deep, glow, .42), smoothstep(.125 + soft, .125 - soft, pu));
+      ball = mix(ball, mix(glow, vec3(1.), .5), smoothstep(1.1, .7, length((q - vec2(0., -.22)) / vec2(.075, .17))));
+      float rim = smoothstep(.86 - .05 * smoothstep(-.2, .7, q.y), .93, r);
+      ball = mix(ball, mix(deep * .55, mix(deep, glow, .35), smoothstep(-.55, -.95, q.y)), rim);
+      ball = mix(ball, min(pal(17) * .55 + .50, vec3(1.)), smoothstep(1. + aa * 7., 1. - aa * 7., length((q - vec2(.74, .10)) / vec2(.115, .13))));
       col = mix(col, ball, smoothstep(1. + aa, 1. - aa, r));
-      col *= mix(vec3(1.), mix(vec3(.70, .63, .72), vec3(.56, .50, .64), smoothstep(1. + aa, 1. - aa, r)), smoothstep(.50, .36, shade));
-      col *= mix(mix(vec3(1.), vec3(.80, .81, .95), figNight), vec3(1.), figIndoor) * mix(.88, 1., smoothstep(-.4, .3, key));
-      float spark = smoothstep(1. + aa * 4., 1. - aa * 4., length((q - vec2(-.36, .40)) / vec2(.25, .31)))
-        + .9 * smoothstep(1. + aa * 8., 1. - aa * 8., length((q - vec2(.40, -.46)) / vec2(.12, .15))) + .55 * smoothstep(1. + aa * 9., 1. - aa * 9., length((q - vec2(-.60, .02)) / vec2(.085, .11)));
+      col *= mix(vec3(1.), mix(vec3(.78, .70, .72), vec3(.62, .58, .66), smoothstep(1. + aa, 1. - aa, r)), smoothstep(.62, .40, shade));
+      col *= mix(mix(vec3(1.), vec3(.84, .85, .97), figNight), vec3(1.), figIndoor);
+      // Lights: a four-pointed star, its small sister, and a soft drop on the other side.
+      vec2 s1 = abs(q - vec2(-.40, .30)) / vec2(.30, .36), s2 = abs(q - vec2(-.30, -.52)) / vec2(.17, .20); float w = aa * 5.;
+      float spark = smoothstep(1. + w, 1. - w, sqrt(s1.x) + sqrt(s1.y)) + smoothstep(1. + w, 1. - w, length((q - vec2(-.40, .30)) / vec2(.115, .135)));
+      spark += smoothstep(1. + w * 2., 1. - w * 2., sqrt(s2.x) + sqrt(s2.y)) + smoothstep(1. + w * 2., 1. - w * 2., length((q - vec2(.42, -.02)) / vec2(.25, .155)));
       return vec4(mix(col, vec3(1.), min(1., spark)), 1.);
     }
     if (kind == 13) {   // Drawn lines: lashes, brows, folds. The ends of a stroke are warm; pale ones take the colour of the skin.
@@ -165,7 +176,7 @@ export function figureMaterial(T, colours = {}, {subject = false, relief = null,
       #endif`);
     s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; vec3 pal(int z) { return palette[z]; }\n` + FIGURE_LIGHT + (subject ? FIGURE_SNOW : '') + s.fragmentShader
       .replace('#include <map_fragment>', `vec4 ink = figureColour();
-      ${subject ? 'if (ink.a < .5 && int(cS.r * 16.) != 9) ink.rgb = figureSnow(ink.rgb, cR, normalize(cN).y, figNight * (1. - figIndoor));' : ''}
+      ${subject ? 'if (ink.a < .5 && int(cS.r * 32.) != 9) ink.rgb = figureSnow(ink.rgb, cR, normalize(cN).y, figNight * (1. - figIndoor));' : ''}
       diffuseColor.rgb = ink.rgb;`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>' + (subject ? '\n gl_FragColor.a = 0.;' : ''));
   };
@@ -179,18 +190,18 @@ export function figureContour(T, material) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, {palette: {value: material.userData.palette}, figNight: shared.figNight, figIndoor: shared.figIndoor});
     s.vertexShader = 'attribute vec4 seam; varying float cZ, cK;\n' + s.vertexShader.replace('#include <project_vertex>', `
-      float far = length((modelViewMatrix * vec4(transformed, 1.)).xyz); int kind = int(seam.b * 16.);
+      float far = length((modelViewMatrix * vec4(transformed, 1.)).xyz); int kind = int(seam.b * 32.);
       cZ = seam.r; cK = seam.b;
       #ifdef USE_SKINNING
         vec3 push = objectNormal;
       #else
         vec3 push = normal;
       #endif
-      transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : seam.a * min(.00045 + far * .00036, .0030));
+      transformed += normalize(push) * (kind == 12 || kind == 13 || kind == 15 ? -.004 : (kind == 11 ? .75 : seam.a) * min(.00045 + far * .00036, .0030));
       #include <project_vertex>`).replace('#include <begin_vertex>', '#include <begin_vertex>');
     if (!/objectNormal/.test(s.vertexShader.split('skinnormal')[0])) s.vertexShader = s.vertexShader.replace('#if defined ( USE_ENVMAP ) || defined ( USE_SKINNING )', '#if 1');
     s.fragmentShader = `uniform vec3 palette[${ZONES.length}]; uniform float figNight, figIndoor; varying float cZ, cK;\n` + s.fragmentShader.replace('#include <map_fragment>', `
-      vec3 ink = palette[int(cZ * 16.)]; int kind = int(cK * 16.);
+      vec3 ink = palette[int(cZ * 32.)]; int kind = int(cK * 32.);
       ink = kind == 10 ? ink * vec3(.60, .33, .30) : ink * ink * .6 + ink * .18;
       diffuseColor.rgb = ink * mix(1., .72, figNight * (1. - figIndoor));`);
   };

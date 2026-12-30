@@ -11,41 +11,41 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 from .core import *
 
 C = A([0, 8., 1560.])
-EYE = A([33.2, 1545.0])
-MZ = 1486.5                      # line of the lips
-# The proportions are those of Japanese animation, not of cartoons from overseas: eyes low, tall and wide apart by one
-# eye, the nose a point, a small mouth without fleshy lips, long above the mouth and short below it, full cheeks
-# on a small chin, no ridge over the eyes, the mouth kept back in profile and the outer corners of the eyes far back.
+EYE = A([37.4, 1538.5])         # middle of the left eye
+MZ, TIP, BROWZ = 1486.5, 1507.5, 1569.
+# One hand draws everybody in this town. Its rules, measured on models whose style we liked (see README): from the eyes to
+# the chin 1, to the nose .39, to the mouth .62; eyes large and wide apart; a round forehead that stands forward of the
+# eyes by a centimetre; full flat cheeks that run straight to a small pointed chin; a nose that is nothing but its tip.
 # rings from the crown to the top of the neck; every entry x, y, z
 NET = A([
-    [(0, 2, 1668.6), (5, 4, 1668.6), (9, 9, 1668.6), (10, 14, 1668.6), (7, 21, 1668.6), (0, 25, 1668.6)],
-    [(0, -18, 1665.5), (13, -14, 1665.5), (24, -3, 1665.5), (29, 14, 1665.5), (22, 34, 1665.5), (0, 44, 1665.5)],
-    [(0, -46, 1652), (26, -39, 1652), (43, -23, 1652), (54, 14, 1652), (41, 54, 1652), (0, 72, 1652)],
-    [(0, -67, 1631), (35, -58, 1631), (56, -35, 1631), (69, 15, 1631), (54, 68, 1630), (0, 92, 1629)],
-    [(0, -79, 1607), (39, -70, 1607), (64, -42, 1606), (75.5, 15, 1605), (60, 75, 1603), (0, 101, 1602)],
-    [(0, -83, 1585), (40, -74, 1585), (66, -45, 1584), (76, 13, 1582), (60, 75, 1580), (0, 102, 1578)],
-    [(0, -82.5, 1565), (40, -73, 1565), (65.5, -44.5, 1564), (74.5, 10, 1562), (57.5, 71, 1559), (0, 98, 1556)],
-    [(0, -81, 1547), (39.5, -71.5, 1546.5), (64.5, -44.5, 1545), (72, 8, 1545), (53.5, 65, 1541), (0, 91, 1537)],
-    [(0, -80.5, 1529), (39, -71, 1528.5), (63, -44.5, 1527), (68.5, 6, 1528.5), (49, 58, 1524), (0, 81, 1519)],
-    [(0, -80, 1511), (36.5, -69.5, 1510.5), (58.5, -43, 1510.5), (62.5, 4, 1514), (45, 52, 1509), (0, 71, 1503)],
-    [(0, -78.5, 1494), (31, -66, 1494), (50, -39.5, 1496), (55, 4, 1500.5), (41.5, 47.5, 1495), (0, 63, 1489)],
-    [(0, -76, 1478.5), (23.5, -61, 1479.5), (39, -35, 1484), (47.5, 7, 1489), (38.5, 45, 1483), (0, 57.5, 1476)],
-    [(0, -72.5, 1465), (14, -57.5, 1467), (28.5, -30.5, 1474), (42.5, 11, 1479), (36, 43, 1472.5), (0, 54.5, 1466)],
-    [(0, -62, 1455.5), (10.5, -46.5, 1459), (23, -20, 1466.5), (39.5, 15, 1469.5), (34.5, 42, 1463.5), (0, 52.5, 1457.5)],
-    [(0, -38, 1457.5), (13, -27, 1459), (25, -8, 1461.5), (37.5, 18.5, 1460.5), (33.5, 41.5, 1455), (0, 51.5, 1449)],
-    [(0, -20, 1450), (13.5, -14.5, 1450.5), (26, -1, 1451.5), (36.5, 20.5, 1451), (32.5, 41.5, 1446.5), (0, 51, 1441.5)]], float)
+    [(0, 2, 1669), (5, 4, 1669), (9, 9, 1669), (10, 14, 1669), (7, 21, 1669), (0, 25, 1669)],
+    [(0, -20, 1665.5), (13, -16, 1665.5), (24, -4, 1665.5), (30, 14, 1665.5), (23, 36, 1665.5), (0, 47, 1665.5)],
+    [(0, -54, 1652), (27, -47, 1652), (45, -28, 1652), (57, 14, 1652), (43, 57, 1652), (0, 77, 1652)],
+    [(0, -76, 1631), (36, -66, 1631), (58, -40, 1631), (71.5, 14, 1631), (56, 71, 1630), (0, 96, 1629)],
+    [(0, -85.5, 1608), (40, -75, 1608), (65, -47, 1607), (78, 13, 1606), (61.5, 77, 1604), (0, 104, 1603)],
+    [(0, -86.5, 1588), (41, -76, 1588), (67, -49, 1587), (79.5, 11, 1585), (61.5, 77, 1582), (0, 104, 1580)],
+    [(0, -82, 1568), (41, -72, 1568), (66.5, -48, 1567), (78.5, 9, 1565), (58.5, 72, 1561), (0, 99, 1558)],
+    [(0, -77, 1550), (40.5, -67, 1550), (65.5, -45, 1549), (77, 8, 1548), (54.5, 66, 1543), (0, 91, 1539)],
+    [(0, -76.5, 1533), (40, -65.5, 1533), (64, -43, 1532), (74.5, 7, 1531), (50.5, 60, 1526), (0, 82, 1521)],
+    [(0, -78.5, 1517), (38.5, -67.5, 1517), (61, -42, 1517), (70.5, 6.5, 1516), (47, 54.5, 1511), (0, 73.5, 1505)],
+    [(0, -80, 1502), (35, -67.5, 1502.5), (56, -40, 1503.5), (64.5, 6, 1502.5), (43.5, 50, 1497), (0, 66, 1491)],
+    [(0, -79.5, 1488), (28.5, -65, 1489.5), (48.5, -36.5, 1492), (57, 6.5, 1490.5), (41, 47, 1485), (0, 60, 1478)],
+    [(0, -76.5, 1475.5), (20.5, -60, 1477.5), (39, -32, 1481.5), (49.5, 8.5, 1480), (38, 45, 1474), (0, 56.5, 1467)],
+    [(0, -72, 1464), (12, -56, 1466), (28, -27.5, 1472), (43, 12, 1470.5), (35.5, 43, 1464.5), (0, 54, 1457.5)],
+    [(0, -61, 1454.5), (8, -46.5, 1457), (22, -17.5, 1463.5), (39, 16, 1461.5), (34, 42, 1455.5), (0, 52, 1449)],
+    [(0, -37, 1456.5), (12.5, -26, 1457.5), (25, -7, 1459), (37, 19, 1454), (33, 41.5, 1448.5), (0, 51, 1443)],
+    [(0, -20, 1449), (13.5, -14.5, 1449.5), (26, -1, 1449.5), (36, 20.5, 1447), (32, 41.5, 1442.5), (0, 50.5, 1437.5)]], float)
 
 DEFAULT = dict(
     wide=1.0, jaw=1.0, jaw_low=0.0, chin=0.0, chin_w=1.0, chin_out=0.0, cheek=0.0, brow_out=0.0, crown=0.0, deep=1.0, hollow=0.0, back=1.0,
-    nose=1.0, nose_w=1.0, nose_up=0.0, nose_z=0.0, bridge=1.0, hump=0.0, wings=0.0, lips=1.0, lip_w=13.5, mouth_z=0.0, smile=.9,
-    eye_w=1.0, eye_h=1.0, eye_x=0.0, eye_z=0.0, eye_tilt=0.0, eye_round=0.0, lower=1.0, iris=11.0, iris_tall=1.20, crease=3.4, sag=0.0,
+    nose=1.0, nose_w=1.0, nose_up=0.0, nose_z=0.0, bridge=1.0, hump=0.0, wings=0.0, lips=1.0, lip_w=14.5, mouth_z=0.0, smile=.8,
+    eye_w=1.0, eye_h=1.0, eye_x=0.0, eye_z=0.0, eye_tilt=0.0, eye_round=0.0, lower=1.0, iris=11.4, iris_tall=1.22, crease=3.0, sag=0.0,
     brow_z=0.0, brow_w=1.0, brow_tilt=0.0, brow_len=1.0, brow_arch=1.0, brow_in=0.0, ear=1.0, age=0.0)
 
-# The opening of the eye, inner corner first: low at the nose, highest over the inner third, a long slope to the outside,
-# the lowest place of the lower lid beyond the middle, then a short steep rise.
-UPPER = A([(-17.4, -5.2), (-15.4, 1.2), (-10.4, 7.0), (-2.6, 10.0), (6.6, 9.9), (14.2, 7.6), (19.6, 3.6)])
-LOWER = A([(-17.4, -5.2), (-12.8, -8.2), (-5.0, -10.6), (4.4, -11.4), (12.2, -9.6), (17.4, -4.0), (19.6, 3.6)])
-BROW = A([(14.5, 1567.6), (22, 1570.2), (32, 1572.8), (42, 1573.2), (50.5, 1570.6), (57, 1565.6)])
+# The opening of the eye, inner corner first: both corners near mid height, a broad flat top, a full lower half, boxy outside.
+UPPER = A([(-18.6, -2.2), (-16.0, 3.8), (-10.4, 8.6), (-2.4, 11.4), (6.8, 11.4), (14.6, 9.0), (20.8, 5.0)])
+LOWER = A([(-18.6, -2.2), (-14.4, -6.8), (-6.8, -10.4), (2.6, -11.6), (11.0, -9.9), (17.4, -4.2), (20.8, 5.0)])
+BROW = A([(15.5, 1566.6), (23, 1570.4), (33, 1573.6), (44, 1573.8), (54, 1570.4), (61.5, 1564.6)])
 
 
 class Head:
@@ -117,7 +117,7 @@ class Head:
         """Front of the eyeball (left eye): a flat dome turned a little outward."""
         q = self.p
         dx, dz = np.asarray(x) - EYE[0] - q.eye_x, np.asarray(z) - EYE[1] - q.eye_z
-        return self.eye_y + .38 * dx + 32 - np.sqrt(np.maximum(1024 - dx ** 2 - .55 * dz ** 2, 60))
+        return self.eye_y + .47 * dx + 40 - np.sqrt(np.maximum(1600 - dx ** 2 - .55 * dz ** 2, 60))
 
     def relief(self, P):
         q = self.p
@@ -125,24 +125,24 @@ class Head:
         a, f = np.abs(x), smoothstep(-22, -52, y)
         o = np.zeros_like(x)
         nz = z - q.nose_z
-        # Only the tip stands out. The bridge is a faint line, there are no wings to speak of.
-        tip = 1511.5 + q.nose_up
-        kz = [1502.5, 1505, tip - 2.6, tip, tip + 4.2, 1524, 1536, 1549, 1564]
-        h = curve(kz, [0, 1.4, 7.6, 11.2, 10.2, 6.6 * q.bridge, 3.9 * q.bridge, 2.0 * q.bridge, 0], nz) * q.nose + q.hump * bell(nz, 1530, 9)
-        w = curve(kz, [5, 5.2, 4.6, 4.0, 4.0, 4.2, 5.0, 6.4, 8], nz) * q.nose_w
-        o += h * np.exp(-(a / w) ** 1.7)
-        o += (1.6 + 4.0 * q.wings) * q.nose * bell(a, 5.6 * q.nose_w, 3.4) * bell(nz, tip - 1.4, 3.6)
+        # Nothing but a tip: a small sharp cone, turned up, on a bridge that only hints at itself.
+        tip = TIP + q.nose_up
+        kz = [tip - 9, tip - 6.6, tip - 3.0, tip, tip + 3.8, tip + 11, tip + 24, tip + 38, tip + 52]
+        h = curve(kz, [0, 2.0, 11.5, 16.5, 13.2, 7.4 * q.bridge, 3.8 * q.bridge, 1.8 * q.bridge, 0], nz) * q.nose + q.hump * bell(nz, tip + 17, 9)
+        w = curve(kz, [6.5, 6.4, 5.4, 4.3, 4.4, 4.8, 5.4, 6.6, 8], nz) * q.nose_w
+        o += h * np.exp(-(a / w) ** 1.45)
+        o += (1.2 + 4.5 * q.wings) * q.nose * bell(a, 6.0 * q.nose_w, 3.4) * bell(nz, tip - 2.6, 3.4)
+        o -= 1.6 * bell(z, 1497.5, 4.5) * bell(a, 0, 5)
         # The mouth is a line. What swells above and below it is only just there.
-        mz, k = MZ + q.mouth_z, q.lip_w / 13.5
-        m = 1 - smoothstep(.5, 1.15, a / (13.5 * k))
-        o += (.9 * bell(z, mz + 2.4, 2.4 * q.lips) + 1.5 * bell(z, mz - 3.0, 2.8 * q.lips)) * m * q.lips
-        o -= .7 * bell(z, mz, .9) * (1 - smoothstep(.7, 1.2, a / (13.5 * k)))
-        o -= 1.0 * bell(z, mz - 8.8, 3.2) * bell(a, 0, 10)
-        o += .8 * bell(z, 1465 - q.chin, 5.5) * bell(a, 0, 9)
+        mz, k = MZ + q.mouth_z, q.lip_w / 14.5
+        m = 1 - smoothstep(.5, 1.15, a / (14.5 * k))
+        o += (1.1 * bell(z, mz + 2.2, 2.4 * q.lips) + 1.0 * bell(z, mz - 3.0, 2.8 * q.lips)) * m * q.lips
+        o -= .7 * bell(z, mz, .9) * (1 - smoothstep(.7, 1.2, a / (14.5 * k)))
+        o -= 1.6 * bell(z, mz - 9.5, 4.0) * bell(a, 0, 11)
+        o += 1.4 * bell(z, 1465 - q.chin, 5.5) * bell(a, 0, 8)
         # Cheek, the hollow of the socket, age.
-        o += 1.2 * bell(a, 37, 15) * bell(z, 1512, 12)
-        o -= 1.0 * bell(a, 17.5, 6) * bell(z, 1553 + q.eye_z, 9) * q.deep
-        o += q.age * (1.0 * bell(a, 24, 5) * bell(z, 1497, 11) - 1.0 * bell(a - .42 * (1505 - z), 14.5, 2.6) * bell(z, 1494, 11) - 1.0 * bell(a, 34, 11) * bell(z, 1527, 4))
+        o += 1.8 * bell(a, 36, 15) * bell(z, 1507, 12)
+        o += q.age * (1.0 * bell(a, 24, 5) * bell(z, 1494, 11) - 1.0 * bell(a - .42 * (1502 - z), 15.5, 2.6) * bell(z, 1491, 11) - 1.0 * bell(a, 36, 11) * bell(z, 1520, 4))
         o += q.age * 2.2 * bell(a, 41, 11) * bell(z, 1476, 8)
         out = P.copy()
         n = unit(np.stack([x * .35, np.full_like(x, -82), 0 * x], -1))
@@ -153,20 +153,20 @@ class Head:
         q = self.p
         x, z = np.abs(P[..., 0]), P[..., 2]
         cx, cz = EYE + [q.eye_x, q.eye_z]
-        d = np.hypot((x - cx - .9) / (19.6 * q.eye_w), (z - cz - .4) / (13.6 * q.eye_h ** .7))
-        m = smoothstep(1.62, 1.0, d) * smoothstep(-15, -40, P[..., 1])
-        lid = self.ball(np.clip(x, cx - 22, cx + 23), np.clip(z, cz - 18, cz + 19)) - 1.9
+        d = np.hypot((x - cx - 1.1) / (21.0 * q.eye_w), (z - cz) / (14.6 * q.eye_h ** .7))
+        m = smoothstep(1.50, 1.0, d) * smoothstep(-15, -40, P[..., 1])
+        lid = self.ball(np.clip(x, cx - 23, cx + 25), np.clip(z, cz - 19, cz + 20)) - 1.9
         out = P.copy()
         out[..., 1] = lerp(P[..., 1], lid, m)
         # A soft fold over the upper lid.
-        up = z - cz - 12.6 * q.eye_h - q.crease * .5
+        up = z - cz - 15.5 * q.eye_h - q.crease * .5
         out[..., 1] += m * .7 * bell(up, 0, 1.7) * bell(x, cx, 17, 4)
         return out
 
     def surf(self, th, ph):
         if not hasattr(self, 'eye_y'):
             P = self.relief(self.base(*self._at(A([EYE[0] + self.p.eye_x]), A([EYE[1] + self.p.eye_z]))))
-            self.eye_y = P[0, 1] + 3.4 * self.p.deep
+            self.eye_y = P[0, 1] + 3.0 * self.p.deep
         return self.socket(self.relief(self.base(th, ph)))
 
     def _at(self, x, z):
@@ -214,9 +214,9 @@ class Head:
         self.mouth_line = np.stack([x * w, z], -1)
         b = BROW.copy()
         m = b.mean(0)
-        k = (b[:, 0] - 14.5) / 42
-        b[:, 0] = 14.5 + q.brow_in + (b[:, 0] - 14.5) * q.brow_len
-        b[:, 1] = 1567.6 + (b[:, 1] - 1567.6) * q.brow_arch + q.brow_z + q.brow_tilt * (k - .35)
+        k = (b[:, 0] - 15.5) / 46
+        b[:, 0] = 15.5 + q.brow_in + (b[:, 0] - 15.5) * q.brow_len
+        b[:, 1] = BROWZ + (b[:, 1] - BROWZ) * q.brow_arch + q.brow_z + q.brow_tilt * (k - .35)
         self.brow = spline(b, 40, power=1)
 
     # ------------------------------------------------ the grid
@@ -232,8 +232,8 @@ class Head:
         k = lambda c: max(1, int(round(c * self.dense)))
         ez, mz = EYE[1] + q.eye_z, MZ + q.mouth_z
         # Heights on the front line. Openings keep whole numbers of rows.
-        zs = np.concatenate([np.linspace(ez + 36, ez + 15.5, k(4)), np.linspace(ez + 11.5, ez - 10.8, eh + 1), np.linspace(ez - 14.5, 1520.5, k(4)),
-                             np.linspace(1517.5, 1502.5, k(7)), np.linspace(1499, mz + 5.5, k(3)), np.linspace(mz + 2.2, mz - 2.2, mh + 1),
+        zs = np.concatenate([np.linspace(ez + 36, ez + 15.5, k(4)), np.linspace(ez + 11.5, ez - 10.8, eh + 1), np.linspace(ez - 14.8, TIP + 11, k(3)),
+                             np.linspace(TIP + 8, TIP - 8, k(8)), np.linspace(TIP - 11.5, mz + 5.5, k(3)), np.linspace(mz + 2.2, mz - 2.2, mh + 1),
                              np.linspace(mz - 4.5, 1467 - q.chin, k(5)), [1462.5 - q.chin]])
         line = np.linspace(-88, 88, 800)
         P = self.base(0 * line, line)
@@ -256,7 +256,7 @@ class Head:
         cx = EYE[0] + q.eye_x
         c0 = n + int(np.argmin(np.abs(P[n:n + n // 2 + 6, 0] - cx))) - ew // 2
         c0 = max(c0, n + 2)
-        rm = r0 + eh + 1 + k(5) + k(7) + k(3)
+        rm = r0 + eh + 1 + k(3) + k(8) + k(3)
         self.holes = {'L': (r0, c0, eh, ew), 'R': (r0, 2 * n - c0 - ew, eh, ew), 'M': (rm, n - mw // 2, mh, mw)}
         fixed, mask = np.zeros((nr, nc), bool), np.ones((nr - 1, nc), bool)
         fixed[:2] = fixed[-2:] = True
@@ -316,7 +316,7 @@ class Head:
         for s, n in ((1, 'MouthL'), (-1, 'MouthR')):
             W[n] = bell(np.hypot((x - s * self.p.lip_w) / 13, (z - mz - 1) / 12), 0, 1) * (y < -30) * .92
         for s, n in ((1, 'BrowL'), (-1, 'BrowR')):
-            W[n] = bell((x - s * 34) / 24, 0, 1, 4) * bell(z, 1573 + self.p.brow_z, 12) * (y < -20) * .8
+            W[n] = bell((x - s * 38) / 26, 0, 1, 4) * bell(z, BROWZ + 3 + self.p.brow_z, 11) * (y < -20) * .8
         self.W = W
 
     def bones(self, W):
