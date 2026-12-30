@@ -543,10 +543,10 @@ export class DebugInspector {
     const prev = this.areaSelectEl.value || '__nearby__';
     const editedCount = this.catalog.filter(it => it.edited).length;
     const opts = [
-      `<option value="__nearby__">📍 現在地周辺 380m のオブジェクト</option>`,
-      `<option value="__featured__">★ 主要ランドマーク・駅・地下街・交通（全エリア）</option>`,
-      `<option value="__all__">🌐 全エリアすべて表示（計 ${this.catalog.length} 件）</option>`,
-      `<option value="__edited__">✎ 編集済・新規追加コメント（${editedCount} 件）</option>`
+      `<option value="__nearby__">現在地周辺 380m のオブジェクト</option>`,
+      `<option value="__featured__">主なランドマーク・駅・地下街・交通（全エリア）</option>`,
+      `<option value="__all__">全エリアすべて表示（計 ${this.catalog.length} 件）</option>`,
+      `<option value="__edited__">編集済・新規追加コメント（${editedCount} 件）</option>`
     ];
     for (const area of this.areas) {
       opts.push(`<option value="${escapeHtml(area)}">エリア: ${escapeHtml(area)}（${this.areaCounts.get(area)} 件）</option>`);
@@ -657,7 +657,7 @@ export class DebugInspector {
     this._rebuildAreaDropdown();
     this._updateStatsText();
     this.renderAuditList();
-    this._saveChanges('✓ コメント（意図・問題点）を保存しました');
+    this._saveChanges('保存しました');
   }
 
   resetCurrentEdit() {
@@ -807,7 +807,7 @@ export class DebugInspector {
       return;
     }
 
-    const statusLabel = st => st === 'issue' ? '⚠ 要改善' : st === 'ok' ? '✓ 確認OK' : st === 'edited' || st === 'custom' ? '✎ 編集済' : '記載済';
+    const statusLabel = st => st === 'issue' ? '要改善' : st === 'ok' ? '確認済' : st === 'edited' || st === 'custom' ? '編集済' : '記載済';
 
     const html = shown.map(it => {
       const dist = Math.round(Math.hypot(it.x - px, it.z - pz));
@@ -821,8 +821,8 @@ export class DebugInspector {
           <button type="button" class="dbg-mini-jump" data-dbg-jump="${escapeHtml(it.id)}">移動</button>
         </div>
         <div class="dbg-card-title">${escapeHtml(it.title)}</div>
-        <div class="dbg-card-intent"><b>意図:</b> ${escapeHtml(it.intent)}</div>
-        <div class="dbg-card-issue"><b>問題点:</b> ${escapeHtml(it.issue)}</div>
+        <div class="dbg-card-intent"><b>意図</b>　${escapeHtml(it.intent)}</div>
+        <div class="dbg-card-issue"><b>問題点</b>　${escapeHtml(it.issue)}</div>
       </div>`;
     }).join('');
 
@@ -942,10 +942,13 @@ export class DebugInspector {
 
   drawIssues() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
-    const right = this.enabled && this.panelEl ? this.panelEl.getBoundingClientRect().left-8 : w-8;
-    const top = Math.max(64, (document.querySelector('nav')?.getBoundingClientRect().bottom || 0)+6);
+    // Clear of the street plate and of the map: beside them on a wide screen, below them on a phone.
+    const box = id => document.getElementById(id)?.getBoundingClientRect(), plate = box('plate'), post = box('corner'), slim = w < 600;
+    const near = !slim && plate?.width ? plate.right+8 : 8;
+    const right = this.enabled && this.panelEl ? this.panelEl.getBoundingClientRect().left-8 : !slim && post?.width ? post.left-8 : w-8;
+    const top = slim ? Math.max(64, (plate?.bottom || 0)+6, (post?.bottom || 0)+6) : 12;
     const bottom = h-(w<600 && h>490 ? 154 : 49);
-    const available = right-8;
+    const available = right-near;
     const cam = this.camera.position;
     const chosen = [];
     if (available>=168 && bottom-top>=66) {
@@ -992,7 +995,7 @@ export class DebugInspector {
         const lines = c.open ? (c.it.issue || '').split('\n').reduce((n,s)=>
           n+Math.max(1, Math.ceil(s.length/Math.max(1,Math.floor((width-22)/13)))),0) : 2;
         const height=Math.min(bottom-top,c.open?Math.min(208,61+lines*19):78);
-        const left=clamp(c.x-width/2,8,right-width);
+        const left=clamp(c.x-width/2,near,right-width);
         const y=clamp(c.sy-height-14,top,bottom-height);
         if (chosen.some(a=>left<a.left+a.width+6 && left+width+6>a.left &&
               y<a.y+a.height+6 && y+height+6>a.y)) continue;

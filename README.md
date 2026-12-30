@@ -8,7 +8,7 @@ Explore a fictional Sapporo at street level. Follow the illuminated winter trees
 
 ## VRoid avatar
 
-Explore as pixiv’s [Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1, CC0). Press **C** or tap **人物** to orbit the character. Drag vertically to zoom and tap **目線** to change elevation. Start walking to exit.
+Explore as pixiv’s [Sendagaya Shibu](https://vroid.pixiv.help/hc/ja/articles/360012381793) (β Ver AvatarSample_1, CC0). Press **C** or choose **自分の姿を見る** in the menu to orbit the character. Drag vertically to zoom and tap **目線** to change elevation. Start walking to exit.
 
 [Portrait](https://garashia.github.io/whiteout-2091/?camera=portrait) · [Full length](https://garashia.github.io/whiteout-2091/?camera=full) · [Model source and conversion](art/README.md#vroid)
 
@@ -18,7 +18,7 @@ Winter snow deepens over one minute. Look for drifts at the curb, wet wheel trac
 
 Start in third person outside the station. Switch to first person for a closer look at the lettering on the vending machines and the illuminated shop signs.
 
-Open **都市図** for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. Drag to pan, scroll or pinch to zoom, and switch floors from the basement to 4F. Close up it shows station floor plans and shop names. Choose a pin or an entry in the list to travel.
+Tap the small map, or choose **地図をひらく** in the menu, for 11 outdoor landmarks and 15 more destinations, including the station, underground mall and tram. Drag to pan, scroll or pinch to zoom, and switch floors from the basement to 4F. Close up it shows station floor plans and shop names. Choose a pin or an entry in the list to travel.
 
 The list also takes you to things to do (the make-up chair, the fitting mirror, the dining hall, the ramen stall, the ticket machines and so on) and to every tram and bus stop. Out of town, the atlas becomes a map of the town you are in, with its sights, its shops and the way back to Sapporo.
 
@@ -32,7 +32,7 @@ Explore the fountains and rose garden in [Odori Park](https://garashia.github.io
 
 ![Its entrance hall and central stairs](docs/screenshots/akarenga-hall.jpg)
 
-Use **課題** to show object comments while walking. Tap a bubble to expand it or tap again to collapse. Save changes in **デバッグ** and choose **地図で読む** to read the selected comment in the world. [Try the Clock Tower with comments](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [References, adaptations and route tests in Japanese](docs/neo-sapporo.md)
+The menu's last section is for people who build the city. **課題の付箋** shows object comments while walking. Tap a bubble to expand it or tap again to collapse. Save changes in **検査** and choose **地図で読む** to read the selected comment in the world. [Try the Clock Tower with comments](https://garashia.github.io/whiteout-2091/?spot=clock&issues=1) · [References, adaptations and route tests in Japanese](docs/neo-sapporo.md)
 
 ### What lies underfoot
 
@@ -107,21 +107,29 @@ The map and timetable are fictional. Design references include [JR Hokkaido’s 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
 | Move and look | WASD or arrows, drag to look | Drag on the left to move, right to look |
-| Sprint | Hold Shift | Hold RUN |
+| Sprint | Hold Shift | Hold 走る |
 | Jump | Space | Keyboard only |
-| Switch view | Click 三人称 or 一人称 | Tap the same button |
-| Map and travel | M | 都市図 or radar |
+| Switch view | メニュー → 視点 | メニュー → 視点 |
+| Map and travel | M | The small map |
 | Lift or return to platform | E | Context button |
-| Morning / night and seasons | T and G | Time and season buttons |
+| Morning / night and seasons | T and G | メニュー → 時刻, 季節 |
 | Use, talk, ride | E | Context button |
-| Notebook | P | 📔 手帳 |
-| Station and train editor | N | 駅・列車編集 |
-| Show issue comments in 3D | I | 課題 |
-| Inspect objects and add notes | B | デバッグ |
+| Notebook | P | メニュー → 手帳をひらく |
+| Station and train editor | N | メニュー → 駅と列車の編集 |
+| Show issue comments in 3D | I | メニュー → 課題の付箋 |
+| Inspect objects and add notes | B | メニュー → 検査 |
 
 Station settings and debug notes use browser storage. Export comments as JSON from the debug panel before clearing site data.
 
-**自動** can lower quality under sustained load. **軽量** reduces resolution, viewing distance and precipitation, and skips wet-road reflection tracing and heavier post effects. **高画質** uses reflections against simplified building shapes, bloom and light shafts. Performance varies by device.
+**自動** can lower quality under sustained load. **軽い** reduces resolution, viewing distance and precipitation, and skips wet-road reflection tracing and heavier post effects. **高画質** uses reflections against simplified building shapes, bloom and light shafts. Performance varies by device.
+
+## The interface
+
+What lies over the picture is made of things that hang in the streets of Sapporo. The place name is an enamel street plate that turns white underground, black inside shops, brown at the sights and becomes a roller blind on board. The action button is the yellow box of a pedestrian crossing. Shops put price cards on their shelves, loudspeakers write on a station board, a booked express hands you a ticket and the loading screen is a station sign with a tram running along its line.
+
+![Street plate, map post and push button](docs/screenshots/interface.jpg)
+
+Colours and shapes are set at the top of [web/play.html](web/play.html); dialogs, counters and the notebook are in [web/life-ui.js](web/life-ui.js). The lettering is [Zen Maru Gothic](https://github.com/googlefonts/zen-marugothic) and [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) ([SIL Open Font License](web/assets/fonts/OFL.txt)), cut down to the characters used by [subset.py](web/assets/fonts/subset.py). Run it again after adding text with new kanji; until then those letters appear in the system font.
 
 ## Run locally
 

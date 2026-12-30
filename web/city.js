@@ -24,7 +24,7 @@ import {
   loadStationConfig, saveStationConfig, resetStationConfig,
   STATION_PRESETS, StationSignBoards, NeoTrainFleet, PLATFORM_Y
 } from './station.js';
-import {CityRadar} from './radar.js';
+import {CityRadar, markOf} from './radar.js';
 import {patchSunlight, createSunlight, createOcclusion, createBloom} from './light.js';
 import {streetFragment, streetUniforms} from './street.js';
 import {createFootlights} from './paving.js';
@@ -33,6 +33,7 @@ import {finishMaterial} from './surfaces.js';
 import {createSky} from './sky.js';
 import {onModel} from './models.js';
 import {createVeil} from './veil.js';
+import {loadType} from './type.js';
 import {sharpSamplers, saneLight, createSteadyPicture, FrameLoop} from './steady.js';
 import {installDistrict, stationFixtures} from './district.js';
 import {keepStill} from './still.js';
@@ -54,6 +55,7 @@ export function start() {
   const camera = new T.PerspectiveCamera(70, 1, 0.2, 7000);
   const sound = new Sound();
   const veil = createVeil();
+  loadType();
   const snow = createSnow();
   const drawLandmarks = createLandmarks(T,scene,snow);
   const terminal = createTerminal(T,scene,snow);
@@ -891,8 +893,10 @@ export function start() {
     weatherMat.size = sn.particleSize*.79;
     fx.night.value = isNight ? 1.0 : 0.0;
 
-    if ($('time')) $('time').textContent = (isNight ? '🌙 ' : '☀️ ') + tm.label;
-    if ($('season')) $('season').textContent = ['❄️ ', '🌸 ', '🌿 ', '🍁 '][seasonIdx] + sn.label;
+    if ($('time')) $('time').lastChild.textContent = tm.label;
+    if ($('season')) $('season').lastChild.textContent = sn.label;
+    stale = 2;
+    if ($('sky')) $('sky').textContent = `${sn.label}の${tm.label}　${(isNight ? sn.tempNight : sn.tempDay).replace('°C', '℃')}`;
     document.body.dataset.time = tm.id;
     document.body.dataset.season = sn.id;
     lastKey = '';
@@ -911,6 +915,7 @@ export function start() {
     ridingTrain: null
   };
   let yaw = PLACES[0].yaw, pitch = PLACES[0].pitch;
+  let stale = 0; // Pictures still owed to a paused screen that was turned round or relit.
   let third = true, paused = false, run = false, stick = null, look = null, dx = 0, dy = 0;
   let facing = yaw;
   let portrait = false, orbit = 0, zoom = 0, elevation = 0;
@@ -920,6 +925,7 @@ export function start() {
     $('elevation').textContent = angles[elevation][0];
   };
   function setPortrait(on) {
+    const was = portrait;
     portrait = on && !state.ridingTrain;
     if (portrait) {
       orbit = .39; zoom = camera.aspect < .78 ? .028 : .093; elevation = 0;
@@ -931,8 +937,8 @@ export function start() {
       resize();
     }
     $('portrait').setAttribute('aria-pressed', String(portrait));
-    $('portrait').textContent = portrait ? '戻る' : '人物';
     document.body.toggleAttribute('data-portrait',portrait);
+    if (portrait !== was) pocket(false);
   }
   $('portrait').onclick = () => setPortrait(!portrait);
   let simTime = 0, phase = 0, slow = 0, quietFrom = 0, thrift = false, jumpQueued = false, velX = 0, velZ = 0;
@@ -1043,6 +1049,25 @@ export function start() {
     sound.unlock();
     sound.tone(520, 0.10, 'sine', 700);
     sendCar(car, stop);
+  }
+  // The plate with the name of the place. Upright lettering keeps "3F" and "12" on their feet.
+  const SIGHTS = /^(akarenga|clock|taisho|tv_|brewery|jr_sky)/;
+  let plateNow = '';
+  function writePlate(name, line, floor, kind) {
+    const plate = $('plate'), flat = kind === 'ride';
+    const set = (box, text) => { box.replaceChildren(...text.split(/([0-9A-Za-z]{1,3})/).map((part, k) => { if (k % 2 === 0 || flat) return part; const i = document.createElement('i'); i.textContent = part; return i; })); return box; };
+    plate.dataset.kind = kind;
+    const [first, ...rest] = name.split(/・(?=.{3})/);
+    $('zone').replaceChildren(...[first, rest.join('・')].filter(Boolean).map(part => set(Object.assign(document.createElement('span'), {style: 'display:block'}), part)));
+    set($('pos'), line);
+    $('floor').hidden = !floor; $('floor').textContent = floor;
+  }
+  /** The push button by the road: what pressing it does, or the lit words that ask to wait. */
+  function prompt(text, waiting = false) {
+    const box = $('enter'); if (!box) return;
+    if (box.hidden !== !text) box.hidden = !text;
+    if (text && box.textContent !== text) box.textContent = text;
+    if (box.hasAttribute('data-wait') !== waiting) box.toggleAttribute('data-wait', waiting);
   }
   // The operating panel shows only while the visitor stands inside a car.
   let panelKey = '';
@@ -1213,16 +1238,16 @@ export function start() {
         try {
           const parsed = JSON.parse($('edJson').value);
           applyStationConfig(parsed);
-          if ($('edMsg')) $('edMsg').textContent = '✓ JSON設計図を反映しました';
+          if ($('edMsg')) $('edMsg').textContent = '設計図を反映しました';
         } catch (err) {
-          if ($('edMsg')) $('edMsg').textContent = '⚠ JSONエラー: ' + err.message;
+          if ($('edMsg')) $('edMsg').textContent = 'JSONの書きまちがい: ' + err.message;
         }
       };
     }
     if ($('edReset')) {
       $('edReset').onclick = () => {
         applyStationConfig(resetStationConfig());
-        if ($('edMsg')) $('edMsg').textContent = '↺ 初期構成に戻しました';
+        if ($('edMsg')) $('edMsg').textContent = '初めの構成に戻しました';
       };
     }
     if ($('edGoStation')) {
@@ -1253,6 +1278,7 @@ export function start() {
   if ($('enter')) $('enter').onclick = interact;
 
   function resize() {
+    stale = 2;
     const budget = light ? 300000 : quality === 2 ? 1650000 : thrift ? 560000 : 860000;
     const s = Math.min(1.5, devicePixelRatio, Math.sqrt(budget / Math.max(1, innerWidth * innerHeight)));
     const w = Math.max(2, Math.round(innerWidth * s));
@@ -1296,7 +1322,7 @@ export function start() {
     groundUniforms.trace.value = !l;
     weather.geometry.setDrawRange(0, l ? 1500 : MAX_FLAKES);
     resize();
-    $('quality').textContent = ['自動' + (l ? '・軽' : ''), '軽量', '高画質'][quality];
+    $('quality').lastChild.textContent = ['自動' + (l ? '（軽め）' : ''), '軽い', '高画質'][quality];
     lastKey = '';
   }
 
@@ -1312,7 +1338,7 @@ export function start() {
     sound.unlock();
     setPortrait(false);
     third = !third;
-    $('view').textContent = third ? '三人称' : '一人称';
+    $('view').lastChild.textContent = third ? '三人称' : '一人称';
     sound.tone(480, 0.06, 'sine', third ? 600 : 420);
   };
 
@@ -1352,48 +1378,65 @@ export function start() {
 
   function menu(open) {
     resetInput();
+    if (open && paused) $('pause').click();
+    if (open) pocket(false);
     $('atlas').hidden = !open;
     if(open){$('atlas').scrollTop=0;atlasPlace();}
     if (open && $('stationEditor')) $('stationEditor').hidden = true;
     if (open && debugInspector.enabled) debugInspector.setEnabled(false);
   }
 
-  if ($('book')) $('book').onclick = () => { sound.unlock(); life?.openBook(); };
+  if ($('book')) $('book').onclick = () => { sound.unlock(); pocket(false); life?.openBook(); };
   $('map').onclick = () => { sound.unlock(); sound.tone(490, 0.08, 'sine', 660); menu(true); };
   $('back').onclick = () => menu(false);
   $('pause').onclick = () => {
     paused = !paused;
     resetInput();
-    $('pause').textContent = paused ? '▶' : 'Ⅱ';
+    $('pause').lastChild.textContent = paused ? '中' : 'する';
+    pocket(false);
   };
+  // One button on the map's post holds the rest; it also leads back out of a pause and of the look at oneself.
+  function pocket(open) {
+    $('menu').hidden = !open;
+    $('menuBtn').setAttribute('aria-expanded', String(open));
+    $('menuBtn').textContent = open ? 'とじる' : paused ? '再開する' : portrait ? 'もどる' : 'メニュー';
+  }
+  $('menuBtn').onclick = () => {
+    sound.unlock(); resetInput();
+    if (!$('menu').hidden) pocket(false);
+    else if (paused) $('pause').click();
+    else if (portrait) setPortrait(false);
+    else { pocket(true); sound.tone(490, .06, 'sine', 560); }
+  };
+  canvas.addEventListener('pointerdown', () => { if (!$('menu').hidden) pocket(false); });
 
+  // The index of the map: the same mark as on the sheet, the name, a word about it.
   const card = (box, sp, kind, title, go) => {
     const b = document.createElement('button');
-    b.innerHTML = `<span class="ptag${kind}">${sp.tag}</span><strong>${title}</strong><small>${sp.sub}</small>`;
+    b.innerHTML = `<span class="mark${kind}">${sp.mark || markOf(sp.id)}</span><strong>${title}</strong><small>${sp.sub}</small>`;
     b.onclick = go; box.append(b); return b;
   };
   const warpTo = (x, z, yaw, pitch, y = 0) => { const at = roomAt(x, y ?? 0, z); teleportTo(at.x, at.z, yaw, pitch, y ?? 0); };
   const jump = sp => () => warpTo(sp.x, sp.z, sp.yaw, sp.pitch, sp.y || 0);
   for (const p of PLACES) card($('spots'), p, '', p.name, jump(p));
-  if ($('lifeSpots')) for (const sp of LIFE_SPOTS) card($('lifeSpots'), sp, ' itag', sp.short, jump(sp));
+  if ($('lifeSpots')) for (const sp of LIFE_SPOTS) card($('lifeSpots'), sp, ' in', sp.short, jump(sp));
   if ($('stops')) for (const sp of stopSpots()) card($('stops'), sp, '', sp.short, jump(sp));
   /** Out of town the atlas lists, and draws, the town one is in. */
   function atlasPlace() {
     if (!$('away')) return;
     const town = afar?.region.station?.gate ? afar : null;
     $('home').hidden = $('express').hidden = Boolean(town); $('away').hidden = !town;
-    $('atlasSmall').textContent = town ? 'HOKKAIDO 2091' : 'SAPPORO 2091　1:1';
     $('atlasTitle').textContent = town ? `${town.region.name}の町の地図` : 'ネオ札幌都市図';
     if (!town) { radar?.setTown(null); return; }
     const {sights, shops} = townSpots(town, {...life?.env?.(), night: timeIdx === 0, season: seasonIdx});
     $('townSights').replaceChildren(); $('townShops').replaceChildren();
-    card($('townSights'), {tag: '特急', sub: 'ネオ札幌駅へ戻る'}, ' itag', '札幌へ帰る', () => { menu(false); life.run(() => life.journey.goHome()); });
+    card($('townSights'), {mark: '特', sub: '特急でネオ札幌駅へ'}, ' in', '札幌へ帰る', () => { menu(false); life.run(() => life.journey.goHome()); });
     for (const sp of sights) card($('townSights'), sp, '', sp.short, jump(sp));
-    for (const sp of shops) card($('townShops'), sp, ' itag', sp.short, jump(sp));
+    for (const sp of shops) card($('townShops'), sp, ' in', sp.short, jump(sp));
     radar?.setTown({world: town, spots: [...sights, ...shops]});
   }
 
-  if ($('interiors')) for (const sp of OPEN_INTERIOR_SPOTS) card($('interiors'), sp, ' itag', sp.short, jump(sp));
+  if ($('interiors')) for (const sp of OPEN_INTERIOR_SPOTS) card($('interiors'), sp, ' in', sp.short, jump(sp));
 
   addEventListener('keydown', e => {
     sound.unlock();
@@ -1437,8 +1480,9 @@ export function start() {
   addEventListener('blur', resetInput);
 
   if (!navigator.maxTouchPoints) {
-    $('hint').textContent = 'WASD 移動　Space ジャンプ　E エレベーター/降車　C 人物　I 課題　B デバッグ　N 駅編集　T 朝/夜　G 四季　M 都市図';
+    $('hint').textContent = 'WASD で歩く　Shift で走る　ドラッグで見まわす　Space でとぶ　E で話す・使う';
   }
+  setTimeout(() => $('hint').classList.add('read'), 26000);
 
   $('run').onpointerdown = e => {
     sound.unlock();
@@ -1570,19 +1614,13 @@ export function start() {
     jumpQueued = false;
 
     activeLift = findNearbyLift(state.x, state.y, state.z);
-    if ($('enter')) {
-      if (state.ridingTrain) {
-        $('enter').hidden = false;
-        $('enter').textContent = `🚄 乗車中: ${state.ridingTrain.name} (${state.ridingTrain.speedKmh} km/h) • ホームへ戻る [E]`;
-      } else if (activeLift && !activeLift.inside) {
-        const {car, stop} = activeLift, here = car.goal === null && car.stop === stop;
-        $('enter').hidden = here && car.door > .8;
-        $('enter').textContent = car.goal === stop ? `🛗 ${car.lift.name} がまいります…` : car.goal !== null ? `🛗 ${car.lift.name} は移動中です`
-          : here ? '🛗 扉を開ける [E]' : `🛗 ${car.lift.name}を呼ぶ [E]`;
-      } else {
-        $('enter').hidden = true;
-      }
-    }
+    if (state.ridingTrain) prompt('ホームへ戻る');
+    else if (activeLift && !activeLift.inside) {
+      const {car, stop} = activeLift, here = car.goal === null && car.stop === stop;
+      if (here && car.door > .8) prompt('');
+      else if (car.goal !== null) prompt(car.goal === stop ? 'まいります　おまちください' : '移動中です　おまちください', true);
+      else prompt(here ? '扉を開ける' : `${car.lift.name}を呼ぶ`);
+    } else prompt('');
     showFloorPanel();
     if (activeLift?.inside && activeLift.car.chime !== lastChime) {
       if (lastChime !== null) { sound.tone(784, 0.35, 'sine', 784); setTimeout(() => sound.tone(622, 0.5, 'sine', 622), 260); }
@@ -1590,7 +1628,7 @@ export function start() {
     } else if (!activeLift?.inside) lastChime = null;
 
     life?.update(dt, life.seated ? wish : speed);
-    if (life?.target && !activeLift && !state.ridingTrain && $('enter')) { $('enter').hidden = false; if ($('enter').textContent !== life.target.label + ' [E]') $('enter').textContent = life.target.label + ' [E]'; }
+    if (life?.target && !activeLift && !state.ridingTrain) prompt(life.target.label);
 
     phase += dt * speed * 2.0;
     legs[0].rotation.x = Math.sin(phase) * 0.55;
@@ -1623,7 +1661,8 @@ export function start() {
       radar?.drawAtlas(state.x, state.y, state.z, yaw, simTime);
       return;
     }
-    if (paused) return;
+    if (paused && !stale) return;
+    if (stale) stale--;
 
     if (portrait && !portraitBuffer && player.userData.avatarReady) {
       const samples = Math.min(renderer.capabilities.maxSamples, 4);
@@ -1777,25 +1816,22 @@ export function start() {
     weather.visible=outdoors(locZone);
     weather.position.copy(camera.position);
 
-    const season = SEASONS[seasonIdx];
-    const temp = timeIdx === 1 ? season.tempDay : season.tempNight;
     const here = [Math.floor(state.x / CELL), Math.floor(state.z / CELL)];
     const crossing = !locZone && Math.abs(state.x)<120 && Math.abs(state.z-360)<=18;
-    let zoneLabel = locZone ? locZone.name : crossing ? 'すすきの交差点' : districtName(here[0], here[1]);
-    if (afar) zoneLabel = locZone?.name ?? afar.region.name;
-    else if (state.ridingTrain) zoneLabel = `乗車中: ${state.ridingTrain.name}`;
-    else if (aboard) zoneLabel = life.rides.label;
-    else if (locZone?.id === 'station_platform') zoneLabel = `${stationCfg.stationTitleJa} • 3Fホーム`;
-    else if (locZone?.id === 'station_concourse') zoneLabel = `${stationCfg.stationTitleJa} • 1F構内`;
-    else if (locZone?.id === 'station_mezzanine') zoneLabel = `${stationCfg.stationTitleJa} • 2F乗換コンコース`;
-    else if (locZone?.id.startsWith('mall_')) zoneLabel = `${stationCfg.mallName} ${locZone.floorTag}`;
-    if ($('zone').textContent !== zoneLabel) $('zone').textContent = zoneLabel;
-
-    const altText = afar ? '' : state.ridingTrain
-      ? `${state.ridingTrain.speedKmh}km/h → ${state.ridingTrain.dest}`
-      : (Math.abs(state.y) > 0.6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : (locZone ? locZone.floorTag : '地上'));
-    const posLabel = afar ? `${afar.region.label}  •  ${season.label}/${tm.label}  ${temp}` : aboard ? life.rides.detail : `${crossing ? '南4条通' : gridAddress(...here)}  •  ${altText}  •  ${season.label}/${tm.label}  ${temp}`;
-    if ($('pos').textContent !== posLabel) $('pos').textContent = posLabel;
+    const height = Math.abs(state.y) > .6 ? `${state.y > 0 ? '+' : ''}${Math.round(state.y)}m` : '', street = crossing ? '南4条通' : gridAddress(...here);
+    // [name, small line, storey, kind of plate]
+    const sign = afar && locZone?.id === 'express' ? [locZone.name.replace('車内', ''), `${locZone.town}ゆき`, '', 'ride']
+      : afar ? [locZone?.name ?? afar.region.name, locZone ? afar.region.name : afar.region.label, '', 'sight']
+      : state.ridingTrain ? [state.ridingTrain.name, `${state.ridingTrain.speedKmh} km/h　${state.ridingTrain.dest}ゆき`, '', 'ride']
+      : aboard ? [life.rides.label.replace(/^乗車中: /, ''), life.rides.detail, '', 'ride']
+      : !locZone ? [crossing ? 'すすきの・交差点' : districtName(...here), street, height, state.y < -2 ? 'under' : 'street']
+      : locZone.id === 'station_platform' ? [stationCfg.stationTitleJa, 'ホーム', '3F', 'station']
+      : locZone.id === 'station_concourse' ? [stationCfg.stationTitleJa, '構内', '1F', 'station']
+      : locZone.id === 'station_mezzanine' ? [stationCfg.stationTitleJa, '乗換コンコース', '2F', 'station']
+      : locZone.id.startsWith('mall_') ? [stationCfg.mallName, street, locZone.floorTag, 'shop']
+      : [locZone.name, street, locZone.floorTag, locZone.isUnderground ? 'under' : SIGHTS.test(locZone.id) ? 'sight' : 'shop'];
+    const written = sign.join('|');
+    if (written !== plateNow) { plateNow = written; writePlate(...sign); }
 
     if (!portraitBuffer) {
       groundUniforms.uPrev.value = steadyPicture.texture; groundUniforms.uPrevDepth.value = target.depthTexture;
@@ -1839,7 +1875,7 @@ export function start() {
     Object.assign(state,{x:start.x,y:start.y,z:start.z});
     yaw=facing=start.yaw;pitch=start.pitch;
     third=false;
-    $('view').textContent='一人称';
+    $('view').lastChild.textContent='一人称';
   }
   const startView = query.get('camera');
   if (startView === 'portrait' || startView === 'full') {

@@ -1,34 +1,38 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 2D / WHITEOUT 2091 (Carol Open World)</title>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 2D / WHITEOUT 2091</title>
 <style>
 *{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}
-body{margin:0;background:#091128;color:white;font:bold 13px system-ui,sans-serif;overflow:hidden;--c:#62fbff}
+body{margin:0;background:#091128;color:#15191c;font:600 14px/1.5 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden;--blue:#17479b;--yellow:#ffd400;--sign:"Hiragino Maru Gothic ProN","BIZ UDGothic","Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
 canvas{position:absolute;width:100%;height:100%;image-rendering:pixelated}
 header,nav,footer,#pad,#run,#atlas{position:absolute}
-header,nav{top:max(16px,env(safe-area-inset-top))}
-header{left:16px;text-shadow:1px 2px 4px #000;border-left:3px solid var(--c);padding:4px 12px;background:linear-gradient(90deg,#070f28ec,transparent)}
-b{font-size:20px;letter-spacing:2.5px}small{display:block;color:var(--c);font:bold 10px monospace;letter-spacing:1.8px;margin:3px 0}
-nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
-button{background:#0c193ce0;border:1px solid #b7f4ff88;color:#fff;padding:9px 11px;font:inherit;border-radius:9px;cursor:pointer}
-button:active,.active{color:#001732;background:var(--c)}
-footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#07112dc9;padding:8px 13px;border-radius:6px;font:12px monospace;white-space:nowrap}
-#pad,#run{bottom:max(44px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center}
-#pad{left:24px;width:104px;height:104px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
-i{border:2px solid #affffc;background:#7ceef879;width:40px;height:40px;border-radius:50%}
-#run{right:24px;width:76px;height:76px;color:var(--c);font:bold 14px monospace;letter-spacing:1px}
-#run.active{background:#197089}
-#atlas{inset:0;background:#060d23f2;overflow:auto;touch-action:pan-y;text-align:center;padding:4vh 14px;z-index:20}
-#atlas[hidden]{display:none}#atlas button{margin:4px;padding:11px}
-#spots,#interiors{max-width:560px;margin:0 auto 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px}
-h3{color:var(--c);font-size:13px;letter-spacing:2px;margin:12px 0 6px}
+header,nav{top:max(12px,env(safe-area-inset-top))}
+/* A street plate, square to the pixels below it. */
+header{left:12px;padding:9px 18px 8px;background:var(--blue);color:#fff;border:4px solid #0c2a63;outline:4px solid #fff;outline-offset:-8px;font-family:var(--sign)}
+b{display:block;font-size:21px;line-height:1.3;letter-spacing:.05em}small{display:block;font-size:13px}
+nav{right:12px;display:flex;flex-wrap:wrap;justify-content:flex-end}
+button{background:#f6f8f7;border:3px solid #15191c;color:inherit;padding:8px 13px;font:inherit;border-radius:0;cursor:pointer}
+nav button+button{margin-left:-3px}
+button:hover{background:#fff}button:active,.active{background:var(--yellow)}
+footer{bottom:max(14px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#fff;font-size:13px;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 8px #000}
+#pad,#run{bottom:max(44px,env(safe-area-inset-bottom));border:4px solid #fff;border-radius:50%;background:#1115;color:#fff;display:grid;place-items:center}
+#pad{left:20px;width:108px;height:108px;pointer-events:none}
+i{background:#fff;width:42px;height:42px;border-radius:50%}
+#run{right:20px;width:78px;height:78px;padding:0;font:700 18px var(--sign)}
+#run.active{background:var(--yellow);color:#15191c}
+#atlas{inset:0;background:#f6f8f7;overflow:auto;padding:max(18px,3vh) 16px 40px;z-index:20}
+#atlas[hidden]{display:none}#atlas>*{max-width:680px;margin-left:auto;margin-right:auto}
+h2{margin:0 0 10px;font:700 25px/1.3 var(--sign)}h3{margin:20px 0 0;padding-bottom:6px;border-bottom:3px solid #15191c;font:700 17px/1.3 var(--sign)}
+#spots,#interiors{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+:is(#spots,#interiors) button{min-height:46px;padding:9px 2px;border:0;border-bottom:1px solid #c3cacd;background:none;text-align:left}
+#back{display:block;margin-top:24px;background:#15191c;color:#fff;padding:12px 24px}
 @media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
-@media(max-width:660px){nav{top:calc(max(16px,env(safe-area-inset-top)) + 83px);right:9px}header{left:9px}b{font-size:17px;letter-spacing:1px}small{letter-spacing:.8px}button{padding:8px 9px;font-size:12px}#spots,#interiors{grid-template-columns:1fr}}
+@media(max-width:660px){nav{top:calc(max(12px,env(safe-area-inset-top)) + 88px);left:12px;right:auto;justify-content:flex-start}b{font-size:18px}button{padding:8px 11px;font-size:13px}#spots,#interiors{grid-template-columns:1fr}}
 #atlas *{touch-action:pan-y}
 </style></head><body>
 <canvas id="city"></canvas>
-<header><small>WHITEOUT / 2091 • CAROL 2D OPEN WORLD</small><b id="zone"></b><small id="pos"></small></header>
-<nav><button id="time">🌙 夜</button><button id="season">❄️ 冬</button><button id="map">都市図</button><button id="quality">自動</button><button id="pause">Ⅱ</button></nav>
-<div id="pad"><i></i></div><button id="run">RUN</button><footer id="hint">ドラッグで移動 ＋ RUN で疾走</footer>
-<section id="atlas" hidden><small>SAPPORO 2091 / SEAMLESS OPEN WORLD</small><h2>行き先・フロアを選択</h2><h3>🗺️ 屋外街区</h3><div id="spots"></div><h3 style="color:#ffd76e">🏛️ 地下・駅ビル・ホーム・展望階</h3><div id="interiors"></div><button id="back">散策に戻る</button></section>
+<header><b id="zone"></b><small id="pos"></small></header>
+<nav><button id="time">夜</button><button id="season">冬</button><button id="map">地図</button><button id="quality">画質 自動</button><button id="pause">一時停止</button></nav>
+<div id="pad"><i></i></div><button id="run">走る</button><footer id="hint">左側をなぞって移動</footer>
+<section id="atlas" hidden><h2>どこへ行く？</h2><h3>街の行き先</h3><div id="spots"></div><h3>地下・駅ビル・ホーム・展望階</h3><div id="interiors"></div><button id="back">地図をとじる</button></section>
 <script type="module">
 // engine.js
 const module0 = (() => {
@@ -11065,7 +11069,7 @@ function start() {
 
   let keys = {}, stick = null, dx = 0, dy = 0, sprint = false, trail = [], steps = 0, flipped = false;
   function clearInput() { keys = {}; dx = dy = 0; sprint = false; stick = null; $('pad').firstChild.style.transform = ''; $('run').className = ''; }
-  function stop(v) { paused = v; clearInput(); $('pause').textContent = v ? '▶' : 'Ⅱ'; }
+  function stop(v) { paused = v; clearInput(); $('pause').textContent = v ? '再開する' : '一時停止'; }
   function menu(v) { $('atlas').hidden = !v; stop(v); }
 
   for (const p of PLACES) {
@@ -11080,7 +11084,7 @@ function start() {
   if ($('interiors')) {
     for (const sp of OPEN_INTERIOR_SPOTS) {
       const b = document.createElement('button');
-      b.textContent = '🏛️ ' + sp.short;
+      b.textContent = sp.short;
       b.onclick = () => {
         sound.unlock(); sound.tone(440, 0.12, 'triangle', 880);
         wx = sp.x; wy = sp.y; wz = sp.z; trail = []; menu(false);
@@ -11092,15 +11096,15 @@ function start() {
   $('map').onclick = () => menu(true);
   $('back').onclick = () => menu(false);
   $('pause').onclick = () => stop(!paused);
-  $('quality').onclick = () => { mode = (mode + 1) % 3; low = mode === 1; $('quality').textContent = ['自動', '軽量', '高密度'][mode]; };
+  $('quality').onclick = () => { mode = (mode + 1) % 3; low = mode === 1; $('quality').textContent = '画質 ' + ['自動', '軽い', '高密度'][mode]; };
   if ($('time')) $('time').onclick = () => {
     sound.unlock(); timeIdx = (timeIdx + 1) % TIMES.length; tiles.clear();
-    $('time').textContent = (timeIdx === 0 ? '🌙 ' : '☀️ ') + TIMES[timeIdx].label;
+    $('time').textContent = TIMES[timeIdx].label;
     sound.tone(timeIdx ? 528 : 396, 0.12, 'sine', timeIdx ? 792 : 264);
   };
   if ($('season')) $('season').onclick = () => {
     sound.unlock(); seasonIdx = (seasonIdx + 1) % SEASONS.length; tiles.clear();
-    $('season').textContent = ['❄️ ', '🌸 ', '🌿 ', '🍁 '][seasonIdx] + SEASONS[seasonIdx].label;
+    $('season').textContent = SEASONS[seasonIdx].label;
     sound.tone(520, 0.11, 'triangle', 660);
   };
 
@@ -11382,7 +11386,7 @@ function start() {
     if ($('pos').textContent !== pos) $('pos').textContent = pos;
   }
 
-  if (innerWidth >= 850 && !navigator.maxTouchPoints) $('hint').textContent = 'WASD 移動　SHIFT 疾走　T 朝/夜　G 四季　M 都市図';
+  if (innerWidth >= 850 && !navigator.maxTouchPoints) $('hint').textContent = 'WASD で歩く　Shift で走る　M で地図';
   new GameLoop(update, draw, 60).start();
 }
 

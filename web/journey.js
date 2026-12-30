@@ -86,7 +86,7 @@ export function createJourney(life, host) {
   /** The ticket machine: twelve towns, and the train that is coming for you. */
   const tickets = () => run(async () => {
     foley.press(); const have = purse.data.ticket;
-    const id = await ui.counter({title: '指定席券売機', sub: '特急 十二の街', rows: true, tabs: [{name: 'のりば順', items: () => [...LINES].sort((a, b) => a.track - b.track).map(l => ({id: l.id, name: `${l.town}　「${l.name}」`, sub: `${l.track + 1}番のりば・${l.km} km・${l.minutes}分　${purse.data.stamps[l.id] ? '★ ' : ''}${l.words}`, price: l.fare, about: l.words, off: !purse.can(l.fare)}))}], hint: have ? `いまの乗車券：${lineOf(have).town}ゆき` : '行き先を選んでください', act: l => `${lineOf(l.id).town}ゆきを買う`, choose: () => false});
+    const id = await ui.counter({title: '指定席券売機', sub: '特急 十二の街', rows: true, tabs: [{name: 'のりば順', items: () => [...LINES].sort((a, b) => a.track - b.track).map(l => ({id: l.id, name: `${l.town}　「${l.name}」`, sub: `${l.track + 1}番のりば・${l.km} km・${l.minutes}分　${purse.data.stamps[l.id] ? '（行った街）' : ''}${l.words}`, price: l.fare, about: l.words, off: !purse.can(l.fare)}))}], hint: have ? `いまの乗車券：${lineOf(have).town}ゆき` : '行き先を選んでください', act: l => `${lineOf(l.id).town}ゆきを買う`, choose: () => false});
     if (!id) return; const l = lineOf(id); purse.spend(l.fare); foley.coin(); await life.wait(.5); foley.paper?.(); purse.data.ticket = id; purse.save(); host.trainFleet.call(id); region(id).catch(() => {}); // Fetched on the way to the platform.
     purse.data.slow = await ui.talk({name: '指定席券売機', lines: [`${l.town}ゆき 特急「${l.name}」。${l.track + 1}番のりばから発車します。`, '列車は、お客さまが乗るまでホームで待っています。乗ったあとは、どうしますか？'], choices: ['すぐ着く', '車窓を眺めて行く（約1分）']}) === 1; purse.save(); life.env().note(`${l.town}ゆきの乗車券を買った（${l.track + 1}番のりば）。`, '遠出');
   });

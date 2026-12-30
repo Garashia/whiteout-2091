@@ -11,6 +11,7 @@ import {LEVELS, FONT, themeOf, drawChart, drawNames, drawFrame} from './chart.js
 const REACH = {x0: -13 * CELL, x1: 10 * CELL, z0: -12 * CELL, z1: 9 * CELL};
 const MINI = {street: .40, indoor: 1.25};
 const MARKS = {station: '駅', tram: '電', arcade: '地', chikaho: '地', jr: '展', tv: '展', akarenga: '館', brewery: '館'};
+export const markOf = id => MARKS[id.split('_')[0]] || '館';
 const NAMES = {
   station_south: '南口広場', arcade_west: '地下街 西通り', arcade_east: '地下街 東通り', tram_station: '市電 駅前通北', station_link: '駅への直結階段', station_gates: '中央改札', station_transfer: '乗換コンコース',
   station_platform_b: '3・4番線', station_platform: '1・2番線', station_mall: '駅ビル', chikaho: 'チ・カ・ホ', akarenga_hall: '庁舎 大広間', jr_skylobby: '展望室 T38', tv_deck: 'テレビ塔', brewery_hall: 'ビヤホール'
@@ -18,7 +19,7 @@ const NAMES = {
 const spots = [
   ...PLACES.map(p => ({...p, y: 0, level: 0, text: p.label || p.name, detail: p.sub})),
   ...[...LIFE_SPOTS, ...stopSpots()].map(p => ({...p, level: LEVELS.reduce((a, l) => Math.abs(l.y - p.y) < Math.abs(a - p.y) ? l.y : a, 0), text: p.short, detail: p.name, inside: p.y !== 0, minor: p.mark === '電' || p.mark === '停'})),
-  ...OPEN_INTERIOR_SPOTS.map(p => ({...p, level: p.y > 20 ? 0 : LEVELS.reduce((a, l) => Math.abs(l.y - p.y) < Math.abs(a - p.y) ? l.y : a, 0), text: NAMES[p.id] || p.name, detail: p.name, mark: MARKS[p.id.split('_')[0]] || '館', inside: true}))
+  ...OPEN_INTERIOR_SPOTS.map(p => ({...p, level: p.y > 20 ? 0 : LEVELS.reduce((a, l) => Math.abs(l.y - p.y) < Math.abs(a - p.y) ? l.y : a, 0), text: NAMES[p.id] || p.name, detail: p.name, mark: markOf(p.id), inside: true}))
 ];
 
 export class CityRadar {
@@ -27,7 +28,7 @@ export class CityRadar {
     this.atlas = atlasCanvas; this.atlasCtx = atlasCanvas?.getContext('2d');
     this.onTeleport = onTeleport;
     this.particles = new Particles(); this.atlasParticles = new Particles();
-    this.hoverPlace = null; this.morning = false; this.season = 0;
+    this.hoverPlace = null; this.morning = true; this.season = 0; // Printed paper stays light after dark.
     this.stationCfg = loadStationConfig(); this.liveTrains = null;
     this.level = 0; this.view = {x: (REACH.x0 + REACH.x1) / 2, z: (REACH.z0 + REACH.z1) / 2, s: 0};
     this.sheet = document.createElement('canvas'); this.tile = document.createElement('canvas');
@@ -135,7 +136,7 @@ export class CityRadar {
   }
 
   ping() { this.pinged = performance.now(); }
-  update(dt, x, y, z, morning, season) { this.morning = morning; this.season = season; this.player = {x, y, z}; }
+  update(dt, x, y, z, morning, season) { this.season = season; this.player = {x, y, z}; }
 
   // Trams, trains and the player, redrawn every frame over the cached sheet.
   live(g, view, dpr, level) {

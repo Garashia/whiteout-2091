@@ -1,6 +1,7 @@
 // The screen between places: shown on arrival and during a jump across the map
 // until what stands nearby has been fetched, built and drawn once. It covers
-// the hitches of that work, which would otherwise look like flicker.
+// the hitches of that work, which would otherwise look like flicker. It is a station's
+// name board; the tram on its line is as far along as the loading.
 import {progress} from './models.js';
 
 const NAMES = {shibu: '案内役のシブ', street: '街灯と信号', architecture: '駅前の建物', flora: '街路樹', fittings: '店の什器',
@@ -25,9 +26,9 @@ export function createVeil() {
     settling: (now, grace = 2500) => kind !== null || now - over < grace,
     jump(place) {
       if (!root) return;
-      if (kind !== 'first') { kind = 'jump'; shown = 0; $('veilPlace').textContent = place; $('veilLine').textContent = '移動しています'; }
+      if (kind !== 'first') { kind = 'jump'; shown = 0; $('veilPlace').textContent = place; $('veilKana').textContent = ''; $('veilLine').textContent = '移動しています'; }
       since = performance.now(); frames = calm = 0; painted = 2;
-      root.dataset.state = kind; $('veilSkip').hidden = true; $('veilBar').style.transform = 'scaleX(0)';
+      root.dataset.state = kind; $('veilSkip').hidden = true; $('veilBar').style.transform = 'translateX(0)';
     },
     /** Asked before every frame. True leaves the picture behind the cover alone: the
         browser first paints the cover, and later its time goes to the transfers. */
@@ -36,7 +37,7 @@ export function createVeil() {
       if (painted > 0) { painted--; return true; }
       const {total, done, now: name} = progress(), age = now - since;
       shown = Math.max(shown, total ? done / total : 0);
-      $('veilBar').style.transform = `scaleX(${shown.toFixed(3)})`;
+      $('veilBar').style.transform = `translateX(${(shown * 100).toFixed(1)}%)`;
       const line = name ? (NAMES[name.split('/')[0]] ?? '街の模型') + 'を読み込んでいます' : kind === 'first' ? '街を組み立てています' : 'まもなく到着です';
       if ($('veilLine').textContent !== line) $('veilLine').textContent = line;
       $('veilSkip').hidden = age < SKIP[kind];

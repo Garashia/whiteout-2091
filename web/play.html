@@ -1,268 +1,272 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>雪都 札幌 / WHITEOUT 2091</title>
 <meta name="description" content="2091年の等身大(1:1)オープンワールド札幌を散策。3Dインテリアルマッピング、歩道直結の地下歩行空間チ・カ・ホ、建物や交通設備の3Dデバッグコメント機能、リアルタイム書き換え可能なネオ札幌超電導駅＆乗車可能な4線近未来列車。">
 <style>
-*{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}
-body{margin:0;background:#091128;color:#fff;font:700 13px system-ui,-apple-system,sans-serif;overflow:hidden;--c:#62fbff;--bg:#071128dc;--bd:#9ff4ff6e}
-body[data-time="morning"]{--c:#00e5ff;--bg:#0a1936d8;--bd:#bfefff99}
+/* The few letters of the first board, so that it need not wait for a file. The rest: web/type.js. */
+@font-face{font-family:Sign;font-weight:700;src:url(data:font/woff2;base64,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);unicode-range:U+304A,U+304D,U+3055,U+3063,U+306B,U+306D,U+307D,U+3081,U+308B,U+308D,U+30AA,U+30CD,U+5148,U+59CB,U+5E4C,U+672D,U+6B69}
+/* What lies over the picture is made of things that hang in the streets of Sapporo:
+   enamel street plates, the box of a pedestrian push button, printed maps, price cards,
+   tickets, station boards. Flat ink on board, square corners, nothing that glows. */
+*{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#23282b;color:var(--ink);font:600 14px/1.5 "Hiragino Sans","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow:hidden;
+--blue:#17479b;--yellow:#ffd400;--red:#d3281d;--green:#2a5340;--ink:#15191c;--soft:#5b656b;--paper:#f6f8f7;--rule:#c3cacd;--steel:#ccd0d2;
+--sign:Sign,"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;--dots:Dots,"Osaka-Mono",ui-monospace,monospace;
+--top:max(12px,env(safe-area-inset-top));--left:max(12px,env(safe-area-inset-left));--right:max(12px,env(safe-area-inset-right));--low:max(14px,env(safe-area-inset-bottom));
+--map:136px;--stick:0px}
+body[data-time=night]{--paper:#e4e9e9;--rule:#b2bbbe}
+[hidden]{display:none!important}
 canvas#city{position:absolute;inset:0;width:100%;height:100%;display:block}
-header,nav,footer,#pad,#run,#radarWrap,#enter,#atlas,#stationEditor,#debugOverlay,#debugPanel{position:absolute}
-header,nav{top:max(14px,env(safe-area-inset-top))}
-header{left:16px;text-shadow:0 2px 6px #000b;border-left:3px solid var(--c);padding:5px 14px;background:linear-gradient(90deg,var(--bg),transparent);border-radius:0 8px 8px 0;z-index:6}
-h1{margin:0;font-size:clamp(15px,1.7vw,20px);letter-spacing:2.2px;line-height:1.2}
-small{display:block;color:var(--c);font:700 10px ui-monospace,monospace;letter-spacing:1.6px;margin:2px 0}
-nav{right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:68vw;z-index:12}
-button{background:var(--bg);border:1px solid var(--bd);color:#fff;padding:8px 11px;font:inherit;border-radius:9px;cursor:pointer;transition:background .15s,transform .1s}
-button:hover{background:#132a57eb}
-button:active,.active{color:#03152d;background:var(--c);transform:scale(.97)}
-#portrait{color:#ffc7ab;border-color:#ff9e84}
-#portrait[aria-pressed="true"]{color:#131229;background:#ffd1ad}
-#debugBtn{border-color:#5ef8ffcc;color:#9efbff}
-#debugBtn.active{background:#3ef8ff;color:#03152d;box-shadow:0 0 16px #3ef8ff88}
-#editBtn{border-color:#ffd76ecc;color:#ffe69e}
-#radarWrap{left:16px;top:calc(max(14px,env(safe-area-inset-top)) + 68px);width:134px;height:134px;border:1px solid var(--bd);border-radius:12px;overflow:hidden;background:#061024cc;box-shadow:0 6px 20px #0008;cursor:pointer;z-index:6}
-#radar{width:100%;height:100%;display:block}
-#enter{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 44px);left:50%;transform:translateX(-50%);background:#10294ef0;border:1.5px solid #ffd76e;color:#ffeaa8;padding:10px 18px;border-radius:99px;box-shadow:0 4px 18px #000a;white-space:nowrap;z-index:8}
-#enter[hidden]{display:none}
-#floors{position:absolute;right:max(14px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:#d5d7d8;border:1px solid #f4f5f5;box-shadow:0 6px 22px #0009;z-index:9}
-#floors[hidden]{display:none}
-#floors button{display:flex;align-items:center;gap:10px;min-width:210px;padding:7px 12px 7px 7px;border-radius:9px;background:#eceded;border:1px solid #a9adaf;color:#1d2226;text-align:left}
-#floors b{display:grid;place-items:center;min-width:46px;height:38px;border-radius:19px;background:#fafafa;border:2px solid #9ca1a4;font-size:14px}
-#floors span{font-size:12px;line-height:1.3}
-#floors button[aria-pressed=true] b,#floors .here b{border-color:#d9822b;color:#b35f10;box-shadow:0 0 8px #f2a24f}
-#floors button:disabled{opacity:.55}
-footer{bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:var(--bg);border:1px solid #9ff4ff33;padding:7px 14px;border-radius:7px;font:11.5px ui-monospace,monospace;white-space:nowrap;z-index:6}
-#lidCard{position:absolute;z-index:8;left:50%;bottom:max(84px,14vh);transform:translateX(-50%);display:grid;grid-template-columns:64px auto;column-gap:14px;align-items:center;padding:10px 20px 10px 10px;background:var(--bg);border:1px solid #9ff4ff66;border-radius:12px;white-space:nowrap;pointer-events:none;animation:lidIn .45s cubic-bezier(.2,1.5,.4,1)}
-#lidCard[hidden]{display:none}
-#lidCard i{grid-row:span 2;width:64px;height:64px;border-radius:50%;background-size:200% 600%;transform:scaleY(-1)}
-#lidCard b{font-size:16px;align-self:end}
-#lidCard span{font-size:12px;opacity:.85;align-self:start}
-@keyframes lidIn{from{opacity:0;transform:translate(-50%,24px)}}
-@media(prefers-reduced-motion:reduce){#lidCard{animation:none}}
-#pad,#run{bottom:max(42px,env(safe-area-inset-bottom));border:1px solid #eaffff94;border-radius:100%;background:#07162e66;display:grid;place-items:center;z-index:7}
-#pad{left:22px;width:104px;height:104px;pointer-events:none;box-shadow:inset 0 0 0 10px #caffff0d}
-#pad i{border:2px solid #affffc;background:#7ceef879;width:40px;height:40px;border-radius:50%}
-#run{right:22px;width:76px;height:76px;color:var(--c);font:700 14px monospace;letter-spacing:1px}
-#run.active{background:#197089;color:#fff}
+button{font:inherit;color:var(--ink);background:var(--paper);border:1.5px solid var(--ink);border-radius:3px;padding:8px 12px;cursor:pointer}
+button:hover{background:#fff}
+button:active{background:var(--yellow)}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:1px}
+small{font-size:12px;font-weight:500}
+#plate,#corner,#enter,#floors,#pad,#run,#hint,#lidCard,#elevation,#menu,#debugOverlay,#debugPanel,#stationEditor{position:absolute}
 
-/* 3D World-to-Screen Floating Debug Comment Pins */
+/* The street plate. Its colour says what kind of place this is, as signs do. */
+#plate{top:var(--top);left:var(--left);z-index:6;writing-mode:vertical-rl;display:grid;grid-template-columns:minmax(0,auto) auto;gap:0 4px;max-height:calc(100dvh - var(--top) - var(--stick));padding:17px 8px 15px;background:var(--blue);color:#fff;border-radius:3px;box-shadow:0 2px 0 #0b2a63,0 3px 7px #0007;font-family:var(--sign)}
+#plate::before,#plate::after{content:"";position:absolute;left:calc(50% - 2.5px);width:5px;height:5px;border-radius:50%;background:#dfe4ea;box-shadow:0 1px 0 #0006}
+#plate::before{top:5px}#plate::after{bottom:4px}
+#zone{margin:0;font-size:25px;font-weight:700;line-height:1.16;letter-spacing:.03em}
+#zone span+span{font-size:.66em;margin-top:.5em;letter-spacing:.02em}
+#plate i,#pos i{font-style:normal;text-combine-upright:all}
+#pos{grid-area:2/1;font-size:13px;line-height:1.1;letter-spacing:.04em}
+#floor{grid-area:1/2/3/3;place-self:center;writing-mode:horizontal-tb;min-width:30px;padding:3px 4px;margin-top:5px;background:#fff;color:var(--blue);border-radius:2px;font-size:14px;line-height:1.15;text-align:center;letter-spacing:0}
+#plate[data-kind=under]{background:#f4f6f5;color:var(--ink);border-right:7px solid #13864b;box-shadow:0 2px 0 #9aa3a6,0 3px 7px #0007}#plate[data-kind=under] #floor{background:#13864b;color:#fff}
+#plate[data-kind=station]{background:#f4f6f5;color:var(--ink);border-right:7px solid #0097bd;box-shadow:0 2px 0 #9aa3a6,0 3px 7px #0007}#plate[data-kind=station] #floor{background:#0097bd;color:#fff}
+#plate[data-kind=shop]{background:#1f2325;box-shadow:0 2px 0 #000,0 3px 7px #0007}#plate[data-kind=shop] #floor{color:#1f2325}
+#plate[data-kind=sight]{background:#64391d;box-shadow:0 2px 0 #3a1f0e,0 3px 7px #0007}#plate[data-kind=sight] #floor{color:#64391d}
+/* On board: the roller blind over the windscreen. */
+#plate[data-kind=ride]{writing-mode:horizontal-tb;display:block;max-width:calc(100vw - var(--left) - var(--right));padding:7px 14px 8px;background:#101213;border:3px solid #596065;box-shadow:0 3px 7px #0007}
+#plate[data-kind=ride]::before,#plate[data-kind=ride]::after{content:none}#plate[data-kind=ride] #zone{font-size:20px}#plate[data-kind=ride] #zone span{display:inline}#plate[data-kind=ride] #zone span+span{margin-left:.6em}#plate[data-kind=ride] #pos{margin-top:3px;font-size:14px;color:#ffd98a}
+
+/* The map on its post, and the one button that holds everything else. */
+#corner{top:var(--top);right:var(--right);z-index:12;width:var(--map);background:var(--paper);padding:4px;border-radius:3px;box-shadow:0 2px 0 #8d979b,0 3px 7px #0007}
+#radarWrap{height:calc(var(--map) - 8px);overflow:hidden;cursor:pointer;background:#e9e4d9}
+#radar{width:100%;height:100%;display:block}
+#menuBtn{display:block;width:100%;min-height:38px;padding:5px 0 3px;border:0;border-radius:0;background:none;font:700 15px/1.3 var(--sign);letter-spacing:.06em}
+#menuBtn[aria-expanded=true],#menuBtn:active{background:var(--ink);color:#fff}
+#elevation{display:none;top:calc(var(--top) + 60px);right:var(--right);width:var(--map);min-height:44px;font:700 15px var(--sign);z-index:12}
+body[data-portrait] #elevation{display:block}
+body[data-portrait] :is(#pad,#run,#radarWrap,#hint){display:none}
+#menu{top:var(--top);right:calc(var(--right) + var(--map) + 8px);width:min(330px,calc(100vw - 20px));max-height:calc(100dvh - var(--top) - var(--low));overflow:auto;overscroll-behavior:contain;z-index:14;background:var(--paper);border-radius:3px;box-shadow:0 2px 0 #8d979b,0 6px 18px #0008}
+#menu,#menu *{touch-action:pan-y}
+#sky{margin:0;padding:11px 16px 9px;background:var(--ink);color:#fff;font:700 16px/1.35 var(--sign);letter-spacing:.04em}
+#menu button{display:flex;width:100%;align-items:baseline;gap:10px;min-height:46px;padding:11px 16px 9px;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;text-align:left;font-size:15px}
+#menu button:hover{background:#0000000d}#menu button:active,#menu button[aria-pressed=true]{background:var(--yellow)}
+#menu .go button{font:700 18px/1.3 var(--sign);min-height:54px;padding-top:14px}
+#menu button b{margin-left:auto;font:700 16px/1.2 var(--sign);color:var(--blue)}
+#menu button[data-key]::after{content:attr(data-key);align-self:center;min-width:20px;padding:0 4px;border:1px solid var(--rule);border-radius:3px;font:600 11px/17px system-ui;color:var(--soft);text-align:center}
+#menu .go button::after{margin-left:auto}
+#menu h2{margin:0;padding:15px 16px 4px;font-size:12px;font-weight:600;color:var(--soft)}
+#menu .make{display:grid;grid-template-columns:1fr 1fr}#menu .make h2,#menu .make #editBtn{grid-column:1/-1}#menu .make #issuesBtn{border-right:1px solid var(--rule)}#menu .make button{font-size:14px}
+@media(hover:none){#menu button[data-key]::after{content:none}}
+
+/* The yellow box on the crossing: press here. */
+#enter{right:var(--right);bottom:calc(var(--low) + 96px);z-index:8;display:flex;align-items:center;gap:11px;max-width:min(300px,64vw);min-height:54px;padding:8px 16px 7px 9px;background:var(--yellow);color:#17150a;border:0;border-radius:5px;box-shadow:0 3px 0 #a98600,0 5px 10px #0007;font:700 17px/1.3 var(--sign);text-align:left}
+#enter::before{content:"";flex:none;width:36px;height:36px;border-radius:50%;background:var(--red);border:4px solid #f3f0e4;box-shadow:0 0 0 1.5px #0005,inset 0 2px 0 #ff7a66,inset 0 -3px 0 #96150d}
+#enter:hover{background:#ffdc33}#enter:active{transform:translateY(2px);box-shadow:0 1px 0 #a98600}#enter:active::before{box-shadow:0 0 0 1.5px #0005,inset 0 3px 0 #96150d}
+#enter[data-wait]{background:#1b1e20;color:#ff6a4d;box-shadow:0 3px 0 #000,0 5px 10px #0007;font-family:var(--dots);font-weight:400;font-size:16px}#enter[data-wait]::before{content:none}#enter[data-wait]{padding-left:16px}
+
+/* The plate of buttons in a lift. */
+#floors{right:var(--right);top:50%;transform:translateY(-50%);z-index:9;display:flex;flex-direction:column;gap:2px;padding:12px 14px 12px 12px;background:var(--steel);border-radius:4px;box-shadow:inset 0 0 0 1px #fff9,0 2px 0 #7e8689,0 5px 12px #0007}
+#floors button{display:flex;align-items:center;gap:12px;padding:5px 6px 5px 2px;border:0;background:none;text-align:left;font-size:14px}
+#floors b{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#f7f7f4;border:3px solid #8b9396;font:700 16px var(--sign)}
+#floors button[aria-pressed=true] b,#floors .here b{background:#ffdf9c;border-color:#e08a00}
+#floors button:disabled{color:var(--ink);opacity:.5}
+
+#pad,#run{bottom:calc(var(--low) + 10px);border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1.5px #0007,inset 0 0 0 1.5px #0005;display:grid;place-items:center;z-index:7}
+#pad{left:calc(var(--left) + 6px);width:108px;height:108px;background:#1112;pointer-events:none}
+#pad i{width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #0006}
+#run{right:calc(var(--right) + 4px);width:76px;height:76px;padding:0;background:#1115;color:#fff;font:700 18px var(--sign);text-shadow:0 1px 3px #000}
+#run.active{background:var(--yellow);color:#17150a;text-shadow:none}
+#hint{left:50%;bottom:var(--low);transform:translateX(-50%);z-index:6;color:#fff;font-size:13px;white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 8px #000a;transition:opacity 1s}
+#hint.read{opacity:0}
+#lidCard{left:50%;bottom:max(96px,16vh);transform:translateX(-50%);z-index:8;display:grid;grid-template-columns:auto auto;column-gap:14px;align-items:center;padding:9px 20px 9px 9px;background:#fff;color:var(--ink);border-radius:5px;box-shadow:0 3px 9px #0008;white-space:nowrap;pointer-events:none;animation:deal .32s ease-out}
+#lidCard i{grid-row:span 2;width:78px;height:78px;border-radius:50%;background-size:200% 600%;transform:scaleY(-1)}
+#lidCard b{align-self:end;font:700 19px/1.3 var(--sign)}
+#lidCard span{align-self:start;font-size:13px;color:var(--soft)}
+@keyframes deal{from{transform:translate(-50%,60px) rotate(-4deg);opacity:0}}
+
+/* Notes about the city itself: slips of yellow paper stuck to it. */
 #debugOverlay{inset:0;pointer-events:none;overflow:hidden;z-index:9}
-#debugOverlay[hidden]{display:none}
 .dbg-pin.detached::before,.dbg-pin.detached::after{display:none}
 @media(max-width:560px){body:has(#debugOverlay:not([hidden])) #radarWrap{display:none}}
-#issuesBtn[aria-pressed=true]{color:#201a0e;background:#ffcf76;border-color:#ffcf76}
-.dbg-pin{position:absolute;pointer-events:auto;text-align:left;padding:8px 10px;border-radius:8px;background:#08172bf2;border:1px solid #9ec5dc88;color:white;box-shadow:0 3px 10px #0006;display:flex;flex-direction:column;gap:4px;font:500 12px/1.45 system-ui}
-.dbg-pin::after{content:"";position:absolute;top:100%;left:var(--tip);height:var(--stem);border-left:1px solid #ffd584}
-.dbg-pin::before{content:"";position:absolute;left:calc(var(--tip) - 3px);top:calc(100% + var(--stem) - 2px);width:6px;height:6px;border-radius:50%;background:#ffd584;box-shadow:0 0 0 2px #08172bc9}
-.dbg-pin:hover,.dbg-pin.selected{background:#0d2039;border-color:#ffd584;color:white}
+.dbg-pin,.dbg-pin:hover{position:absolute;pointer-events:auto;text-align:left;padding:8px 10px;border:0;border-radius:0;background:#ffe96b;color:#1c1a0d;box-shadow:0 2px 5px #0006;display:flex;flex-direction:column;gap:4px;font-weight:500;font-size:12px;line-height:1.45}
+.dbg-pin::after{content:"";position:absolute;top:100%;left:var(--tip);height:var(--stem);border-left:1.5px solid #1c1a0d}
+.dbg-pin::before{content:"";position:absolute;left:calc(var(--tip) - 3px);top:calc(100% + var(--stem) - 2px);width:7px;height:7px;border-radius:50%;background:var(--red)}
+.dbg-pin.selected{background:#fff3a6}
 .dbg-pin-head{display:flex;flex-shrink:0;align-items:baseline;gap:6px;font-size:12px;width:100%}
-.dbg-pin-head span{color:#ffcc84;white-space:nowrap;font-weight:bold;font-size:11px}
+.dbg-pin-head span{color:var(--red);white-space:nowrap;font-weight:700}
 .dbg-pin-head b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dbg-pin-head em{font:11px monospace;color:#a9c6df}
-.dbg-pin-issue{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#f2f4fb;overflow-wrap:anywhere}
+.dbg-pin-head em{font-style:normal;color:#6b6330}
+.dbg-pin-issue{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .dbg-pin.selected .dbg-pin-head b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .dbg-pin.selected .dbg-pin-issue{display:block;min-height:0;overflow-y:auto;white-space:pre-wrap;touch-action:pan-y;overscroll-behavior:contain;font-size:13px;user-select:text}
 body[data-portrait] #debugOverlay{display:none}
-/* 3D Debug Mode Inspector & All-Areas Comment Editor Drawer */
-#debugPanel{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(435px,95vw);background:#050f24f5;border:1px solid #4ef8ff99;border-radius:14px;padding:12px 13px;overflow-y:auto;z-index:18;box-shadow:0 12px 38px #000c;touch-action:pan-y;font-weight:600}
-#debugPanel[hidden]{display:none}
-#debugPanel *{user-select:text;touch-action:pan-y}
-.dbg-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid #4ef8ff3d;padding-bottom:8px;margin-bottom:8px}
-.dbg-head h3{margin:0;font-size:14.5px;color:#8efaff;letter-spacing:1px}
-#dbgStats{color:#ffd76e;font:700 10px ui-monospace,monospace;margin-top:3px}
-.dbg-toggles{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:9px;padding:6px 8px;background:#0a1938;border-radius:8px;font-size:11px;color:#cde7ff}
-.dbg-toggles label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
-.dbg-editor-box{background:#091836;border:1px solid #58f6ff4d;border-radius:10px;padding:9px 10px;margin-bottom:10px}
-#dbgSelBadge{font:700 10px ui-monospace,monospace;color:#62fbff;margin-bottom:2px;word-break:break-all}
-#dbgSelMeta{font:600 10px ui-monospace,monospace;color:#9cc2e6;margin-bottom:7px}
-#debugPanel input[type="text"],#debugPanel select,#debugPanel textarea{width:100%;background:#051026;border:1px solid #6fe7ff55;color:#fff;padding:6px 8px;border-radius:7px;font:600 12px/1.4 system-ui,-apple-system,sans-serif}
-#debugPanel textarea{min-height:66px;resize:vertical}
-#dbgIssueInput{border-color:#ff8a7066;background:#140e22}
-.dbg-lbl{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#bfe4ff;margin:6px 0 3px}
-.dbg-lbl.warn{color:#ffb199}
-.dbg-btn-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
-.dbg-btn-row button{flex:1;padding:7px 8px;font-size:11.5px;border-radius:7px}
-#dbgSaveBtn{background:#0f3a56;border-color:#5ef8ff;color:#9ffbff}
-#dbgJumpBtn{background:#182e52;border-color:#ffd76eaa;color:#ffe7a0}
-#dbgToast{margin-top:6px;padding:5px 8px;border-radius:6px;background:#0e3b38;border:1px solid #4dffbe88;color:#9fffe0;font:700 11px monospace}
-#dbgToast[hidden]{display:none}
-.dbg-audit-bar{display:grid;grid-template-columns:1fr;gap:6px;margin-bottom:8px}
-#dbgList{display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto;padding-right:2px}
-.dbg-card{background:#091734;border:1px solid #58d8ff38;border-radius:9px;padding:8px 9px;cursor:pointer;transition:border-color .14s,background .14s}
-.dbg-card:hover{background:#0e224b;border-color:#62fbff99}
-.dbg-card.active{border:1.5px solid #ffd76e;background:#102652}
-.dbg-card-top{display:flex;align-items:center;gap:5px;margin-bottom:4px;font-size:10px}
-.dbg-area-tag{background:#3ef8ff24;color:#84faff;padding:1px 5px;border-radius:4px;font:700 9.5px monospace}
-.dbg-status-pill{padding:1px 5px;border-radius:4px;font:700 9px monospace;background:#1d355e;color:#bfe6ff}
-.dbg-status-pill.st-issue{background:#521c2e;color:#ff9eb0}
-.dbg-status-pill.st-ok{background:#124438;color:#7effc8}
-.dbg-status-pill.st-edited,.dbg-status-pill.st-custom{background:#4d3912;color:#ffe082}
-.dbg-dist{margin-left:auto;font:700 9.5px monospace;color:#93badf}
-.dbg-mini-jump{padding:2px 7px;font-size:10px;border-radius:5px;border-color:#ffd76e77;color:#ffe69e}
-.dbg-card-title{font-size:12px;color:#fff;margin-bottom:4px;line-height:1.3}
-.dbg-card-intent{font-size:11px;color:#c7e8ff;line-height:1.38;margin-bottom:3px}
-.dbg-card-intent b{color:#5ef8ff}
-.dbg-card-issue{font-size:10.8px;color:#ffbfa8;line-height:1.36}
-.dbg-card-issue b{color:#ff8b73}
-.dbg-empty,.dbg-more{padding:10px;text-align:center;font-size:11px;color:#9ec4e8;background:#091733;border-radius:8px}
 
-/* Open-World Blueprint Atlas Modal */
-#atlas{inset:0;background:#050c21f2;overflow:auto;touch-action:pan-y;padding:max(18px,3.2vh) 16px;z-index:20}
-#atlas[hidden]{display:none}
-#express{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:6px;margin:0 0 14px}
-#express button{padding:9px 3px;min-height:44px;border-color:#74dac2;color:#cafff6;background:#102b3c}
-#express button:is(:hover,:focus-visible){color:#102b3c;background:#8ff9e8}
+/* The two panels for whoever builds the city: the green board held up in site photographs. */
+#debugPanel,#stationEditor{top:var(--top);right:var(--right);bottom:var(--low);width:min(430px,calc(100vw - 24px));z-index:18;padding:14px 15px;overflow-y:auto;overscroll-behavior:contain;background:var(--green);color:#f1f5f0;border:9px solid #b08850;border-radius:2px;box-shadow:inset 0 0 0 1px #0004,0 6px 18px #0009;font-size:13px;--chalk:#eef3ecb0}
+:is(#debugPanel,#stationEditor) *{user-select:text;touch-action:pan-y}
+:is(#debugPanel,#stationEditor) button{background:none;color:#fff;border:1.5px solid var(--chalk);border-radius:0;padding:8px 9px;font-size:13px;min-height:38px}
+:is(#debugPanel,#stationEditor) button:hover{background:#ffffff1c}
+:is(#debugPanel,#stationEditor) button:is(:active,.active){background:#f1f5f0;color:#17332a}
+:is(#debugPanel,#stationEditor) :is(input[type=text],select,textarea){width:100%;padding:7px 8px;background:#0000002b;border:0;border-bottom:1.5px solid var(--chalk);border-radius:0;color:#fff;font-family:inherit;font-weight:500;font-size:13px;line-height:1.45}
+:is(#debugPanel,#stationEditor) option{background:var(--green)}
+:is(#debugPanel,#stationEditor) textarea{min-height:72px;resize:vertical}
+:is(#debugPanel,#stationEditor) :is(input[type=range],input[type=checkbox]){accent-color:var(--yellow)}
+#stationEditor input[type=range]{width:100%}#stationEditor input[type=color]{width:100%;height:32px;padding:2px;border:1.5px solid var(--chalk);background:none}
+.dbg-head,.ed-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding-bottom:10px;margin-bottom:10px;border-bottom:1.5px solid var(--chalk)}
+:is(.dbg-head,.ed-head) h3{margin:0;font:700 18px/1.35 var(--sign)}
+.dbg-head>div{flex:1}#dbgStats{font-size:12px;font-weight:500;color:#cfe0d4}
+.dbg-toggles{display:flex;flex-wrap:wrap;gap:6px 14px;margin-bottom:12px;font-size:12.5px}.dbg-toggles label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}.dbg-toggles span{font-weight:500;color:#cfe0d4}
+.dbg-editor-box{margin-bottom:14px}
+#dbgSelBadge{font-weight:700;word-break:break-all}#dbgSelMeta{font-size:12px;font-weight:500;color:#cfe0d4;margin-bottom:6px}
+.dbg-lbl{margin:9px 0 3px;font-size:12px;color:#dbe7dd}.dbg-lbl.warn{color:#ffd76a}
+.dbg-btn-row,.ed-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.dbg-btn-row button,.ed-actions button{flex:1}
+#dbgToast,#edMsg{margin-top:8px;font-size:12.5px;color:#ffe48d;min-height:18px}
+.dbg-audit-bar{display:grid;gap:7px;margin-bottom:9px}
+#dbgList{max-height:380px;overflow-y:auto}
+.dbg-card{padding:10px 2px;border-top:1.5px solid var(--chalk);cursor:pointer;font-weight:500}.dbg-card:hover{background:#ffffff12}.dbg-card.active{background:#ffffff22;padding-left:9px;padding-right:9px}
+.dbg-card-top{display:flex;align-items:baseline;gap:9px;font-size:12px;color:#cfe0d4}.dbg-dist{margin-left:auto}
+.dbg-status-pill.st-issue{color:#ff9f86}.dbg-status-pill.st-ok{color:#9fe3b6}.dbg-status-pill:is(.st-edited,.st-custom){color:#ffd76a}
+:is(#debugPanel,#stationEditor) .dbg-mini-jump{padding:3px 9px;min-height:28px;font-size:12px}
+.dbg-card-title{font-size:14px;font-weight:700;margin:3px 0}.dbg-card :is(.dbg-card-intent,.dbg-card-issue){font-size:12.5px;line-height:1.5}.dbg-card-issue{color:#ffe0a0}
+.dbg-empty,.dbg-more{padding:12px 4px;font-size:12.5px}
+.ed-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.ed-sec{margin:16px 0 8px;font:700 15px var(--sign);color:#ffe48d}
+.ed-row{display:flex;flex-direction:column;gap:3px;margin-bottom:9px}.ed-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}.ed-row label{display:flex;justify-content:space-between;font-size:12px;color:#dbe7dd}
+.tr-tabs{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:10px}.tr-tabs button+button{margin-left:-1.5px}
+#stationEditor details{margin-top:10px}#stationEditor summary{cursor:pointer;font-size:13px;margin-bottom:8px}
+
+/* The city map, unfolded: the sheet and its printed index. */
+#atlas{position:absolute;inset:0;z-index:20;overflow:auto;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left));background:var(--paper)}
+#atlas,#atlas *{touch-action:pan-y}#atlas #blueprint{touch-action:none}
 .atlas-box{max-width:1440px;margin:0 auto}
-.atlas-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;border-bottom:1px solid #8ceeff33;padding-bottom:10px}
-.atlas-head h2{margin:2px 0 0;font-size:19px;letter-spacing:2px}
-.atlas-grid{display:grid;grid-template-columns:1.62fr 1fr;gap:16px;align-items:start}
-.map-card{background:#08132ee6;border:1px solid #8ceeff4d;border-radius:12px;padding:10px}
-#blueprint{width:100%;height:auto;aspect-ratio:46/42;display:block;border-radius:6px;cursor:grab;background:#e9e4d9}
-.map-stage{position:relative}
-#mapTools{position:absolute;right:8px;top:74px;display:grid;gap:5px}
-#mapTools button{width:36px;height:36px;min-height:0;padding:0;display:grid;place-items:center;border-radius:6px;border:1px solid #0003;background:#fbf8f0;color:#2c3137;box-shadow:0 1px 4px #0004}
-#mapTools button:is(:hover,:focus-visible){background:#fff;color:#c2452d}
-#mapTools svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-#mapLevels{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-bottom:8px}
-#mapLevels button{padding:6px 2px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:6px;border-color:#ffffff2e;background:#18222e;color:#e8ecec}
-#mapLevels strong{font-size:12px}#mapLevels small{font:500 10px system-ui;margin:0;letter-spacing:0;color:#a9b6bf}
-#mapLevels button[aria-pressed=true]{background:#fbf8f0;color:#2c3137;border-color:#fbf8f0}#mapLevels button[aria-pressed=true] small{color:#6f6a5e}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:9px;font:500 11px system-ui;color:#d5dde2}
-.legend b{display:inline-block;width:13px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-#express[hidden],#mapLevels[hidden],#atlas .legend[hidden]{display:none}
-.sec-title{margin:0 0 7px;font-size:12px;letter-spacing:1.4px;color:var(--c)}
-.sec-title.gold{color:#ffd76e;margin-top:14px}
-#spots,#interiors,#lifeSpots,#stops,#townSights,#townShops{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#spots button,#interiors button,#lifeSpots button,#stops button,#away button{text-align:left;padding:9px 10px;display:flex;flex-direction:column;gap:2px}
-#spots strong,#interiors strong,#lifeSpots strong,#stops strong,#away strong{font-size:12.5px;letter-spacing:.3px}
-#spots small,#interiors small,#lifeSpots small,#stops small,#away small{color:#a8d4f0;letter-spacing:.4px;margin:0;font-family:system-ui,sans-serif;font-size:10px}
-.ptag{display:inline-block;align-self:flex-start;font:700 9px monospace;color:#04162e;background:var(--c);padding:1px 6px;border-radius:4px;margin-bottom:2px}
-.ptag.itag{background:#ffd76e}
+.atlas-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.atlas-head h2{margin:0;font:700 clamp(21px,2.6vw,30px)/1.2 var(--sign);letter-spacing:.04em}
+#back{background:var(--ink);color:#fff;font:700 15px var(--sign);min-height:44px;padding:8px 18px;white-space:nowrap}
+/* The big blue guide board over a road. */
+#express{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));margin:0 0 18px;padding:5px;background:var(--blue);border-radius:5px;overflow:hidden}
+#express button{min-height:46px;padding:8px 4px 6px;border:0;border-radius:0;background:none;color:#fff;font:700 16px/1.2 var(--sign);box-shadow:1px 0 0 #ffffff59,0 1px 0 #ffffff59}
+#express button:is(:hover,:focus-visible){background:#fff;color:var(--blue)}
+.atlas-grid{display:grid;grid-template-columns:1.55fr 1fr;gap:26px;align-items:start}
+.atlas-grid>div:first-child{position:sticky;top:0}
+.map-stage{position:relative;border:1.5px solid var(--ink)}
+#blueprint{width:100%;height:auto;max-height:76dvh;aspect-ratio:46/42;display:block;cursor:grab;background:#e9e4d9}
+#mapTools{position:absolute;right:9px;top:74px;display:grid;background:var(--paper);border:1.5px solid var(--ink)}
+#mapTools button{width:40px;height:40px;padding:0;display:grid;place-items:center;border:0;border-radius:0}#mapTools button+button{border-top:1px solid var(--rule)}
+#mapTools svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
+#mapLevels{display:grid;grid-template-columns:repeat(6,1fr);border:1.5px solid var(--ink);border-bottom:0}
+#mapLevels button{min-height:46px;padding:6px 2px 5px;border:0;border-radius:0;display:flex;flex-direction:column;align-items:center;background:none}#mapLevels button+button{border-left:1px solid var(--rule)}
+#mapLevels strong{font:700 15px/1.2 var(--sign)}#mapLevels small{font-size:11px;color:var(--soft)}
+#mapLevels button[aria-pressed=true]{background:var(--ink);color:#fff}#mapLevels button[aria-pressed=true] small{color:#cfd5d7}
+.legend{display:flex;flex-wrap:wrap;gap:5px 16px;margin-top:10px;font-size:12.5px;font-weight:500;color:var(--soft)}
+.legend b{display:inline-block;width:14px;height:11px;margin-right:6px;vertical-align:-1px}.legend p{margin:4px 0 0;flex-basis:100%}
+.sec-title{margin:22px 0 0;padding-bottom:6px;border-bottom:2.5px solid var(--ink);font:700 18px/1.3 var(--sign)}
+#home>.sec-title:first-child,#away>.sec-title:first-child{margin-top:0}
+.index{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+.index button{display:grid;grid-template-columns:27px 1fr;column-gap:10px;align-items:center;min-height:54px;padding:8px 2px;border:0;border-bottom:1px solid var(--rule);border-radius:0;background:none;text-align:left}
+.index button:hover{background:#0000000d}.index button:active{background:var(--yellow)}
+.index .mark{grid-row:span 2;width:27px;height:27px;display:grid;place-items:center;border-radius:50%;background:var(--ink);color:#fff;font-size:14px;line-height:1}
+.index .mark.in{border-radius:5px;background:var(--blue)}
+.index strong{font-size:14.5px;font-weight:700;line-height:1.35}.index small{color:var(--soft);line-height:1.35;text-wrap:pretty}
 
-/* Live Editable Neo Sapporo Station Drawer */
-#stationEditor{top:max(60px,calc(env(safe-area-inset-top) + 46px));right:14px;bottom:max(54px,calc(env(safe-area-inset-bottom) + 44px));width:min(380px,94vw);background:#061026f2;border:1px solid #ffd76e88;border-radius:14px;padding:12px 14px;overflow-y:auto;z-index:18;box-shadow:0 10px 36px #000b;touch-action:pan-y;font-weight:600}
-#stationEditor[hidden]{display:none}
-#stationEditor *{user-select:text;touch-action:pan-y}
-.ed-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ffd76e44;padding-bottom:8px;margin-bottom:10px}
-.ed-head h3{margin:0;font-size:15px;color:#ffe69e;letter-spacing:1.2px}
-.ed-presets{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
-.ed-presets button{padding:5px 8px;font-size:11px;border-radius:7px}
-.ed-sec{margin:10px 0 6px;font:700 11px monospace;color:var(--c);letter-spacing:1.4px;text-transform:uppercase}
-.ed-row{display:flex;flex-direction:column;gap:3px;margin-bottom:7px;font-size:11.5px;color:#cfe7ff}
-.ed-row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:7px}
-.ed-row label,.ed-row-2 label{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#bdd8f5}
-#stationEditor input[type="text"],#stationEditor select,#stationEditor textarea{width:100%;background:#0c1b3b;border:1px solid #7fe8ff55;color:#fff;padding:6px 8px;border-radius:7px;font:600 12px system-ui,sans-serif}
-#stationEditor input[type="color"]{width:100%;height:30px;padding:1px;border:1px solid #7fe8ff55;border-radius:6px;background:#0c1b3b;cursor:pointer}
-#stationEditor input[type="range"]{width:100%;accent-color:var(--c)}
-#stationEditor textarea{min-height:118px;font:11px ui-monospace,monospace;resize:vertical}
-.tr-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
-.tr-tab{padding:6px 4px;font-size:11px;border-radius:7px}
-.ed-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.ed-actions button{flex:1;padding:8px 6px;font-size:11.5px}
-#edMsg{margin-top:6px;font:600 11px monospace;color:#7effc4;min-height:14px}
-
-body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrait] #pad,body[data-portrait] #run,body[data-portrait] #radarWrap{display:none}
-@media(pointer:fine) and (min-width:850px){#pad,#run{display:none}}
-@media(max-width:860px){.atlas-grid{grid-template-columns:1fr}nav{max-width:62vw}}
-@media(max-width:560px){
-  nav{top:76px;right:10px;max-width:95vw}
-  button{padding:7px 8px;font-size:11.5px}
-  header{left:10px;padding:4px 10px}
-  h1{font-size:16px}
-  #radarWrap{top:128px;left:10px;width:104px;height:104px}
-  #spots,#interiors,#lifeSpots,#stops,#townSights,#townShops{grid-template-columns:1fr}
-  footer{display:none}
-  #enter{max-width:88vw;white-space:normal;bottom:158px}
-  #radarWrap{top:152px;width:78px;height:78px}
-}
-#atlas *{touch-action:pan-y}
-#atlas #blueprint{touch-action:none}
+/* Without 3D: a plain page of photographs. */
 #gallery,#gallery *{touch-action:pan-y}
-#gallery{height:100dvh;overflow:auto;background:radial-gradient(ellipse at 70% 20%,#233451,transparent 72%),#080e1d;font-weight:500}
-.gallery-content{width:min(1120px,94%);margin:auto;padding:clamp(16px,3vh,38px) 0}
-.gallery-bar,.gallery-actions,.gallery-pages{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.gallery-bar{justify-content:space-between;margin:0 0 16px}
-#gallery h1{font:italic 850 clamp(22px,3.2vw,36px)/1.1 system-ui;letter-spacing:.035em}
-#gallery h1 span{color:#86ecff}
-#gallery small{font-size:11px;letter-spacing:.13em;margin:8px 0}
-#gallery img{width:100%;height:min(63vh,60vw);display:block;object-fit:contain;background:#070c18;border:1px solid #334667;border-radius:10px}
-#gallery button,#gallery a{display:inline-block;padding:9px 14px;text-decoration:none;color:#deefff;border:1px solid #49637b;border-radius:7px;background:#0c1932;font-weight:650}
-#gallery button:hover,#gallery a:hover{border-color:#8de4fa}
-#gallery a,#gallery button[aria-pressed=true]{background:#98efff;color:#101930;border-color:transparent}
-#gallery p{margin:16px 0 8px;color:#c7d7e8;line-height:1.7}
-.gallery-pages{margin-top:14px}
-@media(max-width:560px){
-  #gallery img{height:auto}
-  .gallery-pages{gap:6px}
-  #gallery button,#gallery a{padding:9px 11px}
-}
-#veil{--edge:max(28px,6vw);position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:max(28px,env(safe-area-inset-bottom)) var(--edge);background:#0a1326;color:#eef3f7;transition:opacity .28s,visibility 0s .28s;overflow:hidden}
-#veil[data-state="gone"]{opacity:0;visibility:hidden;pointer-events:none}
-#veil[data-state="first"],#veil[data-state="jump"]{transition:none}
-#veil svg{flex:0 1 min(46vh,420px);min-height:0;width:calc(100% + 2*var(--edge));margin:0 calc(-1*var(--edge));fill:none;stroke:#5f7ea6;stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
-#veil svg .w{stroke:#ffcf8a}#veil svg .n{stroke:#62fbff;stroke-width:2;stroke-dasharray:14 7;animation:veil 1.6s linear infinite}
-@keyframes veil{to{stroke-dashoffset:-42}}
-#veil>div{position:relative;width:min(440px,100%)}
-#veil b{display:block;font-size:clamp(24px,4.4vw,38px);letter-spacing:.08em;line-height:1.25;margin:2px 0 10px;word-break:auto-phrase;text-wrap:balance}
-#veil p{margin:0 0 12px;font-weight:500;color:#b9c8da}
-#veil i{display:block;height:3px;background:#22324f;overflow:hidden}
-#veilBar{display:block;height:100%;background:#62fbff;transform-origin:0 0;transform:scaleX(0);transition:transform .2s}
-#veil button{margin-top:16px}
-#veil button[hidden]{visibility:hidden;display:inline-block}
-@media (prefers-reduced-motion:reduce){#veil,#veilBar{transition:none}#veil svg .n{animation:none}}
+#gallery{height:100dvh;overflow:auto;background:var(--paper)}
+.gallery-content{width:min(1080px,92%);margin:auto;padding:clamp(18px,4vh,44px) 0}
+.gallery-bar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+#gallery h1{font:700 clamp(25px,4vw,40px)/1.15 var(--sign)}#gallery small{font-size:14px;color:var(--soft)}
+.gallery-actions{display:flex;gap:8px}
+#gallery button,#gallery a{display:inline-block;padding:10px 15px;color:var(--ink);background:none;border:1.5px solid var(--ink);border-radius:3px;font-weight:700;text-decoration:none}
+#gallery a{background:var(--blue);border-color:var(--blue);color:#fff}#gallery button[aria-pressed=true]{background:var(--ink);color:#fff}
+#gallery img{width:100%;height:min(63vh,60vw);display:block;object-fit:contain;background:#15191c}
+#gallery p{line-height:1.8}.gallery-pages{display:flex;flex-wrap:wrap;margin-top:12px}.gallery-pages button{margin:0 -1.5px -1.5px 0;border-radius:0!important}
+
+/* Between places one stands before the station board. */
+#veil{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;background:#272d31;color:#e9edee;transition:opacity .28s,visibility 0s .28s;overflow:hidden}
+#veil[data-state=gone]{opacity:0;visibility:hidden;pointer-events:none}
+#veil:is([data-state=first],[data-state=jump]){transition:none}
+.board{position:relative;width:min(600px,100%);background:#f6f8f7;color:#15191c;border:5px solid #9fa8ac;text-align:center;font-family:var(--sign)}
+.board::before,.board::after{content:"";position:absolute;bottom:100%;width:9px;height:100vh;margin-bottom:5px;background:#8b9599}.board::before{left:13%}.board::after{right:13%}
+.cap{position:absolute;left:-7px;bottom:100%;width:calc(100% + 14px);height:26px;margin-bottom:3px;z-index:1}body[data-season]:not([data-season=winter]) .cap{display:none}
+#veilPlace{display:block;padding:26px 14px 4px;font-size:clamp(28px,7.2vw,50px);font-weight:700;line-height:1.25;letter-spacing:.07em;word-break:auto-phrase;text-wrap:balance}
+#veilKana{display:block;min-height:1.6em;margin-bottom:18px;font-size:clamp(14px,3.2vw,19px);letter-spacing:.3em}
+.track{position:relative;height:42px;background:#0097bd}
+.track::before{content:"";position:absolute;left:6%;right:6%;top:50%;height:4px;margin-top:-2px;background:#fff}
+#veilBar{position:absolute;left:6%;top:0;bottom:0;width:calc(88% - 44px);transform-origin:0 0;transform:translateX(0);transition:transform .2s}
+#veilBar svg{position:absolute;left:0;top:7px;width:44px;height:28px}
+#veilLine{margin:0;min-height:1.5em;font-size:15px;font-weight:500}
+#veil button{min-height:46px;padding:9px 20px;background:none;color:#fff;border-color:#e9edee;font:700 16px var(--sign)}#veil button[hidden]{display:block!important;visibility:hidden}
+
+@media(pointer:fine) and (min-width:850px){#pad,#run{display:none}#enter{right:auto;left:50%;bottom:54px;translate:-50% 0;max-width:min(560px,60vw)}#enter:not([data-wait])::after{content:"E";padding:0 7px;border:1.5px solid #17150a;border-radius:3px;font:700 13px/21px system-ui}#hint{bottom:14px}}
+@media(max-width:860px){.atlas-grid{grid-template-columns:1fr}.atlas-grid>div:first-child{position:static}}
+@media(max-width:860px),(pointer:coarse){body{--stick:150px}}
+@media(max-width:560px){body{--map:92px}#zone{font-size:22px}#plate{padding:15px 7px 14px}#hint{display:none}
+#menu{top:auto;bottom:0;left:0;right:0;width:auto;max-height:82dvh;padding-bottom:env(safe-area-inset-bottom);border-radius:0;box-shadow:0 -4px 18px #0008}
+.index{grid-template-columns:1fr}#mapLevels strong{font-size:13px}#express{grid-template-columns:repeat(3,1fr)}#express button{font-size:14.5px}}
+@media(max-height:520px){body{--map:92px;--stick:146px}#zone{font-size:19px}#pos{font-size:12px}#plate{padding:14px 6px 13px}#hint{display:none}#floors{right:calc(var(--right) + var(--map) + 10px)}#floors b{width:36px;height:36px}
+#menu{width:min(520px,calc(100vw - 150px));display:grid;grid-template-columns:1fr 1fr}#sky,#menu .make{grid-column:1/-1}#menu .go{border-right:1px solid var(--rule)}#menu .make{grid-template-columns:repeat(3,1fr)}#menu .make #editBtn{grid-column:auto}#menu .make #debugBtn{border-right:1px solid var(--rule)}
+/* Map and index side by side, each within a thumb's reach. */
+.atlas-grid{grid-template-columns:1.1fr 1fr;gap:18px}.atlas-grid>div:first-child{position:sticky}.index{grid-template-columns:1fr}#atlas{padding-top:10px}.atlas-head{margin-bottom:8px}#express{display:flex;overflow-x:auto;margin-bottom:12px;padding:3px;scrollbar-width:none}#express button{flex:none;padding:8px 13px 6px;min-height:42px}#atlas #express,#atlas #express *{touch-action:pan-x}#blueprint{height:calc(100dvh - 128px);max-height:none;aspect-ratio:auto}#mapTools{top:8px;right:8px}#mapTools button{height:38px}#mapLevels strong{font-size:13px}#veil{gap:12px}#veilPlace{padding-top:14px}#veilKana{margin-bottom:8px}}
+@media(prefers-reduced-motion:reduce){#veil,#veilBar,#hint{transition:none}#lidCard{animation:none}}
 </style></head><body>
 <div id="veil" data-state="first" role="status">
-<svg viewBox="0 0 1200 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-<path d="M0 258C120 214 190 172 268 168c70-3 96 44 168 52 96 10 150-22 230-14 120 12 200 44 330 38 90-4 150-20 204-26"/>
-<path d="M60 300V236c44-34 92-34 138-6 50 30 92 26 138-2 42-24 82-20 116 8v64M96 300v-62m40 62v-72m40 72v-64m44 64v-54m44 54v-50m44 50v-60m44 60v-66m44 66v-60"/><path class="n" d="M60 236c44-34 92-34 138-6 50 30 92 26 138-2 42-24 82-20 116 8"/>
-<path d="M560 300l22-150 6-58 6-34V20m0 38l6 34 6 58 22 150M582 150h36m-44 46h52m-60 48h68M582 150l36 46m-36 0l36-46m-44 46l52 48m-52 0l52-48"/><path class="w" d="M586 118h28v22h-28z"/>
-<path d="M700 300v-86h46v-12l10-26h44l10 26v12h40v-22l8-6v-26c0-20 12-34 30-40v-14m0 14c18 6 30 20 30 40v26l8 6v22h40v-12l10-26h44l10 26v12h46v86M716 300v-60m20 60v-60m26 60v-70m24 70v-70m110-40v-24m-16 24v-24m32 24v-24M868 300v-34c0-24 40-24 40 0v34m64-70v70m24-70v70m30-60v60"/><path class="n" d="M700 214h46m64 0h40m76 0h40m64 0h46"/>
-<path d="M1130 300v-96h48v96m-52-96l28-34 28 34m-28-34v-18"/><path class="w" d="M1154 224m-13 0a13 13 0 1026 0 13 13 0 10-26 0m13-8v8l6 4"/>
-<path d="M0 300h1200"/></svg>
-<div><small>WHITEOUT 2091</small><b id="veilPlace">ネオ札幌</b><p id="veilLine">街を組み立てています</p><i><u id="veilBar"></u></i><button id="veilSkip" hidden>先に歩き始める</button></div></div>
+<div class="board"><svg class="cap" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 40V27C20 14 52 20 84 13 130 3 170 12 214 8c52-5 96-9 150 0 40 7 74-3 118 1 40 4 60 16 92 12 14-2 22 4 26 10v9z"/><path fill="#c9d8e2" d="M0 40v-6c60-5 120 2 190-3 80-5 150 5 230 0 70-4 120 4 180 1v8z"/></svg><b id="veilPlace">ネオ札幌</b><span id="veilKana">ねおさっぽろ</span>
+<div class="track"><div id="veilBar"><svg viewBox="0 0 44 28" aria-hidden="true"><path fill="#15191c" d="M5 27h7v-2H5zm27 0h7v-2h-7z"/><path fill="#d3281d" d="M2 5a3 3 0 013-3h34a3 3 0 013 3v20H2z"/><path fill="#f6f8f7" d="M2 17h40v4H2zM5 6h6v8H5zm8 0h8v8h-8zm10 0h8v8h-8zm10 0h6v8h-6z"/></svg></div></div></div>
+<p id="veilLine">街を組み立てています</p><button id="veilSkip" hidden>先に歩き始める</button></div>
 <canvas id="city"></canvas>
 <div id="debugOverlay" hidden></div>
-<header><small>SAPPORO 1:1 OPEN WORLD / 2091</small><h1 id="zone">ネオ札幌超電導駅</h1><small id="pos"></small></header>
-<div id="radarWrap" title="都市図を開く (M)"><canvas id="radar" width="134" height="134"></canvas></div>
-<nav>
-  <button id="issuesBtn" aria-pressed="false" title="散策中に課題を表示。吹き出しで全文を開く (I)">課題</button>
-  <button id="debugBtn" title="全エリア・オブジェクトの意図＆問題点デバッグモード (B)">🔍 デバッグ</button>
-  <button id="editBtn" title="ネオ札幌駅・列車をリアルタイム編集 (N)">🛠️ 駅・列車編集</button>
-  <button id="time" title="朝 / 夜を切替 (T)">🌙 夜</button>
-  <button id="season" title="春 / 夏 / 秋 / 冬を切替 (G)">❄️ 冬</button>
-  <button id="view">三人称</button>
-  <button id="elevation" title="人物カメラの高さを切り替えます">目線</button>
-  <button id="portrait" aria-pressed="false" title="人物カメラ（C） 横ドラッグで回転・縦ドラッグでズーム">人物</button>
-  <button id="book" title="持ち物と手帳を開く (P)">📔 手帳</button>
-  <button id="map">都市図</button>
-  <button id="quality">自動</button>
-  <button id="pause">Ⅱ</button>
+<header id="plate"><h1 id="zone">ネオ札幌超電導駅</h1><span id="pos"></span><b id="floor" hidden></b></header>
+<div id="corner"><div id="radarWrap" title="地図をひらく (M)"><canvas id="radar" width="136" height="136"></canvas></div>
+<button id="menuBtn" aria-expanded="false" aria-controls="menu">メニュー</button></div>
+<button id="elevation" title="カメラの高さを切り替えます">目線</button>
+<nav id="menu" hidden>
+  <p id="sky"></p>
+  <div class="go">
+    <button id="map" data-key="M">地図をひらく</button>
+    <button id="book" data-key="P">手帳をひらく</button>
+    <button id="portrait" data-key="C" aria-pressed="false" title="横ドラッグで回転、縦ドラッグでズーム">自分の姿を見る</button>
+  </div>
+  <div class="set">
+    <button id="time" data-key="T">時刻<b>夜</b></button>
+    <button id="season" data-key="G">季節<b>冬</b></button>
+    <button id="view">視点<b>三人称</b></button>
+    <button id="quality">画質<b>自動</b></button>
+    <button id="pause">一時停止<b>する</b></button>
+  </div>
+  <div class="make"><h2>街をつくる人むけ</h2>
+    <button id="issuesBtn" data-key="I" aria-pressed="false" title="歩きながら課題を読む">課題の付箋</button>
+    <button id="debugBtn" data-key="B" title="建物や設備の意図と問題点を読み書きする">検査</button>
+    <button id="editBtn" data-key="N" title="ネオ札幌駅と列車をその場で編集する">駅と列車の編集</button>
+  </div>
 </nav>
-<button id="enter" hidden>🛗 エレベーター [E]</button>
+<button id="enter" hidden></button>
 <div id="floors" role="group" aria-label="行き先階" hidden></div>
-<div id="pad"><i></i></div><button id="run">RUN</button>
+<div id="pad"><i></i></div><button id="run">走る</button>
 <div id="lidCard" role="status" hidden><i></i><b></b><span></span></div>
-<footer id="hint">左で移動　右で視点　RUN 疾走</footer>
+<footer id="hint">左で移動　右で視点</footer>
 
 <aside id="debugPanel" hidden>
   <div class="dbg-head">
     <div>
-      <h3>🔍 3Dオブジェクト意図・問題点デバッグ</h3>
+      <h3>建物・設備の検査</h3>
       <div id="dbgStats">全エリア読み込み中…</div>
     </div>
     <button type="button" id="dbgWalk">地図で読む</button>
-    <button id="dbgCloseBtn" style="padding:4px 9px;font-size:12px">×</button>
+    <button id="dbgCloseBtn" >×</button>
   </div>
 
   <div class="dbg-toggles">
     <label><input id="dbgTogglePins" type="checkbox" checked> 課題の吹き出し</label>
     <label><input id="dbgToggleBounds" type="checkbox" checked> 対象の範囲</label>
-    <span style="color:#8ec4ea;font-size:10px">※3D画面クリックで直接選択</span>
+    <span>画面の物を押しても選べます</span>
   </div>
 
   <div class="dbg-editor-box">
     <div id="dbgSelBadge">エリア • ID</div>
     <div id="dbgSelMeta">実寸サイズ / 座標</div>
-    <div class="ed-row-2" style="margin-bottom:4px">
+    <div class="ed-row-2">
       <div>
         <div class="dbg-lbl">オブジェクト名称</div>
         <input id="dbgTitleInput" type="text" maxlength="80">
@@ -271,29 +275,29 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
         <div class="dbg-lbl">検証ステータス</div>
         <select id="dbgStatusSelect">
           <option value="documented">記載済（標準）</option>
-          <option value="edited">✎ コメント編集済</option>
-          <option value="issue">⚠ 問題点・要改善</option>
-          <option value="ok">✓ 実寸・配置確認OK</option>
+          <option value="edited">コメント編集済</option>
+          <option value="issue">問題点・要改善</option>
+          <option value="ok">実寸・配置を確認済</option>
         </select>
       </div>
     </div>
-    <div class="dbg-lbl"><span>💡 配置・設計の意図（コメント記入・編集可）</span></div>
+    <div class="dbg-lbl"><span>配置・設計の意図</span></div>
     <textarea id="dbgIntentInput" spellcheck="false" placeholder="この建造物・空間の設計意図や配置理由を記入…"></textarea>
-    <div class="dbg-lbl warn"><span>⚠ 問題点・技術的トレードオフ・改善メモ</span></div>
+    <div class="dbg-lbl warn"><span>問題点・改善メモ</span></div>
     <textarea id="dbgIssueInput" spellcheck="false" placeholder="問題点や改善課題があれば記入…"></textarea>
     <div class="dbg-btn-row">
-      <button id="dbgSaveBtn" type="button">💾 コメントを保存</button>
-      <button id="dbgJumpBtn" type="button">📍 目の前へ移動</button>
-      <button id="dbgResetBtn" type="button">↺ 初期値</button>
+      <button id="dbgSaveBtn" type="button">保存する</button>
+      <button id="dbgJumpBtn" type="button">目の前へ行く</button>
+      <button id="dbgResetBtn" type="button">初期値へ</button>
     </div>
     <div class="dbg-btn-row">
-      <button id="dbgAddPinBtn" type="button">＋ 現在地に新規コメントピン追加</button>
-      <button id="dbgExportBtn" type="button">📄 全件JSON出力</button>
+      <button id="dbgAddPinBtn" type="button">今いる所に追加</button>
+      <button id="dbgExportBtn" type="button">全件を書き出す</button>
     </div>
     <div id="dbgToast" hidden></div>
   </div>
 
-  <div class="ed-sec">全エリア・登録オブジェクト一覧（クリックで選択）</div>
+  <div class="ed-sec">一覧</div>
   <div class="dbg-audit-bar">
     <select id="dbgAreaSelect"></select>
     <input id="dbgSearch" type="text" placeholder="オブジェクト名・意図・問題点キーワードで検索…">
@@ -303,10 +307,10 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
 
 <aside id="stationEditor" hidden>
   <div class="ed-head">
-    <h3>🛠️ ネオ札幌駅・列車ライブ編集</h3>
-    <button id="edClose" style="padding:4px 9px;font-size:12px">×</button>
+    <h3>駅と列車の編集</h3>
+    <button id="edClose" >×</button>
   </div>
-  <div class="ed-sec">ワンクリック・プリセット</div>
+  <div class="ed-sec">ひな形</div>
   <div class="ed-presets" id="edPresets"></div>
 
   <div class="ed-sec">駅ビル・コンコース設定</div>
@@ -322,7 +326,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
   <div class="ed-row"><label>1F店舗・キオスク数 <span id="edShopsVal">4</span></label><input id="edShops" type="range" min="2" max="6" step="1"></div>
   <div class="ed-row"><label>ホーム大屋根アーチ数 <span id="edRibsVal">8</span></label><input id="edRibs" type="range" min="4" max="10" step="1"></div>
 
-  <div class="ed-sec">4線 近未来列車・ダイヤ編集（実寸24.5m車両）</div>
+  <div class="ed-sec">列車とダイヤ（1両 24.5 m）</div>
   <div class="tr-tabs">
     <button class="tr-tab active">1番線</button>
     <button class="tr-tab">2番線</button>
@@ -350,25 +354,25 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
     <div class="ed-row"><label>発光ライン色</label><input id="trGlowCol" type="color"></div>
   </div>
 
-  <details style="margin-top:8px">
-    <summary style="cursor:pointer;color:#9ffbff;font-size:11.5px;font-weight:700">📄 JSON 設計図を直接書き換え / 読込</summary>
-    <textarea id="edJson" spellcheck="false" style="margin-top:6px"></textarea>
+  <details>
+    <summary>設計図（JSON）を直接書き換える</summary>
+    <textarea id="edJson" spellcheck="false"></textarea>
     <div class="ed-actions">
-      <button id="edApplyJson" style="border-color:#62fbff">JSON反映</button>
+      <button id="edApplyJson">JSON反映</button>
       <button id="edReset">初期値に戻す</button>
     </div>
   </details>
   <div id="edMsg"></div>
   <div class="ed-actions">
-    <button id="edGoStation" style="background:#13325c;border-color:#ffd76e;color:#ffe69e">🚄 3Fホームへ移動して見る</button>
+    <button id="edGoStation">3Fホームへ見に行く</button>
   </div>
 </aside>
 
 <section id="atlas" hidden>
   <div class="atlas-box">
     <div class="atlas-head">
-      <div><small id="atlasSmall">SAPPORO 2091　1:1</small><h2 id="atlasTitle">ネオ札幌都市図</h2></div>
-      <button id="back">散策に戻る (ESC)</button>
+      <h2 id="atlasTitle">ネオ札幌都市図</h2>
+      <button id="back">地図をとじる</button>
     </div>
     <div id="express" role="group" aria-label="主な行き先">
       <button data-spot="odori">大通公園</button>
@@ -384,7 +388,7 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
       <button data-spot="tram_station">市電環状線</button>
     </div>
     <div class="atlas-grid">
-      <div class="map-card">
+      <div>
         <div id="mapLevels" role="group" aria-label="地図の階"></div>
         <div class="map-stage">
           <canvas id="blueprint" width="1104" height="1008" role="img" aria-label="ネオ札幌の都市図。右の一覧からも移動できます"></canvas>
@@ -403,25 +407,25 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
           <span><b style="height:4px;vertical-align:2px;background:repeating-linear-gradient(90deg,#59626b 0 4px,#fff 4px 8px)"></b>鉄道</span>
           <span><b style="height:4px;vertical-align:2px;background:#2f8a5b"></b>市電環状線</span>
           <span><b style="background:#8d7fc0"></b>地下通路・出入口</span>
-          <span>ドラッグで移動、ホイールかピンチで拡大。印か地面を選ぶとそこへ移動します</span>
+          <p>なぞって移動、つまんで拡大。印か地面を押すとそこへ行きます。</p>
         </div>
       </div>
       <div>
         <div id="home">
         <h3 class="sec-title">街の行き先</h3>
-        <div id="spots"></div>
-        <h3 class="sec-title gold">お店・暮らし</h3>
-        <div id="lifeSpots"></div>
-        <h3 class="sec-title gold">駅・地下街・館内</h3>
-        <div id="interiors"></div>
-        <h3 class="sec-title gold">市電・バスの停留所</h3>
-        <div id="stops"></div>
+        <div id="spots" class="index"></div>
+        <h3 class="sec-title">お店・暮らし</h3>
+        <div id="lifeSpots" class="index"></div>
+        <h3 class="sec-title">駅・地下街・館内</h3>
+        <div id="interiors" class="index"></div>
+        <h3 class="sec-title">市電・バスの停留所</h3>
+        <div id="stops" class="index"></div>
         </div>
         <div id="away" hidden>
           <h3 class="sec-title">見どころ</h3>
-          <div id="townSights"></div>
-          <h3 class="sec-title gold">お店</h3>
-          <div id="townShops"></div>
+          <div id="townSights" class="index"></div>
+          <h3 class="sec-title">お店</h3>
+          <div id="townShops" class="index"></div>
         </div>
       </div>
     </div>
@@ -431,8 +435,8 @@ body:not([data-portrait]) #elevation,body[data-portrait] #view,body[data-portrai
   <main id="gallery">
     <div class="gallery-content">
       <div class="gallery-bar">
-        <div><h1>WHITEOUT <span>2091</span></h1><small>雪都札幌　/　ゲーム画面プレビュー</small></div>
-        <div class="gallery-actions"><button id="retry">3Dを再試行</button><a id="classic">2D版で遊ぶ</a></div>
+        <div><h1>WHITEOUT 2091</h1><small>ネオ札幌の写真</small></div>
+        <div class="gallery-actions"><button id="retry">もう一度3Dで開く</button><a id="classic">2D版で遊ぶ</a></div>
       </div>
       <img id="capture" alt="">
       <div class="gallery-pages" role="group" aria-label="ゲーム画面を選択">
