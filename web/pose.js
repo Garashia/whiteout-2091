@@ -232,15 +232,16 @@ export function createMoves(T) {
 }
 
 /** Lids, eyes, brows and mouth are bones of the head. p.eyes: 0 open, 1 shut (otherwise they blink by themselves); p.speak: 0..1 how
- *  lively the mouth is; p.mood: joy, calm, sad, wonder, stern; p.gaze: [x, y] where the eyes go, in radii of the iris. */
-const MOODS = {calm: [.0012, .0009, 0, .05], joy: [.0027, .0014, .10, 0], sad: [-.0014, .0016, 0, .16], wonder: [.0004, .0040, -.12, 0], stern: [-.0006, -.0014, .06, -.10], shy: [.0014, .0012, .16, .08]};
+ *  lively the mouth is; p.mood: calm, soft, joy, sad, wonder, stern, shy; p.gaze: [x, y] where the eyes go, in radii of the iris. */
+// How far the corners of the mouth and the brows go up (m), how far the lids close, how the brows tilt, how far the mouth stands open.
+const MOODS = {calm: [.0012, .0009, 0, .05, 0], soft: [.0032, .0012, .05, .02, 0], joy: [.0054, .0022, .17, .02, .34], sad: [-.0030, .0022, .10, .20, 0], wonder: [-.0004, .0050, -.12, .04, .30], stern: [-.0018, -.0022, .12, -.15, 0], shy: [.0036, .0018, .24, .12, 0]};
 function createFace(joints) {
   const {jaw, lidL, lidR, eyes, mouthL, mouthR, browL, browR} = joints; if (!lidL) return () => {};
   const home = [lidL, lidR, eyes, mouthL, mouthR, browL, browR].map(o => o.position.clone()), k = joints.headSize ?? 1, gap = joints.lid ?? .0232;
   return function face(p, dt) {
-    const m = p.face ??= {shut: 0, next: 1 + (p.seed ?? 0) % 3, blink: 9, mood: [0, 0, 0, 0], open: 0, gaze: [0, 0], to: [0, 0], then: 0};
-    const ease = 1 - Math.exp(-10 * dt), goal = MOODS[p.mood] ?? MOODS.calm; for (let i = 0; i < 4; i++) m.mood[i] += (goal[i] - m.mood[i]) * ease;
-    const [smile, brow, narrow, tilt] = m.mood;
+    const m = p.face ??= {shut: 0, next: 1 + (p.seed ?? 0) % 3, blink: 9, mood: [0, 0, 0, 0, 0], open: 0, gaze: [0, 0], to: [0, 0], then: 0};
+    const ease = 1 - Math.exp(-10 * dt), goal = MOODS[p.mood] ?? MOODS.calm; for (let i = 0; i < 5; i++) m.mood[i] += (goal[i] - m.mood[i]) * ease;
+    const [smile, brow, narrow, tilt, agape] = m.mood;
     // A blink shuts in a twentieth of a second and opens three times as slowly; now and then there are two.
     m.next -= dt; m.blink += dt; if (m.next < 0) { m.blink = 0; m.next = Math.random() < .16 ? .28 : 1.8 + Math.random() * 3.6; }
     const lid = m.blink < .055 ? m.blink / .055 : m.blink < .085 ? 1 : 1 - smooth((m.blink - .085) / .17);
@@ -249,7 +250,7 @@ function createFace(joints) {
     const [gx, gy] = p.gaze ?? m.to; m.gaze[0] += (gx - m.gaze[0]) * (1 - Math.exp(-28 * dt)); m.gaze[1] += (gy - m.gaze[1]) * (1 - Math.exp(-28 * dt));
     const shut = m.shut = p.eyes ?? clamp(Math.max(lid, narrow) - m.gaze[1] * .35, 0, 1), fall = gap * k * shut;
     lidL.position.y = home[0].y - fall; lidR.position.y = home[1].y - fall; eyes.position.z = home[2].z + .0022 * k * smooth(shut * 1.4 - .3);
-    const talk = p.speak ? p.speak * Math.max(0, .5 + .5 * Math.sin(p.time * 17 + 1.3 * Math.sin(p.time * 5.1))) * (.55 + .45 * Math.sin(p.time * 2.9)) : 0; m.open += (Math.max(talk, p.mouth ?? 0) - m.open) * (1 - Math.exp(-24 * dt));
+    const talk = p.speak ? p.speak * Math.max(0, .5 + .5 * Math.sin(p.time * 17 + 1.3 * Math.sin(p.time * 5.1))) * (.55 + .45 * Math.sin(p.time * 2.9)) : 0; m.open += (Math.max(talk * .75, p.mouth ?? 0, agape) - m.open) * (1 - Math.exp(-24 * dt));
     jaw.rotation.x = -.16 * m.open; const pull = .0011 * m.open;
     for (const [o, i, s] of [[mouthL, 3, -1], [mouthR, 4, 1]]) o.position.set(home[i].x + s * (Math.max(0, smile) * .45 - pull) * k, home[i].y + smile * k, home[i].z + Math.max(0, smile) * .25 * k);
     for (const [o, i, s] of [[browL, 5, -1], [browR, 6, 1]]) { o.position.y = home[i].y + (brow - shut * .0012 + m.gaze[1] * .002) * k; o.rotation.z = -s * tilt; }

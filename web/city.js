@@ -932,6 +932,7 @@ export function start() {
   function setPortrait(on) {
     const was = portrait;
     portrait = on && !state.ridingTrain;
+    district.animate.act.mood = portrait ? 'joy' : undefined;
     if (portrait) {
       orbit = .39; zoom = camera.aspect < .78 ? .028 : .093; elevation = 0;
       $('elevation').textContent = angles[0][0];

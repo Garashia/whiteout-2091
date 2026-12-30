@@ -364,9 +364,10 @@ class Head:
             W[n] = np.clip(w, 0, 1) * smoothstep(top + 3, top - 4.5, z) * (x * sg > 5)
         d = np.zeros((*H.shape, 1))
         up, lo = self.rim['M']
-        d[lo[:, 0], lo[:, 1], 0] = 1
+        # A drawn mouth opens downwards: the upper line stays, the corners hardly move, the lower lip hangs in a round bow between them.
+        d[lo[:, 0], lo[:, 1], 0] = lerp(.14, 1, np.clip(1 - (np.abs(P[lo[:, 0], lo[:, 1], 0]) / self.p.lip_w) ** 2.3, 0, 1) ** .55)
         for i in (0, -1):
-            d[up[i, 0], up[i, 1], 0] = .45
+            d[up[i, 0], up[i, 1], 0] = .14
         near = H.solve(d)[..., 0]
         mz = MZ + self.p.mouth_z
         far = smoothstep(10, -12, z - (mz + (y + 80) * .20)) * smoothstep(14, -40, y)

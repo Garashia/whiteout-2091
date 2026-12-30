@@ -130,7 +130,7 @@ const mark = name => { const t = document.createElement('template'); t.innerHTML
 const tier = price => price === undefined ? 1 : price < 400 ? 1 : price < 900 ? 2 : price < 2600 ? 3 : price < 8000 ? 4 : 5;
 
 /** `page(name)` lays a still of the street under a full page; null takes it away again. */
-export function createLifeUI({foley, purse, page = () => {}, stage = () => {}}) {
+export function createLifeUI({foley, purse, page = () => {}, stage = () => {}, speaks = () => {}}) {
   document.head.append(el('style', {textContent: css}));
   const root = el('div', {id: 'life'}), say = el('div', {className: 'say', hidden: true}), shop = el('div', {className: 'shop', hidden: true}), toast = el('div', {className: 'toast', hidden: true}), book = el('div', {className: 'book', hidden: true}), dark = el('div', {className: 'fade'}), caption = el('div', {className: 'words', hidden: true}), slips = el('div', {className: 'slips'});
   say.setAttribute('role', 'dialog'); shop.setAttribute('role', 'dialog'); toast.setAttribute('role', 'status'); caption.setAttribute('role', 'status');
@@ -161,7 +161,7 @@ export function createLifeUI({foley, purse, page = () => {}, stage = () => {}}) 
       const text = el('p'), more = el('u', {}, mark('star'));
       say.replaceChildren(...(name ? [el('b', {textContent: name})] : []), ...(name && role ? [el('small', {textContent: role})] : []), text, more); say.hidden = !name && !lines.length;
       let k = 0, shown = 0, timer; offers = choices?.length ?? 0; // The camera leaves room for the answers from the start.
-      const finish = r => { clearInterval(timer); say.hidden = true; step = null; done(r); };
+      const finish = r => { clearInterval(timer); speaks('', ''); say.hidden = true; step = null; done(r); };
       const offer = () => {
         const list = el('div', {className: 'picks'}, ...choices.map((c, n) => { const g = glyphFor(c), b = el('button', {onclick: e => { e.stopPropagation(); foley.press(); finish(n); }}, mark(g === 'hand' ? 'talk' : g), c); b.dataset.n = n + 1; b.style.setProperty('--n', n); return b; }));
         more.hidden = true; say.append(list);
@@ -172,7 +172,7 @@ export function createLifeUI({foley, purse, page = () => {}, stage = () => {}}) 
       const put = (line, n) => text.replaceChildren(line.slice(0, n), n < line.length ? el('span', {textContent: line.slice(n)}) : '');
       const whole = () => { clearInterval(timer); shown = lines[k].length; put(lines[k], shown); if (k === lines.length - 1 && choices) offer(); else more.hidden = false; };
       const write = () => {
-        shown = 0; more.hidden = true; clearInterval(timer); put(lines[k], 0);
+        shown = 0; more.hidden = true; clearInterval(timer); put(lines[k], 0); speaks(name, lines[k]);
         timer = setInterval(() => { shown += 1; if (shown >= lines[k].length) whole(); else put(lines[k], shown); }, 26);
       };
       const next = () => {

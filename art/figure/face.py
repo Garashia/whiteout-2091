@@ -41,7 +41,7 @@ class Face(Head):
     """All parts of one head, in the reference head's own millimetres."""
 
     def __init__(self, fine=True, brow_h=2.6, lash=1.0, spikes=1.0, **p):
-        size = dict(NH=32, rows=1.0, eye=(12, 4), mouth=(10, 2)) if fine == 2 else dict(NH=25, rows=.72, eye=(10, 4), mouth=(8, 2)) if fine else dict(NH=13, rows=.4, eye=(6, 2), mouth=(4, 2))
+        size = dict(NH=32, rows=1.0, eye=(12, 4), mouth=(14, 2)) if fine == 2 else dict(NH=25, rows=.72, eye=(10, 4), mouth=(8, 2)) if fine else dict(NH=13, rows=.4, eye=(6, 2), mouth=(4, 2))
         super().__init__(**size, **p)
         self.fine, self.brow_h, self.lash, self.spikes = fine, brow_h, lash, spikes
 
@@ -251,7 +251,7 @@ class Face(Head):
         V = np.vstack([q, r1, r2, r3, r3.mean(0) + [0, 8, 0]])
         F = np.vstack([tris(quads(4, n, True)), [(3 * n + j, 3 * n + (j + 1) % n, 4 * n) for j in range(n)]])
         W = {b: np.r_[np.tile(v, 4), 0] for b, v in w0.items()}
-        sh = np.r_[np.full(n, .75), np.full(n, .5), np.full(n, .3), np.full(n + 1, .12)]
+        sh = np.r_[np.full(n, .80), np.full(n, .55), np.full(n, .42), np.full(n + 1, .34)]
         N = np.tile([0, -1, 0.], (len(V), 1))
         out = [Part(V, F, N, None, paint('lip', 'mouth', sh, 0, len(V)), self.bones(W))]
         # The line between the lips.
@@ -261,22 +261,22 @@ class Face(Head):
         t = curve([0, .3, .75, 1], [.30, .42, .40, .05], s) + .05
         V, N = self.on_face(np.stack([L - np.stack([0 * t, t * .5], -1), L + np.stack([0 * t, t], -1)], 1).reshape(-1, 2), .35)
         x = np.repeat(L[:, 0], 2)
-        j = np.repeat(np.interp(np.abs(L[:, 0]), [0, self.p.lip_w * .8, self.p.lip_w], [0, .06, .45]), 2)
+        j = np.repeat(np.interp(np.abs(L[:, 0]), [0, self.p.lip_w * .8, self.p.lip_w], [0, .02, .14]), 2)
         cl, cr = (bell(np.hypot((x - sg * self.p.lip_w) / 13, 0), 0, 1) * .92 for sg in (1, -1))
         out.append(Part(V, facing(V, quads(m, 2), N), N, None, paint('lip', 'line', np.repeat(lerp(.42, .70, smoothstep(.35, .95, s)), 2), 0, len(V)), self.bones({'Jaw': j, 'MouthL': cl, 'MouthR': cr})))
         if self.fine:
             y0 = q[np.argmin(np.abs(q[:, 0])), 1]
             mz = MZ + self.p.mouth_z
-            for b, z0, z1, back, half in (('Head', mz + 1.0, mz + 8.5, 4.4, 12.5), ('Jaw', mz - .4, mz - 6.0, 6.4, 10.5)):
+            for b, z0, z1, back, half in (('Head', mz + 2.3, mz + 8.5, 4.4, 12.5), ('Jaw', mz - .4, mz - 6.0, 6.4, 10.5)):
                 x = np.linspace(-1, 1, 9) * half
                 y = y0 + back + .038 * x ** 2
                 V = np.stack([np.stack([x, y, 0 * x + z0 + .4 * np.sign(z1 - z0) * (x / half) ** 2], -1), np.stack([x, y + .3, 0 * x + z1], -1)], 1).reshape(-1, 3)
                 N = np.tile([0, -1, 0.], (len(V), 1))
                 out.append(Part(V, facing(V, quads(9, 2), N), N, None, paint('white', 'mouth', np.tile([.95, .45], 9) * np.repeat(1 - .5 * (np.abs(x) / half) ** 3, 2), 0, len(V)), {b: np.ones(len(V))}))
             X, T = np.meshgrid(np.linspace(-1, 1, 5), np.linspace(0, 1, 4))
-            V = np.stack([X * 7 * np.sqrt(np.clip(T * 3 + .25, 0, 1)), y0 + 9 + 15 * T, mz - 3.0 + 4 * np.sin(T * 1.7) - 1.6 * X ** 2], -1).reshape(-1, 3)
+            V = np.stack([X * 7 * np.sqrt(np.clip(T * 3 + .25, 0, 1)), y0 + 9 + 15 * T, mz - 1.2 + 4 * np.sin(T * 1.7) - 1.6 * X ** 2], -1).reshape(-1, 3)
             N = np.tile(unit([0, -.6, .8]), (len(V), 1))
-            out.append(Part(V, facing(V, quads(4, 5), N), N, None, paint('lip', 'mouth', (1 - .6 * T).ravel(), 0, len(V)), {'Jaw': np.ones(len(V)) * .85, 'Head': np.ones(len(V)) * .15}))
+            out.append(Part(V, facing(V, quads(4, 5), N), N, None, paint('lip', 'mouth', (1 - .5 * T).ravel(), 0, len(V)), {'Jaw': np.ones(len(V)) * .62, 'Head': np.ones(len(V)) * .38}))
         return out
 
     # ---------------------------------------------------- ears
@@ -439,7 +439,7 @@ class Face(Head):
         """At which turn of the light each point of the face falls into shadow, 0 (light from ahead) to 1 (from behind), for a light that goes
         round to her left. Drawn faces have shadows with a shape: a short one beside the nose, then the far cheek, with a triangle of light left
         under the eye. The shapes come from a rounded face with a nose that throws its shadow; between two turns the edges glide (distance fields)."""
-        from scipy.ndimage import distance_transform_edt, grey_dilation
+        from scipy.ndimage import distance_transform_edt, grey_dilation, label
         out, size = size, 512
         U, Vv = np.meshgrid((np.arange(size) + .5) / size, (np.arange(size) + .5) / size)
         th, ph = self.from_uv(U, Vv)
@@ -458,6 +458,7 @@ class Face(Head):
         T, F = np.meshgrid(np.linspace(-120, 120, 1500), np.linspace(-60, 60, 1100)); solid = nose(self.base(T, F)).reshape(-1, 3)
         turns, dist = np.arange(0, 181, step), []
         dark = np.zeros(x.shape, bool)
+        patch = np.linalg.norm(np.cross(np.gradient(B, axis=1), np.gradient(B, axis=0)), axis=-1)      # square millimetres of one point of the map
         for t in turns:
             r = np.radians(t); L = unit(A([np.sin(r), -np.cos(r), tall])); s1 = unit(np.cross(L, [0, 0, 1.])); s2 = np.cross(s1, L)
             cell = lambda Q: (np.clip(((Q @ s1) + 130) / .8, 0, 324).astype(int), np.clip((((Q - HC) @ s2) + 130) / .8, 0, 324).astype(int))
@@ -465,6 +466,10 @@ class Face(Head):
             depth = np.where(depth < -1e8, grey_dilation(depth, 3), depth)
             thrown = (depth[cell(P)] > P @ L + 3.4) & (y < -42) & (((x + 3) / np.where(x < -3, 13, 8)) ** 2 + ((z - TIP) / np.where(z < TIP, 8, 26)) ** 2 < 1)   # the nose's own, never as far as the cheek
             dark |= (N @ L < .06) | thrown                                          # what the jaw hides from the light is told by the baked shade
+            # A last small island of light under the eye would look like a plaster stuck to the cheek: it stays a bay of the lit side and goes out with it.
+            spots, n = label(~dark)
+            for k in range(1, n + 1):
+                if patch[spots == k].sum() < 1100: dark |= spots == k
             m = gaussian_filter(dark.astype(float), size * .013, mode='nearest') > .5
             far = lambda q: distance_transform_edt(q) if q.any() else np.zeros(q.shape)
             dist.append(np.where(m, -far(m), far(~m)) if m.any() and not m.all() else np.full(m.shape, -99. if m.all() else 99.))

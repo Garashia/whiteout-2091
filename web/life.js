@@ -25,11 +25,21 @@ const nearestLine = v => Math.abs(v - Math.round(v / CELL) * CELL);
 export function createLife(host) {
   const {T, scene, camera, state, sound, district} = host;
   const purse = createPurse((() => { try { return localStorage; } catch { return null; } })());
-  const foley = createFoley(sound), ui = createLifeUI({foley, purse, page: host.page, stage: on => { shot = on ? pose() : null; }}), people = createPeople(T, scene, {places: 34});
+  const foley = createFoley(sound), ui = createLifeUI({foley, purse, page: host.page, stage: on => { shot = on ? pose() : null; }, speaks}), people = createPeople(T, scene, {places: 34});
   const steam = createSteam(T, scene), can = createCan(T), act = district.animate.act;
   const providers = [], extras = [], pages = [];
   let target = null, busy = 0, shot = null, seat = null, time = 0, look = 0, body = null, staged = false, breath = 0, meal = null, phone = null;
   district.animate.ready.then(b => { body = b; can.position.set(.074, -.034, .058); can.rotation.set(-HALF, 0, 0); can.visible = false; b.joints.rightHand.add(can); phone = new T.Mesh(thing(T, 'phone'), heldMaterial(T)); grip(T, 'phone').decompose(phone.position, phone.quaternion, phone.scale); phone.visible = phone.frustumCulled = false; phone.layers.enable(1); b.joints.rightHand.add(phone); meal = createMeal(T, b.joints.leftHand, b.joints.rightHand); can.traverse(o => { if (o.isMesh) o.layers.enable(1); }); });
+
+  // -- Faces ----------------------------------------------------------------------
+  /** Whoever says a line moves the lips for as long as it takes to say it, and looks the way it sounds. */
+  const SOUNDS = [[/だめ|いけませ|気をつけ|注意|危な|走らない/, 'stern'], [/ありがと|うれし|嬉し|たのし|楽し|おいし|美味|すてき|素敵|いらっしゃ|ようこそ|おめでと|大好き|きれい|ごゆっくり|！|♪/, 'joy'], [/ごめん|すみませ|さびし|寂し|さみし|かなし|残念|つかれ|疲れ|眠い/, 'sad'], [/[？?]$|^(え|あら|まあ|おや|へえ)[、…！]/, 'wonder']];
+  let speaker = null, until = 0;
+  function speaks(name, line) {
+    if (speaker) speaker.speak = 0; if (!line) { if (speaker) speaker.mood = speaker === act ? undefined : 'soft'; speaker = null; return; }
+    speaker = name === 'わたし' ? act : name ? partner?.move ?? null : null; if (!speaker) return;
+    speaker.speak = 1; until = time + Math.min(3.6, .35 + line.length * .085); speaker.mood = SOUNDS.find(s => s[0].test(line))?.[1] ?? 'soft';
+  }
 
   // -- Where people may walk -----------------------------------------------------
   const away = () => host.away?.() ?? null;
@@ -218,7 +228,7 @@ export function createLife(host) {
   function speak(p) {
     return run(async () => {
       const before = p.move.act; partner = p; p.talking = true;
-      try { await converse(p); } finally { facing?.end(); partner = facing = null; p.talking = false; p.move.act = before; }
+      try { await converse(p); } finally { facing?.end(); partner = facing = null; p.talking = false; p.move.act = before; p.move.mood = undefined; }
     });
   }
   async function converse(p) {
@@ -391,7 +401,7 @@ export function createLife(host) {
     key(e) { if (!ui.busy) { if (e.code === 'KeyP' && !busy) { openBook(); return true; } return busy > 0; } if (e.code === 'Space' || e.code === 'Enter') e.preventDefault(); if (!e.repeat) ui.key(e.code); return true; },
     /** After the visitor has moved. */
     update(dt, moved) {
-      time += dt; const e = host.env();
+      time += dt; const e = host.env(); if (speaker && time > until) speaker.speak = 0;
       steam.update(dt); if (phone) phone.visible = act.doing === 'phone';
       if (seat && moved > .5) rise();
       const sum = moved > 0 && !host.riding?.() ? purse.walk(Math.min(moved * dt, .4)) : 0; if (sum) ui.flash('ウォーキングポイント', `+${yen(sum)}`);
